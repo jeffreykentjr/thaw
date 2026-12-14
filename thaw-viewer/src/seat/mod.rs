@@ -57,6 +57,8 @@ use state::{Change, SeatState};
 
 /// Where the seat's messages come from.
 pub enum SeatSource {
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    Expedition,
     /// A seat route, `ws://HOST:PORT/seat/<id>?token=...`.
     Live(String),
     /// A recorded session (`--seat-capture`, native only), fed at start.
@@ -167,13 +169,14 @@ impl SeatPlugin {
 
 impl Plugin for SeatPlugin {
     fn build(&self, app: &mut App) {
-        let live_play = !self.watch
-            && self
-                .source
-                .lock()
-                .ok()
-                .is_some_and(|source| matches!(*source, Some(SeatSource::Live(_))));
+        let live_play =
+            !self.watch
+                && self.source.lock().ok().is_some_and(|source| {
+                    !matches!(*source, None | Some(SeatSource::Capture { .. }))
+                });
         let link = match self.source.lock().ok().and_then(|mut s| s.take()) {
+            #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+            Some(SeatSource::Expedition) => crate::expedition::install(app),
             Some(SeatSource::Live(url)) => SeatLink::connect(&url),
             Some(SeatSource::Capture { name, messages }) => {
                 app.insert_resource(RecordedSeat::new(&messages, self.watch));

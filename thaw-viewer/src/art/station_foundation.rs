@@ -510,7 +510,9 @@ mod tests {
                 .unwrap()
                 .iter()
                 .collect::<Vec<_>>()
-                .chunks_exact(3)
+                .as_chunks::<3>()
+                .0
+                .iter()
                 .filter(|tri| !tri.iter().all(|i| positions[*i][1].abs() < 1e-6))
                 .flatten()
                 .map(|i| *i as u32)

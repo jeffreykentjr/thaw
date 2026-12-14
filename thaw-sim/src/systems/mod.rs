@@ -4,6 +4,7 @@ pub mod input;
 pub mod interactions;
 pub mod output;
 pub mod simulation;
+#[cfg(feature = "native-net")]
 pub mod spectator;
 
 #[cfg(test)]

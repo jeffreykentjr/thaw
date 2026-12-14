@@ -150,20 +150,30 @@ struct Massif {
 
 /// The massifs: unevenly spaced bearings, layered at near, middle and far
 /// distances, with heights that grow with distance so far ranges show over
-/// near ones. A fixed list: the same for every map and every view.
-fn massifs() -> Vec<Massif> {
+/// near ones. The public footprint determines the profile and orientation
+/// for all cameras and for both incremental and whole terrain preparation.
+fn massifs(map: &MapData) -> Vec<Massif> {
+    use super::iso_mass::{Landscape, landscape};
+    let (turn, reach, scale, sharpness) = match landscape(map) {
+        Landscape::Original => (0.0, 1.0, 1.0, 0.0),
+        Landscape::Bowl => (0.61, 0.67, 1.31, 0.13),
+        Landscape::Ridge => (1.4, 0.73, 1.47, 0.2),
+        Landscape::Valley => (0.8, 0.83, 1.13, -0.12),
+        Landscape::Sheltered => (2.56, 0.69, 1.19, -0.25),
+        Landscape::Exposed => (-0.48, 0.81, 1.26, 0.12),
+    };
     let gaps: Vec<f32> = (0..MASSIFS)
         .map(|i| 0.35 + 1.3 * hash(i as i32, 0, 0x51ed_270b))
         .collect();
     let total: f32 = gaps.iter().sum();
-    let mut bearing = hash(0, 1, 0x2a17_1c3d) * std::f32::consts::TAU;
+    let mut bearing = turn + hash(0, 1, 0x2a17_1c3d) * std::f32::consts::TAU;
     gaps.iter()
         .enumerate()
         .map(|(i, gap)| {
             let i = i as i32;
             bearing += gap / total * std::f32::consts::TAU;
             let layer = hash(i, 2, 0x7a3c_9d11);
-            let distance = 320.0 + 880.0 * layer;
+            let distance = (320.0 + 880.0 * layer) * reach;
             let broad = hash(i, 3, 0x1b87_3a5f);
             let half_width = 0.11 + 0.30 * broad * broad + 0.05 * hash(i, 4, 0x6c1d_e4b3);
             // A narrow massif stands lower, so none reads as a lone spire.
@@ -173,12 +183,16 @@ fn massifs() -> Vec<Massif> {
                 half_width,
                 distance,
                 depth: 160.0 + 260.0 * hash(i, 5, 0x0f3b_8c27),
-                height: (50.0 + 120.0 * hash(i, 6, 0x4d2e_9a61)) * (0.55 + 0.9 * layer) * stature,
-                sharp: if broad > 0.62 {
+                height: (50.0 + 120.0 * hash(i, 6, 0x4d2e_9a61))
+                    * (0.55 + 0.9 * layer)
+                    * stature
+                    * scale,
+                sharp: (if broad > 0.62 {
                     0.15 * hash(i, 7, 0x33a1_5e9d)
                 } else {
                     0.35 + 0.45 * hash(i, 7, 0x33a1_5e9d)
-                },
+                } + sharpness)
+                    .clamp(0.0, 1.0),
             }
         })
         .collect()
@@ -247,7 +261,7 @@ fn horizon_relief(p: Vec2, s: f32, middle: Vec2, ranges: &[Massif]) -> f32 {
 /// The ring's height at `p`: the public ground, plus foothills and massifs
 /// that rise from nothing at the terrain edge.
 pub(crate) fn ring_height(p: Vec2, lo: Vec2, hi: Vec2, map: &MapData) -> f32 {
-    ring_height_with(p, lo, hi, map, &massifs())
+    ring_height_with(p, lo, hi, map, &massifs(map))
 }
 
 fn ring_height_with(p: Vec2, lo: Vec2, hi: Vec2, map: &MapData, ranges: &[Massif]) -> f32 {
@@ -326,7 +340,7 @@ pub(crate) fn ring_mesh(lo: Vec2, hi: Vec2, replay: &ReplayRes) -> Mesh {
         .iter()
         .map(|&p| seam_range_on_map(p, map, &patches))
         .collect();
-    let ranges = massifs();
+    let ranges = massifs(map);
     let middle = (lo + hi) * 0.5;
     let rim = (hi - lo).length() * 0.5 + RING_REACH;
     let n = edge.len();
@@ -456,13 +470,14 @@ impl RingBuilder {
         let (lo, hi) = super::iso_world::terrain_bounds(&map);
         let edge = edge_loop(lo, hi, &map);
         let patches = landform_patch::visible(regions, &map).collect();
+        let ranges = massifs(&map);
         Self {
             map,
             lo,
             hi,
             edge,
             patches,
-            ranges: massifs(),
+            ranges,
             seams: vec![],
             sources: vec![],
             positions: vec![],

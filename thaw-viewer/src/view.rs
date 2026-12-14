@@ -225,6 +225,10 @@ fn spawn_camera(mut commands: Commands, rig: Res<CameraRig>) {
 
 #[allow(clippy::too_many_arguments)]
 fn fit_camera(
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))] briefing: (
+        Option<Res<crate::expedition::Expedition>>,
+        Option<Res<crate::ui::screens::Screen>>,
+    ),
     window: Single<&Window, With<PrimaryWindow>>,
     camera: Single<(&mut Projection, &mut Transform), With<Camera2d>>,
     bounds: Res<MapBounds>,
@@ -276,6 +280,17 @@ fn fit_camera(
         Vec2::ZERO
     } else {
         Vec2::new(-PANEL_WIDTH / 2.0, (bottom - LEGEND_HEIGHT) / 2.0)
+    };
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    let offset_px = if briefing.0.is_some()
+        && briefing.1.as_deref() == Some(&crate::ui::screens::Screen::Title)
+    {
+        Vec2::new(
+            (300. * crate::ui::widgets::ui_scale_for(h)).min(w * 0.28),
+            0.,
+        )
+    } else {
+        offset_px
     };
     let centre = (bounds.min + bounds.max) / 2.0 - rig.unproject_delta(offset_px * scale);
     // The full-map fit, then the rig's mode (camera.rs); in the full-map

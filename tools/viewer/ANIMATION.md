@@ -41,6 +41,32 @@ intervals remain stable. Focused full-state spectators retain the original
 visibility restriction. A named rig stays hidden until its first sampled pose
 is ready, avoiding an exposed bind pose during loading.
 
+## Rebuild the bundled grazer
+
+The trellis grazer and ore mite share one skinned animal at different scales.
+Rebuild it with Python and stage a native override for inspection.
+
+```sh
+.venv/bin/python tools/viewer/build_trellis_grazer.py target/grazer/assets/mesh/thaw_grazer.glb
+```
+
+Pass `--asset-override target/grazer/assets` to the viewer. The authored
+geometry, color, roughness, tangent frames, normal map and gait are generated
+together. A full stride advances 7.2 model units along positive Z. The left
+rear, left front, right rear and right front touch down a quarter cycle apart.
+Each hoof bears weight for 60 percent of the cycle. The weighted knees and
+hocks flex as the body moves above them. The feeding combs articulate with
+the jaw while the soles stay planted. The exported rig assumes level ground.
+
+After replacing the bundled mesh, regenerate its card and check both the
+shipped animal and the older authoring examples.
+
+```sh
+blender -b --factory-startup -t 2 --python tools/viewer/render_grazer_portrait.py
+.venv/bin/python -m pytest -q tools/viewer/test_rig_quadruped.py
+.venv/bin/python -m pytest -q tools/viewer/test_grazer_surfaces.py
+```
+
 ## Add a provisional quadruped rig offline
 
 For one static triangle mesh node with identity transform, facing positive Z:
@@ -58,10 +84,9 @@ materials, embedded images, and their binary data. It appends a fifteen-joint
 skin, weights, inverse bind matrices, three looping clips, and consumed stride
 metadata. It does not rebake textures or add model detail.
 
-The static grazer authoring source is retained separately from the runtime
-asset so the clips and weights can be regenerated after an animated version
-ships. It is the existing accepted geometry and atlas, not a second texture
-generation request. See `thaw-viewer/assets/LICENSES.md` for its provenance.
+The static grazer authoring source preserves the earlier palette model
+for the example and the optional projected material tool. Its profile
+belongs to that model. See `thaw-viewer/assets/LICENSES.md` for provenance.
 
 Start from the example profile. X coordinates are fractions of half-width from
 the mesh center; Y runs from the bottom to the top; Z runs from the back to the
@@ -90,8 +115,8 @@ sliding, transition pops, clipping, and ground contact. A successful export or
 valid skin is not visual acceptance. Follow the art bible's independent review
 and retain its camera pass counts. Keep rejected trials out of committed assets.
 
-The bundled grazer uses this workflow. Independent in-game review accepted
-its corrected slow walk and stop into basic feeding. See
+Independent in-game review of the earlier palette grazer accepted its
+corrected slow walk and stop into basic feeding. See
 `docs/play/animation.md#authored-animal-clips` for inputs, camera counts, and
 limits. The tooling itself does not establish animation quality or human
 enjoyment. Other silhouettes and profiles require their own review.

@@ -1731,7 +1731,15 @@ def test_bundled_work_contacts_are_on_current_exported_triangle_surfaces(name, c
     source = (ROOT / 'thaw-viewer/src/art/work_surface.rs').read_text()
     match = re.search(rf'{constant}: &\[\[f32; 3\]\] = &(\[.*?\]);', source, re.S)
     assert match, f'missing work contacts for {name}'
-    points = np.asarray(ast.literal_eval(match.group(1)))
+    points = ast.literal_eval(match.group(1))
+    if constant == 'GEOTHERMAL_SITE':
+        rim = re.search(r'ORE_RIM: &\[\[f32; 3\]\] = &(\[.*?\]);', source, re.S)
+        assert rim
+        points.extend(ast.literal_eval(rim.group(1)))
+    if constant == 'CRYO_OUTCROP':
+        crown = re.search(r'CRYO_CROWN: \[f32; 3\] = (\[.*?\]);', source)
+        assert crown, 'missing raised contact for buried crystal faces'
+        points.append(ast.literal_eval(crown.group(1)))
     centers = triangle_centers(ROOT / f'thaw-viewer/assets/mesh/thaw_{name}.glb')
     assert len(points) >= 8
     for point in points:

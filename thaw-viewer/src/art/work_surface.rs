@@ -25,6 +25,26 @@ pub(crate) const CRYO_OUTCROP: &[[f32; 3]] = &[
     [17.705_95, 5.334952, -3.201844],
 ];
 
+/// Raised crystal on the narrow end of the cluster. Reserve it for a
+/// buried seat contact so ordinary nearest-face queries stay unchanged.
+pub(crate) const CRYO_CROWN: [f32; 3] = [-10.952_65, 9.323_59, 0.916_92];
+
+/// Upper edge of the geothermal rocks, for contact on rising ground.
+pub(crate) const ORE_RIM: &[[f32; 3]] = &[
+    [-4.85918, 1.78261, -1.37289],
+    [-4.84562, 1.19786, -2.82162],
+    [-1.04943, 1.13366, -6.79484],
+    [0.00521, 1.06074, -6.43638],
+    [4.81244, 0.67836, -2.82469],
+    [6.68164, 0.89435, -1.17533],
+    [4.86868, 0.50828, 1.99904],
+    [4.49924, 0.50937, 2.71279],
+    [0.15066, 0.31734, 4.55821],
+    [-0.13221, 0.18948, 5.00295],
+    [-4.65093, 1.11028, 3.10646],
+    [-4.80948, 1.03866, 2.7752],
+];
+
 pub(crate) const GEOTHERMAL_SITE: &[[f32; 3]] = &[
     [7.432223, -0.200050, -2.935239],
     [6.772_91, 0.466950, -0.437210],

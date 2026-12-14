@@ -755,6 +755,8 @@ fn stage(
         };
         let primary = meshes.add(std::mem::replace(&mut source.primary.mesh, empty()));
         let mut material = template;
+        material.extension.uniform.look =
+            super::iso_thermal_material::TerrainParams::for_map(&source.map);
         let (axis, side) = super::iso_world::coastal_axes(&source.map);
         let (lo, hi) = super::iso_world::terrain_bounds(&source.map);
         let site = &mut material.extension.uniform.site;

@@ -26,7 +26,7 @@ impl GeothermalSite {
 #[derive(Component)]
 pub(crate) struct WarmCrevice(u64);
 impl WarmCrevice {
-    pub(super) fn visible(&self, replay: &crate::replay::Replay, fog: &FogView, tick: f32) -> bool {
+    pub(crate) fn visible(&self, replay: &crate::replay::Replay, fog: &FogView, tick: f32) -> bool {
         let stocked = replay
             .try_frame(tick)
             .and_then(|frame| frame.nodes.as_ref())
@@ -63,8 +63,8 @@ fn layout_on_map(map: &crate::replay::MapData, zone_id: u32) -> Option<(Vec2, Ve
 
 /// The scan rocks' footprint in the site's own frame (along the road, out
 /// from the zone's center), world units, from `thaw_geothermal_site.glb`.
-const ROCKS_ALONG: (f32, f32) = (-8.6, 7.6);
-const ROCKS_OUT: (f32, f32) = (-8.8, 5.6);
+pub(crate) const ROCKS_ALONG: (f32, f32) = (-8.6, 7.6);
+pub(crate) const ROCKS_OUT: (f32, f32) = (-8.8, 5.6);
 
 /// Whether `p` lies on the scan rocks of a geothermal site, or within
 /// `margin` of them: a function of the public map only.

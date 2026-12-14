@@ -102,13 +102,30 @@ pub fn free_to_move(replay: &Replay, k: usize, tick: f32, ahead: bool) -> f32 {
 }
 
 /// A fingerprint of what in the view changes a push: whether fog is on, its
-/// focus, and which teammates are out of view.
+/// focus, which teammates are out of view, and which solids can affect
+/// their paths. Only visibility matters, never quantities or timestamps.
 pub fn fog_key(fog: &FogView) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut dimmed: Vec<usize> = fog.dimmed_agents.iter().copied().collect();
     dimmed.sort_unstable();
     let mut h = std::collections::hash_map::DefaultHasher::new();
     (fog.on, fog.focus, dimmed).hash(&mut h);
+    if fog.on {
+        use crate::overlay_fog::FogState;
+        let mut visible: Vec<_> = fog
+            .nodes
+            .iter()
+            .filter_map(|(&id, n)| (n.state == FogState::InView).then_some(id))
+            .collect();
+        let mut hidden: Vec<_> = fog
+            .zones
+            .iter()
+            .filter_map(|(&id, &s)| (s == FogState::Never).then_some(id))
+            .collect();
+        visible.sort_unstable();
+        hidden.sort_unstable();
+        (visible, hidden).hash(&mut h);
+    }
     h.finish()
 }
 

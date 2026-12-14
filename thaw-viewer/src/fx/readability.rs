@@ -42,7 +42,7 @@ fn projected_height(camera: &Camera, transform: &GlobalTransform, at: Vec3) -> O
 
 #[allow(clippy::type_complexity)]
 pub(super) fn scale_actors(
-    camera: Query<(&Camera, &GlobalTransform), With<IsoCamera>>,
+    camera: Query<(&Camera, &GlobalTransform, &Projection), With<IsoCamera>>,
     rig: Option<Res<crate::camera::CameraRig>>,
     settings: Res<FxSettings>,
     replay: Res<ReplayRes>,
@@ -52,14 +52,14 @@ pub(super) fn scale_actors(
 ) {
     // Measured at the view center: an orthographic camera draws the same
     // height anywhere in the frame.
-    // In first person actors keep their modeled size: the floor is for a
-    // camera pulled back over the map.
+    // A perspective shot has no single pixel scale. Measuring a distant
+    // point would inflate nearby actors, sometimes to twice their height.
     let ego = rig.is_some_and(|r| r.mode.is_ego());
     let f = camera
         .single()
         .ok()
-        .filter(|_| !ego)
-        .and_then(|(camera, transform)| {
+        .filter(|(_, _, lens)| !ego && matches!(lens, Projection::Orthographic(_)))
+        .and_then(|(camera, transform, _)| {
             let center = transform.translation() + transform.forward().as_vec3() * 640.0;
             projected_height(camera, transform, center)
         })

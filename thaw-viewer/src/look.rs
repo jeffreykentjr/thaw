@@ -1000,7 +1000,7 @@ fn cloud_node(edge: EdgeCloud, c: &EdgeCloudLook) -> Node {
 #[allow(clippy::type_complexity)]
 fn apply_glare(
     look: Res<LookConfig>,
-    rig: Res<CameraRig>,
+    (rig, dolly): (Res<CameraRig>, Option<Res<crate::camera::Dolly>>),
     mut last: Local<Option<(u8, f32)>>,
     mut glare: Query<&mut BackgroundGradient, With<SunGlare>>,
     mut clouds: Query<(&EdgeCloud, &mut Node, &mut ImageNode)>,
@@ -1009,7 +1009,7 @@ fn apply_glare(
 ) {
     // The glare and cloud banks stand in for a sky the orthographic cameras
     // never see. First person sees the real sky, so they go.
-    let shown = if rig.mode.is_ego() {
+    let shown = if rig.mode.is_ego() || dolly.is_some() {
         Visibility::Hidden
     } else {
         Visibility::Inherited
@@ -1058,6 +1058,7 @@ fn apply_glare(
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn apply_exposure(
     look: Res<LookConfig>,
+    dolly: Option<Res<crate::camera::Dolly>>,
     rig: Res<CameraRig>,
     mut cameras: Query<
         (
@@ -1075,8 +1076,8 @@ fn apply_exposure(
     regions: Option<Res<crate::art::regions::Regions>>,
     mut ambient: ResMut<GlobalAmbientLight>,
 ) {
-    let scene = rig.scene_projection();
-    let ego_view = rig.mode.is_ego();
+    let scene = rig.scene_projection() && dolly.is_none();
+    let ego_view = rig.mode.is_ego() || dolly.is_some();
     // The scene camera's place: the ground it aims at.
     let place = match (&regions, scene && !ego_view) {
         (Some(regions), true) => scene_place(
@@ -1112,7 +1113,7 @@ fn apply_exposure(
         }
     }
     let c = &look.look.camera;
-    let ego = rig.mode.is_ego().then(|| c.ego());
+    let ego = ego_view.then(|| c.ego());
     let (color, lux) = if let Some(e) = &ego {
         (
             e.sun_color.as_ref().unwrap_or(&look.look.sun.color).color(),
@@ -1409,6 +1410,7 @@ fn smaa_preset(name: &str) -> SmaaPreset {
 pub(crate) fn apply_camera_look(
     mut commands: Commands,
     look: Res<LookConfig>,
+    dolly: Option<Res<crate::camera::Dolly>>,
     rig: Res<CameraRig>,
     mut images: ResMut<Assets<Image>>,
     cameras: Query<Entity, With<IsoCamera>>,
@@ -1416,7 +1418,7 @@ pub(crate) fn apply_camera_look(
     mut msaa: Query<&mut Msaa, With<IsoCamera>>,
     mut was_ego: Local<Option<bool>>,
 ) {
-    let ego = rig.mode.is_ego();
+    let ego = rig.mode.is_ego() || dolly.is_some();
     if cameras.is_empty() || (!look.is_changed() && added.is_empty() && *was_ego == Some(ego)) {
         return;
     }

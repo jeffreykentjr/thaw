@@ -1,4 +1,6 @@
-"""Build the authored grazer mesh used by the viewer.
+"""Build the palette grazer for the older rig and surface examples.
+
+For the current viewer mesh use build_trellis_grazer.py.
 
 Run with Blender 5.2 or newer:
   blender --background --python tools/viewer/build_fauna_meshes.py -- \
@@ -13,7 +15,7 @@ offline quadruped rig:
   .venv/bin/python tools/viewer/rig_quadruped.py \
       tools/viewer/rigs/source/thaw_grazer.glb NEW_OUTPUT.glb \
       --profile tools/viewer/rigs/grazer.json
-Without --out the raw mesh is written to thaw-viewer/assets/mesh.
+Without --out the raw mesh is written to target/art.
 
 The accepted stalker and leviathan are built separately. Their old procedural
 forms can be exported for historical comparison with --legacy-stalker or
@@ -30,7 +32,7 @@ from mathutils import Vector
 
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "thaw-viewer" / "assets" / "mesh"
+OUT = ROOT / "target" / "art"
 if "--out" in sys.argv:
     OUT = Path(sys.argv[sys.argv.index("--out") + 1]).resolve()
 PREVIEW = ROOT / "docs" / "reboot" / "art_shots"
@@ -733,7 +735,10 @@ bpy.ops.render.render(write_still=True)
 clear()
 for name, offset in (("leviathan", -41), ("grazer", 13), ("stalker", 42)):
     before = set(bpy.context.scene.objects)
-    bpy.ops.import_scene.gltf(filepath=str(OUT / f"thaw_{name}.glb"))
+    model = OUT / f"thaw_{name}.glb"
+    if name == "stalker" and not LEGACY_STALKER and not model.exists():
+        model = ROOT / "thaw-viewer" / "assets" / "mesh" / model.name
+    bpy.ops.import_scene.gltf(filepath=str(model))
     for obj in set(bpy.context.scene.objects) - before:
         if obj.parent is None:
             obj.location.x += offset

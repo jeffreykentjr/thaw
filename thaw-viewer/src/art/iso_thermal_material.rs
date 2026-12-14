@@ -91,7 +91,7 @@ pub struct TerrainParams {
     /// Deep interior ice color (rgb) and the cavity darkening strength (a).
     pub ice_deep: Vec4,
     /// Route tread gravel strength (x), shoulder strength (y), and the
-    /// coastal scan blend (z).
+    /// coastal scan blend (z). The bowl has exposed marine clay (w).
     pub route: Vec4,
     /// Cold rock tint (rgb), a dark blue-grey, used on the Rime field once
     /// it is visible, and at strength a on rock away from any ground the
@@ -273,6 +273,70 @@ impl Default for TerrainParams {
         params.surface[LAYER_MOSS] = Vec4::new(10.0, 0.8, 1.0, 0.9);
         params.surface[LAYER_VENT] = Vec4::new(12.0, 0.9, 0.9, 0.9);
         params
+    }
+}
+
+impl TerrainParams {
+    /// Keep the palette of the expedition across the whole relief, including
+    /// the frozen horizon. The shader only shows a warm material where
+    /// the existing, observation-filtered ground layers already allow it.
+    pub(super) fn for_map(map: &crate::replay::MapData) -> Self {
+        use super::iso_mass::{Landscape, landscape};
+        let mut look = Self::default();
+        match landscape(map) {
+            Landscape::Original => {}
+            Landscape::Bowl => {
+                // The shallow basin exposes bands of clay through the snow.
+                look.tint[LAYER_SNOW] = Vec4::new(0.48, 0.67, 0.77, 0.36);
+                look.tint[LAYER_GRAVEL] = Vec4::new(0.22, 0.157, 0.091, 0.69);
+                look.tint[LAYER_MOSS] = Vec4::new(0.115, 0.15, 0.038, 0.71);
+                look.ice_flat = Vec4::new(0.38, 0.64, 0.43, 0.32);
+                look.ice_flat_tint = Vec4::new(0.16, 0.47, 0.66, 0.71);
+                look.ice_facet = Vec4::new(0.75, 0.17, 0.34, 0.095);
+                look.snow_rim = Vec4::new(2.6, 0.37, 1.8, 0.8);
+                look.drift = Vec4::new(0.32, 39.0, 0.0, 0.0);
+                look.route = Vec4::new(0.84, 0.25, 0.78, 1.0);
+                look.ground_var = Vec4::new(1., 0.7, 1., 0.18);
+            }
+            Landscape::Ridge => {
+                // Wind-exposed cobalt ice and narrow, dark slate beds.
+                look.tint[LAYER_SNOW] = Vec4::new(0.47, 0.65, 0.73, 0.31);
+                look.ice_flat = Vec4::new(0.37, 0.58, 0.35, 0.28);
+                look.ice_flat_tint = Vec4::new(0.19, 0.44, 0.74, 0.67);
+                look.rock_lit = Vec4::new(0.14, 0.12, 0.11, 0.74);
+                look.strata = Vec4::new(3.8, 1.2, 0.95, 0.21);
+                look.drift.x = 0.32;
+            }
+            Landscape::Valley => {
+                // Pale mineral deposits along the exposed melt channels.
+                look.tint[LAYER_GRAVEL] = Vec4::new(0.32, 0.25, 0.16, 0.75);
+                look.tint[LAYER_WET] = Vec4::new(0.043, 0.095, 0.105, 0.78);
+                look.ice_flat_tint = Vec4::new(0.27, 0.54, 0.65, 0.63);
+                look.ice_flat.x = 0.59;
+                look.snow_rim = Vec4::new(2.4, 0.34, 1.5, 0.59);
+            }
+            Landscape::Sheltered => {
+                // The deeper soil on the lee side holds larger lichen mats.
+                look.tint[LAYER_MOSS] = Vec4::new(0.18, 0.21, 0.042, 0.69);
+                look.tint[LAYER_VENT] = Vec4::new(0.17, 0.14, 0.053, 0.73);
+                look.surface[LAYER_MOSS].x = 15.0;
+                look.ground_var.z = 1.0;
+                look.ambient_b.y = 0.39;
+                look.drift.x = 0.16;
+            }
+            Landscape::Exposed => {
+                // Ochre scree, rusty sediment and black basalt in the west.
+                look.tint[LAYER_ROCK] = Vec4::new(0.10, 0.068, 0.049, 0.54);
+                look.rock_lit = Vec4::new(0.27, 0.15, 0.084, 0.74);
+                look.tint[LAYER_GRAVEL] = Vec4::new(0.24, 0.14, 0.082, 0.72);
+                look.tint[LAYER_VENT] = Vec4::new(0.18, 0.094, 0.039, 0.68);
+                look.strata = Vec4::new(7.1, 2.45, 0.9, 0.18);
+                look.vent_crack.y = 0.71;
+                look.vent_glow.w = 3.25;
+                look.ground_var.z = 0.49;
+            }
+        }
+        look
     }
 }
 

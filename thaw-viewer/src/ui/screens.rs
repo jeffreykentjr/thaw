@@ -148,11 +148,25 @@ fn modal_root(screen: Screen) -> impl Bundle {
     )
 }
 
-fn spawn_screens(mut commands: Commands, kit: UiKit) {
+fn spawn_screens(
+    mut commands: Commands,
+    kit: UiKit,
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))] local: Option<
+        Res<crate::expedition::Expedition>,
+    >,
+) {
     // Title: a glass card in the kit, like the pause and debrief cards.
-    commands
-        .spawn(modal_root(Screen::Title))
-        .with_children(|s| {
+    let mut title = commands.spawn(modal_root(Screen::Title));
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    if local.is_some() {
+        title.insert(BackgroundColor(Color::NONE));
+    }
+    title.with_children(|s| {
+            #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+            if local.is_some() {
+                crate::expedition::briefing(s, &kit);
+                return;
+            }
             s.spawn(kit.panel(Node {
                 width: Val::Px(460.0),
                 max_width: Val::Percent(92.0),
@@ -202,6 +216,11 @@ fn spawn_screens(mut commands: Commands, kit: UiKit) {
     commands
         .spawn(modal_root(Screen::Paused))
         .with_children(|s| {
+            #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+            if local.is_some() {
+                crate::expedition::pause_buttons(s, &kit);
+                return;
+            }
             s.spawn(kit.panel(Node {
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
@@ -217,12 +236,8 @@ fn spawn_screens(mut commands: Commands, kit: UiKit) {
                     color::INK,
                     super::tokens::tracking::TITLE,
                 ));
-                p.spawn(kit.text(
-                    "A live expedition keeps running while this menu is open.",
-                    Face::Body,
-                    size::LABEL,
-                    color::INK_FAINT,
-                ));
+                let pause_note = "A live expedition keeps running while this menu is open.";
+                p.spawn(kit.text(pause_note, Face::Body, size::LABEL, color::INK_FAINT));
                 p.spawn(Node {
                     height: Val::Px(space::SM),
                     ..default()
@@ -483,6 +498,9 @@ fn show_screens(
 /// the frame's keys and clicks stop here.
 #[allow(clippy::too_many_arguments)]
 pub fn screen_keys(
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))] local: Option<
+        Res<crate::expedition::Expedition>,
+    >,
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut mouse: ResMut<ButtonInput<MouseButton>>,
     mut screen: ResMut<Screen>,
@@ -506,6 +524,8 @@ pub fn screen_keys(
                 _ => true,
             };
             let team_focus = focus.is_none_or(|f| *f == Focus::Team);
+            #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+            let team_focus = team_focus || local.is_some();
             if esc && seat_idle && team_focus {
                 *screen = Screen::Paused;
                 if let Some(pb) = playback.as_mut() {

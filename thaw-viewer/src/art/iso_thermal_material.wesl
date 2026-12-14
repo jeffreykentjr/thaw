@@ -671,8 +671,39 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
     let ground_tone = mix(vec3<f32>(1.0), vec3<f32>(1.3, 1.25, 1.18), dust)
         * mix(vec3<f32>(1.0), vec3<f32>(0.66, 0.64, 0.6), damp);
     base *= mix(vec3<f32>(1.0), ground_tone, flat_ground);
+    // Mineral deposits collect at the edges of wet ground. The broken
+    // ochre line surrounds the cooler, slick silt exposed by the melt.
+    let runoff = (0.48 - dust_field) + 0.17 * (macro_b.z - 0.5) + 0.06 * (fine.y - 0.5);
+    let wet_area = flat_ground * (1.0 - tread) * (1.0 - smoothstep(0.02, 0.13, slope));
+    let silt = smoothstep(0.085, 0.15, runoff) * wet_area;
+    let minerals = (1.0 - smoothstep(0.0, 0.035, abs(runoff - 0.08))) * wet_area;
+    base *= mix(vec3<f32>(1.0), vec3<f32>(0.53, 0.7, 0.84), silt);
+    base *= mix(vec3<f32>(1.0), vec3<f32>(1.39, 1.2, 0.97), minerals);
+    roughness = mix(roughness, 0.31, silt);
+    // Receding water in the low bowl leaves scalloped pools with two
+    // distinct high-water lines in the clay. Leave the tread itself dry.
+    let basin_floor = terrain.look.route.w * wet_area;
+    let depth = (field_a.z - 0.49) * 0.51 + (macro_b.x - 0.5) * 0.24
+        + (field_b.w - 0.5) * 0.37 + (fine.z - 0.5) * 0.087;
+    let intact = 1.0 - smoothstep(0.35, 1.9, fw);
+    let waterline = 1.0 - smoothstep(0.0, 0.016, min(abs(depth - 0.09), abs(depth - 0.134)));
+    let pocket = smoothstep(0.124, 0.168, depth) * basin_floor;
+    base *= 1.0 + basin_floor * intact * waterline * 0.48;
+    base = mix(base, base * vec3<f32>(0.26, 0.64, 0.92) + vec3<f32>(0.008, 0.014, 0.021), pocket);
+    roughness = mix(roughness, 0.23, pocket);
+    // Moss crowns catch warm light over a cooler root mat.
+    let leaf = smoothstep(0.32, 0.67, macro_b.z * 0.7 + fine.x * 0.3);
+    base *= mix(vec3<f32>(1.0), mix(vec3<f32>(0.53, 0.81, 0.85),
+        vec3<f32>(1.22, 1.23, 0.89), leaf), b[5]);
     // The trodden route is paler than the ground beside it.
     base *= 1.0 + tread * flat_ground * terrain.look.ice_flat.z;
+    // Compacted wheel tracks wander together on the pale tread. Fade
+    // them as they narrow to a pixel, especially down a helmet sightline.
+    let rut_d = route_d - 2.24 + 0.42 * (macro_a.z - 0.5);
+    let worn = smoothstep(0.24, 0.63, macro_b.y) * (1.0 - smoothstep(0.42, 1.5, fw));
+    let rut = (1.0 - smoothstep(0.1, 0.54, abs(rut_d))) * worn * flat_ground;
+    base *= 1.0 - 0.29 * rut;
+    roughness *= 1.0 - 0.18 * rut;
     // Ground at the foot of the snow is damp and in the lip's shade: a
     // dark band a little over a meter wide, so the snow sits on the
     // ground with some thickness instead of ending as a flat mask.
@@ -693,6 +724,19 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
     let phase = dot(wp.xz, flute_dir) / terrain.look.drift.y * 6.2831853 + wander;
     let flute = cos(phase) * (0.6 + 0.4 * macro_a.y);
     t_top += flute_dir * flute * terrain.look.drift.x * b[SNOW];
+    // Sastrugi. A scoured blue side under a narrow overhanging crest,
+    // stretched in the prevailing wind and lost where the slope steepens.
+    let crosswind = vec2<f32>(-wind.y, wind.x);
+    let scour_uv = vec2<f32>(dot(wp.xz, wind) / 230.0,
+        (dot(wp.xz, crosswind) + 0.45 * warp.x) / 42.0);
+    let scour = textureSample(macro_noise, macro_noise_sampler, scour_uv);
+    let lip_field = 0.81 * scour.y + 0.19 * scour.z - 0.53;
+    let drift_cover = b[SNOW] * (1.0 - steep) * smoothstep(0.29, 0.65, macro_a.z)
+        * (1.0 - smoothstep(0.7, 2.5, fw));
+    let crest = (1.0 - smoothstep(0.01, 0.087, abs(lip_field))) * drift_cover;
+    let lee = smoothstep(0.0, 0.095, lip_field) * drift_cover;
+    t_top += crosswind * (crest * 0.24 - lee * 0.16);
+    base *= mix(vec3<f32>(1.0), vec3<f32>(0.7, 0.83, 0.97), lee) * (1.0 + 0.15 * crest);
     // The lip of the snow rolls over toward the bare ground, so the edge
     // facing the sun is bright and the edge turned from it falls into the
     // cerulean shade.
@@ -740,7 +784,9 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
     // Heated ground round a vent mouth is darker, scorched brown.
     let scorch = terrain.look.vent_crack.w * vec3<f32>(1.2, 1.0, 0.7);
     base *= mix(vec3<f32>(1.0), scorch, sqrt(heat) * bare);
+    // A red reflected rim grounds the hot core in its basalt surround.
     let glow = crack.x;
+    base += vec3<f32>(0.15, 0.035, 0.006) * crack.z * (0.42 + 0.58 * macro_b.z);
     // Orange core over a deep red glow band.
     pbr_input.material.emissive = vec4<f32>(terrain.look.vent_glow.a
         * (terrain.look.vent_glow.rgb * glow + vec3<f32>(0.5, 0.03, 0.0) * crack.y * 0.35), 0.0);

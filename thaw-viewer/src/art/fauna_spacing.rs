@@ -6,66 +6,133 @@ use bevy::prelude::*;
 use crate::replay::Replay;
 
 const EASE_TICKS: f32 = 20.0;
-const SAMPLES: usize = 40;
+const AXIS: Vec2 = Vec2::splat(std::f32::consts::FRAC_1_SQRT_2);
 
-/// Return displayed positions without changing recorded animal coordinates.
-/// Only currently visible bodies receive offsets. Previously observed members
-/// that have left the current frame ease out of the group over the history
-/// window. Current hidden members do not participate, even in past samples.
-pub(super) fn positions(
+/// The simulator piles a herd on the exact same feeding point. As another
+/// joins, the previous members step half a body pitch down the feeding line.
+/// Keep this displacement separate from the distance in the recorded path.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub(super) struct FeedingStep {
+    pub offset: f32,
+    pub walk: f32,
+}
+
+impl FeedingStep {
+    pub fn position(self, recorded: Vec2) -> Vec2 {
+        recorded + AXIS * self.offset
+    }
+
+    pub fn facing() -> Vec2 {
+        -AXIS
+    }
+
+    pub fn phase(self, cycle: f32, stride: f32) -> f32 {
+        // A departure can also make a grazer take a short step backwards.
+        (cycle - self.offset / stride.max(0.01)).rem_euclid(1.0)
+    }
+
+    pub fn blend(self, weights: [f32; 3]) -> [f32; 3] {
+        let [idle, walk, feed] = weights;
+        let rest = 1.0 - self.walk;
+        [idle * rest, self.walk + walk * rest, feed * rest]
+    }
+}
+
+/// Reconstruct transitions from past observed membership, including the
+/// elapsed fraction of the current tick. Never sample a future membership
+/// or a body hidden in this view. This also works after a backward seek.
+pub(super) fn steps(
+    replay: &Replay,
+    tick: f32,
+    visible: &[u32],
+    radius: impl Fn(&str) -> f32,
+) -> Vec<(u32, FeedingStep)> {
+    let now = replay.fauna_at(tick);
+    let mut group: Vec<_> = now
+        .iter()
+        .filter(|(f, _)| visible.contains(&f.id))
+        .map(|(f, _)| {
+            (
+                f.id,
+                radius(&f.kind) * 2.2 + 2.0,
+                None::<(f32, f32)>,
+                FeedingStep::default(),
+            )
+        })
+        .collect();
+    let first = replay.sample(tick).a;
+    for frame in replay.frames[..=first].iter().rev() {
+        let age = (tick - frame.tick as f32).max(0.0);
+        let mut feeding: Vec<_> = frame
+            .fauna
+            .iter()
+            .filter(|f| {
+                matches!(f.state.as_str(), "feeding" | "foraging")
+                    && (visible.contains(&f.id) || !now.iter().any(|(a, _)| a.id == f.id))
+            })
+            .collect();
+        feeding.sort_unstable_by_key(|f| f.id);
+        for (id, spacing, newer, step) in &mut group {
+            let rank = feeding.iter().find(|a| a.id == *id).map(|a| {
+                let mut rank = 0.0;
+                for b in &feeding {
+                    if a.kind == b.kind
+                        && a.id != b.id
+                        && Vec2::new(a.x - b.x, a.y - b.y).length_squared() < 4.0
+                    {
+                        rank += if a.id < b.id { -0.5 } else { 0.5 };
+                    }
+                }
+                rank
+            });
+            let position = rank.unwrap_or(0.0);
+            if let Some((next, since)) = *newer {
+                // An arriving animal starts outside the herd, never inside
+                // another body. Older members make room over the same span.
+                let from = if rank.is_none() && next > 0.0 {
+                    next + 0.5
+                } else {
+                    position
+                };
+                let delta: f32 = (from - next) * *spacing;
+                if delta.abs() > 0.001 {
+                    let t = (since / EASE_TICKS).clamp(0.0, 1.0);
+                    let ease = t * t * (3.0 - 2.0 * t);
+                    step.offset += delta * (1.0 - ease);
+                    step.walk = step.walk.max((t.min(1.0 - t) * 10.0).min(1.0));
+                }
+            } else {
+                step.offset = position * *spacing;
+            }
+            *newer = Some((position, age));
+        }
+        if age >= EASE_TICKS {
+            break;
+        }
+    }
+    group
+        .into_iter()
+        .map(|(id, _, _, step)| (id, step))
+        .collect()
+}
+
+#[cfg(test)]
+fn positions(
     replay: &Replay,
     tick: f32,
     visible: &[u32],
     radius: impl Fn(&str) -> f32,
 ) -> Vec<(u32, Vec2)> {
-    let at_tick = replay.fauna_at(tick);
-    let current: Vec<_> = at_tick
-        .iter()
-        .copied()
-        .filter(|(f, _)| visible.contains(&f.id))
-        .collect();
-    let mut offsets = vec![Vec2::ZERO; current.len()];
-    let mut total = 0.0;
-    for sample in 0..=SAMPLES {
-        let back = sample as f32 * EASE_TICKS / SAMPLES as f32;
-        if tick - back < 0.0 && sample > 0 {
-            break;
-        }
-        let history: Vec<_> = replay
-            .fauna_at((tick - back).max(0.0))
-            .into_iter()
-            .filter(|(f, _)| {
-                matches!(f.state.as_str(), "feeding" | "foraging")
-                    && (visible.contains(&f.id) || !at_tick.iter().any(|(now, _)| now.id == f.id))
-            })
-            .collect();
-        let weight = (SAMPLES + 1 - sample) as f32;
-        total += weight;
-        for (index, (animal, _)) in current.iter().enumerate() {
-            let Some((past, p)) = history.iter().find(|(f, _)| f.id == animal.id) else {
-                continue;
-            };
-            let mut together: Vec<_> = history
-                .iter()
-                .filter(|(other, q)| other.kind == past.kind && q.distance(*p) < 2.0)
-                .map(|(f, _)| f.id)
-                .collect();
-            together.sort_unstable();
-            if together.len() < 2 {
-                continue;
-            }
-            let rank = together.iter().position(|id| *id == animal.id).unwrap_or(0);
-            // A fixed gap stacked larger creatures into one silhouette.
-            // Use their public model envelope, with room for the idle sway.
-            let spacing = radius(&past.kind) * 2.2 + 2.0;
-            let spread = (rank as f32 - (together.len() - 1) as f32 * 0.5) * spacing;
-            offsets[index] += Vec2::splat(std::f32::consts::FRAC_1_SQRT_2 * spread) * weight;
-        }
-    }
-    current
+    let poses = steps(replay, tick, visible, radius);
+    replay
+        .fauna_at(tick)
         .into_iter()
-        .zip(offsets)
-        .map(|((f, p), offset)| (f.id, p + offset / total.max(1.0)))
+        .filter_map(|(f, p)| {
+            poses
+                .iter()
+                .find(|(id, _)| *id == f.id)
+                .map(|(_, step)| (f.id, step.position(p)))
+        })
         .collect()
 }
 
@@ -120,12 +187,36 @@ mod tests {
         let point = Vec2::new(30.0, -12.0);
         let at_birth = positions(&r, 30.0, &[7, 9]);
         let later = positions(&r, 50.0, &[7, 9]);
-        assert!(at_birth[0].1.distance(point) < 1.0);
+        let resident = at_birth.iter().find(|(id, _)| *id == 7).unwrap();
+        assert!(resident.1.distance(point) < 1.0);
         assert!((later[0].1.distance(later[1].1) - SPACING).abs() < 1e-3);
         assert!((positions(&r, 30.1, &[7, 9])[0].1 - at_birth[0].1).length() < 1.0);
         let _ = positions(&r, 60.0, &[7, 9]);
         assert_eq!(positions(&r, 50.0, &[7, 9]), later);
         assert_eq!(r.frames[1].fauna[0].x, 30.0);
+    }
+
+    #[test]
+    fn feeding_hooves_counter_the_displayed_travel_at_fractional_ticks() {
+        let r = replay();
+        let sample = |t| steps(&r, t, &[7, 9], |_| 8.0);
+        let stride = 6.912;
+        for i in 0..2 {
+            let a = sample(37.75)[i].1;
+            let b = sample(38.0)[i].1;
+            let travel =
+                (b.position(Vec2::ZERO) - a.position(Vec2::ZERO)).dot(FeedingStep::facing());
+            assert!(travel > 0.1);
+            let swing = (b.phase(0.3, stride) - a.phase(0.3, stride)).rem_euclid(1.0) * stride;
+            assert!((travel - swing).abs() < 1e-5);
+            assert_eq!(b.blend([0., 0., 1.]), [0., 1., 0.]);
+            assert_eq!(sample(51.0)[i].1.walk, 0.0);
+            assert_eq!(sample(37.75)[i].1, a);
+        }
+        for time in [30., 30.1, 33., 39., 48., 50.] {
+            let pair = positions(&r, time, &[7, 9]);
+            assert!((pair[0].1.distance(pair[1].1) - SPACING).abs() < 1e-4);
+        }
     }
 
     #[test]

@@ -69,6 +69,7 @@ pub const BAR_BOTTOM: f32 = 11.0;
 /// The widest the key bar's prompt row may run, about the keys' width.
 const PROMPT_MAX: f32 = 700.0;
 const BAR_HEIGHT: f32 = 54.0;
+pub(super) const FIELD_BAR_WIDTH: f32 = 640.0;
 const PREVIEW_BOTTOM: f32 = SEAT_FOOTER_HEIGHT + 8.0;
 /// Queued commands the panel lists (the runner's queue holds up to three).
 const QUEUE_ROWS: usize = 3;
@@ -283,7 +284,7 @@ struct ChipKey(Chip);
 struct ChipIcon(Chip);
 
 #[derive(Component)]
-struct ControlsRoot;
+pub(crate) struct ControlsRoot;
 
 #[derive(Component)]
 pub(crate) struct ActionBar;
@@ -396,6 +397,12 @@ impl Plugin for SeatControlsPlugin {
             .init_resource::<UiProbe>()
             .init_resource::<crate::art::player_readiness::PlayerReadiness>()
             .add_systems(Startup, spawn_controls)
+            .add_systems(
+                PostUpdate,
+                (field_feedback, field_hover)
+                    .before(bevy::ui::UiSystems::Layout)
+                    .run_if(resource_exists::<super::hud::LocalPanels>),
+            )
             .add_systems(OnEnter(ViewState::Ready), spawn_targets)
             .add_systems(
                 PreUpdate,
@@ -1476,7 +1483,436 @@ fn chip_words(which: Chip) -> (&'static str, ()) {
     (label, ())
 }
 
-fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<ShapeMaterial>>) {
+/// Keep the exact offered action and key index. Shorter names leave room
+/// to see the field site beside the list on compact displays.
+fn field_choice<'a>(choice: &super::desk::Choice, label: &'a str) -> &'a str {
+    let super::desk::Choice::Do(Gesture::Controller { tool, arguments }) = choice else {
+        return label;
+    };
+    match tool.as_str() {
+        "cancel_order" => "Stop current work",
+        "standing_order" => match arguments["kind"].as_str() {
+            Some("supply_trip") => match arguments["lane"].as_str() {
+                Some("thermal") => "Heat cell run",
+                Some("power") => "Fuel rod run",
+                Some("biofilter") => "Filter compound run",
+                _ => label,
+            },
+            Some("build_relay") => "Build a relay here",
+            Some("process") => "Process all raw cargo",
+            Some("deposit") => "Deliver finished supplies",
+            _ => label,
+        },
+        _ => label,
+    }
+}
+
+fn field_prompt(desk: &Desk, head: String, detail: String, flashing: bool) -> (String, String) {
+    // The local controller submits a generic act request. The selected
+    // scientist and route already show the order, so suppress that echo.
+    if desk.mode == Mode::Idle
+        && desk.notice.is_none()
+        && (flashing || head == "CHOOSE AN ACTION" || desk.hover_here || desk.hover.is_some())
+    {
+        return (String::new(), String::new());
+    }
+    let title = match head.as_str() {
+        "CHOOSE AN ACTION" => "",
+        "ORDERS FOR THIS SCIENTIST" => "Orders",
+        "CHOOSE AN ACTION HERE" => "Local actions",
+        "SELECT DESTINATION" => "Destination",
+        "TEAM MESSAGE" => "Team message",
+        "TEAM NOTE" => "Team note",
+        "WAIT A WHILE" => "Wait",
+        _ => &head,
+    };
+    let note = if desk.notice.is_none() && desk.mode == Mode::Compose {
+        "Tab selects a field. Arrows change it. Esc closes.".to_owned()
+    } else if desk.notice.is_none() && matches!(desk.mode, Mode::Pick(..)) {
+        "Click or press a number. Shift queues an action. Esc closes.".to_owned()
+    } else {
+        detail
+    };
+    (title.into(), note)
+}
+
+#[derive(Component)]
+struct FieldKey;
+
+#[derive(Component)]
+struct FieldPrompt;
+
+fn command_key(p: &mut ChildSpawnerCommands, kit: &UiKit, cmd: Option<Chip>) {
+    let mut b = p.spawn((
+        ControlButton,
+        UiButton::default(),
+        FieldKey,
+        BackgroundColor(Color::NONE),
+        Node {
+            height: Val::Px(42.0),
+            align_items: AlignItems::Center,
+            padding: UiRect::horizontal(Val::Px(9.0)),
+            column_gap: Val::Px(8.0),
+            flex_shrink: 0.0,
+            ..default()
+        },
+    ));
+    if let Some(which) = cmd {
+        let (title, body) = which.help();
+        b.insert((which, PrimaryChip, Tooltip::new(title, body)));
+    } else {
+        b.insert((
+            MoreActions,
+            Tooltip::new(
+                "More commands",
+                "Open the queue and communication controls.",
+            ),
+        ));
+    }
+    b.with_children(|key| {
+        if let Some(which) = cmd {
+            key.spawn(kit.text(which.key(), Face::Display, 21.0, color::INK));
+            let (label, _) = chip_words(which);
+            key.spawn(kit.text(label, Face::Strong, 18.0, color::INK));
+        } else {
+            key.spawn(kit.text("More", Face::Strong, 18.0, color::INK));
+            key.spawn((
+                kit.text("+", Face::Display, 20.0, color::INK),
+                MoreActionsLabel,
+            ));
+        }
+    });
+}
+
+fn field_bar(root: &mut ChildSpawnerCommands, kit: &UiKit, shapes: &mut Assets<ShapeMaterial>) {
+    root.spawn((
+        ActionBar,
+        widgets::TooltipAnchor,
+        Blocks,
+        UiInteraction::default(),
+        BackgroundColor(Color::srgba(0.025, 0.085, 0.10, 0.96)),
+        Node {
+            position_type: PositionType::Absolute,
+            bottom: Val::Px(BAR_BOTTOM),
+            // Give wrapped keys a definite line width so the background includes every row.
+            width: Val::Px(FIELD_BAR_WIDTH),
+            max_width: Val::Percent(94.0),
+            flex_direction: FlexDirection::ColumnReverse,
+            padding: UiRect::all(Val::Px(6.0)),
+            row_gap: Val::Px(5.0),
+            align_items: AlignItems::Center,
+            ..default()
+        },
+    ))
+    .with_children(|bar| {
+        bar.spawn(Node {
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
+            column_gap: Val::Px(2.0),
+            width: Val::Percent(100.0),
+            flex_shrink: 0.0,
+            flex_wrap: FlexWrap::Wrap,
+            ..default()
+        })
+        .with_children(|keys| {
+            for cmd in [
+                Chip::Start,
+                Chip::Kind(ActionKind::Move),
+                Chip::Kind(ActionKind::Gather),
+                Chip::Kind(ActionKind::Deposit),
+                Chip::Kind(ActionKind::Process),
+                Chip::Kind(ActionKind::Repel),
+                Chip::Here,
+                Chip::Orders,
+                Chip::Kind(ActionKind::Message),
+            ] {
+                command_key(keys, kit, Some(cmd));
+            }
+            command_key(keys, kit, None);
+        });
+        bar.spawn((
+            ExtraActions,
+            Node {
+                display: Display::None,
+                width: Val::Px(560.0),
+                max_width: Val::Percent(100.0),
+                flex_wrap: FlexWrap::Wrap,
+                justify_content: JustifyContent::Center,
+                column_gap: Val::Px(6.0),
+                row_gap: Val::Px(6.0),
+                ..default()
+            },
+        ))
+        .with_children(|extra| {
+            for kind in [
+                ActionKind::Store,
+                ActionKind::Take,
+                ActionKind::Give,
+                ActionKind::Note,
+                ActionKind::Claim,
+                ActionKind::Release,
+                ActionKind::ShareRoute,
+                ActionKind::WaitDone,
+            ] {
+                command_key(extra, kit, Some(Chip::Kind(kind)));
+            }
+            for which in [
+                Chip::Ping,
+                Chip::Kind(ActionKind::WaitMessage),
+                Chip::Kind(ActionKind::WaitTicks),
+                Chip::Cancel,
+                Chip::AutoWait,
+                Chip::Log,
+            ] {
+                chip(extra, which, kit, shapes, false);
+            }
+        });
+        bar.spawn((
+            FieldPrompt,
+            Node {
+                max_width: Val::Px(616.0),
+                column_gap: Val::Px(12.0),
+                align_items: AlignItems::Baseline,
+                padding: UiRect::all(Val::Px(5.0)),
+                ..default()
+            },
+        ))
+        .with_children(|line| {
+            line.spawn((
+                kit.text("", Face::Caption, 18.0, color::INK),
+                ControlText::Head,
+            ));
+            line.spawn((
+                kit.text("", Face::Body, 17.0, color::INK),
+                ControlText::Detail,
+            ));
+        });
+    });
+}
+
+#[allow(clippy::type_complexity)]
+fn field_hover(
+    mut rows: Query<
+        (&UiInteraction, Option<&UiButton>, &mut BackgroundColor),
+        Or<(With<super::hud::TeamCard>, With<PickRow>)>,
+    >,
+) {
+    for (interaction, button, mut bg) in &mut rows {
+        let hot = matches!(interaction, UiInteraction::Hovered | UiInteraction::Pressed)
+            && button.is_none_or(|b| !b.disabled);
+        bg.set_if_neq(BackgroundColor(if hot {
+            Color::WHITE.with_alpha(0.16)
+        } else {
+            Color::NONE
+        }));
+    }
+}
+
+/// Only the most urgent available action gets the warm key. Cursor and
+/// keyboard selection take precedence once a command is being edited.
+#[allow(clippy::type_complexity)]
+fn field_feedback(
+    desk: Res<SeatDesk>,
+    mut buttons: Query<
+        (
+            Option<&Chip>,
+            &UiButton,
+            &UiInteraction,
+            &Children,
+            &mut BackgroundColor,
+        ),
+        With<FieldKey>,
+    >,
+    mut labels: Query<&mut TextColor>,
+    prompts: Query<(&ControlText, &Text)>,
+    mut rows: Query<&mut Node, With<FieldPrompt>>,
+) {
+    let suggested = [
+        Chip::Start,
+        Chip::Kind(ActionKind::Repel),
+        Chip::Kind(ActionKind::Deposit),
+        Chip::Kind(ActionKind::Process),
+        Chip::Kind(ActionKind::Gather),
+        Chip::Orders,
+        Chip::Kind(ActionKind::Move),
+    ]
+    .into_iter()
+    .find(|candidate| {
+        buttons
+            .iter()
+            .any(|(chip, b, ..)| chip == Some(candidate) && !b.disabled)
+    });
+    let hovered = buttons.iter().any(|(_, b, i, ..)| {
+        !b.disabled && matches!(*i, UiInteraction::Hovered | UiInteraction::Pressed)
+    });
+    for (chip, button, interaction, children, mut bg) in &mut buttons {
+        let active = if hovered {
+            matches!(
+                *interaction,
+                UiInteraction::Hovered | UiInteraction::Pressed
+            )
+        } else if desk.mode == Mode::Idle {
+            chip.is_some() && suggested.as_ref() == chip
+        } else {
+            button.active
+        };
+        let (fill, ink) = if button.disabled {
+            (Color::NONE, color::INK_FAINT)
+        } else if active {
+            (
+                Color::srgb(1.0, 0.72, 0.32),
+                Color::srgb(0.045, 0.083, 0.09),
+            )
+        } else {
+            (Color::NONE, color::INK)
+        };
+        bg.set_if_neq(BackgroundColor(fill));
+        for child in children.iter() {
+            if let Ok(mut tint) = labels.get_mut(child) {
+                tint.set_if_neq(TextColor(ink));
+            }
+        }
+    }
+    let idle = prompts.iter().all(|(field, text)| {
+        !matches!(field, ControlText::Head | ControlText::Detail) || text.0.is_empty()
+    });
+    let display = if idle { Display::None } else { Display::Flex };
+    for mut prompt in &mut rows {
+        if prompt.display != display {
+            prompt.display = display;
+        }
+    }
+}
+
+fn research_bar(root: &mut ChildSpawnerCommands, kit: &UiKit, shapes: &mut Assets<ShapeMaterial>) {
+    // The action bar.
+    root.spawn((
+        ActionBar,
+        widgets::TooltipAnchor,
+        Blocks,
+        UiInteraction::default(),
+        kit.panel(Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(16.0),
+            bottom: Val::Px(BAR_BOTTOM),
+            min_height: Val::Px(BAR_HEIGHT),
+            flex_direction: FlexDirection::ColumnReverse,
+            align_items: AlignItems::Center,
+            row_gap: Val::Px(space::SM + 2.0),
+            padding: UiRect::new(
+                Val::Px(space::LG),
+                Val::Px(space::LG),
+                Val::Px(space::MD),
+                Val::Px(space::SM + 2.0),
+            ),
+            ..default()
+        }),
+    ))
+    .with_children(|bar| {
+        bar.spawn(Node {
+            flex_direction: FlexDirection::Row,
+            flex_wrap: FlexWrap::NoWrap,
+            align_items: AlignItems::Center,
+            column_gap: Val::Px(space::SM + 2.0),
+            row_gap: Val::Px(space::SM),
+            ..default()
+        })
+        .with_children(|primary| {
+            chip(primary, Chip::Start, kit, shapes, true);
+            for kind in [
+                ActionKind::Move,
+                ActionKind::Gather,
+                ActionKind::Deposit,
+                ActionKind::Process,
+                ActionKind::Repel,
+                ActionKind::Store,
+                ActionKind::Take,
+                ActionKind::Give,
+                ActionKind::Message,
+                ActionKind::Note,
+                ActionKind::Claim,
+                ActionKind::Release,
+                ActionKind::ShareRoute,
+                ActionKind::WaitDone,
+            ] {
+                chip(primary, Chip::Kind(kind), kit, shapes, true);
+            }
+            chip(primary, Chip::Here, kit, shapes, true);
+            chip(primary, Chip::Orders, kit, shapes, true);
+            let (_, glyph) = widgets::hex_key(
+                primary,
+                kit,
+                shapes,
+                KeyGlyph::Text("+"),
+                "More",
+                None,
+                (
+                    MoreActions,
+                    Tooltip::new("More commands", "Waits, the queue and your sent commands"),
+                ),
+            );
+            primary.commands().entity(glyph).insert(MoreActionsLabel);
+        });
+        bar.spawn((
+            ExtraActions,
+            Node {
+                display: Display::None,
+                width: Val::Percent(100.0),
+                flex_direction: FlexDirection::Row,
+                flex_wrap: FlexWrap::Wrap,
+                column_gap: Val::Px(space::SM + 2.0),
+                row_gap: Val::Px(space::SM + 2.0),
+                ..default()
+            },
+        ))
+        .with_children(|extra| {
+            for which in [
+                Chip::Ping,
+                Chip::Kind(ActionKind::WaitMessage),
+                Chip::Kind(ActionKind::WaitTicks),
+                Chip::Cancel,
+                Chip::AutoWait,
+                Chip::Log,
+            ] {
+                chip(extra, which, kit, shapes, false);
+            }
+        });
+        // The prompt as one caption row on top of the keys: what is
+        // armed or was just sent in ice, the hint after it in dim.
+        bar.spawn(Node {
+            max_width: Val::Px(PROMPT_MAX),
+            column_gap: Val::Px(space::MD),
+            align_items: AlignItems::Baseline,
+            overflow: Overflow::clip(),
+            ..default()
+        })
+        .with_children(|row| {
+            row.spawn((
+                kit.caps("", Face::Caption, 13.0, color::ICE, 0.22),
+                TextLayout::default().with_linebreak(LineBreak::NoWrap),
+                ControlText::Head,
+            ));
+            row.spawn((
+                kit.text("", Face::Body, 13.0, color::DIM),
+                TextLayout::default().with_linebreak(LineBreak::NoWrap),
+                ControlText::Detail,
+            ));
+        });
+    });
+}
+
+fn spawn_controls(
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))] local: Option<
+        Res<crate::expedition::Expedition>,
+    >,
+    mut commands: Commands,
+    kit: UiKit,
+    mut shapes: ResMut<Assets<ShapeMaterial>>,
+) {
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    let local = local.is_some();
+    #[cfg(not(all(feature = "expedition", not(target_arch = "wasm32"))))]
+    let local = false;
     commands
         .spawn((
             ControlsRoot,
@@ -1493,143 +1929,35 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
             Visibility::Hidden,
         ))
         .with_children(|root| {
-            // The action bar.
-            root.spawn((
-                ActionBar,
-                widgets::TooltipAnchor,
-                Blocks,
-                UiInteraction::default(),
-                kit.panel(Node {
-                    position_type: PositionType::Absolute,
-                    left: Val::Px(16.0),
-                    bottom: Val::Px(BAR_BOTTOM),
-                    min_height: Val::Px(BAR_HEIGHT),
-                    flex_direction: FlexDirection::ColumnReverse,
-                    align_items: AlignItems::Center,
-                    row_gap: Val::Px(space::SM + 2.0),
-                    padding: UiRect::new(
-                        Val::Px(space::LG),
-                        Val::Px(space::LG),
-                        Val::Px(space::MD),
-                        Val::Px(space::SM + 2.0),
-                    ),
-                    ..default()
-                }),
-            ))
-            .with_children(|bar| {
-                bar.spawn(Node {
-                    flex_direction: FlexDirection::Row,
-                    flex_wrap: FlexWrap::NoWrap,
-                    align_items: AlignItems::Center,
-                    column_gap: Val::Px(space::SM + 2.0),
-                    row_gap: Val::Px(space::SM),
-                    ..default()
-                })
-                .with_children(|primary| {
-                    chip(primary, Chip::Start, &kit, &mut shapes, true);
-                    for kind in [
-                        ActionKind::Move,
-                        ActionKind::Gather,
-                        ActionKind::Deposit,
-                        ActionKind::Process,
-                        ActionKind::Repel,
-                        ActionKind::Store,
-                        ActionKind::Take,
-                        ActionKind::Give,
-                        ActionKind::Message,
-                        ActionKind::Note,
-                        ActionKind::Claim,
-                        ActionKind::Release,
-                        ActionKind::ShareRoute,
-                        ActionKind::WaitDone,
-                    ] {
-                        chip(primary, Chip::Kind(kind), &kit, &mut shapes, true);
-                    }
-                    chip(primary, Chip::Here, &kit, &mut shapes, true);
-                    chip(primary, Chip::Orders, &kit, &mut shapes, true);
-                    let (_, glyph) = widgets::hex_key(
-                        primary,
-                        &kit,
-                        &mut shapes,
-                        KeyGlyph::Text("+"),
-                        "More",
-                        None,
-                        (
-                            MoreActions,
-                            Tooltip::new(
-                                "More commands",
-                                "Waits, the queue and your sent commands",
-                            ),
-                        ),
-                    );
-                    primary.commands().entity(glyph).insert(MoreActionsLabel);
-                });
-                bar.spawn((
-                    ExtraActions,
-                    Node {
-                        display: Display::None,
-                        width: Val::Percent(100.0),
-                        flex_direction: FlexDirection::Row,
-                        flex_wrap: FlexWrap::Wrap,
-                        column_gap: Val::Px(space::SM + 2.0),
-                        row_gap: Val::Px(space::SM + 2.0),
-                        ..default()
-                    },
-                ))
-                .with_children(|extra| {
-                    for which in [
-                        Chip::Ping,
-                        Chip::Kind(ActionKind::WaitMessage),
-                        Chip::Kind(ActionKind::WaitTicks),
-                        Chip::Cancel,
-                        Chip::AutoWait,
-                        Chip::Log,
-                    ] {
-                        chip(extra, which, &kit, &mut shapes, false);
-                    }
-                });
-                // The prompt as one caption row on top of the keys: what is
-                // armed or was just sent in ice, the hint after it in dim.
-                bar.spawn(Node {
-                    max_width: Val::Px(PROMPT_MAX),
-                    column_gap: Val::Px(space::MD),
-                    align_items: AlignItems::Baseline,
-                    overflow: Overflow::clip(),
-                    ..default()
-                })
-                .with_children(|row| {
-                    row.spawn((
-                        kit.caps("", Face::Caption, 13.0, color::ICE, 0.22),
-                        TextLayout::default().with_linebreak(LineBreak::NoWrap),
-                        ControlText::Head,
-                    ));
-                    row.spawn((
-                        kit.text("", Face::Body, 13.0, color::DIM),
-                        TextLayout::default().with_linebreak(LineBreak::NoWrap),
-                        ControlText::Detail,
-                    ));
-                });
-            });
+            if local {
+                field_bar(root, &kit, &mut shapes);
+            } else {
+                research_bar(root, &kit, &mut shapes);
+            }
 
             // The panel: the call log when open, the pick list, the last
             // call sent or what the cursor would send, and the queue.
-            root.spawn((
-                PreviewCard,
-                ZIndex(40),
-                Blocks,
-                UiInteraction::default(),
-                kit.card(Node {
-                    position_type: PositionType::Absolute,
-                    left: Val::Px(16.0),
-                    max_width: Val::Px(520.0),
-                    bottom: Val::Px(PREVIEW_BOTTOM),
-                    flex_direction: FlexDirection::Column,
-                    row_gap: Val::Px(3.0),
-                    padding: UiRect::axes(Val::Px(space::MD + 2.0), Val::Px(space::SM + 2.0)),
-                    ..default()
-                }),
-            ))
-            .with_children(|p| {
+            let native_node = Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(16.0),
+                max_width: Val::Px(520.0),
+                bottom: Val::Px(PREVIEW_BOTTOM),
+                flex_direction: FlexDirection::Column,
+                row_gap: Val::Px(3.0),
+                padding: UiRect::axes(Val::Px(space::MD + 2.0), Val::Px(space::SM + 2.0)),
+                ..default()
+            };
+            let mut surface =
+                root.spawn((PreviewCard, ZIndex(40), Blocks, UiInteraction::default()));
+            if local {
+                surface.insert((
+                    native_node,
+                    BackgroundColor(Color::srgba(0.025, 0.085, 0.10, 0.97)),
+                ));
+            } else {
+                surface.insert(kit.card(native_node));
+            }
+            surface.with_children(|p| {
                 p.spawn((
                     LogBox,
                     Node {
@@ -1651,7 +1979,7 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
                     ));
                     for i in 0..LOG_ROWS {
                         l.spawn((
-                            kit.text("", Face::Body, 14.0, color::DIM),
+                            kit.text("", Face::Body, if local { 17.0 } else { 14.0 }, color::DIM),
                             ControlText::Log(i),
                         ));
                     }
@@ -1664,15 +1992,19 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
                         PickRow(i),
                         Node {
                             padding: UiRect::axes(Val::Px(9.0), Val::Px(5.0)),
-                            border_radius: BorderRadius::all(Val::Px(4.0)),
+                            border_radius: if local {
+                                BorderRadius::default()
+                            } else {
+                                BorderRadius::all(Val::Px(4.0))
+                            },
                             display: Display::None,
                             ..default()
                         },
-                        BackgroundColor(palette::TRACK),
+                        BackgroundColor(if local { Color::NONE } else { palette::TRACK }),
                     ))
                     .with_children(|r| {
                         r.spawn((
-                            kit.text("", Face::Body, 15.0, color::INK),
+                            kit.text("", Face::Body, if local { 18.0 } else { 15.0 }, color::INK),
                             ControlText::Pick(i),
                         ));
                     });
@@ -1689,7 +2021,7 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
                     ))
                     .with_children(|r| {
                         r.spawn((
-                            kit.text("", Face::Body, 13.5, color::INK),
+                            kit.text("", Face::Body, if local { 16.0 } else { 13.5 }, color::INK),
                             ControlText::Queue(i),
                         ));
                     });
@@ -1697,36 +2029,52 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
             });
 
             // The composer card.
-            root.spawn((
-                ComposerCard,
-                ZIndex(40),
-                Blocks,
-                UiInteraction::default(),
-                kit.panel(Node {
-                    position_type: PositionType::Absolute,
-                    left: Val::Px(COMPOSER_LEFT),
-                    bottom: Val::Px(COMPOSER_BOTTOM),
-                    width: Val::Px(COMPOSER_WIDTH),
-                    flex_direction: FlexDirection::Column,
-                    padding: UiRect::all(Val::Px(COMPOSER_PAD + 4.0)),
-                    display: Display::None,
-                    ..default()
-                }),
-            ))
-            .with_children(|card| {
-                card.spawn((
-                    kit.caps("", Face::Caption, 13.0, color::ICE, 0.22),
-                    ControlText::CardTitle,
-                    Node {
-                        height: Val::Px(20.0),
-                        ..default()
-                    },
+            let native_node = Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(COMPOSER_LEFT),
+                bottom: Val::Px(COMPOSER_BOTTOM),
+                width: Val::Px(COMPOSER_WIDTH),
+                flex_direction: FlexDirection::Column,
+                padding: UiRect::all(Val::Px(COMPOSER_PAD + 4.0)),
+                display: Display::None,
+                ..default()
+            };
+            let mut surface =
+                root.spawn((ComposerCard, ZIndex(40), Blocks, UiInteraction::default()));
+            if local {
+                surface.insert((
+                    native_node,
+                    BackgroundColor(Color::srgba(0.025, 0.085, 0.10, 0.97)),
                 ));
+            } else {
+                surface.insert(kit.panel(native_node));
+            }
+            surface.with_children(|card| {
+                if local {
+                    card.spawn((
+                        kit.text("", Face::Display, 24.0, color::INK),
+                        ControlText::CardTitle,
+                    ));
+                } else {
+                    card.spawn((
+                        kit.caps("", Face::Caption, 13.0, color::ICE, 0.22),
+                        ControlText::CardTitle,
+                        Node {
+                            height: Val::Px(20.0),
+                            ..default()
+                        },
+                    ));
+                }
                 for i in 0..COMPOSER_ROWS {
                     card.spawn((
                         ComposerSlot(i),
                         Node {
-                            height: Val::Px(COMPOSER_ROW),
+                            height: if local {
+                                Val::Auto
+                            } else {
+                                Val::Px(COMPOSER_ROW)
+                            },
+                            min_height: Val::Px(COMPOSER_ROW),
                             flex_direction: FlexDirection::Row,
                             align_items: AlignItems::Center,
                             border: UiRect::left(Val::Px(2.0)),
@@ -1744,12 +2092,17 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
                         })
                         .with_children(|l| {
                             l.spawn((
-                                kit.text("", Face::Body, 14.0, color::INK_FAINT),
+                                kit.text(
+                                    "",
+                                    Face::Body,
+                                    if local { 17.0 } else { 14.0 },
+                                    color::INK_FAINT,
+                                ),
                                 ControlText::Label(i),
                             ));
                         });
                         r.spawn((
-                            kit.text("", Face::Body, 14.0, color::INK),
+                            kit.text("", Face::Body, if local { 17.0 } else { 14.0 }, color::INK),
                             ControlText::Value(i),
                         ));
                     });
@@ -1765,9 +2118,16 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
                 })
                 .with_children(|l| {
                     l.spawn((
-                        kit.text("", Face::Body, 13.5, color::DIM),
+                        kit.text("", Face::Body, if local { 16.0 } else { 13.5 }, color::DIM),
                         ControlText::Cost,
                     ));
+                    if local {
+                        l.spawn((
+                            kit.text("", Face::Strong, 16.0, color::INK),
+                            ControlText::CostChip,
+                        ));
+                        return;
+                    }
                     l.spawn((
                         Node {
                             padding: UiRect::axes(Val::Px(6.0), Val::Px(1.0)),
@@ -1789,16 +2149,29 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
                     (ControlText::Call, COMPOSER_CALL),
                     (ControlText::Problems, COMPOSER_LINE),
                 ] {
+                    if local && matches!(which, ControlText::Call) {
+                        continue;
+                    }
                     card.spawn(Node {
-                        height: Val::Px(height),
+                        height: if local { Val::Auto } else { Val::Px(height) },
+                        min_height: Val::Px(height),
                         overflow: Overflow::clip(),
                         ..default()
                     })
                     .with_children(|l| {
-                        l.spawn((kit.text("", Face::Body, 13.5, color::DIM), which));
+                        l.spawn((
+                            kit.text("", Face::Body, if local { 16.0 } else { 13.5 }, color::DIM),
+                            which,
+                        ));
                     });
                 }
             });
+
+            if local {
+                // The field bar already has a large, persistent Actions key.
+                // The original world hit test on the scientist stays live.
+                return;
+            }
 
             // At the outpost the station roof covers the ground-level rig.
             // This badge uses only the controlled scientist's seat position.
@@ -2277,7 +2650,7 @@ pub fn queue_words(
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn draw_controls(
-    seat: Res<SeatRes>,
+    (seat, local): (Res<SeatRes>, Option<Res<super::hud::LocalPanels>>),
     desk: Res<SeatDesk>,
     world: Res<SeatWorldRes>,
     speed: Res<SeatSpeed>,
@@ -2406,7 +2779,14 @@ fn draw_controls(
         Mode::Pick(_, options) => options
             .iter()
             .enumerate()
-            .map(|(i, (_, label))| format!("{}   {label}", i + 1))
+            .map(|(i, (choice, label))| {
+                let label = if local.is_some() {
+                    field_choice(choice, label)
+                } else {
+                    label
+                };
+                format!("{}   {label}", i + 1)
+            })
             .collect(),
         _ => Vec::new(),
     };
@@ -2438,10 +2818,15 @@ fn draw_controls(
     };
     let (head, mut detail) = desk.preview(&seat, &env);
     // The idle prompt is the caption alone; the keys' tooltips carry the how.
-    if head == "CHOOSE AN ACTION" {
+    if head == "CHOOSE AN ACTION" && (local.is_none() || desk.notice.is_none()) {
         detail.clear();
     }
     let flashing = desk.mode == Mode::Idle && desk.notice.is_none() && desk.flash(now).is_some();
+    let (head, detail) = if local.is_some() {
+        field_prompt(&desk, head, detail, flashing)
+    } else {
+        (head, detail)
+    };
     let c = desk.composer.as_ref();
     let slots_now = c.map(|c| slot_fields(&c.fields())).unwrap_or_default();
     let focused = c.map(|c| c.focused());
@@ -2453,7 +2838,7 @@ fn draw_controls(
     // A team note has one row: the card folds the rows a message would use.
     let board = c.is_some_and(|c| c.board.is_some());
     for (slot, mut bg, mut bar, mut node) in &mut slots {
-        let want = if board && slots_now[slot.0].is_none() {
+        let want = if (board || local.is_some()) && slots_now[slot.0].is_none() {
             Display::None
         } else {
             Display::Flex
@@ -2476,8 +2861,13 @@ fn draw_controls(
     for (which, mut t, mut tc) in &mut texts {
         let value = match *which {
             ControlText::Head => {
-                tc.0 = if flashing { color::OK } else { color::ICE };
-                head.to_uppercase()
+                if local.is_some() {
+                    tc.0 = color::INK;
+                    head.clone()
+                } else {
+                    tc.0 = if flashing { color::OK } else { color::ICE };
+                    head.to_uppercase()
+                }
             }
             ControlText::Detail => {
                 tc.0 = if desk.notice.is_some() {
@@ -2533,6 +2923,13 @@ fn draw_controls(
                 };
                 picks.get(i).cloned().unwrap_or_default()
             }
+            ControlText::CardTitle if local.is_some() => {
+                if board {
+                    "Team note".into()
+                } else {
+                    "Crew radio".into()
+                }
+            }
             ControlText::CardTitle => {
                 if c.is_some_and(|c| c.board.is_some()) {
                     "TEAM NOTE".into()
@@ -2585,14 +2982,26 @@ fn draw_controls(
                     );
                 }
                 left.map_or_else(
-                    || "Takes your turn".to_string(),
+                    || {
+                        if local.is_some() {
+                            "Radio unavailable".to_owned()
+                        } else {
+                            "Takes your turn".to_owned()
+                        }
+                    },
                     |s| {
                         let names: Vec<String> = s
                             .agents_in_comm_range
                             .iter()
                             .map(|a| crate::ui::words::scientist_name(*a as usize))
                             .collect();
-                        if names.is_empty() {
+                        if local.is_some() {
+                            if names.is_empty() {
+                                "No one in range".to_owned()
+                            } else {
+                                format!("In range   {}", names.join(", "))
+                            }
+                        } else if names.is_empty() {
                             "Takes your turn · no one can hear it".to_string()
                         } else {
                             format!("Takes your turn · heard by {}", names.join(", "))
@@ -2605,7 +3014,11 @@ fn draw_controls(
             ControlText::CostChip => c.map_or_else(String::new, |c| {
                 let cost = c.cost();
                 if c.board.is_some() || cost == 0 {
-                    return "No radio used".into();
+                    return if local.is_some() {
+                        String::new()
+                    } else {
+                        "No radio used".into()
+                    };
                 }
                 match bandwidth {
                     Some(b) => match (b.max(0.0) / f64::from(cost)).floor() as u64 {
@@ -2641,7 +3054,9 @@ fn draw_controls(
                 } else {
                     palette::WARN
                 };
-                if p.is_empty() && board {
+                if local.is_some() && p.len() == 1 && p[0] == "a note needs text" {
+                    "Tab to Note and type your message.".into()
+                } else if p.is_empty() && board {
                     "Enter to post".into()
                 } else if p.is_empty() {
                     "Enter to send".into()
@@ -2934,6 +3349,37 @@ fn set_vis(v: &mut Visibility, on: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn field_prompt_suppresses_controller_echo_without_losing_refusals() {
+        let mut desk = Desk::new();
+        let (header, note) = field_prompt(&desk, "Sent: act".into(), String::new(), true);
+        assert!(header.is_empty() && note.is_empty());
+        desk.notice = Some("Route closed".into());
+        let (_, note) = field_prompt(
+            &desk,
+            "CHOOSE AN ACTION".into(),
+            "Route closed".into(),
+            false,
+        );
+        assert_eq!(note, "Route closed");
+    }
+
+    #[test]
+    fn field_orders_keep_distinct_supply_destinations() {
+        for (lane, caption) in [
+            ("thermal", "Heat cell run"),
+            ("power", "Fuel rod run"),
+            ("biofilter", "Filter compound run"),
+            ("new", "Other supplies"),
+        ] {
+            let choice = super::super::desk::Choice::Do(Gesture::Controller {
+                tool: "standing_order".into(),
+                arguments: serde_json::json!({"kind":"supply_trip","lane":lane}),
+            });
+            assert_eq!(field_choice(&choice, "Other supplies"), caption);
+        }
+    }
 
     #[test]
     fn ping_ground_coordinates_round_trip_at_narrow_window_size() {

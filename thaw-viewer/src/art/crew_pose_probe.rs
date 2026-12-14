@@ -59,8 +59,8 @@ fn optional_station_geometry_budget() {
         Visibility::Inherited,
     ));
     let server = app.world().resource::<AssetServer>().clone();
-    for owner in 0..4 {
-        let at = layout.bays[owner].approach;
+    for (owner, bay) in layout.bays.iter().enumerate() {
+        let at = bay.approach;
         let root = app
             .world_mut()
             .spawn((

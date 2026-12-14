@@ -24,6 +24,49 @@ SURVEY_HEAD_SCALE = 0.75
 SURVEY_HEAD_PIVOT = (-0.32, 1.46, -0.10)  # glTF, Y up
 SURVEY_HEAD_SHIFT = (0.0, 0.0, -0.05)
 SURVEY_HEAD_PARTS = {"S0 survey neck", "S0 survey head", "S0 dark sensor face", "S0 sensor lip"}
+# Lower the base into the telemetry rack. Leave the upper seat horizontal
+# and embedded in the sensor housing. Both ends follow the Chest joint.
+NECK_FOOT_SHIFT = (.16, -.055, -.115)  # glTF, Y up
+NECK_TOP = 1.70
+NECK_HEIGHT = .24
+
+
+def brace_sensor(source, output):
+    """Fit the compact, painted neck without changing the joints or UVs."""
+    import numpy as np
+    from optimize_glb_png import pack_glb, unpack_glb
+    from paint_suits import read
+
+    doc, original = unpack_glb(Path(source).read_bytes())
+    node, = (n for n in doc["nodes"] if n.get("name") == "S0 survey neck")
+    primitive, = doc["meshes"][node["mesh"]]["primitives"]
+    binary = bytearray(original)
+    matrix = np.eye(3)
+    matrix[:, 1] -= np.asarray(NECK_FOOT_SHIFT) / NECK_HEIGHT
+    for field in ("POSITION", "NORMAL"):
+        index = primitive["attributes"][field]
+        values = read(doc, original, index)
+        if field == "POSITION":
+            if not np.allclose([values[:, 1].min(), values[:, 1].max()],
+                               [NECK_TOP - NECK_HEIGHT, NECK_TOP]):
+                raise ValueError("expected the unbraced compact survey neck")
+            pivot = np.array([0., NECK_TOP, 0.])
+            values = (values - pivot) @ matrix.T + pivot
+        else:
+            values = values @ np.linalg.inv(matrix)
+            values /= np.linalg.norm(values, axis=1, keepdims=True)
+        values = values.astype("<f4")
+        binary.extend(b"\0" * (-len(binary) % 4))
+        view = len(doc["bufferViews"])
+        doc["bufferViews"].append({"buffer": 0, "byteOffset": len(binary),
+                                   "byteLength": values.nbytes, "target": 34962})
+        binary.extend(values.tobytes())
+        accessor = dict(doc["accessors"][index], bufferView=view, byteOffset=0,
+                        min=values.min(axis=0).tolist(), max=values.max(axis=0).tolist())
+        primitive["attributes"][field] = len(doc["accessors"])
+        doc["accessors"].append(accessor)
+    doc["buffers"][0]["byteLength"] = len(binary)
+    Path(output).write_bytes(pack_glb(doc, bytes(binary)))
 
 
 def compact_existing_surveyor(source, output):
@@ -292,7 +335,13 @@ def surveyor_equipment(accent, ceramic, metal, dark):
         ("S0 sensor lip", (-0.33, -0.097, 1.80), (0.29, 0.018, 0.025), metal, .005),
     ):
         at = pivot + (Vector(at) - pivot) * scale + shift
-        box(name, at, tuple(v * scale for v in size), mat, radius=radius * scale)
+        mount = box(name, at, tuple(v * scale for v in size), mat, radius=radius * scale)
+        if name == "S0 survey neck":
+            x, y, z = NECK_FOOT_SHIFT
+            for vertex in mount.data.vertices:
+                fraction = (NECK_TOP - at.z - vertex.co.z) / NECK_HEIGHT
+                vertex.co += Vector((x, -z, y)) * fraction
+            mount.data.update()
     # A chunky forearm scanner moves with the wrist/arm rather than floating.
     box("S0 forearm field scanner", (-0.48, -0.17, 1.12), (.27, .17, .23), accent,
         bone="LowerArm.R", radius=.055)
@@ -317,6 +366,11 @@ def biologist_equipment(accent, ceramic, metal, dark):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--brace-sensor":
+        if len(sys.argv) != 4:
+            raise SystemExit("expected --brace-sensor COMPACT.glb OUT.glb")
+        brace_sensor(*sys.argv[2:])
+        return
     if len(sys.argv) > 1 and sys.argv[1] == "--compact-existing-surveyor":
         if len(sys.argv) != 4:
             raise SystemExit("expected --compact-existing-surveyor IN.glb OUT.glb")

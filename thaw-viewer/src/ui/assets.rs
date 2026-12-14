@@ -256,6 +256,8 @@ pub struct UiArt {
     pub icon_layout: Handle<TextureAtlasLayout>,
     /// The glass panels' tileable frost.
     pub frost: Handle<Image>,
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    pub rime: Handle<Image>,
     /// Round role portraits (surveyor, engineer, biologist), rendered from
     /// the suit GLBs by `tools/viewer/render_scientist_portraits.py`.
     portraits: [Handle<Image>; 3],
@@ -265,7 +267,7 @@ pub struct UiArt {
     diamond_on: Handle<Image>,
 }
 
-fn png(images: &mut Assets<Image>, bytes: &[u8]) -> Handle<Image> {
+pub(crate) fn png(images: &mut Assets<Image>, bytes: &[u8]) -> Handle<Image> {
     let image = Image::from_buffer(
         bytes,
         ImageType::Extension("png"),
@@ -309,6 +311,8 @@ impl FromWorld for UiArt {
             icons: png(&mut images, include_bytes!("../../assets/ui/icons.png")),
             icon_layout,
             frost: images.add(frost),
+            #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+            rime: png(&mut images, include_bytes!("../../assets/ui/rime.png")),
             portraits: [
                 png(
                     &mut images,

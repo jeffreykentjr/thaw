@@ -5,12 +5,41 @@ use crate::config::Position2D;
 use crate::corruption_program::{CorruptionProgram, Stage};
 use crate::ecs::components::*;
 use crate::ecs::resources::*;
+#[cfg(feature = "native-net")]
 use crate::net::{self, ZmqSockets};
 use crate::systems::output::{effective_perception_ranges, route_in_perception};
 use crate::systems::simulation::{compute_biosphere_intent, occupied_zone};
 use thaw_protocol::VisibleRoute;
 
-/// Non-blocking drain of the PULL socket. Reads all pending action messages
+/// Both transports feed the same action validation and dispatch loop.
+#[derive(bevy_ecs::system::SystemParam)]
+pub struct ActionSource<'w> {
+    local: Option<ResMut<'w, crate::local::LocalIo>>,
+    #[cfg(feature = "native-net")]
+    sockets: Option<Res<'w, ZmqSockets>>,
+    #[cfg(feature = "native-net")]
+    inbox: ResMut<'w, net::ActionInbox>,
+}
+
+impl ActionSource<'_> {
+    fn next_action(&mut self) -> Option<(u32, Result<Action, String>)> {
+        if let Some(local) = self.local.as_mut() {
+            return local.actions.next().map(|(id, action)| (id, Ok(action)));
+        }
+        #[cfg(feature = "native-net")]
+        if let Some(sockets) = self.sockets.as_ref() {
+            while let Some(msg) = self.inbox.next(&sockets.act_pull) {
+                if let Some((id, payload)) = net::parse_action_message(&msg) {
+                    return Some((id, net::deserialize_action(payload, sockets.use_json)));
+                }
+                eprintln!("thaw: malformed action message (too short)");
+            }
+        }
+        None
+    }
+}
+
+/// Non-blocking drain of the input stream. Reads all pending action messages
 /// (first those an AdvanceTicks request read ahead into the ActionInbox, in
 /// arrival order) and writes them to the corresponding agent's ActionBuffer.
 /// Also applies corruption blending for corrupted agents.
@@ -25,8 +54,7 @@ use thaw_protocol::VisibleRoute;
 pub fn consume_actions(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
-    sockets: Res<ZmqSockets>,
-    mut inbox: ResMut<net::ActionInbox>,
+    mut source: ActionSource,
     mut rngs: ResMut<SimRngs>,
     mut counters: ResMut<LifetimeCounters>,
     mut sends: ResMut<MessageReceipts>,
@@ -78,16 +106,8 @@ pub fn consume_actions(
         routes.expire(clock.tick);
     }
 
-    while let Some(msg) = inbox.next(&sockets.act_pull) {
-        let (agent_id, payload) = match net::parse_action_message(&msg) {
-            Some(parsed) => parsed,
-            None => {
-                eprintln!("thaw: malformed action message (too short)");
-                continue;
-            }
-        };
-
-        let action = match net::deserialize_action(payload, sockets.use_json) {
+    while let Some((agent_id, action)) = source.next_action() {
+        let action = match action {
             Ok(a) => a,
             Err(e) => {
                 // Set invalid outcome for this agent

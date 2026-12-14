@@ -19,6 +19,7 @@ use bevy::camera::visibility::RenderLayers;
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 
+mod contact;
 use crate::art::actors::verb;
 use crate::camera::{CameraMode, CameraRig, IsoCamera};
 use crate::focus::Focus;
@@ -691,6 +692,18 @@ fn raw_heading_from(
     let before = motion_plan::position(replay, k, (at - STEP_TICKS).max(0.0), ahead).unwrap_or(now);
     let walked = now - before;
     if walked.length() > WALK_EPS {
+        // The visible suit follows the clear footpath, including a turn in
+        // front of a building. Ignore crowd spread when computing its yaw.
+        if !local_work
+            && let Some(fog) = view.fog
+            && crate::art::station_layout::inputs(replay).is_none()
+        {
+            let along =
+                |p| crate::agents::walk::position(replay, fog, k, p, Vec2::ZERO).unwrap_or(p);
+            if let Some(tangent) = (along(now) - along(before)).try_normalize() {
+                return Some(tangent);
+            }
+        }
         let walking = walked.normalize();
         return Some(walking);
     }
@@ -1411,13 +1424,12 @@ impl History<'_> {
         let height = match (self.pitched, self.replay.agent_position(self.k, t)) {
             (Some(replay), Some(p)) => {
                 let empty = FogView::default();
-                let placed = crate::agents::unpushed_position(
+                let placed = crate::agents::helmet_position(
                     replay,
                     fog.as_ref().unwrap_or(&empty),
                     self.k,
                     t,
                     p,
-                    false,
                 );
                 let at = placed + self.eased_push(t);
                 ground(replay, fog.as_ref(), at)
@@ -1467,13 +1479,12 @@ impl History<'_> {
         };
         let eye = self.replay.agent_position(self.k, t).map(|p| {
             let empty = FogView::default();
-            let placed = crate::agents::unpushed_position(
+            let placed = crate::agents::helmet_position(
                 self.replay,
                 fog.as_ref().unwrap_or(&empty),
                 self.k,
                 t,
                 p,
-                false,
             );
             placed + self.eased_push(t)
         });
@@ -2107,11 +2118,22 @@ fn eye_pose_with_aspect(
     });
     // The step in to the work: one offset, applied here only, after the
     // eased eye.
-    let work = work_offset_in(replay, fog, history, anchors, k, tick, at);
+    let mut work = work_offset_in(replay, fog, history, anchors, k, tick, at);
     let loaded = crate::art::station_layout::inputs(replay).is_some_and(|layout| {
         fog.is_none_or(|fog| crate::art::regions::region_known(fog, layout.zone))
     });
     let pulls = work_pulls(replay, k, tick, false);
+    // The first move revokes gather contact immediately. Only the camera
+    // finishes standing up. Never extend a hand beat or its permission.
+    if work.weight == 0.0
+        && moving_at(replay, k, tick)
+        && let Some((beat, _)) = pulls.first()
+        && beat.observed_gather()
+        && let Some(recovery) = gather_recovery(replay, history, anchors, beat, tick)
+    {
+        work.step = recovery.step;
+        work.drop = recovery.drop;
+    }
     let gather = pulls
         .iter()
         .filter(|(beat, _)| authored_gather(replay, beat))
@@ -2176,6 +2198,42 @@ fn eye_pose_with_aspect(
     ))
 }
 
+/// Carry the last supported camera displacement into the walk. Ease the
+/// bend back to standing over a quarter second, before the next work site.
+/// The reference uses only observations available just before the move.
+fn gather_recovery(
+    replay: &ReplayRes,
+    history: FogHistory,
+    anchors: Option<&StationAnchors>,
+    beat: &Beat,
+    tick: f32,
+) -> Option<WorkOffset> {
+    let start = work_departure(replay, beat, tick)?.tick as f32;
+    let age = (tick - start) / (0.25 * crate::fx::tick_rate(&replay.episode));
+    if age >= 1.0 {
+        return None;
+    }
+    let before = start - 0.001;
+    let fog = history.at(replay, before);
+    crate::fx::beats::frozen_gather_site(replay, beat, fog.as_ref(), before, true)?;
+    let at = eye_ground(replay, fog.as_ref(), history, anchors, beat.agent, before)?;
+    let held = work_offset_in(
+        replay,
+        fog.as_ref(),
+        history,
+        anchors,
+        beat.agent,
+        before,
+        at,
+    );
+    let remaining = 1.0 - age * age * (3.0 - 2.0 * age);
+    Some(WorkOffset {
+        step: held.step * remaining,
+        drop: held.drop * remaining,
+        ..default()
+    })
+}
+
 /// A work step can cross the lip of an actual raised pad. Its instantaneous
 /// height difference must not bypass the eye's causal ground easing. Keep
 /// the same fixed presentation grid and smooth bell as terrain height, with
@@ -2222,7 +2280,7 @@ fn eye_spot(replay: &Replay, fog: Option<&FogView>, k: usize, tick: f32) -> Opti
     // The eye takes no avoidance step of its own (`art::avoidance`): its
     // body is not drawn, a sidestep would only swing the view, and the eye
     // keeps clear of what it sees with its own push.
-    let at = crate::agents::unpushed_position(replay, fog.unwrap_or(&empty), k, tick, p, false);
+    let at = crate::agents::helmet_position(replay, fog.unwrap_or(&empty), k, tick, p);
     let clear = clear_of_creatures(replay, fog, tick, at);
     let clear = clear_of_structures(replay, fog, tick, clear);
     let clear = if fog.is_some_and(|fog| {
@@ -2257,7 +2315,7 @@ fn eye_ground(
 ) -> Option<Vec2> {
     let empty = FogView::default();
     let p = replay.agent_position(k, tick)?;
-    let here = crate::agents::unpushed_position(replay, fog.unwrap_or(&empty), k, tick, p, false);
+    let here = crate::agents::helmet_position(replay, fog.unwrap_or(&empty), k, tick, p);
     let push = with_history(replay, Some(replay), history, anchors, k, |h| {
         h.eased_push(tick)
     });
@@ -2717,6 +2775,75 @@ fn gather_eye_clearance(replay: &Replay, node: Option<u64>) -> f32 {
     }
 }
 
+/// Freeze both contact and camera stance on the terrain visible when
+/// the seat observes the gather. Full replay geometry stays separate.
+fn observed_gather_geometry(
+    replay: &Replay,
+    fog: Option<&FogView>,
+    node: &crate::replay::ResourceNode,
+    from: Vec2,
+    heading: Vec2,
+    ground: impl Fn(Vec2) -> f32 + Copy,
+) -> Option<(Vec3, Vec2)> {
+    let reach = gather_reach(&node.resource_type);
+    let (surface, stance) = gather_geometry(replay, fog, node, from, heading, reach, ground)?;
+    // A sloping shelf can bury the nearest face of an otherwise exposed
+    // outcrop. Reaching for it puts both the tool and wrist under the snow.
+    // Keep normal stances unchanged. For a buried face use a real sample
+    // on the approaching side, with room for the cuff below the contact.
+    if node.resource_type == "geothermal_ore" && surface.y < ground(surface.xz()) + 1.6 {
+        let model = crate::art::iso_geothermal_site::rock_placement(replay, node.zone_id, ground)?;
+        let center = model.translation.xz();
+        let rim = crate::art::work_surface::ORE_RIM
+            .iter()
+            .map(|sample| model.transform_point(Vec3::from_array(*sample)))
+            .filter(|p| (p.xz() - center).dot(from - center) > 0.0 && p.y > ground(p.xz()) + 1.55)
+            .filter_map(|p| {
+                let at = gather_stand(replay, fog, from, p.xz(), heading, reach, true);
+                (at.distance(from) <= LEAN_MAX
+                    && !work_blocked_in(replay, fog, at)
+                    && p.y > ground(at) + 1.0)
+                    .then_some((p, at))
+            })
+            .min_by(|(a, _), (b, _)| {
+                a.distance_squared(surface)
+                    .total_cmp(&b.distance_squared(surface))
+            });
+        if let Some(hit) = rim {
+            return Some(hit);
+        }
+    }
+    if node.resource_type == "cryo_crystal" && surface.y < ground(surface.xz()) + 1.0 {
+        let model = crate::art::iso_resource_site::placement(replay, node, ground, true)?;
+        let center = model.translation.xz();
+        let mut faces = crate::art::work_surface::CRYO_OUTCROP
+            .iter()
+            .chain([&crate::art::work_surface::CRYO_CROWN])
+            .map(|sample| model.transform_point(Vec3::from_array(*sample)))
+            .filter(|p| (p.xz() - center).dot(from - center) > 0.0)
+            .collect::<Vec<_>>();
+        faces.sort_by(|a, b| {
+            a.xz()
+                .distance_squared(surface.xz())
+                .total_cmp(&b.xz().distance_squared(surface.xz()))
+        });
+        for face in faces {
+            if face.y < ground(face.xz()) + FACE_CRYSTAL {
+                continue;
+            }
+            let outward = (face.xz() - center).normalize();
+            // Back up just enough to clear the footprint of the cluster.
+            for offset in [0.0, 0.5, 1.0] {
+                let at = face.xz() + outward * (reach + offset);
+                if at.distance(from) <= LEAN_MAX && !work_blocked_in(replay, fog, at) {
+                    return Some((face, at));
+                }
+            }
+        }
+    }
+    Some((surface, stance))
+}
+
 pub(crate) fn gather_surface_approach(
     replay: &ReplayRes,
     fog: Option<&FogView>,
@@ -2724,15 +2851,8 @@ pub(crate) fn gather_surface_approach(
     from: Vec2,
     heading: Vec2,
 ) -> Option<(Vec3, crate::fx::contact::GatherApproach)> {
-    let (surface, at) = gather_geometry(
-        replay,
-        fog,
-        node,
-        from,
-        heading,
-        gather_reach(&node.resource_type),
-        |p| ground(replay, fog, p),
-    )?;
+    let (surface, at) =
+        observed_gather_geometry(replay, fog, node, from, heading, |p| ground(replay, fog, p))?;
     let drop = (ground(replay, fog, at) + EYE_HEIGHT
         - surface.y
         - gather_eye_clearance(replay, Some(node.id)))
@@ -3057,7 +3177,7 @@ fn service_stand_with_limit(
 /// everything of it more than 3 units tall. In order: the north and west
 /// huts, the stack, the tanks, the mast and frame. The hab's drum is
 /// `STATION_HAB` round the center. A test checks them against the model.
-const STATION_SOLIDS: [([f32; 2], [f32; 2]); 5] = [
+pub(crate) const STATION_SOLIDS: [([f32; 2], [f32; 2]); 5] = [
     ([42.0, -64.0], [76.0, -36.0]),
     ([-66.0, -50.0], [-32.0, -24.0]),
     // Cover the westward mast and retain its old service apron so moving
@@ -3067,7 +3187,7 @@ const STATION_SOLIDS: [([f32; 2], [f32; 2]); 5] = [
     ([10.0, 28.0], [38.0, 52.0]),
 ];
 /// The hab's drum and pad: a disk of this radius round the center.
-const STATION_HAB: f32 = 21.0;
+pub(crate) const STATION_HAB: f32 = 21.0;
 /// The eye keeps this far (world units, on the ground) from the station's
 /// parts, and this far from the hab's drum, so a scientist on the apron
 /// does not look out with a tank, a hut or the hab's wall filling the
@@ -3091,6 +3211,19 @@ fn clear_physical_station(replay: &Replay, fog: Option<&FogView>, at: Vec2) -> V
     let center = Vec2::new(station.x, station.y);
     let mut q = at - center;
     let margin = NEAR + 0.1;
+    // The eased walk across the front apron can pass straight through the
+    // turbine house. Projecting to its nearest face then swaps sides at the
+    // center of the building. Route that crossing along the outer wall,
+    // easing into and out of the detour over the usual walking clearance.
+    let (lo, hi) = STATION_SOLIDS[4];
+    let shoulder = (lo[0] - q.x).max(q.x - hi[0]);
+    let ease = |t: f32| {
+        let t = t.clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    let cross = ease((STATION_EYE_CLEAR - shoulder) / (STATION_EYE_CLEAR - margin));
+    let apron = ease((q.y - STATION_HAB) / (lo[1] - margin - STATION_HAB));
+    q.y += (hi[1] + margin - q.y).max(0.0) * cross * apron;
     for _ in 0..6 {
         if q.length() < STATION_HAB + margin {
             q = q.try_normalize().unwrap_or(Vec2::NEG_X) * (STATION_HAB + margin);
@@ -4119,7 +4252,13 @@ fn view_model_reach_in(
         // The fixed inward grip rolls around the tool's aim axis. Its tip,
         // aim direction and phase timing stay unchanged, while the cuff
         // returns beside the palm rather than sweeping across the HUD.
-        pose.rotation *= Quat::from_axis_angle(VM_TIP.normalize(), std::f32::consts::FRAC_PI_2);
+        let narrow = if player {
+            ((1.72 - aspect) / 0.31).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let roll = 0.17 + (std::f32::consts::FRAC_PI_2 - 0.17) * narrow;
+        pose.rotation *= Quat::from_axis_angle(VM_TIP.normalize(), roll);
     }
     pose
 }
@@ -4266,8 +4405,8 @@ impl GloveJointKind {
     pub fn turn(self, curl: f32) -> Quat {
         let open = 1.0 - curl.clamp(0.0, 1.0);
         match self {
-            Self::Knuckle => Quat::from_rotation_z(-FINGER_OPEN * open),
-            Self::Middle => Quat::from_rotation_z(-FINGER_TIP_OPEN * open),
+            Self::Knuckle => Quat::from_axis_angle(-VM_TIP.normalize(), FINGER_OPEN * open),
+            Self::Middle => Quat::from_axis_angle(-VM_TIP.normalize(), FINGER_TIP_OPEN * open),
             Self::Thumb => Quat::from_rotation_x(THUMB_OPEN * open),
         }
     }
@@ -4451,7 +4590,11 @@ pub fn tag_glove_joints(
             }
             continue;
         }
-        if let Some(kind) = GloveJointKind::from_name(name.as_str()) {
+        // A primitive inherits its node's motion. Applying the hinge again
+        // on the primitive would rotate the finger twice when it opens.
+        if mesh.is_none()
+            && let Some(kind) = GloveJointKind::from_name(name.as_str())
+        {
             commands.entity(entity).insert(GloveJoint {
                 kind,
                 rest: transform.rotation,
@@ -4568,9 +4711,10 @@ pub fn pose_view_model(
             Without<ViewModelPart>,
         ),
     >,
-    (mut materials, mut contact_log): (
+    (mut materials, mut contact_log, colonies): (
         ResMut<Assets<StandardMaterial>>,
         Option<ResMut<ViewModelContact>>,
+        contact::ColonyContact,
     ),
 ) {
     if let Some(log) = contact_log.as_deref_mut() {
@@ -4660,7 +4804,7 @@ pub fn pose_view_model(
         work_settled(&replay, k, pose_tick)
     };
     let vfov = vertical_fov(aspect);
-    let pose = withdraw_view_model_for_view(
+    let mut pose = withdraw_view_model_for_view(
         match target {
             Some((eye, site)) => {
                 if player_hand {
@@ -4684,6 +4828,11 @@ pub fn pose_view_model(
         window.height(),
         player_hand,
     );
+    if beat.kind == BeatKind::Gather
+        && let Ok(camera) = eye.single()
+    {
+        colonies.constrain(&replay, fog, tick, camera, &mut pose);
+    }
     if *transform != pose {
         *transform = pose;
     }
@@ -6589,6 +6738,38 @@ mod own_work {
         replay
     }
 
+    #[test]
+    fn a_buried_crystal_face_moves_the_grip_to_an_exposed_triangle() {
+        let mut replay = gather(None, None);
+        replay.map.zones[1].is_outpost = true;
+        replay.map.resources[0].resource_type = "cryo_crystal".into();
+        let node = &replay.map.resources[0];
+        let from = node.position().unwrap();
+        let geometry = |ground: &dyn Fn(Vec2) -> f32| {
+            observed_gather_geometry(&replay, None, node, from, Vec2::Y, ground).unwrap()
+        };
+        let (low, _) = geometry(&|_| 0.0);
+        let shelf = |p: Vec2| {
+            if p.distance(low.xz()) < 1.0 {
+                low.y + 0.5
+            } else {
+                0.0
+            }
+        };
+        let (face, at) = geometry(&shelf);
+        let model = crate::art::iso_resource_site::placement(&replay, node, shelf, true).unwrap();
+        assert!(
+            crate::art::work_surface::CRYO_OUTCROP
+                .iter()
+                .chain([&crate::art::work_surface::CRYO_CROWN])
+                .any(|sample| model.transform_point(Vec3::from_array(*sample)) == face)
+        );
+        assert!(face.y >= shelf(face.xz()) + FACE_CRYSTAL);
+        assert!(!work_blocked_in(&replay, None, at));
+        assert!(at.distance(from) <= LEAN_MAX);
+        assert!(at.distance(face.xz()) <= STAND_REACH + 1.001);
+    }
+
     fn rate(replay: &Replay) -> f32 {
         crate::fx::tick_rate(&replay.episode)
     }
@@ -8029,7 +8210,7 @@ mod own_work {
     ) {
         for (name, vertices) in parts {
             assert_eq!(vertices.len() % 3, 0);
-            for triangle in vertices.chunks_exact(3) {
+            for triangle in vertices.as_chunks::<3>().0 {
                 let triangle: Vec<_> = triangle
                     .iter()
                     .map(|p| pose.transform_point(flex.transform_point(*p)))
@@ -8062,14 +8243,8 @@ mod own_work {
         }
     }
 
-    #[test]
     #[cfg(not(target_arch = "wasm32"))]
-    fn short_player_gathers_clear_the_team_and_action_panels() {
-        if super::station_tests::isolated(
-            "ego::own_work::short_player_gathers_clear_the_team_and_action_panels",
-        ) {
-            return;
-        }
+    fn gather_session() -> (Replay, crate::seat::model::SeatFrames) {
         let messages = crate::seat::link::parse_capture(include_str!(
             "../tests/seat_fixtures/session_fog_r60.jsonl"
         ))
@@ -8099,6 +8274,59 @@ mod own_work {
                 _ => {}
             }
         }
+        (replay, frames)
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn the_eye_stands_up_smoothly_after_losing_gather_contact() {
+        if super::station_tests::isolated(
+            "ego::own_work::the_eye_stands_up_smoothly_after_losing_gather_contact",
+        ) {
+            return;
+        }
+        let (mut replay, frames) = gather_session();
+        // Follow the recorded last crystal receipt with an immediate move.
+        // Keep the feet fixed for one sample to isolate the camera bend.
+        replay.frames.retain(|frame| frame.tick <= 1938);
+        let mut moving = replay.frames.last().unwrap().clone();
+        moving.tick = 1939;
+        moving.agents[0].action = "move".into();
+        moving.agents[0].target = Some("zone 0".into());
+        moving.agents[0].own_gather_support = None;
+        moving.agents[0].gather_receipt = None;
+        replay.push_frame(moving);
+        replay.register::<BeatTable>();
+        replay.register::<EyeMemo>();
+        let replay = ReplayRes(replay);
+        let history = FogHistory::Seat(&frames, 0);
+        let eye = |t| {
+            let fog = frames.fog_view(t, 0);
+            eye_pose(&replay, Some(&fog), history, None, 0, t, t / 60.0)
+                .unwrap()
+                .translation
+        };
+        let before = eye(1938.999);
+        assert!(
+            before.distance(eye(1939.0)) < 0.1,
+            "standing up must start at the last pose"
+        );
+        assert!(work_beat(&replay, 0, 1939.0).is_none());
+        assert!(
+            eye(1955.0).y > before.y + 1.0,
+            "the eye must return to standing"
+        );
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn short_player_gathers_clear_the_team_and_action_panels() {
+        if super::station_tests::isolated(
+            "ego::own_work::short_player_gathers_clear_the_team_and_action_panels",
+        ) {
+            return;
+        }
+        let (mut replay, frames) = gather_session();
         replay.register::<BeatTable>();
         replay.register::<EyeMemo>();
         let replay = ReplayRes(replay);
@@ -9164,6 +9392,41 @@ mod own_work {
             }
         }
         assert!(checked > 1000);
+    }
+
+    #[test]
+    fn the_helmet_rounds_the_turbine_without_switching_faces() {
+        let origin = Vec2::new(75., -36.);
+        let replay = Replay {
+            map: crate::replay::MapData {
+                zones: vec![crate::replay::Zone {
+                    id: 100,
+                    name: "Nansen".into(),
+                    x: origin.x,
+                    y: origin.y,
+                    is_outpost: true,
+                    terrain: None,
+                }],
+                ..default()
+            },
+            ..default()
+        };
+        // First supply leaves the airlock diagonally, crossing the stack
+        // between the two successive eye samples near its middle.
+        let sample = |x: f32| {
+            let spot = origin + Vec2::new(x, 34.0 + x * 0.25);
+            clear_physical_station(&replay, None, spot) - origin
+        };
+        let mut previous = sample(-15.);
+        for x in -14..=64 {
+            let next = sample(x as f32);
+            assert!(previous.distance(next) < 2.5, "{previous} jumps to {next}");
+            if (10..=38).contains(&x) {
+                assert!(next.y >= 52.0 + NEAR);
+            }
+            previous = next;
+        }
+        assert_eq!(sample(64.), Vec2::new(64., 50.));
     }
 
     #[test]

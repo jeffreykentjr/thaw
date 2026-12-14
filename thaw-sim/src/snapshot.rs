@@ -1071,6 +1071,7 @@ pub fn load_world(world: &mut World, snapshot: &WorldSnapshot) -> Result<(), Str
     }
     // The spectator stream belongs to the process, but what it has sent is
     // about the world it just lost.
+    #[cfg(feature = "native-net")]
     if let Some(mut sink) = world.get_resource_mut::<crate::systems::spectator::SpectatorSink>() {
         sink.restart_after_restore();
     }
@@ -1094,6 +1095,7 @@ pub struct PendingWorldRequest(pub Option<WorldRequest>);
 
 /// Answer a pending Snapshot or Restore request. Runs in Update right after
 /// the control handler, between ticks.
+#[cfg(feature = "native-net")]
 pub fn serve_world_requests(world: &mut World) {
     let Some(request) = world
         .get_resource_mut::<PendingWorldRequest>()

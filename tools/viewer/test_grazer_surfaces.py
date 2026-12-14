@@ -13,13 +13,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from equipment_surfaces import accessor
 from grazer_surfaces import RECIPE, finish, image_pixels, layout, regions
 from optimize_glb_png import pack_glb, unpack_glb
+from rig_quadruped import rig
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture(scope='module')
 def source():
-    return (ROOT / 'thaw-viewer/assets/mesh/thaw_grazer.glb').read_bytes()
+    # This projection tool consumes the original palette rig. The current
+    # animal already has dedicated color, roughness and normal maps.
+    rigs = ROOT / 'tools/viewer/rigs'
+    return rig((rigs / 'source/thaw_grazer.glb').read_bytes(),
+               json.loads((rigs / 'grazer.json').read_text()))
 
 
 @pytest.fixture(scope='module')
@@ -32,14 +37,46 @@ def generated(source, recipe):
     return finish(source, recipe)
 
 
-def pixels(doc, binary, texture):
+def pixels(doc, binary, texture, size=(512, 512)):
     from PIL import Image
     image = doc['images'][doc['textures'][texture]['source']]
     view = doc['bufferViews'][image['bufferView']]
     start = view.get('byteOffset', 0)
     with Image.open(BytesIO(binary[start:start+view['byteLength']])) as decoded:
-        assert decoded.size == (512, 512)
+        if size:
+            assert decoded.size == size
         return np.asarray(decoded).copy()
+
+
+def test_bundled_animal_has_spatial_texture_coordinates_and_tangent_normals():
+    doc, binary = unpack_glb((ROOT / 'thaw-viewer/assets/mesh/thaw_grazer.glb').read_bytes())
+    primitive = doc['meshes'][0]['primitives'][0]
+    material = doc['materials'][primitive['material']]
+    pbr = material['pbrMetallicRoughness']
+    attrs = primitive['attributes']
+    # The new model uses ordinary UV0 for every map. The constant palette
+    # of the older animal would collapse these triangle interiors.
+    uv = accessor(doc, binary, attrs['TEXCOORD_0'])
+    assert np.all((uv > 0) & (uv < 1))
+    triangles = accessor(doc, binary, primitive['indices']).reshape(-1, 3)
+    a, b, c = uv[triangles].transpose(1, 0, 2)
+    u, v = b - a, c - a
+    area = abs(u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0])
+    # Tiny end caps share a row. The rest must span the texture.
+    assert np.mean(area > 1e-9) > .8
+    normal = accessor(doc, binary, attrs['NORMAL'])
+    tangent = accessor(doc, binary, attrs['TANGENT'])
+    for vector in normal, tangent[:, :3]:
+        np.testing.assert_allclose(np.linalg.norm(vector, axis=1), 1, atol=1e-5)
+    np.testing.assert_allclose((normal * tangent[:, :3]).sum(axis=1), 0, atol=1e-5)
+    assert np.all(abs(tangent[:, 3]) == 1)
+    for slot, channel in ((pbr['baseColorTexture'], 0),
+                          (pbr['metallicRoughnessTexture'], 1),
+                          (material['normalTexture'], 0)):
+        assert slot.get('texCoord', 0) == 0
+        atlas = pixels(doc, binary, slot['index'], size=None)
+        x, y = (uv * atlas.shape[1::-1]).astype(int).T
+        assert np.ptp(atlas[y, x, channel]) > 32
 
 
 def test_actual_geometry_rig_palette_emission_and_motion_are_exact(source, generated):

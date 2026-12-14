@@ -139,3 +139,69 @@ def test_feeding_lowers_the_head_without_rotating_the_shell_or_feet(generated):
         if name.startswith(('Upper', 'Lower', 'Foot')):
             values = array(doc, binary, clip['samplers'][channel['sampler']]['output'])
             np.testing.assert_allclose(values, np.tile([0., 0., 0., 1.], (len(values), 1)), atol=1e-6)
+
+
+def test_bundled_grazer_plants_hooves_and_feeds_above_ground():
+    """Measure the shipped skin in model units after its rig and clips load."""
+    doc, binary = unpack_glb((ROOT / "thaw-viewer/assets/mesh/thaw_grazer.glb").read_bytes())
+    mesh = doc["meshes"][0]
+    skin = doc["skins"][0]
+    nodes = doc["nodes"]
+    parent = {child: i for i, node in enumerate(nodes) for child in node.get("children", [])}
+    motion = mesh["extras"]["thaw_motion"]
+    assert motion["forward"] == "+Z" and motion["walk_stride"] > 0
+    clips = {clip["name"]: clip for clip in doc["animations"]}
+    attrs = mesh["primitives"][0]["attributes"]
+    position = array(doc, binary, attrs["POSITION"])
+    weights = array(doc, binary, attrs["WEIGHTS_0"])
+    joints = array(doc, binary, attrs["JOINTS_0"])
+    inverse = array(doc, binary, skin["inverseBindMatrices"]).reshape(-1, 4, 4)
+    np.testing.assert_allclose(weights.sum(axis=1), 1, atol=1e-6)
+    assert np.all(weights >= 0) and joints.max() < len(skin["joints"])
+
+    for mode in ("Idle", "Walk", "Feed"):
+        clip = clips[mode]
+        times = array(doc, binary, clip["samplers"][0]["input"])[:, 0]
+        phase = times.astype(float) / times[-1]
+        keys = {}
+        for channel in clip["channels"]:
+            target = channel["target"]
+            sampler = clip["samplers"][channel["sampler"]]
+            np.testing.assert_array_equal(times, array(doc, binary, sampler["input"])[:, 0])
+            values = array(doc, binary, sampler["output"])
+            assert np.isfinite(values).all()
+            np.testing.assert_allclose(values[0], values[-1], atol=1e-6)
+            keys[target["node"], target["path"]] = values
+
+        def rigid_part(name, mask):
+            # Follow an actual contact patch through the exported joint tree.
+            node = next(i for i, n in enumerate(nodes) if n["name"] == name)
+            joint = skin["joints"].index(node)
+            points = position[mask & (joints[:, 0] == joint) & (weights[:, 0] == 1)]
+            assert len(points)
+            path = points @ inverse[joint, :3, :3] + inverse[joint, 3, :3]
+            while node is not None:
+                q = keys[node, "rotation"][:, None, :]
+                shift = keys.get((node, "translation"), nodes[node]["translation"])
+                path = path + 2 * np.cross(q[..., :3], np.cross(q[..., :3], path) + q[..., 3:] * path)
+                path += np.asarray(shift)[..., None, :]
+                node = parent.get(node)
+            return path
+
+        for leg, offset in (("RL", 0), ("FL", .25), ("RR", .5), ("FR", .75)):
+            soles = rigid_part("Foot" + leg, position[:, 1] < .001)
+            assert soles[..., 1].min() > -.0001
+            if mode == "Walk":
+                # When the viewer advances by one stride, the same patch
+                # must stay fixed from contact to toe-off, even over a loop.
+                elapsed = np.mod(phase - offset, 1)
+                soles[..., 2] += motion["walk_stride"] * elapsed[:, None]
+                assert soles[..., 1].min(axis=1).max() > 1.
+                soles = soles[elapsed <= .60001]
+            assert np.abs(soles[..., 1]).max() < .0001
+            assert np.ptp(soles, axis=0).max() < .0001
+        if mode == "Feed":
+            for side in ("L", "R"):
+                comb = rigid_part("Rake" + side, position[:, 1] < 3.5)
+                assert 0 <= comb[..., 1].min() < .05
+                assert comb[..., 1].min(axis=1).max() > .6

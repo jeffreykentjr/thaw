@@ -4,6 +4,7 @@ use crate::config::Position2D;
 use crate::ecs::components::*;
 use crate::ecs::resources::*;
 use crate::net::protocol::*;
+#[cfg(feature = "native-net")]
 use crate::net::{self, ZmqSockets};
 use crate::systems::simulation::{distance, effective_resource_regen_rate};
 
@@ -224,7 +225,14 @@ pub fn fauna_extras(
     extras
 }
 
-/// Publish per-agent observations to the ZMQ PUB socket.
+#[derive(bevy_ecs::system::SystemParam)]
+pub struct ObservationSink<'w> {
+    local: Option<ResMut<'w, crate::local::LocalIo>>,
+    #[cfg(feature = "native-net")]
+    sockets: Option<Res<'w, ZmqSockets>>,
+}
+
+/// Publish each agent's observation after the same visibility and noise filters.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn export_observations(
     environment: (
@@ -233,7 +241,7 @@ pub fn export_observations(
         Option<Res<crate::fauna_schedule::FaunaSchedule>>,
         Option<Res<InteractionState>>,
     ),
-    sockets: Res<ZmqSockets>,
+    mut sink: ObservationSink,
     params: Res<GameParamsRes>,
     config: Res<EpisodeConfigRes>,
     power_status: Res<PowerStatus>,
@@ -2052,35 +2060,44 @@ pub fn export_observations(
         if !publish {
             continue;
         }
-        let payload = net::serialize_observation(
-            &obs,
-            sockets.use_json,
-            config.0.outpost.maintenance_enabled,
-            config.0.shared_routes.is_some(),
-            params.0.direct_raw_handoff,
-            !config.0.agents.movement_speed_multipliers.is_empty(),
-            !config.0.map.interactions.is_empty(),
-        );
-        let msg = net::build_obs_message(agent_id.0, clock.tick, &payload);
+        if let Some(local) = sink.local.as_mut() {
+            local.observations.push((agent_id.0, obs));
+            continue;
+        }
+        #[cfg(feature = "native-net")]
+        if let Some(sockets) = sink.sockets.as_ref() {
+            let payload = net::serialize_observation(
+                &obs,
+                sockets.use_json,
+                config.0.outpost.maintenance_enabled,
+                config.0.shared_routes.is_some(),
+                params.0.direct_raw_handoff,
+                !config.0.agents.movement_speed_multipliers.is_empty(),
+                !config.0.map.interactions.is_empty(),
+            );
+            let msg = net::build_obs_message(agent_id.0, clock.tick, &payload);
 
-        if let Err(e) = sockets.obs_pub.send(&msg, zmq::DONTWAIT)
-            && e != zmq::Error::EAGAIN
-        {
-            eprintln!("thaw: obs pub send error: {}", e);
+            if let Err(e) = sockets.obs_pub.send(&msg, zmq::DONTWAIT)
+                && e != zmq::Error::EAGAIN
+            {
+                eprintln!("thaw: obs pub send error: {}", e);
+            }
         }
     }
 }
 
 /// Publish global state to the ZMQ state PUB socket.
+#[cfg(feature = "native-net")]
 pub fn export_global_state(
     clock: Res<SimClock>,
-    sockets: Res<ZmqSockets>,
+    sockets: Option<Res<ZmqSockets>>,
     zones: Query<&ThawState, With<ZoneId>>,
     agents: Query<&AgentId>,
     outpost: Query<&Integrity, With<Outpost>>,
     fauna_query: Query<&FaunaId>,
     disaster_tracker: Res<DisasterTracker>,
 ) {
+    let Some(sockets) = sockets else { return };
     let zone_count = zones.iter().count() as f32;
     let thaw_progress = if zone_count > 0.0 {
         zones.iter().map(|t| t.level).sum::<f32>() / zone_count
@@ -2374,13 +2391,15 @@ pub fn record_metrics(
 }
 
 /// Publish the final EpisodeScore on the state PUB socket when the episode ends.
+#[cfg(feature = "native-net")]
 pub fn publish_final_score(
-    sockets: Res<ZmqSockets>,
+    sockets: Option<Res<ZmqSockets>>,
     clock: Res<SimClock>,
     mut outcome: Option<ResMut<crate::scoring::EpisodeOutcome>>,
     running: Res<EpisodeRunning>,
     metrics_log: Option<ResMut<crate::scoring::MetricsLog>>,
 ) {
+    let Some(sockets) = sockets else { return };
     if running.0 {
         return;
     }
@@ -2430,6 +2449,7 @@ pub const TERMINAL_REPUBLISH_FRAMES: u32 = 240;
 /// keeps re-sending it while the app stays alive during the exit grace, so a
 /// dropped state-SUB terminal message is re-delivered instead of mislabelling
 /// a completed run (A1/#181).
+#[cfg(feature = "native-net")]
 pub fn republish_terminal_score(
     sockets: Res<ZmqSockets>,
     clock: Res<SimClock>,
@@ -2461,6 +2481,7 @@ pub fn republish_terminal_score(
 // -- Handshake system (runs in Update, not FixedUpdate, for responsiveness) --
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(feature = "native-net")]
 pub fn handle_control_messages(
     sockets: Res<ZmqSockets>,
     config: Res<EpisodeConfigRes>,

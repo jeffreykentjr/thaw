@@ -330,6 +330,24 @@ def world_matrices(doc, binary, clip=None, at=0):
     return [world(i) for i in range(len(nodes))]
 
 
+def test_survey_neck_reaches_both_the_pack_and_the_sensor():
+    # The clip test below checks all three pieces stay on the same joint.
+    doc, binary = unpack_glb(source("surveyor"))
+
+    def vertices(name):
+        node, = (n for n in doc["nodes"] if n.get("name") == name)
+        primitive, = doc["meshes"][node["mesh"]]["primitives"]
+        return array(doc, binary, primitive["attributes"]["POSITION"])
+
+    neck = vertices("S0 survey neck")
+    for name, bevel in (("S0 shaped telemetry rack", .07), ("S0 survey head", .045)):
+        points = vertices(name)
+        low, high = points.min(axis=0), points.max(axis=0)
+        # Inside a rounded box, even allowing for the bevels at each corner.
+        core = np.clip(neck, low + bevel, high - bevel)
+        assert np.linalg.norm(neck - core, axis=1).min() < bevel - .005, name
+
+
 @pytest.mark.parametrize("role", PARTS)
 def test_named_equipment_uses_authored_meters_in_rest_and_five_clips(role):
     doc, binary = unpack_glb(source(role))
@@ -638,3 +656,20 @@ def test_compaction_refuses_untransformed_sensor_overrides(tmp_path, unsupported
     with pytest.raises(ValueError, match="dense|morphing"):
         compact_existing_surveyor(original, output)
     assert not output.exists()
+
+
+def test_field_glove_closes_as_a_right_hand_around_the_sampler():
+    data = (ROOT / "thaw-viewer/assets/mesh/thaw_field_forearm.glb").read_bytes()
+    doc, _ = unpack_glb(data)
+    pivots = {node["name"]: np.array(node["translation"])
+              for node in doc["nodes"] if "translation" in node}
+    # The index sits nearest the head. With the thumb pointing that way,
+    # each proximal finger curls in the positive sense around the shaft.
+    axis = np.array([-0.30, 0.42, -1.90])
+    axis /= np.linalg.norm(axis)
+    assert np.dot(pivots["finger 3"] - pivots["finger 0"], axis) > 0.5
+    for i in range(4):
+        base = pivots[f"finger {i}"]
+        bend = pivots[f"finger {i} tip"]
+        assert np.dot(np.cross(base, bend), axis) > 0.02
+        assert np.dot(np.cross(pivots["opposing thumb"], base), axis) > 0.02

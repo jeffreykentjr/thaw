@@ -172,6 +172,7 @@ pub(crate) struct IsoFaunaModel {
     slot: usize,
     kind: String,
     pack_scale: f32,
+    feeding: super::fauna_spacing::FeedingStep,
 }
 
 impl IsoFaunaModel {
@@ -185,6 +186,7 @@ impl IsoFaunaModel {
             slot: 0,
             kind: kind.into(),
             pack_scale: 1.0,
+            feeding: default(),
         }
     }
 }
@@ -1903,7 +1905,7 @@ pub fn spawn_world(
             route_distance,
             coastal_face,
             uniform: TerrainUniform {
-                look: TerrainParams::default(),
+                look: TerrainParams::for_map(&replay.map),
                 site: TerrainSite {
                     coastal_axis,
                     coastal_side,
@@ -2416,6 +2418,7 @@ pub fn spawn_world(
                             slot: k,
                             kind: kind.into(),
                             pack_scale: scale,
+                            feeding: default(),
                         },
                         super::fauna_footprint::ModelBounds::new(
                             &asset_server,
@@ -2483,6 +2486,7 @@ pub fn sync_fauna_models(
                         slot: slot.0,
                         kind: animal.kind.clone(),
                         pack_scale: scale,
+                        feeding: default(),
                     },
                     AuthoredFaunaRig(
                         server.load(scene.split('#').next().unwrap_or(&scene).to_owned()),
@@ -3305,6 +3309,7 @@ pub fn update_fauna_rig_animations(
         };
         let weights = blend
             .unwrap_or_else(|| std::array::from_fn(|i| if i == clip_index { 1.0 } else { 0.0 }));
+        let weights = model.feeding.blend(weights);
         for entity in children.iter_descendants(shell) {
             let Ok((player_entity, mut player, graph)) = players.get_mut(entity) else {
                 continue;
@@ -3327,12 +3332,9 @@ pub fn update_fauna_rig_animations(
                     && let Some(stride) = rig.stride
                     && (!fog.on || seat_frames.is_some())
                 {
-                    super::fauna_motion::cycle(
-                        &replay,
-                        animal.id,
-                        pb.tick,
-                        stride * model.pack_scale * 1.2,
-                    ) * clip.duration()
+                    let stride = stride * model.pack_scale * 1.2;
+                    let cycle = super::fauna_motion::cycle(&replay, animal.id, pb.tick, stride);
+                    model.feeding.phase(cycle, stride) * clip.duration()
                 } else {
                     (seconds * 0.8 + animal.id as f32 * 0.07).rem_euclid(clip.duration().max(0.01))
                 };
@@ -3556,7 +3558,9 @@ pub fn update_leviathan_rig_animations(
             continue;
         };
         // The viewer's default playback is 120 recorded ticks per second.
-        let phase = (pb.tick / 120.0).rem_euclid(clip.duration().max(0.001));
+        // A 2.5 second fin stroke at normal expedition pace. Sample
+        // from the playhead so a seek always recovers the same posture.
+        let phase = (pb.tick / 30.0).rem_euclid(clip.duration().max(0.001));
         for entity in children.iter_descendants(shell) {
             let Ok((player_entity, mut player, graph)) = players.get_mut(entity) else {
                 continue;
@@ -3703,7 +3707,7 @@ pub fn update_world(
     >,
     mut fauna_models: Query<
         (
-            &IsoFaunaModel,
+            &mut IsoFaunaModel,
             &mut Transform,
             &mut Visibility,
             Option<&FaunaRigAnimation>,
@@ -4198,10 +4202,17 @@ pub fn update_world(
             }
         }
     }
-    let grounded: HashSet<_> = fauna_models
-        .iter()
-        .filter_map(|(model, _, _, rig, _, _)| rig.filter(|r| r.feed_clip).map(|_| model.slot))
-        .collect();
+    let mut hoof_scale = [0.0; FAUNA_POOL];
+    for (model, _, _, rig, _, _) in &fauna_models {
+        if rig.is_some_and(|r| r.feed_clip)
+            && frame
+                .fauna
+                .get(model.slot)
+                .is_some_and(|f| super::presentation::fauna_kind(&f.kind) == model.kind)
+        {
+            hoof_scale[model.slot] = model.pack_scale * 1.2;
+        }
+    }
     let mut active = [None; FAUNA_POOL];
     let sample = replay.sample(pb.tick);
     let previous_fauna = sample
@@ -4233,7 +4244,7 @@ pub fn update_world(
             .filter(|f| !fog.fauna_hidden(f.id))
             .map(|f| f.id)
             .collect();
-        super::fauna_spacing::positions(&replay, pb.tick, &visible, |kind| {
+        super::fauna_spacing::steps(&replay, pb.tick, &visible, |kind| {
             let radius = footprints.radius(super::presentation::fauna_kind(kind));
             let scale = fauna_pose(crate::fauna::shape_kind(kind), "feeding", 0, 0.0, None).3;
             radius * scale
@@ -4262,10 +4273,12 @@ pub fn update_world(
             .iter()
             .find(|(animal, _)| animal.id == f.id)
             .map_or(Vec2::new(f.x, f.y), |(_, p)| *p);
-        let mut shown = spaced
+        let step = spaced
             .iter()
             .find(|(id, _)| *id == f.id)
-            .map_or(p, |(_, p)| *p);
+            .map(|(_, step)| *step)
+            .unwrap_or_default();
+        let mut shown = step.position(p);
         // A creature on the ground steps back from a suit it would walk
         // through; a hovering leviathan stays over its zone.
         if f.kind != "leviathan" {
@@ -4297,7 +4310,7 @@ pub fn update_world(
             pb.tick,
             f.repel_points,
         );
-        if grounded.contains(&slot.0) {
+        if hoof_scale[slot.0] > 0.0 {
             bob = 0.0;
         }
         t.translation = Vec3::new(
@@ -4310,8 +4323,7 @@ pub fn update_world(
             .find(|prior| prior.id == f.id)
             .map(|prior| p - Vec2::new(prior.x, prior.y))
             .unwrap_or(Vec2::ZERO);
-        let articulated_heading = grounded
-            .contains(&slot.0)
+        let articulated_heading = (hoof_scale[slot.0] > 0.0)
             .then(|| {
                 if !fog.on || seat_frames.is_some() {
                     super::fauna_motion::heading(&replay, f.id, pb.tick)
@@ -4320,7 +4332,13 @@ pub fn update_world(
                 }
             })
             .flatten();
-        let heading = if let Some(heading) = articulated_heading {
+        let heading = if seat_frames.is_some()
+            && hoof_scale[slot.0] > 0.0
+            && matches!(f.state.as_str(), "feeding" | "foraging")
+            && motion.length_squared() < 0.000_001
+        {
+            super::fauna_spacing::FeedingStep::facing()
+        } else if let Some(heading) = articulated_heading {
             heading
         } else if seat_frames.is_some() && motion.length_squared() > 0.01 {
             motion
@@ -4336,7 +4354,7 @@ pub fn update_world(
         } else {
             motion
         };
-        let heading_floor = if grounded.contains(&slot.0) {
+        let heading_floor = if hoof_scale[slot.0] > 0.0 {
             0.000_001
         } else {
             0.01
@@ -4346,10 +4364,17 @@ pub fn update_world(
         } else {
             Quat::from_rotation_y((f.id as f32 * 2.399_963).sin() * 0.35)
         };
+        if hoof_scale[slot.0] > 0.0 {
+            let (y, tilt) = hoof_plane(shown, t.rotation, hoof_scale[slot.0], |p| {
+                visible_ground_height(p, &known_regions, &replay)
+            });
+            t.translation.y = y;
+            t.rotation = tilt * t.rotation;
+        }
         active[slot.0] = Some(f);
         *vis = Visibility::Inherited;
     }
-    for (model, mut t, mut vis, rig, pending, ready) in &mut fauna_models {
+    for (mut model, mut t, mut vis, rig, pending, ready) in &mut fauna_models {
         let shown =
             active[model.slot].filter(|f| super::presentation::fauna_kind(&f.kind) == model.kind);
         *vis = if shown.is_some() && pending.is_none() && (rig.is_none() || ready.is_some()) {
@@ -4358,6 +4383,14 @@ pub fn update_world(
             Visibility::Hidden
         };
         if let Some(f) = shown {
+            let step = spaced
+                .iter()
+                .find(|(id, _)| *id == f.id)
+                .map(|(_, step)| *step)
+                .unwrap_or_default();
+            if model.feeding != step {
+                model.feeding = step;
+            }
             let (_, mut pitch, mut roll, scale) = fauna_pose(
                 crate::fauna::shape_kind(&f.kind),
                 &f.state,
@@ -4405,6 +4438,27 @@ pub fn update_world(
             t.scale = Vec3::splat(scale * shrink * model.pack_scale);
         }
     }
+}
+
+/// Fit the resting hoof rectangle to the visible slope. The skinned
+/// animation supplies the lift and plant, so the body adds no extra bob.
+fn hoof_plane(at: Vec2, yaw: Quat, scale: f32, height: impl Fn(Vec2) -> f32) -> (f32, Quat) {
+    let side = (yaw * Vec3::X).xz();
+    let fore = (yaw * Vec3::NEG_Z).xz();
+    let width = 3.64 * scale;
+    let length = 4.97 * scale;
+    let sample = |x: f32, z: f32| height(at + side * x * width + fore * z * length);
+    let [a, b, c, d] = [
+        sample(-1., 1.),
+        sample(1., 1.),
+        sample(-1., -1.),
+        sample(1., -1.),
+    ];
+    let slope = (side * ((b + d - a - c) / (4. * width))
+        + fore * ((a + b - c - d) / (4. * length)))
+        .clamp_length_max(0.38);
+    let up = Vec3::new(-slope.x, 1., -slope.y).normalize();
+    ((a + b + c + d) * 0.25, Quat::from_rotation_arc(Vec3::Y, up))
 }
 
 /// Motion uses only the visible fauna record and replay tick. A focused seat
@@ -4495,6 +4549,20 @@ fn fauna_pose(
 mod tests {
     use super::*;
     use crate::replay::{EventFrame, Frame};
+
+    #[test]
+    fn four_hooves_share_a_slope_after_a_turn() {
+        let ground = |p: Vec2| 0.14 * p.x - 0.08 * p.y + 1.2;
+        let p = Vec2::new(5.0, -2.0);
+        let yaw = Quat::from_rotation_y(1.3);
+        let (y, tilt) = hoof_plane(p, yaw, 0.96, ground);
+        for x in [-3.64, 3.64] {
+            for z in [-4.97, 4.97] {
+                let foot = Vec3::new(p.x, y, p.y) + tilt * yaw * Vec3::new(x, 0., z) * 0.96;
+                assert!((foot.y - ground(foot.xz())).abs() < 0.001);
+            }
+        }
+    }
 
     #[test]
     fn statistics_cargo_preparation_restores_observed_slots_and_never_overrides_seats() {

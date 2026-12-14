@@ -16,6 +16,8 @@ use crate::playback::Playback;
 use crate::replay::{AgentFrame, Frame, Replay, ReplayRes};
 use crate::view::{ScreenScaled, ViewScale};
 
+pub(crate) mod walk;
+
 const PROGRESS_WIDTH: f32 = 24.0;
 
 const TRAIL_DOTS: usize = 28;
@@ -164,13 +166,17 @@ pub(crate) fn placed_position(
     } else {
         unpushed_position(replay, fog, agent, tick, p, ahead)
     };
-    let position = unpushed
-        + replay.memo_vec2(key, || {
-            crate::art::avoidance::scientist_push(replay, fog, agent, tick, ahead)
-        });
-    if let Some(layout) = crate::art::station_layout::inputs(replay)
-        .filter(|layout| layout.joint_work_stance() && regions::region_known(fog, layout.zone))
-    {
+    let push = replay.memo_vec2(key, || {
+        crate::art::avoidance::scientist_push(replay, fog, agent, tick, ahead)
+    });
+    let Some(layout) = crate::art::station_layout::inputs(replay) else {
+        return walk::sidestep(replay, fog, unpushed, push);
+    };
+    let position = unpushed + push;
+    if !regions::region_known(fog, layout.zone) {
+        return position;
+    }
+    if layout.joint_work_stance() {
         return joint_gap_position(replay, fog, &layout, agent, tick, ahead).map_or_else(
             || layout.clear(position, 2.0),
             |root| {
@@ -181,9 +187,7 @@ pub(crate) fn placed_position(
             },
         );
     }
-    crate::art::station_layout::inputs(replay)
-        .filter(|layout| regions::region_known(fog, layout.zone))
-        .map_or(position, |layout| layout.clear(position, 2.0))
+    layout.clear(position, 2.0)
 }
 
 /// Averaging a passing sidestep can leave its final roots closer than the
@@ -307,12 +311,45 @@ pub(crate) fn unpushed_position(
     p: Vec2,
     ahead: bool,
 ) -> Vec2 {
+    body_or_eye(replay, fog, agent, tick, p, ahead, true)
+}
+
+/// A helmet has its own wider camera clearances and easing. Keep its
+/// calibrated approach independent of the walking suit's narrower path.
+pub(crate) fn helmet_position(
+    replay: &Replay,
+    fog: &FogView,
+    agent: usize,
+    tick: f32,
+    p: Vec2,
+) -> Vec2 {
+    body_or_eye(replay, fog, agent, tick, p, false, false)
+}
+
+fn body_or_eye(
+    replay: &Replay,
+    fog: &FogView,
+    agent: usize,
+    tick: f32,
+    p: Vec2,
+    ahead: bool,
+    route_body: bool,
+) -> Vec2 {
     if crate::art::station_layout::inputs(replay)
         .is_some_and(|layout| regions::region_known(fog, layout.zone))
     {
         return compound_position(replay, fog, agent, tick, p, ahead);
     }
-    let base = p + eased_spread(replay, fog, agent, tick, p);
+    let spread = eased_spread(replay, fog, agent, tick, p);
+    if route_body
+        && !replay.map.routes.is_empty()
+        && let Some(now) = replay.agent_position(agent, tick)
+        && let Some(body) = crate::art::motion_plan::position(replay, agent, tick, ahead)
+        && let Some(root) = walk::position(replay, fog, agent, body, spread)
+    {
+        return root + (p - now);
+    }
+    let base = p + spread;
     let body = crate::art::motion_plan::offset(replay, agent, tick, ahead);
     base + body + eased_apron(replay, agent, tick, base, ahead)
 }
