@@ -10,7 +10,7 @@ A presentation-pack fauna entry continues to select a scene and scale. An
 animated GLB supplies clips named `Idle`, `Walk`, and either `Feed` or `Attack`.
 Names are case sensitive. All three clips are required for automatic playback.
 A static GLB or incomplete clip set retains the existing static presentation.
-Built-in predator clips keep their accepted mapping.
+The bundled ridgeback and grazer use the same loader as named species.
 
 The viewer selects movement from observed positions and selects feeding or
 attacking from the observed state. It samples clips at the replay playhead,
@@ -25,21 +25,43 @@ To match walking cadence to the mesh, add this object to the GLB mesh's
 ```
 
 `walk_stride` is the positive finite distance, in unscaled model units, covered
-by one full walk cycle. The presentation scale and grazer pose scale convert
+by one full walk cycle. The presentation scale and the species scale convert
 it to world units. `forward` is `+Z` or `-Z`. Without valid metadata, the viewer
 uses the existing timed cadence and negative Z convention. Distance cadence
 uses restricted seat records or an unrestricted spectator. A focused full-state
 spectator retains the visibility-checked timed pose rather than deriving a
 walk phase from hidden travel.
 
-Named feeding rigs retain their last observed travel heading when stopped,
-including slow movement below the legacy predator heading threshold. Idle,
-walking, and feeding weights ease over a quarter of a simulation second;
-interrupted changes start from the existing mixture. Both direction and blend
+Named rigs retain their last observed direction between steps. Grazers
+turn toward the feeding line on arrival. A ridgeback backing away after
+repulsion keeps facing forward while its stride runs in reverse. The walk
+clip takes up weight in 65 ms. Other changes ease over a quarter second.
+Interrupted changes start from the existing mixture. Both direction and blend
 come from past observed frames, so pause, seek, replaced frames, and hidden
 intervals remain stable. Focused full-state spectators retain the original
 visibility restriction. A named rig stays hidden until its first sampled pose
 is ready, avoiding an exposed bind pose during loading.
+
+## Rebuild the ice ridgeback
+
+The stalker uses a narrow, long-legged skeleton with a low hinged beak
+and trailing tail. Its 8.4-unit stride alternates diagonal pairs. Each
+pad carries weight through 57.5 percent of the stride. The independent
+jaw animation lets the animal reach forward while keeping four feet down.
+
+```sh
+.venv/bin/python tools/viewer/build_basin_ridgeback.py target/ridgeback/assets/mesh/thaw_stalker.glb
+```
+
+To preview the hunt and retreat use the viewer with
+`--asset-override target/ridgeback/assets --frames thaw-viewer/tests/art_fixtures/art_repel.thawrec --at-tick 480`.
+After installing the new GLB in the bundle, rebuild its wildlife card
+and measure the actual paw contacts on both packaged animals.
+
+```sh
+blender -b --factory-startup -t 2 --python tools/viewer/render_stalker_ridgeback_portrait.py
+.venv/bin/python -m pytest -q tools/viewer/test_rig_quadruped.py
+```
 
 ## Rebuild the bundled grazer
 

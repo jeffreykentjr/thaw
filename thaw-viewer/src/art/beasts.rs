@@ -8,7 +8,7 @@
 //! teal grazer, a long dark stalker with a red rim, a violet leviathan
 //! coiled round the zone it holds. Around them, from the frame and its
 //! events:
-//! - a leviathan's departure countdown, a ring of dots round its coil that
+//! - a leviathan's departure countdown, a ring of dots round its shadow that
 //!   goes dark as `departs_in_ticks` runs down;
 //! - its repel pips, one per scientist needed (`repel_threshold`), lit per
 //!   counted completion (`repel_points`), with the window bar under them
@@ -65,7 +65,7 @@ const SCHEDULE_POOL: usize = 6;
 const GRAZER_SCALE: f32 = 0.5;
 const STALKER_SCALE: f32 = 0.53;
 const LEVIATHAN_SCALE: f32 = 0.75;
-/// The leviathan's coil is centered 14 source px below the sprite's
+/// The leviathan's shadow is centered 14 source px below the sprite's
 /// center; the coil sits on the zone's center.
 const COIL_DROP: f32 = 14.0;
 /// The countdown ring: dots on an ellipse round the coil.

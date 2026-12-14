@@ -526,3 +526,239 @@ fn lack_of_sight_does_not_contradict_a_radio_alert() {
     obs.world.clear();
     assert!(super::guide::conflict(&obs).is_none());
 }
+
+#[test]
+fn far_shore_starts_with_one_open_harvest_and_a_westbound_order() {
+    let mut config = Campaign::default();
+    assert!(config.select("far_shore"));
+    let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+    host.start_shift().unwrap();
+    assert_eq!(host.record.crossings, [false, false]);
+    let trip = |lane| thaw_protocol::SeatCommand {
+        tool: "standing_order".into(),
+        turn_id: host.turn,
+        arguments: serde_json::json!({"kind": "supply_trip", "lane": lane}),
+        source: "key".into(),
+    };
+    let (fuel, samples, heat) = (trip("power"), trip("biofilter"), trip("thermal"));
+    assert!(host.accept(&fuel).unwrap_err().contains("Vent Ridge"));
+    assert!(host.accept(&samples).unwrap_err().contains("Outer Ridge"));
+    host.accept(&heat).unwrap();
+    for _ in 0..4 {
+        host.advance().unwrap();
+    }
+    let obs = host.game.observations();
+    assert!(obs[0].self_state.as_ref().unwrap().position.x < 0.);
+    assert!(
+        obs[1..]
+            .iter()
+            .all(|o| o.self_state.as_ref().unwrap().location.zone_id == Some(100))
+    );
+}
+
+/// A continuous walk through the actual offline controller. Each leg and both
+/// switches use the offered seat commands. Optionally retain the exact granted
+/// messages, including ordinary fog of war, for --seat-capture.
+fn shore(crew: bool) {
+    use super::basin::{GLASS, MELTWATER, MOSS, OUTER, RIME, VENT};
+    use serde_json::json;
+    use std::{
+        fs,
+        io::{BufWriter, Write},
+        path::PathBuf,
+    };
+    let mut config = Campaign {
+        companions: crew,
+        ..Campaign::default()
+    };
+    assert!(config.select("far_shore"));
+    let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+    let mut seat = SeatState::new(false);
+    let mode = if crew { "crew" } else { "commander" };
+    let mut capture = std::env::var_os("THAW_SHORE_OUT").map(|root| {
+        let folder = PathBuf::from(root).join(mode);
+        fs::create_dir_all(&folder).unwrap();
+        BufWriter::new(fs::File::create_new(folder.join("seat.jsonl")).unwrap())
+    });
+    let mut seen = BTreeSet::new();
+    let mut herd = 0;
+    let mut signal = None;
+    let mut phase = 0;
+    let mut due = 1;
+    let select = |id: u32| Gesture::Controller {
+        tool: "select_scientist".into(),
+        arguments: json!({"scientist":id}),
+    };
+    let supply = |lane: &str| Gesture::Controller {
+        tool: "standing_order".into(),
+        arguments: json!({"kind":"supply_trip","lane":lane}),
+    };
+    host.hello();
+    loop {
+        host.publish();
+        for part in host.link.drain() {
+            if let LinkEvent::Message(msg) = part {
+                if let Some(out) = capture.as_mut() {
+                    serde_json::to_writer(&mut *out, &msg).unwrap();
+                    writeln!(out).unwrap();
+                }
+                if let Server::Error(e) = &*msg {
+                    panic!("shore {mode} phase {phase}: {}", e.text);
+                }
+                seat.apply(*msg);
+            }
+        }
+        let obs = &seat.latest.as_ref().unwrap().obs;
+        let tick = obs.tick;
+        if tick == 1 {
+            assert_eq!(obs.unseen_zones.len(), 6);
+            assert_eq!(host.granted, if crew { 1 } else { 4 });
+        }
+        if let Some(here) = obs.agent.location.as_ref().and_then(|p| p.zone_id)
+            && obs.agent.id == 0
+            && seen.insert(here)
+        {
+            eprintln!("{mode} tick {tick} arrived {here}");
+        }
+        if host.record.repelled && signal.is_none() {
+            signal = Some(tick);
+            eprintln!("{mode} tick {tick} leviathan repelled");
+        }
+        herd = herd.max(
+            obs.visible_fauna
+                .iter()
+                .filter(|f| f.fauna_type.as_deref() == Some("trellis_grazer"))
+                .count(),
+        );
+        if let Some(end) = &seat.end {
+            eprintln!(
+                "{mode} tick {tick}, phase {phase}, herd {herd}: {}",
+                end.score
+            );
+            assert_eq!(end.outcome, "win", "{mode} phase {phase}: {:?}", obs.events);
+            assert_eq!(
+                seen,
+                [100, RIME, VENT, GLASS, OUTER, MOSS, MELTWATER].into()
+            );
+            assert_eq!(host.record.crossings, [true, true]);
+            assert!(tick >= signal.unwrap() + 180);
+            assert!(herd >= 2);
+            if let Some(out) = capture.as_mut() {
+                out.flush().unwrap();
+            }
+            break;
+        }
+        let mut issue = None;
+        if due <= tick
+            && !input::in_flight(Some(obs))
+            && obs.orders.iter().all(|o| o.scientist != obs.agent.id)
+        {
+            // Leave time at each stop for the player to read the offer.
+            let next = match phase {
+                0 => Some(Gesture::Controller {
+                    tool: "start_game".into(),
+                    arguments: json!({}),
+                }),
+                1 => Some(supply("thermal")),
+                2 => Some(Gesture::MoveZone(VENT)),
+                3 | 7 => obs
+                    .available_actions
+                    .can_interact
+                    .iter()
+                    .find(|c| c.available)
+                    .map(|c| Gesture::Interact(c.interaction_id)),
+                4 => Some(Gesture::MoveZone(GLASS)),
+                5 if !crew => Some(supply("power")),
+                5 => {
+                    phase += 1;
+                    None
+                }
+                6 if !super::guide::missing(obs, "FuelRod") => Some(Gesture::MoveZone(OUTER)),
+                8 if !crew => Some(select(2)),
+                8 => {
+                    phase = 11;
+                    None
+                }
+                9 => Some(Gesture::MoveZone(MOSS)),
+                10 => Some(select(0)),
+                11 => Some(Gesture::MoveZone(MOSS)),
+                12 if !crew => Some(select(2)),
+                12 => {
+                    phase = 15;
+                    None
+                }
+                13 => Some(Gesture::MoveZone(MELTWATER)),
+                14 => Some(select(0)),
+                15 => Some(Gesture::MoveZone(MELTWATER)),
+                16 | 18 => input::repel_zone(&obs.available_actions).map(Gesture::Repel),
+                17 if !crew => Some(select(2)),
+                17 => {
+                    phase = 20;
+                    None
+                }
+                19 => Some(select(0)),
+                20 if signal.is_some_and(|t| tick >= t + 195) => Some(supply("biofilter")),
+                _ => None,
+            };
+            issue = next;
+        } else if matches!(phase, 10 | 14) && due <= tick {
+            // Switching leaves the first responder on the trail.
+            issue = Some(select(0));
+        }
+        if let Some(g) = issue {
+            if matches!(phase, 3 | 7 | 12 | 16 | 20) {
+                let bytes = super::save::check_checkpoint(&host);
+                if let Some(root) = std::env::var_os("THAW_SHORE_OUT") {
+                    let path = PathBuf::from(root)
+                        .join(mode)
+                        .join(format!("shift-{tick}.json"));
+                    fs::File::create_new(path)
+                        .unwrap()
+                        .write_all(&bytes)
+                        .unwrap();
+                }
+            }
+            let hello = seat.hello.as_ref().unwrap();
+            let turn = seat.open_turn().unwrap();
+            Offer {
+                tools: &turn.tools,
+                arm: &hello.arm,
+                obs: Some(obs),
+            }
+            .gesture(&g, &hello.episode)
+            .unwrap_or_else(|e| panic!("{mode} tick {tick}: {g:?}: {}", e.words()));
+            eprintln!("{mode} tick {tick} phase {phase} {} {g:?}", obs.agent.id);
+            let call = g.call();
+            let message = seat
+                .answer(turn.turn_id, &call.tool, call.arguments, g.source(false))
+                .unwrap();
+            assert!(host.request(message));
+            due = tick
+                + match phase {
+                    0 => 45,
+                    2 => 370,
+                    3 => 78,
+                    4 => 514,
+                    6 => 404,
+                    7 => 90,
+                    11 => 610,
+                    15 => 235,
+                    _ => 23,
+                };
+            phase += 1;
+        }
+        host.advance().unwrap();
+    }
+}
+
+#[test]
+#[ignore = "offline full mission playthrough"]
+fn far_shore_crew() {
+    shore(true);
+}
+
+#[test]
+#[ignore = "offline full mission playthrough"]
+fn far_shore_commander() {
+    shore(false);
+}

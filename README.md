@@ -210,7 +210,7 @@ the crew's histories and relationships, the changing basin, and campaign frames.
 
 ### Play an offline expedition
 
-The Linux and Apple silicon Mac preview includes seven authored missions.
+The Linux and Apple silicon Mac preview includes eight story missions and six challenge layouts.
 Build from the repository root with Rust and the
 [native dependencies](thaw-viewer/README.md#play-an-offline-expedition).
 
@@ -221,6 +221,7 @@ cargo run --release --manifest-path thaw-viewer/Cargo.toml --features expedition
 Start with **First supply**. Keep the three companions and the Learning pace.
 Press Enter to enter the station, then Enter to start the clock. Press O,
 then 1 to send Fourier for heat. Kepler and Margulis supply power and filters.
+For a longer route, choose **The far shore** and take a second scientist to the lake.
 The simulation runs inside the game. No server, account or model API is needed.
 
 ### Try a complete episode

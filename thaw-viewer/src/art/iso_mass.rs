@@ -449,6 +449,9 @@ pub(crate) fn thermal_scar(p: Vec2, map: &MapData) -> (f32, f32, f32) {
 /// shoulder while the tread remains level. Both fields use the public map
 /// and share the ground height sampled by moving actors.
 pub(crate) fn mass_height(p: Vec2, map: &MapData) -> f32 {
+    if super::basin::matches(map) {
+        return super::basin::relief(p, map, route_distance(p, map));
+    }
     if rime_glass_sites(map).is_none() && moss_vent_sites(map).is_none() {
         return local_relief(p, map);
     }

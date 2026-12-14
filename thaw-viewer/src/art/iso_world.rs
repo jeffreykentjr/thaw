@@ -683,7 +683,12 @@ pub(super) fn terrain_splats(
     zone_floors: &[(u32, f32)],
     station: Option<&[super::station_layout::Footprint]>,
 ) -> (Vec<[f32; 4]>, Vec<[f32; 4]>) {
-    let rules = SplatRules::default();
+    let mut rules = SplatRules::default();
+    if super::basin::matches(map) {
+        // The long ridges stay frozen between pockets of heat. Joining
+        // every new spring to camp repainted the ground under a traveler.
+        rules.warm_valley = Vec2::ZERO;
+    }
     let floors: Vec<f32> = regions
         .iter()
         .map(|region| {
@@ -1355,10 +1360,41 @@ fn region_scenery(
 ) {
     let regions = regions::regions(replay);
     let ground_at = |p| super::surface_layers::height(p, &regions, replay, construction);
+    let basin = super::basin::matches(&replay.map);
+    if basin {
+        for region in &regions {
+            if super::discovery::detail_zone(refresh, region.zone) {
+                for (mesh, mut style) in super::basin::outcrops(region, &replay.map, ground_at) {
+                    if style.perceptual_roughness > 0.5 {
+                        style.base_color_texture = Some(
+                            asset_server
+                                .load_builder()
+                                .with_settings(|settings: &mut ImageLoaderSettings| {
+                                    let mut sampler = ImageSamplerDescriptor::linear();
+                                    sampler.set_address_mode(bevy::image::ImageAddressMode::Repeat);
+                                    settings.sampler = ImageSampler::Descriptor(sampler);
+                                })
+                                .load("embedded://materials/rock_face_04_albedo_neutral_512.png"),
+                        );
+                    }
+                    mesh_object(
+                        commands,
+                        meshes.add(mesh),
+                        materials.add(style),
+                        Vec3::ZERO,
+                        Vec3::ONE,
+                        Some(region.zone),
+                        construction,
+                    );
+                }
+            }
+        }
+    }
     // One authored research transect joins the inhabited station to the
     // visible xenoflora frontier. Every part is gated by that region's fog;
     // a focused scientist cannot infer a hidden resource from its dressing.
-    if let Some(transect) = public_transect(replay, &regions)
+    if !basin
+        && let Some(transect) = public_transect(replay, &regions)
         && super::discovery::detail_zone(refresh, transect.frontier_zone)
     {
         let a = transect.camp;
@@ -1495,6 +1531,7 @@ fn region_scenery(
                 continue;
             }
             let appearance = super::presentation::station_layout();
+            let bench = super::basin::matches(&replay.map);
             let mut station = super::surface_layers::spawn(
                 commands,
                 construction,
@@ -1502,7 +1539,13 @@ fn region_scenery(
                     DespawnOnExit(ViewState::Ready),
                     IsoRegion(zone),
                     WorldAssetRoot(asset_server.load(appearance.map_or_else(
-                        || "embedded://mesh/thaw_station.glb#Scene0".to_owned(),
+                        || {
+                            if bench {
+                                "embedded://mesh/nansen_bench.glb#Scene0".to_owned()
+                            } else {
+                                "embedded://mesh/thaw_station.glb#Scene0".to_owned()
+                            }
+                        },
                         |a| format!("pack://{}", a.scene),
                     ))),
                     RenderLayers::layer(0),
@@ -1510,7 +1553,7 @@ fn region_scenery(
                         .with_scale(Vec3::splat(appearance.map_or(1.0, |a| a.scale))),
                 ),
             );
-            if appearance.is_some() {
+            if appearance.is_some() || bench {
                 station
                     .insert(super::station_layout::LayoutRoot::default())
                     .observe(super::station_layout::loaded);
@@ -2363,27 +2406,6 @@ pub fn spawn_world(
             .map_or(FAUNA_POOL, |most| most + 1)
             .min(FAUNA_POOL)
     };
-    // The original ridgeback skin retains three CC0 quadruped clips:
-    // Attack=0, Idle=1, Walk=2. Replay time samples each pose.
-    let stalker_clips = [1, 2, 0].map(|index| {
-        asset_server
-            .load(GltfAssetLabel::Animation(index).from_asset("embedded://mesh/thaw_stalker.glb"))
-    });
-    let mut stalker_graph = AnimationGraph::new();
-    let stalker_nodes = stalker_clips
-        .iter()
-        .map(|clip| stalker_graph.add_clip(clip.clone(), 1.0, stalker_graph.root))
-        .collect::<Vec<_>>()
-        .try_into()
-        .expect("three stalker clips");
-    let stalker_rig = FaunaRigAnimation {
-        graph: animation_graphs.add(stalker_graph),
-        nodes: stalker_nodes,
-        clips: stalker_clips,
-        stride: None,
-        positive_forward: false,
-        feed_clip: false,
-    };
     let leviathan_clip = asset_server
         .load(GltfAssetLabel::Animation(0).from_asset("embedded://mesh/thaw_leviathan.glb"));
     let mut leviathan_graph = AnimationGraph::new();
@@ -2428,13 +2450,10 @@ pub fn spawn_world(
                         Transform::from_scale(Vec3::splat(scale)),
                         Visibility::Hidden,
                     ));
-                    if kind == "grazer" {
+                    if matches!(kind, "grazer" | "stalker") {
                         entity.insert(AuthoredFaunaRig(
                             asset_server.load(scene.split('#').next().unwrap_or(&scene).to_owned()),
                         ));
-                    }
-                    if kind == "stalker" {
-                        entity.insert(stalker_rig.clone());
                     } else if kind == "leviathan" {
                         entity.insert(leviathan_rig.clone());
                     }
@@ -3290,16 +3309,18 @@ pub fn update_fauna_rig_animations(
                 Vec2::new(animal.x - old.x, animal.y - old.y).length() / ticks
             })
             .unwrap_or(0.0);
-        let movement_floor = if rig.feed_clip { 0.001 } else { 0.015 };
+        let movement_floor = if rig.stride.is_some() || rig.feed_clip {
+            0.001
+        } else {
+            0.015
+        };
         let clip_index = if (!rig.feed_clip && animal.state == "attacking")
             || (rig.feed_clip
                 && matches!(animal.state.as_str(), "feeding" | "foraging")
                 && displacement <= movement_floor)
         {
             2 // A recorded strike or stationary feeding pose.
-        } else if matches!(animal.state.as_str(), "hunting" | "retreating")
-            || displacement > movement_floor
-        {
+        } else if displacement > movement_floor {
             1 // Walk
         } else {
             0 // Idle, including the first visible frame
@@ -3307,7 +3328,8 @@ pub fn update_fauna_rig_animations(
         if clips.get(&rig.clips[clip_index]).is_none() {
             continue;
         }
-        let blend = if rig.feed_clip && (!fog.on || seat_frames.is_some()) {
+        let blend = if (rig.stride.is_some() || rig.feed_clip) && (!fog.on || seat_frames.is_some())
+        {
             super::fauna_motion::blend_weights(&replay, animal.id, pb.tick)
         } else {
             None
@@ -3337,7 +3359,7 @@ pub fn update_fauna_rig_animations(
                     && let Some(stride) = rig.stride
                     && (!fog.on || seat_frames.is_some())
                 {
-                    let stride = stride * model.pack_scale * 1.2;
+                    let stride = stride * model.pack_scale * fauna_scale(&animal.kind);
                     let cycle = super::fauna_motion::cycle(&replay, animal.id, pb.tick, stride);
                     model.feeding.phase(cycle, stride) * clip.duration()
                 } else {
@@ -3357,29 +3379,68 @@ pub fn update_fauna_rig_animations(
     }
 }
 
-/// How long a repelled leviathan's 3D body takes to leave, in ticks. From
-/// the tick the frames drop it, it keeps its last recorded pose, rises and
-/// shrinks to nothing inside the departure burst (`fx::ambient::departures`),
-/// instead of vanishing on one frame.
-pub(crate) const EXIT_BODY_TICKS: f32 = 30.0;
-/// How far the leaving body rises over `EXIT_BODY_TICKS`.
-const EXIT_BODY_RISE: f32 = 12.0 * LEVIATHAN_SIZE;
+/// The visible flight lasts just under three seconds at 60 ticks per
+/// second. The game has already lifted the zone restriction. Only the
+/// absence and the observed signal authorize this animation.
+pub(crate) const EXIT_BODY_TICKS: f32 = 174.0;
+const EXIT_BODY_RISE: f32 = 213.0;
 
-/// How high a leviathan's body rides above its ground point (it was 27,
-/// which set the belly on the dome glass). The station dome's crown is
-/// about 32 units up and the stack top 44, so the body clears both, and at
-/// the follow camera (zoom 2) the whole body still fits the 4K frame above
-/// the dome.
-pub(crate) const LEVIATHAN_HOVER: f32 = 50.0;
-/// The leviathan's size over its authored pose scale (0.49), which read
-/// about one dome wide. At 1.5, with the wings spread
-/// (`LEVIATHAN_WING_SPREAD_DEG`), the body spans two and a half to three
-/// dome widths on screen.
+/// Between one and two dome heights. Leave room below a loaded wing for
+/// the station's taller stacks as the animal rolls into a turn.
+pub(crate) const LEVIATHAN_HOVER: f32 = 57.0;
 pub(crate) const LEVIATHAN_SIZE: f32 = 1.5;
-/// How far the wing tips hang below the body's center, at full size.
 pub(crate) const LEVIATHAN_UNDERSIDE: f32 = 12.0 * LEVIATHAN_SIZE;
-/// The leviathan model's resting scale, for marks that follow its size.
 pub(crate) const LEVIATHAN_MODEL_SCALE: f32 = 0.49 * LEVIATHAN_SIZE;
+
+/// All parts of the flight use one clock, including while the borrowed
+/// model slot changes. The first stroke out of the hold is a little faster.
+fn wing_cycles(id: u32, tick: f32, age: f32) -> f32 {
+    let stroke = (age / 0.60).clamp(0.0, 1.0);
+    tick / 107.0 + (id % 17) as f32 * 0.23 + 0.43 * stroke * stroke * (3.0 - 2.0 * stroke)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Flight {
+    displacement: Vec2,
+    altitude: f32,
+    yaw: f32,
+    pitch: f32,
+    roll: f32,
+}
+
+impl Flight {
+    /// The open-air path is a banked cubic, in the animal's local frame
+    /// (+Z forward). Its derivative gives both heading and slope. Use only
+    /// the visible animal and playhead, never an unseen destination.
+    fn at(id: u32, tick: f32, age: f32) -> Self {
+        let a = age.clamp(0.0, 1.0);
+        let q = a * a * (2.0 - a);
+        let v = 1.0 - q;
+        let side = if id.is_multiple_of(2) { 1.0 } else { -1.0 };
+        let p1 = Vec2::new(0.0, 75.0);
+        let p2 = Vec2::new(side * 222.0, 132.0);
+        let p3 = Vec2::new(side * 452.0, -236.0);
+        let path = q * (3.0 * v * v * p1 + 3.0 * v * q * p2 + q * q * p3);
+        let tangent = 3.0 * (v * v * p1 + 2.0 * q * v * (p2 - p1) + q * q * (p3 - p2));
+        let rise = EXIT_BODY_RISE * q * (0.54 + 0.46 * q);
+        let slope = (EXIT_BODY_RISE * (0.54 + 0.92 * q)).atan2(tangent.length());
+        let trim = (a / 0.24).clamp(0.0, 1.0);
+        let trim = trim * trim * (3.0 - 2.0 * trim);
+        let bank = (std::f32::consts::PI * a).sin().powi(2);
+        let phase = wing_cycles(id, tick, a) * std::f32::consts::TAU;
+        let tide = tick * 0.024 + (id % 13) as f32 * 1.47;
+        let start = 0.28 * ((id % 97) as f32 * 2.399_963).sin();
+        let yaw = start + tangent.x.atan2(tangent.y) + 0.13 * tide.sin() * (1.0 - trim);
+        let displacement = Vec2::from_angle(-start).rotate(path);
+        Self {
+            displacement,
+            altitude: LEVIATHAN_HOVER + rise + 1.32 * tide.cos() - 0.82 * (phase - 0.5).cos(),
+            yaw,
+            pitch: 0.045 * (phase - 0.35).sin() + 0.056 * tide.sin() - trim * slope,
+            roll: 0.056 * (phase * 0.5).cos() - side * 0.54 * bank,
+        }
+    }
+}
 
 /// How far each wing bone turns out about its own Z axis after the clip is
 /// sampled, in degrees (negative spreads outward). The authored pose curls
@@ -3439,19 +3500,6 @@ pub(crate) struct ExitGhost {
     pub fauna: FaunaFrame,
     /// 0 on the exit tick, rising toward 1.
     pub age: f32,
-}
-
-impl ExitGhost {
-    /// Height gained so far, eased out.
-    pub fn rise(&self) -> f32 {
-        EXIT_BODY_RISE * (1.0 - (1.0 - self.age).powi(2))
-    }
-
-    /// Scale factor left, eased in and out.
-    pub fn shrink(&self) -> f32 {
-        let u = self.age.clamp(0.0, 1.0);
-        1.0 - u * u * (3.0 - 2.0 * u)
-    }
 }
 
 /// The repelled leviathans leaving at `tick`, each in a free slot below
@@ -3562,10 +3610,11 @@ pub fn update_leviathan_rig_animations(
         let Some(clip) = clips.get(&rig.clip) else {
             continue;
         };
-        // The viewer's default playback is 120 recorded ticks per second.
-        // A 2.5 second fin stroke at normal expedition pace. Sample
-        // from the playhead so a seek always recovers the same posture.
-        let phase = (pb.tick / 30.0).rem_euclid(clip.duration().max(0.001));
+        let age = ghosts
+            .iter()
+            .find(|g| g.slot == model.slot)
+            .map_or(0.0, |g| g.age);
+        let phase = wing_cycles(animal.id, pb.tick, age).rem_euclid(1.0) * clip.duration();
         for entity in children.iter_descendants(shell) {
             let Ok((player_entity, mut player, graph)) = players.get_mut(entity) else {
                 continue;
@@ -4209,13 +4258,13 @@ pub fn update_world(
     }
     let mut hoof_scale = [0.0; FAUNA_POOL];
     for (model, _, _, rig, _, _) in &fauna_models {
-        if rig.is_some_and(|r| r.feed_clip)
+        if rig.is_some_and(|r| r.stride.is_some() || r.feed_clip)
             && frame
                 .fauna
                 .get(model.slot)
                 .is_some_and(|f| super::presentation::fauna_kind(&f.kind) == model.kind)
         {
-            hoof_scale[model.slot] = model.pack_scale * 1.2;
+            hoof_scale[model.slot] = model.pack_scale * fauna_scale(&model.kind);
         }
     }
     let mut active = [None; FAUNA_POOL];
@@ -4234,7 +4283,8 @@ pub fn update_world(
         FAUNA_POOL,
         seat_frames.is_some(),
     );
-    let mut leaving = [None; FAUNA_POOL];
+    let mut flights = [None; FAUNA_POOL];
+    let mut step_back = [0.; FAUNA_POOL];
     // Restricted seat recordings already contain only observed positions.
     // A focused spectator must not interpolate toward a hidden future point.
     let positions = if !fog.on || seat_frames.is_some() {
@@ -4251,7 +4301,7 @@ pub fn update_world(
             .collect();
         super::fauna_spacing::steps(&replay, pb.tick, &visible, |kind| {
             let radius = footprints.radius(super::presentation::fauna_kind(kind));
-            let scale = fauna_pose(crate::fauna::shape_kind(kind), "feeding", 0, 0.0, None).3;
+            let scale = fauna_scale(kind);
             radius * scale
         })
     } else {
@@ -4265,11 +4315,6 @@ pub fn update_world(
             *vis = Visibility::Hidden;
             continue;
         };
-        if frame.fauna.get(slot.0).is_none()
-            && let Some(g) = ghost
-        {
-            leaving[slot.0] = Some((g.rise(), g.shrink()));
-        }
         if fog.fauna_hidden(f.id) {
             *vis = Visibility::Hidden;
             continue;
@@ -4278,23 +4323,32 @@ pub fn update_world(
             .iter()
             .find(|(animal, _)| animal.id == f.id)
             .map_or(Vec2::new(f.x, f.y), |(_, p)| *p);
+        if f.kind == "leviathan" {
+            let flight = Flight::at(f.id, pb.tick, ghost.map_or(0.0, |g| g.age));
+            let shown = p + flight.displacement;
+            // Keep the departure relative to the last known air column.
+            // Flying over a ridge does not snap the animal up to its peak.
+            t.translation = Vec3::new(
+                shown.x,
+                visible_ground_height(p, &known_regions, &replay),
+                shown.y,
+            );
+            t.rotation = Quat::from_rotation_y(flight.yaw);
+            flights[slot.0] = Some(flight);
+            active[slot.0] = Some(f);
+            *vis = Visibility::Inherited;
+            continue;
+        }
         let step = spaced
             .iter()
             .find(|(id, _)| *id == f.id)
             .map(|(_, step)| *step)
             .unwrap_or_default();
         let mut shown = step.position(p);
-        // A creature on the ground steps back from a suit it would walk
-        // through; a hovering leviathan stays over its zone.
-        if f.kind != "leviathan" {
-            let scale = fauna_pose(
-                crate::fauna::shape_kind(&f.kind),
-                &f.state,
-                f.id,
-                pb.tick,
-                f.repel_points,
-            )
-            .3;
+        // A creature on the ground steps back from a suit it would walk through.
+        let mut stalk = None;
+        let offset = {
+            let scale = fauna_scale(&f.kind);
             let radius = footprints.radius(super::presentation::fauna_kind(&f.kind)) * scale;
             let samples = creature_samples.get_or_insert_with(|| {
                 super::avoidance::CreatureSamples::new(
@@ -4306,21 +4360,17 @@ pub fn update_world(
                     &drawn_scientists,
                 )
             });
-            shown += samples.push(f.id, p, shown, radius);
-        }
-        let (mut bob, _, _, _) = fauna_pose(
-            crate::fauna::shape_kind(&f.kind),
-            &f.state,
-            f.id,
-            pb.tick,
-            f.repel_points,
-        );
-        if hoof_scale[slot.0] > 0.0 {
-            bob = 0.0;
-        }
+            if f.kind == "stalker" {
+                stalk = samples.ridgeback(shown, radius);
+                stalk.map_or(Vec2::ZERO, |(offset, _)| offset)
+            } else {
+                samples.push(f.id, p, shown, radius)
+            }
+        };
+        shown += offset;
         t.translation = Vec3::new(
             shown.x,
-            visible_ground_height(shown, &known_regions, &replay) + bob,
+            visible_ground_height(shown, &known_regions, &replay),
             shown.y,
         );
         let motion = previous_fauna
@@ -4337,14 +4387,10 @@ pub fn update_world(
                 }
             })
             .flatten();
-        let heading = if seat_frames.is_some()
-            && hoof_scale[slot.0] > 0.0
-            && matches!(f.state.as_str(), "feeding" | "foraging")
-            && motion.length_squared() < 0.000_001
-        {
-            super::fauna_spacing::FeedingStep::facing()
-        } else if let Some(heading) = articulated_heading {
+        let heading = if let Some(heading) = articulated_heading {
             heading
+        } else if let Some((_, direction)) = stalk {
+            direction
         } else if seat_frames.is_some() && motion.length_squared() > 0.01 {
             motion
         } else if fog.on && fog.focus.is_some() {
@@ -4359,6 +4405,9 @@ pub fn update_world(
         } else {
             motion
         };
+        // Reverse the stride for the part of an approach lost to clearance.
+        // Apply the same correction in reverse as the animal backs away.
+        step_back[slot.0] = -heading.normalize_or_zero().dot(offset);
         let heading_floor = if hoof_scale[slot.0] > 0.0 {
             0.000_001
         } else {
@@ -4370,7 +4419,8 @@ pub fn update_world(
             Quat::from_rotation_y((f.id as f32 * 2.399_963).sin() * 0.35)
         };
         if hoof_scale[slot.0] > 0.0 {
-            let (y, tilt) = hoof_plane(shown, t.rotation, hoof_scale[slot.0], |p| {
+            let contacts = hoof_rectangle(&f.kind) * hoof_scale[slot.0];
+            let (y, tilt) = hoof_plane(shown, t.rotation, contacts, |p| {
                 visible_ground_height(p, &known_regions, &replay)
             });
             t.translation.y = y;
@@ -4388,70 +4438,40 @@ pub fn update_world(
             Visibility::Hidden
         };
         if let Some(f) = shown {
-            let step = spaced
+            let mut step = spaced
                 .iter()
                 .find(|(id, _)| *id == f.id)
                 .map(|(_, step)| *step)
                 .unwrap_or_default();
+            step.offset += step_back[model.slot];
             if model.feeding != step {
                 model.feeding = step;
             }
-            let (_, mut pitch, mut roll, scale) = fauna_pose(
-                crate::fauna::shape_kind(&f.kind),
-                &f.state,
-                f.id,
-                pb.tick,
-                f.repel_points,
-            );
-            // A leviathan floats well clear of the station dome, so ground
-            // shows between its wings and the roof.
-            // The grazer's wider shell needs no artificial ground offset.
-            let (rise, shrink) = leaving[model.slot].unwrap_or((0.0, 1.0));
-            t.translation.y = if f.kind == "leviathan" {
-                LEVIATHAN_HOVER + rise
-            } else {
-                0.0
-            };
-            // A stalker that has closed on a visible target turns into a
-            // flanking strike. Its travel heading stays aligned to motion;
-            // a hidden target cannot affect a restricted seat's pose.
-            let close_visible_target = f.kind == "stalker"
-                && matches!(f.state.as_str(), "hunting" | "attacking")
-                && f.target
-                    .map(|id| id as usize)
-                    .filter(|id| !fog.dimmed_agents.contains(id))
-                    .and_then(|id| frame.agents.get(id))
-                    .and_then(|agent| Some(Vec2::new(agent.x?, agent.y?)))
-                    .is_some_and(|target| target.distance(Vec2::new(f.x, f.y)) < 25.0);
-            let flank = if close_visible_target {
-                std::f32::consts::FRAC_PI_4
-            } else {
-                0.0
-            };
-            if rig.is_some_and(|r| r.feed_clip) {
-                pitch = 0.0;
-                roll = 0.0;
-            }
+            // The animated bones supply weight transfer, recoil and breathing.
+            // Never add a second root bob or a sudden turn on attack.
+            let (pitch, roll, altitude) = flights[model.slot].map_or((0., 0., 0.), |flight| {
+                (flight.pitch, flight.roll, flight.altitude)
+            });
+            t.translation.y = altitude;
             let forward = if rig.is_some_and(|r| r.positive_forward) {
                 std::f32::consts::PI
             } else {
                 0.0
             };
-            t.rotation = Quat::from_rotation_y(flank + forward)
+            t.rotation = Quat::from_rotation_y(forward)
                 * Quat::from_rotation_z(roll)
                 * Quat::from_rotation_x(pitch);
-            t.scale = Vec3::splat(scale * shrink * model.pack_scale);
+            t.scale = Vec3::splat(fauna_scale(&f.kind) * model.pack_scale);
         }
     }
 }
 
 /// Fit the resting hoof rectangle to the visible slope. The skinned
 /// animation supplies the lift and plant, so the body adds no extra bob.
-fn hoof_plane(at: Vec2, yaw: Quat, scale: f32, height: impl Fn(Vec2) -> f32) -> (f32, Quat) {
+fn hoof_plane(at: Vec2, yaw: Quat, contacts: Vec2, height: impl Fn(Vec2) -> f32) -> (f32, Quat) {
     let side = (yaw * Vec3::X).xz();
     let fore = (yaw * Vec3::NEG_Z).xz();
-    let width = 3.64 * scale;
-    let length = 4.97 * scale;
+    let [width, length] = contacts.to_array();
     let sample = |x: f32, z: f32| height(at + side * x * width + fore * z * length);
     let [a, b, c, d] = [
         sample(-1., 1.),
@@ -4466,87 +4486,20 @@ fn hoof_plane(at: Vec2, yaw: Quat, scale: f32, height: impl Fn(Vec2) -> f32) -> 
     ((a + b + c + d) * 0.25, Quat::from_rotation_arc(Vec3::Y, up))
 }
 
-/// Motion uses only the visible fauna record and replay tick. A focused seat
-/// receives no cue from the spectator's hidden fauna state.
-fn fauna_pose(
-    kind: &str,
-    state: &str,
-    id: u32,
-    tick: f32,
-    repel_points: Option<u32>,
-) -> (f32, f32, f32, f32) {
-    let phase = tick * 0.14 + id as f32 * 1.47;
-    match (kind, state) {
-        ("leviathan", "attacking" | "hunting") => (
-            0.8 + (phase * 1.4).sin().abs() * 0.9,
-            -0.12 + (phase * 1.4).sin() * 0.08,
-            (phase * 0.62).sin() * 0.075,
-            0.49 * LEVIATHAN_SIZE,
-        ),
-        ("leviathan", "retreating") => (
-            1.8 + (phase * 0.7).sin() * 0.3,
-            0.18,
-            (phase * 0.75).sin() * 0.10,
-            0.48 * LEVIATHAN_SIZE,
-        ),
-        ("leviathan", _) => {
-            let recoil = repel_points.unwrap_or(0).min(3) as f32 * 0.11;
-            (
-                1.2 + (phase * 0.42).sin() * 0.55,
-                recoil + (phase * 0.36).sin() * 0.035,
-                (phase * 0.31).sin() * 0.055,
-                0.49 * LEVIATHAN_SIZE,
-            )
-        }
-        ("stalker", "attacking") => (
-            0.5 + (phase * 2.5).sin().abs() * 0.65,
-            -0.24 + (phase * 2.5).sin() * 0.12,
-            (phase * 2.5).sin() * 0.10,
-            1.09,
-        ),
-        ("stalker", "hunting" | "alert") => (
-            0.1 + (phase * 1.8).sin().abs() * 0.28,
-            -0.12,
-            (phase * 1.8).sin() * 0.055,
-            1.03,
-        ),
-        ("stalker", "retreating") => (
-            0.16 + (phase * 1.7).sin().abs() * 0.18,
-            0.22,
-            (phase * 1.7).sin() * 0.07,
-            0.97,
-        ),
-        ("stalker", _) => (
-            0.0,
-            0.10 + (phase * 0.27).sin() * 0.025,
-            (phase * 0.25).sin() * 0.018,
-            1.0,
-        ),
-        ("grazer", "attacking") => (
-            0.22 + (phase * 2.0).sin().abs() * 0.35,
-            -0.19 + (phase * 2.0).sin() * 0.08,
-            (phase * 2.0).sin() * 0.08,
-            1.26,
-        ),
-        ("grazer", "hunting" | "alert") => (
-            0.1 + (phase * 1.35).sin().abs() * 0.18,
-            -0.07,
-            (phase * 1.35).sin() * 0.055,
-            1.23,
-        ),
-        ("grazer", "retreating") => (
-            (phase * 1.7).sin().abs() * 0.33,
-            0.10,
-            (phase * 1.7).sin() * 0.055,
-            1.20,
-        ),
-        ("grazer", _) => (
-            (phase * 0.58).sin().abs() * 0.16,
-            0.04 + (phase * 0.34).sin() * 0.075,
-            (phase * 0.29).sin() * 0.045,
-            1.20,
-        ),
-        _ => (0.0, 0.0, 0.0, 1.0),
+/// Half-extents of the four planted pads before presentation scaling.
+fn hoof_rectangle(kind: &str) -> Vec2 {
+    if kind == "stalker" {
+        Vec2::new(2.43, 4.95)
+    } else {
+        Vec2::new(3.64, 4.97)
+    }
+}
+
+fn fauna_scale(kind: &str) -> f32 {
+    match crate::fauna::shape_kind(kind) {
+        "leviathan" => LEVIATHAN_MODEL_SCALE,
+        "stalker" => 0.89,
+        _ => 1.20,
     }
 }
 
@@ -4560,11 +4513,14 @@ mod tests {
         let ground = |p: Vec2| 0.14 * p.x - 0.08 * p.y + 1.2;
         let p = Vec2::new(5.0, -2.0);
         let yaw = Quat::from_rotation_y(1.3);
-        let (y, tilt) = hoof_plane(p, yaw, 0.96, ground);
-        for x in [-3.64, 3.64] {
-            for z in [-4.97, 4.97] {
-                let foot = Vec3::new(p.x, y, p.y) + tilt * yaw * Vec3::new(x, 0., z) * 0.96;
-                assert!((foot.y - ground(foot.xz())).abs() < 0.001);
+        for kind in ["grazer", "stalker"] {
+            let contacts = hoof_rectangle(kind) * fauna_scale(kind);
+            let (y, tilt) = hoof_plane(p, yaw, contacts, ground);
+            for x in [-contacts.x, contacts.x] {
+                for z in [-contacts.y, contacts.y] {
+                    let foot = Vec3::new(p.x, y, p.y) + tilt * yaw * Vec3::new(x, 0., z);
+                    assert!((foot.y - ground(foot.xz())).abs() < 0.001);
+                }
             }
         }
     }
@@ -5052,11 +5008,11 @@ mod tests {
     }
 
     #[test]
-    fn a_repelled_leviathan_rises_and_shrinks_out_over_the_exit() {
+    fn a_repelled_leviathan_banks_and_climbs_away_at_full_size() {
         let (r, h) = repelled();
         let fog = FogView::default();
         assert!(exit_ghosts(&h, &r, &fog, 130.0, FAUNA_POOL, false).is_empty());
-        let mut last: Option<(f32, f32)> = None;
+        let mut last: Option<Flight> = None;
         for step in 0..(EXIT_BODY_TICKS as usize * 4) {
             let tick = 131.0 + step as f32 * 0.25;
             let ghosts = exit_ghosts(&h, &r, &fog, tick, FAUNA_POOL, false);
@@ -5066,17 +5022,27 @@ mod tests {
             // last recorded pose.
             assert_eq!(g.slot, 1);
             assert_eq!((g.fauna.id, g.fauna.x), (1, 40.0));
-            let (rise, shrink) = (g.rise(), g.shrink());
-            if let Some((prev_rise, prev_shrink)) = last {
-                assert!(rise >= prev_rise && shrink <= prev_shrink, "tick {tick}");
-                assert!(rise - prev_rise < 1.0 && prev_shrink - shrink < 0.05);
+            let flight = Flight::at(g.fauna.id, tick, g.age);
+            assert_eq!(fauna_scale(&g.fauna.kind), LEVIATHAN_MODEL_SCALE);
+            if let Some(before) = last {
+                let step = flight.displacement - before.displacement;
+                assert!(step.length() < 2.5);
+                assert!(step.dot(Vec2::new(flight.yaw.sin(), flight.yaw.cos())) > 0.0);
+                assert!((flight.altitude - before.altitude).abs() < 0.75);
+                assert!((flight.roll - before.roll).abs() < 0.02);
+                if g.age > 0.20 {
+                    assert!(flight.altitude > before.altitude);
+                }
             } else {
-                assert_eq!((rise, shrink), (0.0, 1.0), "starts where it was");
+                assert_eq!(flight.displacement, Vec2::ZERO);
+                assert_eq!(flight, Flight::at(g.fauna.id, tick, 0.0));
             }
-            last = Some((rise, shrink));
+            last = Some(flight);
         }
-        let (rise, shrink) = last.unwrap();
-        assert!(rise > EXIT_BODY_RISE * 0.99 && shrink < 0.01);
+        let last = last.unwrap();
+        assert!(last.altitude > LEVIATHAN_HOVER + 0.96 * EXIT_BODY_RISE);
+        assert!(last.displacement.length() > 490.0);
+        assert!(Flight::at(1, 218.0, 0.5).roll > 0.45);
         assert!(exit_ghosts(&h, &r, &fog, 131.0 + EXIT_BODY_TICKS, FAUNA_POOL, false).is_empty());
     }
 
@@ -5121,13 +5087,15 @@ mod tests {
             "last observed position, no inferred destination"
         );
         let later = exit_ghosts(&h, &replay, &fog, 150.0, FAUNA_POOL, true);
-        assert!(later[0].rise() > a[0].rise() && later[0].shrink() < a[0].shrink());
+        assert!(later[0].age > a[0].age);
         let seek = exit_ghosts(&h, &replay, &fog, 140.0, FAUNA_POOL, true);
         assert_eq!(
-            (seek[0].rise(), seek[0].shrink()),
-            (a[0].rise(), a[0].shrink())
+            Flight::at(1, 140.0, seek[0].age),
+            Flight::at(1, 140.0, a[0].age)
         );
-        assert!(exit_ghosts(&h, &replay, &fog, 161.0, FAUNA_POOL, true).is_empty());
+        assert!(
+            exit_ghosts(&h, &replay, &fog, 131.0 + EXIT_BODY_TICKS, FAUNA_POOL, true).is_empty()
+        );
         assert!(exit_ghosts(&h, &replay, &fog, 130.0, FAUNA_POOL, true).is_empty());
         assert!(exit_ghosts(&h, &replay, &fog, 140.0, FAUNA_POOL, false).is_empty());
         fog.zones.insert(0, FogState::Remembered);

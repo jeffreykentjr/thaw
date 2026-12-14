@@ -74,6 +74,12 @@ pub const CHAPTERS: &[Chapter] = &[
         "Conflicting reports",
         "Deliver power and keep Nansen alive. Compare radio reports with direct observations and station receipts before acting."
     ),
+    chapter!(
+        "../../challenges/",
+        "far_shore",
+        "The far shore",
+        "Send Fourier west to Rime Shelf for heat. Open two crossings, signal together at Meltwater Basin and bring the samples home."
+    ),
 ];
 
 // Cases are authored maps. A case ID, including its seed, is the durable
@@ -184,7 +190,7 @@ impl Campaign {
     pub fn supply_roles(&self) -> &'static [(usize, &'static str)] {
         match self.kind() {
             "first_supply" => &[(1, "power"), (2, "biofilter")],
-            "changing_habitat" | "flood_recovery" => &[(1, "power")],
+            "changing_habitat" | "flood_recovery" | "far_shore" => &[(1, "power")],
             "living_colony" => &[(2, "biofilter")],
             _ => &[],
         }

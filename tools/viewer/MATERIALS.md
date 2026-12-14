@@ -57,12 +57,19 @@ directory with the current Glass Basin geometry.
 ```sh
 .venv/bin/python tools/viewer/build_fieldworks.py target/expedition-preview/mesh
 .venv/bin/python tools/viewer/build_basin_ice.py target/expedition-preview/mesh
+.venv/bin/python tools/viewer/build_basin_colonies.py target/expedition-preview/mesh
 ```
 
 The field kit uses a separate glTF scene per moving component. Keep the
 scene order aligned with `Part` in `thaw-viewer/src/art/fieldworks.rs`.
-The kit also supplies the colony's roots and fertile cups. Obsidian and
-silica have standalone models for the presentation pack.
+Obsidian and silica have standalone models for the presentation pack.
+
+The colony recipe replaces the earlier painted fungi. The gathering site
+uses three scenes in one GLB. The work surface stays still in the first,
+the second carries perennial roots and the last contains the regrowing
+outer fruit. Update `MOSS_COLONY` in `art/work_surface.rs` with the printed
+triangle centers when changing the crowns. The three decorative forms
+are separate, single-scene meshes.
 
 The ice recipe prints triangle centers for `art/work_surface.rs`. The last
 point is the crown used when the working face is buried. Check both the
@@ -73,11 +80,14 @@ from recorded controller seats.
 ## Build the airborne leviathan
 
 The lofts, pigment, skin texture and glide clip are built together. The first
-animation drives the fan tips, trailing membranes, feeding lobes, throat and
-tail. The viewer supplies the flight path and whole-body motion.
+animation drives the fan tips, trailing membranes, feeding lobes, throat,
+palate, attached fronds and tail. The hollow intake rolls back into the
+trunk. Keep a nonzero radius at the buried roots of the filter folds.
+The viewer banks the full model along a rising curve for 174 ticks after
+an observed repel. A restricted seat must still see the last known zone.
 
 ```sh
-THAW_BLENDER=~/.local/opt/blender-5.2.1-linux-x64/blender \
+THAW_BLENDER=blender \
   .venv/bin/python tools/viewer/build_leviathan.py \
     --out target/expedition-preview/mesh/thaw_leviathan.glb \
     --preview target/leviathan-views \

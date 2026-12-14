@@ -141,9 +141,13 @@ def test_feeding_lowers_the_head_without_rotating_the_shell_or_feet(generated):
             np.testing.assert_allclose(values, np.tile([0., 0., 0., 1.], (len(values), 1)), atol=1e-6)
 
 
-def test_bundled_grazer_plants_hooves_and_feeds_above_ground():
+@pytest.mark.parametrize("kind,work,front,stance", [
+    ("grazer", "Feed", .25, .60),
+    ("stalker", "Attack", .575, .575),
+])
+def test_bundled_quadrupeds_plant_their_feet(kind, work, front, stance):
     """Measure the shipped skin in model units after its rig and clips load."""
-    doc, binary = unpack_glb((ROOT / "thaw-viewer/assets/mesh/thaw_grazer.glb").read_bytes())
+    doc, binary = unpack_glb((ROOT / f"thaw-viewer/assets/mesh/thaw_{kind}.glb").read_bytes())
     mesh = doc["meshes"][0]
     skin = doc["skins"][0]
     nodes = doc["nodes"]
@@ -159,7 +163,7 @@ def test_bundled_grazer_plants_hooves_and_feeds_above_ground():
     np.testing.assert_allclose(weights.sum(axis=1), 1, atol=1e-6)
     assert np.all(weights >= 0) and joints.max() < len(skin["joints"])
 
-    for mode in ("Idle", "Walk", "Feed"):
+    for mode in ("Idle", "Walk", work):
         clip = clips[mode]
         times = array(doc, binary, clip["samplers"][0]["input"])[:, 0]
         phase = times.astype(float) / times[-1]
@@ -188,7 +192,7 @@ def test_bundled_grazer_plants_hooves_and_feeds_above_ground():
                 node = parent.get(node)
             return path
 
-        for leg, offset in (("RL", 0), ("FL", .25), ("RR", .5), ("FR", .75)):
+        for leg, offset in (("RL", 0), ("FL", front), ("RR", .5), ("FR", (.5 + front) % 1)):
             soles = rigid_part("Foot" + leg, position[:, 1] < .001)
             assert soles[..., 1].min() > -.0001
             if mode == "Walk":
@@ -197,7 +201,7 @@ def test_bundled_grazer_plants_hooves_and_feeds_above_ground():
                 elapsed = np.mod(phase - offset, 1)
                 soles[..., 2] += motion["walk_stride"] * elapsed[:, None]
                 assert soles[..., 1].min(axis=1).max() > 1.
-                soles = soles[elapsed <= .60001]
+                soles = soles[elapsed <= stance + .00001]
             assert np.abs(soles[..., 1]).max() < .0001
             assert np.ptp(soles, axis=0).max() < .0001
         if mode == "Feed":

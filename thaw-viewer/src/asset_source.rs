@@ -104,6 +104,7 @@ macro_rules! art {
 
 /// Every art file the world loads through `embedded://`.
 pub const ART: &[ArtAsset] = &[
+    art!("assets/mesh/nansen_bench.glb" => "mesh/nansen_bench.glb"),
     art!("assets/mesh/thaw_station.glb" => "mesh/thaw_station.glb"),
     art!("assets/mesh/thaw_fieldworks.glb" => "mesh/thaw_fieldworks.glb"),
     art!("assets/mesh/thaw_obsidian_stock.glb" => "mesh/thaw_obsidian_stock.glb"),

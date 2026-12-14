@@ -6,6 +6,7 @@ use thaw_protocol::{Observation, SeatEpisode, SeatScenarioGoal as Goal};
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Record {
     pub at: Vec<Option<u64>>,
+    pub crossings: [bool; 2],
     pub responders: Vec<u32>,
     pub repelled: bool,
     pub filings: Vec<(u32, u64)>,
@@ -18,7 +19,10 @@ impl Record {
         };
         let tick = obs.tick;
         self.at.resize(episode.scenario_goal_groups.len(), None);
-        if let Some(signal) = obs.available_actions.can_repel.as_ref() {
+        if let Some(signal) = granted
+            .iter()
+            .find_map(|o| o.available_actions.can_repel.as_ref())
+        {
             let expired = self
                 .responders
                 .len()
@@ -36,6 +40,7 @@ impl Record {
             }
         }
         for (id, v) in granted.iter().enumerate() {
+            super::basin::remember(&mut self.crossings, v);
             let id = id as u32;
             if v.last_action_outcome.as_ref().is_some_and(|r| {
                 r.outcome_tick == tick
@@ -122,6 +127,9 @@ fn label(goal: &Goal) -> String {
 
 fn retry(goal: &Goal, kind: &str) -> &'static str {
     match goal {
+        Goal::RepelLeviathan { .. } if kind == "far_shore" => {
+            "Two scientists must signal at Meltwater Basin. In Crew, use R when Margulis reaches you. In Commander, switch and signal twice."
+        }
         Goal::RepelLeviathan { .. } if kind == "three_signals" => {
             "Keep three scientists at Nansen. At the warning, press R and switch with Tab. A second call from the same person won't count."
         }
@@ -145,6 +153,9 @@ fn retry(goal: &Goal, kind: &str) -> &'static str {
         }
         Goal::SurviveTicks { .. } => {
             "Watch for low reserves. Send a fuel run early while you check the radio."
+        }
+        _ if kind == "far_shore" => {
+            "Heat powers Vent Ridge. Fuel powers Outer Ridge. Use B at each control and take living samples from Meltwater Basin."
         }
         _ if kind == "flood_recovery" => {
             "Use Ice bridge and the spur after the flood. Send two scientists early. The processor takes one shipment at a time."

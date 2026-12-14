@@ -24,6 +24,7 @@ mod crew_pose_probe;
 
 pub mod actors;
 pub mod avoidance;
+pub(crate) mod basin;
 pub mod beasts;
 pub(crate) mod discovery;
 pub mod fauna_finish;

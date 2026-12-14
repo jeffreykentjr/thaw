@@ -314,7 +314,19 @@ fn arrival_zone(replay: &Replay, scientist: usize, tick: f32) -> Option<u32> {
 }
 
 fn resource_arrival(replay: &Replay, view: EgoInputs, scientist: usize, tick: f32) -> Option<Vec2> {
-    let zone = arrival_zone(replay, scientist, tick)?;
+    let zone = arrival_zone(replay, scientist, tick).or_else(|| {
+        // A signal can hold the crew on the shore long after the walk
+        // ended. When idle again, face the visible work in this clearing
+        // so the sampler does not swing past it on the next order.
+        let actor = replay.try_frame(tick)?.agents.get(scientist)?;
+        if !matches!(verb(&actor.action), "" | "idle" | "noop")
+            || !actor.own_action_observed
+            || !crate::art::basin::matches(&replay.map)
+        {
+            return None;
+        }
+        actor.zone
+    })?;
     let destination = replay
         .map
         .zones

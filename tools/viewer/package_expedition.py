@@ -26,17 +26,26 @@ Return to Station Nansen, process with P, then deliver with D.
 For a quick replay press O then 1 to order the whole heat trip.
 Try V for the helmet. Hold F to run time faster. Esc closes a choice or pauses.
 
-Use the arrows to browse seven story missions. X opens the challenges.
+Use the arrows to browse eight story missions. X opens the challenges.
 S switches between two repeatable seeds on each challenge.
 On the briefing screen C changes crew when available, P changes pace
 and T toggles the field guide. Each challenge seed tracks its own win.
 
 Tab changes scientist in Commander mode. Orders keep running after a switch.
 B shows local actions. M moves by zone number. H opens sent commands.
-On The broken causeway and Three signals use U to pass raw samples nearby
+On The broken causeway, Three signals and The far shore use U to pass raw samples nearby
 or S and K to store or collect a sample at the station.
 R responds to a leviathan while it is overhead. J checks station evidence
 when reports conflict.
+To play The far shore, press Left once from First supply. In Crew, send
+Fourier for heat with O then 1. When the shipment reaches Nansen, press M,
+type 114 and press Enter for Vent Ridge. Use B there to open Glass Basin.
+Kepler brings home the fuel. Go to Outer Ridge (128) and use B to open
+Moss Hollow. Continue to Meltwater Basin (142) with Margulis. Press R
+when the leviathan appears. After both signals, use O then 3 for samples.
+In Commander, assign the fuel trip with O then 2. Stage two scientists
+at Moss Hollow (135) before crossing. Signal with each on the shore.
+
 F9 toggles sound. Press F5 to select crew voices, then F10 or F11 to adjust volume.
 Launch with --mute to start quietly.
 Save from the pause menu. Resume the saved shift with L on the title screen.

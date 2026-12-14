@@ -1293,7 +1293,9 @@ pub(crate) fn update_layout(
                     layout
                 })
                 .and_then(|mut layout| {
-                    if super::presentation::station_layout().is_some_and(|a| a.foundation) {
+                    if super::presentation::station_layout()
+                        .map_or_else(|| super::basin::matches(&replay.map), |a| a.foundation)
+                    {
                         layout.foundation = Some(Arc::new(
                             super::station_foundation::Foundation::derive(
                                 zone.id,
