@@ -30,6 +30,7 @@ pub mod fauna_finish;
 pub(crate) mod fauna_footprint;
 mod fauna_motion;
 mod fauna_spacing;
+mod fieldworks;
 pub mod front;
 pub(crate) mod geometry;
 pub mod ground;
@@ -238,6 +239,7 @@ impl Plugin for ArtPlugin {
                 (
                     locomotion::register,
                     fauna_motion::register,
+                    fieldworks::register,
                     installed_terrain::register,
                     station_layout::register,
                 ),
@@ -307,6 +309,13 @@ impl Plugin for ArtPlugin {
             );
             app.add_systems(
                 Update,
+                fieldworks::update
+                    .after(iso_world::update_world)
+                    .after(presentation::update_sites)
+                    .run_if(in_state(ViewState::Ready)),
+            );
+            app.add_systems(
+                Update,
                 station_layout::update_layout
                     .after(crate::fx::station::find_anchors)
                     .after(FogCompute)
@@ -338,6 +347,13 @@ impl Plugin for ArtPlugin {
                 iso_world::lift_leviathan_wings
                     .after(bevy::app::AnimationSystems)
                     .before(bevy::transform::TransformSystems::Propagate)
+                    .run_if(in_state(ViewState::Ready)),
+            );
+            app.add_systems(
+                PostUpdate,
+                fieldworks::connect_repairs
+                    .after(bevy::transform::TransformSystems::Propagate)
+                    .before(bevy::camera::visibility::VisibilitySystems::CheckVisibility)
                     .run_if(in_state(ViewState::Ready)),
             );
             #[cfg(not(target_arch = "wasm32"))]

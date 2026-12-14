@@ -446,7 +446,16 @@ pub(crate) fn compound_samples(
     ahead: bool,
 ) -> Option<Vec<(f32, f32)>> {
     let (lo, hi) = crate::art::motion_plan::body_window(replay, agent, tick, ahead)?;
-    let step = crate::fx::tick_rate(&replay.episode) / 240.0;
+    // The loaded compound takes its own safe path samples. Keep its
+    // bounded integration independent of easing on the public roads.
+    let hz = crate::fx::tick_rate(&replay.episode);
+    let half = crate::art::motion_plan::AHEAD_WINDOW_SECONDS * hz * 0.5;
+    let (lo, hi) = if ahead {
+        (lo.max(tick - half), hi.min(tick + half))
+    } else {
+        (lo, hi)
+    };
+    let step = hz / 240.0;
     if !lo.is_finite() || !hi.is_finite() || !step.is_finite() {
         return None;
     }

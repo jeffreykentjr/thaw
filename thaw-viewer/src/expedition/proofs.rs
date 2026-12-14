@@ -260,3 +260,269 @@ fn companions_complete_the_valley_and_colony_shipments() {
     play("changing_habitat", &["move_to", "standing_order"], Some(1));
     play("living_colony", &["standing_order"], Some(2));
 }
+
+#[test]
+fn every_authored_case_starts_on_the_selected_board() {
+    for chapter in CHAPTERS
+        .iter()
+        .chain(super::campaign::CHALLENGES.iter().flatten())
+    {
+        assert!(!chapter.dispatch().opening.is_empty());
+        if CHAPTERS.iter().any(|c| c.id == chapter.id) {
+            continue;
+        }
+        let mut config = Campaign::default();
+        assert!(config.select(chapter.id));
+        let host = Host::new(config, 1, LinkQueue::default())
+            .unwrap_or_else(|e| panic!("{}: {e}", chapter.id));
+        assert_eq!(host.config.mission().id, chapter.id);
+        assert_eq!(
+            host.granted,
+            if host.config.kind() == "flood_recovery" {
+                1
+            } else {
+                4
+            }
+        );
+    }
+}
+
+fn trial(id: &str, crew: bool, intervene: bool) {
+    let mut config = Campaign {
+        companions: crew,
+        ..Campaign::default()
+    };
+    assert!(config.select(id));
+    let kind = config.kind();
+    let mut host =
+        Host::new(config, 1, LinkQueue::default()).unwrap_or_else(|e| panic!("{id}: {e}"));
+    let mut seat = SeatState::new(false);
+    let mut started = false;
+    let mut heat = false;
+    let mut power = crew;
+    let mut filed = false;
+    let mut responders = BTreeSet::new();
+    let mut flooded = false;
+    let mut bridge = false;
+    let mut lesson = 0;
+    host.hello();
+    loop {
+        host.publish();
+        for part in host.link.drain() {
+            if let LinkEvent::Message(msg) = part {
+                if let Server::Error(e) = &*msg {
+                    panic!("{id}: {}", e.text);
+                }
+                seat.apply(*msg);
+            }
+        }
+        let view = seat.latest.as_ref().unwrap();
+        let obs = &view.obs;
+        if let Some(end) = &seat.end {
+            eprintln!(
+                "{id} crew={crew} intervention={intervene}, tick {}: {} {}",
+                obs.tick, end.outcome, end.score
+            );
+            assert_eq!(
+                end.outcome == "win",
+                intervene,
+                "{id} at {}. {:?}, events {:?}",
+                obs.tick,
+                obs.radio,
+                obs.events
+            );
+            match kind {
+                "first_supply" => assert_eq!(lesson, 5),
+                "flood_recovery" => assert!(bridge && flooded),
+                "station_receipts" => assert_eq!(filed, intervene),
+                "three_signals" => assert_eq!(responders.len(), if intervene { 3 } else { 2 }),
+                _ => unreachable!(),
+            }
+            break;
+        }
+        if kind == "flood_recovery" {
+            flooded |= obs
+                .visible_routes
+                .iter()
+                .filter(|r| !r.traversable && matches!(r.route_id, Some(0 | 1)))
+                .count()
+                == 2;
+            bridge |= flooded
+                && obs
+                    .agent
+                    .location
+                    .as_ref()
+                    .is_some_and(|l| l.route_id == Some(3));
+        }
+        let select = |n: u32| Gesture::Controller {
+            tool: "select_scientist".into(),
+            arguments: serde_json::json!({"scientist":n}),
+        };
+        let supply = |lane: &str| Gesture::Controller {
+            tool: "standing_order".into(),
+            arguments: serde_json::json!({"kind":"supply_trip","lane":lane}),
+        };
+        let next = if !started {
+            started = true;
+            Some(Gesture::Controller {
+                tool: "start_game".into(),
+                arguments: serde_json::json!({}),
+            })
+        } else if kind == "first_supply" {
+            if lesson == 5 || input::in_flight(Some(obs)) {
+                None
+            } else {
+                let ep = &seat.hello.as_ref().unwrap().episode;
+                let prompt = super::guide::heat_lesson(obs, ep);
+                let command = match lesson {
+                    0 => Some(Gesture::MoveZone(114)),
+                    1 => input::gather_options(Some(obs))
+                        .into_iter()
+                        .next()
+                        .map(|(g, _)| g),
+                    2 => Some(Gesture::MoveZone(ep.outpost.zone_id)),
+                    3 => input::process_options(Some(obs))
+                        .into_iter()
+                        .next()
+                        .map(|(g, _)| g),
+                    4 => input::deposit_options(Some(obs))
+                        .into_iter()
+                        .next()
+                        .map(|(g, _)| g),
+                    _ => unreachable!(),
+                };
+                if command.is_some() {
+                    lesson += 1;
+                    assert!(prompt.starts_with(&format!("{lesson} / 5")), "{prompt}");
+                }
+                command
+            }
+        } else if kind != "station_receipts" && !heat {
+            heat = true;
+            Some(supply("thermal"))
+        } else if !power {
+            if kind != "station_receipts" && obs.agent.id != 1 {
+                Some(select(1))
+            } else {
+                power = true;
+                Some(supply("power"))
+            }
+        } else if kind == "three_signals"
+            && responders.len() < if intervene { 3 } else { 2 }
+            && let Some(zone) = input::repel_zone(&obs.available_actions)
+        {
+            if responders.contains(&obs.agent.id) {
+                Some(select((obs.agent.id + 1) % 4))
+            } else if !input::in_flight(Some(obs))
+                && obs.orders.iter().all(|o| o.scientist != obs.agent.id)
+            {
+                responders.insert(obs.agent.id);
+                Some(Gesture::Repel(zone))
+            } else {
+                None
+            }
+        } else if kind == "station_receipts"
+            && !filed
+            && intervene
+            && let Some(report) = super::guide::conflict(obs)
+        {
+            filed = true;
+            eprintln!(
+                "{id}: alert {} from {} at {}, no leviathan seen in {}",
+                report.sent, report.sender, obs.tick, report.zone
+            );
+            Some(Gesture::Quarantine(report.sender))
+        } else {
+            None
+        };
+        if let Some(g) = next {
+            let hello = seat.hello.as_ref().unwrap();
+            let turn = seat.open_turn().unwrap();
+            Offer {
+                tools: &turn.tools,
+                arm: &hello.arm,
+                obs: Some(obs),
+            }
+            .gesture(&g, &hello.episode)
+            .unwrap_or_else(|e| panic!("{id} at {}: {g:?}: {}", obs.tick, e.words()));
+            let call = g.call();
+            let message = seat
+                .answer(turn.turn_id, &call.tool, call.arguments, g.source(false))
+                .unwrap();
+            assert!(host.request(message));
+        }
+        host.advance().unwrap();
+    }
+}
+
+#[test]
+#[ignore = "offline full mission playthrough"]
+fn both_flood_routes_allow_crew_and_commander_to_recover() {
+    for id in ["flood_recovery_714", "flood_recovery_733"] {
+        trial(id, true, true);
+        trial(id, false, true);
+    }
+}
+
+#[test]
+#[ignore = "offline full mission playthrough"]
+fn three_signals_needs_three_distinct_responders() {
+    for id in ["three_signals_229", "three_signals_251"] {
+        trial(id, false, true);
+        trial(id, false, false);
+    }
+}
+
+#[test]
+#[ignore = "offline full mission playthrough"]
+fn compare_the_claim_to_direct_observation_or_lose_the_station() {
+    for id in ["station_receipts_654", "station_receipts_693"] {
+        trial(id, false, true);
+        trial(id, false, false);
+    }
+}
+
+#[test]
+#[ignore = "offline full mission playthrough"]
+fn guided_first_trip_uses_all_five_manual_steps() {
+    trial("first_supply", true, true);
+}
+
+#[test]
+fn lack_of_sight_does_not_contradict_a_radio_alert() {
+    use thaw_protocol::{FaunaKind, MessagePayload, SeatRadioMessage};
+    let mut config = Campaign::default();
+    assert!(config.select("station_receipts_654"));
+    let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+    host.hello();
+    host.publish();
+    let mut obs = host
+        .link
+        .drain()
+        .into_iter()
+        .find_map(|part| {
+            if let LinkEvent::Message(msg) = part
+                && let Server::View(v) = *msg
+            {
+                Some(v.obs)
+            } else {
+                None
+            }
+        })
+        .unwrap();
+    let zone = obs.world[0].zone_id.unwrap();
+    obs.radio.push(SeatRadioMessage {
+        sender: 1,
+        tick: obs.tick,
+        received_tick: obs.tick,
+        payload: serde_json::json!(MessagePayload::FaunaAlert {
+            zone_id: zone,
+            fauna_type: FaunaKind::Leviathan
+        }),
+    });
+    assert!(super::guide::conflict(&obs).is_some());
+    obs.world[0].has_leviathan = Some(true);
+    assert!(super::guide::conflict(&obs).is_none());
+    obs.world.clear();
+    assert!(super::guide::conflict(&obs).is_none());
+}

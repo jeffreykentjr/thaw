@@ -10,7 +10,7 @@ use std::{
 use thaw_protocol::{SeatCommand, SeatOrder};
 
 // Bump this when mission or controller changes invalidate earlier playthroughs.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 const MAX_BYTES: usize = 4 * 1024 * 1024;
 const MAX_COMMANDS: usize = 32_768;
 const INVALID: &str = "This saved shift no longer matches the expedition.";
@@ -52,6 +52,10 @@ struct Shift {
     mission: String,
     companions: bool,
     slow: bool,
+    #[serde(default)]
+    classic: bool,
+    #[serde(default)]
+    guided: bool,
     granted: usize,
     selected: u32,
     tick: u64,
@@ -81,6 +85,8 @@ fn encode(host: &Host) -> Result<Vec<u8>, String> {
         mission: host.config.mission().id.into(),
         companions: host.config.companions,
         slow: host.config.slow,
+        classic: host.classic,
+        guided: host.config.guided,
         granted: host.granted,
         selected: host.selected,
         tick: host.game.tick(),
@@ -104,26 +110,32 @@ fn restore(
     if bytes.len() > MAX_BYTES {
         return Err(TOO_LARGE.into());
     }
-    let shift: Shift = serde_json::from_slice(&bytes).map_err(|_| INVALID)?;
-    if shift.version != VERSION {
-        return Err("This shift was saved in a different version of Thaw.".into());
+    let data: serde_json::Value = serde_json::from_slice(&bytes)
+        .map_err(|_| "This save is incomplete or damaged. The file is unchanged.")?;
+    if data["version"].as_u64().is_some_and(|v| v > VERSION as u64) {
+        return Err("A newer build saved this shift. Open it in that build or later.".into());
+    }
+    let shift: Shift = serde_json::from_value(data).map_err(|_| INVALID)?;
+    if !(1..=VERSION).contains(&shift.version) {
+        return Err("This shift needs an older version of Thaw.".into());
     }
     let due = f64::from_bits(shift.due_bits);
     if !(0.0..1.0).contains(&due) || shift.inputs.len() > MAX_COMMANDS {
         return Err(INVALID.into());
     }
-    let chapter = campaign::CHAPTERS
-        .iter()
-        .position(|c| c.id == shift.mission)
-        .ok_or(INVALID)?;
-    let config = Campaign {
-        chapter,
+    let mut config = Campaign {
         companions: shift.companions,
         slow: shift.slow,
-        completed: current.completed.clone(),
+        guided: shift.guided,
+        ..current.clone()
     };
+    let classic = shift.version == 1 || shift.classic;
+    if !config.select(&shift.mission) || (classic && config.challenge.is_some()) {
+        return Err("This saved mission is missing from this build. The file is unchanged.".into());
+    }
     // Keep all replay traffic, including selection changes, off the live link.
     let mut host = Host::new(config, generation, LinkQueue::default())?;
+    host.classic = classic;
     if shift.granted != host.granted
         || shift.tick < host.game.tick()
         || shift.tick > host.episode.max_ticks.ok_or(INVALID)?
@@ -265,6 +277,7 @@ mod tests {
         assert_eq!(a.game.tick(), b.game.tick());
         assert_eq!(a.selected, b.selected);
         assert_eq!(a.granted, b.granted);
+        assert_eq!(a.record, b.record);
         assert_eq!(a.due.to_bits(), b.due.to_bits());
         assert_eq!(json!(a.pending), json!(b.pending));
         // In the test only, compare every scientist, including companions.
@@ -343,6 +356,47 @@ mod tests {
             resumed.advance().unwrap();
             same_state(&host, &resumed);
         }
+    }
+
+    #[test]
+    fn previous_version_uses_its_original_crew_and_routes_even_after_resaving() {
+        let mut host = start(true);
+        host.classic = true;
+        for _ in 0..7 {
+            host.advance().unwrap();
+        }
+        let mut old: Value = serde_json::from_slice(&encode(&host).unwrap()).unwrap();
+        old["version"] = json!(1);
+        for k in ["classic", "guided"] {
+            old.as_object_mut().unwrap().remove(k);
+        }
+        let mut bytes = serde_json::to_vec(&old).unwrap();
+        for generation in 2..=3 {
+            let resumed = restore(bytes, &host.config, generation, LinkQueue::default()).unwrap();
+            assert!(resumed.classic);
+            assert!(!resumed.config.guided);
+            same_state(&host, &resumed);
+            bytes = encode(&resumed).unwrap();
+        }
+    }
+
+    #[test]
+    fn challenge_save_restores_the_case_even_after_switching_boards() {
+        let mut config = Campaign::default();
+        assert!(config.select("flood_recovery_733"));
+        let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+        command(&mut host, "start_game", json!({}));
+        host.advance().unwrap();
+        let resumed = restore(
+            encode(&host).unwrap(),
+            &Campaign::default(),
+            2,
+            LinkQueue::default(),
+        )
+        .unwrap();
+        same_state(&host, &resumed);
+        assert_eq!(resumed.config.seed(), Some("733"));
+        assert!(resumed.config.guided);
     }
 
     #[test]

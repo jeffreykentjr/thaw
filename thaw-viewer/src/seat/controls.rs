@@ -1713,6 +1713,10 @@ fn field_hover(
 #[allow(clippy::type_complexity)]
 fn field_feedback(
     desk: Res<SeatDesk>,
+    seat: Res<SeatRes>,
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))] expedition: Option<
+        Res<crate::expedition::Expedition>,
+    >,
     mut buttons: Query<
         (
             Option<&Chip>,
@@ -1727,20 +1731,34 @@ fn field_feedback(
     prompts: Query<(&ControlText, &Text)>,
     mut rows: Query<&mut Node, With<FieldPrompt>>,
 ) {
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    let next = expedition
+        .as_deref()
+        .and_then(|e| e.lesson_key(&seat))
+        .map(Chip::Kind);
+    #[cfg(not(all(feature = "expedition", not(target_arch = "wasm32"))))]
+    let next = None;
+    let active = seat.latest.as_ref().is_some_and(|v| {
+        super::input::in_flight(Some(&v.obs))
+            || v.obs.orders.iter().any(|o| o.scientist == v.obs.agent.id)
+    });
     let suggested = [
-        Chip::Start,
-        Chip::Kind(ActionKind::Repel),
-        Chip::Kind(ActionKind::Deposit),
-        Chip::Kind(ActionKind::Process),
-        Chip::Kind(ActionKind::Gather),
-        Chip::Orders,
-        Chip::Kind(ActionKind::Move),
+        Some(Chip::Start),
+        Some(Chip::Kind(ActionKind::Repel)),
+        next,
+        Some(Chip::Kind(ActionKind::Deposit)),
+        Some(Chip::Kind(ActionKind::Process)),
+        Some(Chip::Kind(ActionKind::Gather)),
+        Some(Chip::Orders),
+        Some(Chip::Kind(ActionKind::Move)),
     ]
     .into_iter()
+    .flatten()
     .find(|candidate| {
-        buttons
-            .iter()
-            .any(|(chip, b, ..)| chip == Some(candidate) && !b.disabled)
+        !active
+            && buttons
+                .iter()
+                .any(|(chip, b, ..)| chip == Some(candidate) && !b.disabled)
     });
     let hovered = buttons.iter().any(|(_, b, i, ..)| {
         !b.disabled && matches!(*i, UiInteraction::Hovered | UiInteraction::Pressed)

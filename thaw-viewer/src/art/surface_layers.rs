@@ -297,6 +297,7 @@ pub(super) fn draws(world: &mut World, root: Entity) -> Option<(Vec<Draw>, Vec<E
             super::iso_geothermal_site::site_visible(&replay.map, fog, site.zone())
         } else if let Some(site) = entity.get::<super::iso_resource_site::CryoOutcrop>() {
             site.visible(
+                replay,
                 fog,
                 world.resource::<crate::playback::Playback>().tick,
                 world.get_resource::<crate::seat::SeatFrames>(),

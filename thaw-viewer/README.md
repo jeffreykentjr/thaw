@@ -44,7 +44,7 @@ For a specific task, jump to [compare two views](#comparison-c),
 ## Play an offline expedition
 
 Open **Thaw** in the extracted preview. The desktop game includes the simulator,
-art, sounds and seven missions. Play without a service, model API or account.
+art, sounds, seven story missions and six challenge layouts. Play without a service, model API or account.
 On Ubuntu with X11 the game needs `libxkbcommon-x11-0` at runtime. To build
 from source, use the repository's Rust toolchain. On Ubuntu install
 `pkg-config libudev-dev libwayland-dev libasound2-dev` first. Run from the
@@ -56,12 +56,13 @@ cargo run --release --manifest-path thaw-viewer/Cargo.toml --features expedition
 
 ### Your first shift
 
-1. Select **First supply** with the arrow keys. Leave the crew on **Fourier
-   with three companions** and pace on **Learning**. Press Enter to
-   enter the station, then Enter to start time.
-2. Press O and then 1 for a thermal supply trip. Fourier travels for ore,
-   brings it home, processes it into a heat cell and delivers it. Kepler
-   handles power, Margulis handles filtration and Wegener watches the station.
+1. Select **First supply** with the arrow keys. Keep **Crew**, **Learning**
+   and the field guide on. Press Enter to begin. Time starts once the field
+   is ready. Press T on the briefing screen to toggle the guide.
+2. Click Basin Site 2 and press G when you arrive. Once you have the ore,
+   click Station Nansen to return. Press P to process a heat cell, then D
+   to deliver it. Kepler handles power and Margulis handles filtration.
+   Wegener can cover a late delivery. Try O then 1 to automate the trip.
 3. Try V for the helmet camera and H for sent commands. F9 toggles sound.
    Press V again to return to the map. To work manually, use M to move,
    G to gather, P to process, D to deposit and B for local actions. The
@@ -89,6 +90,17 @@ pace.
 | Reconnect the expedition | Commander | Build a ceramic relay and repair it with glass after a quake. |
 | Conflicting reports | Commander | Check radio claims against observations and receipts across 40 zones. |
 
+Press X on the briefing screen to switch to challenges. S switches between two
+authored seeds per challenge. The game remembers each win separately.
+
+* **The broken causeway** closes both direct routes during a flood. Use the
+  bridge and the spur to get home. Kepler can handle power in Crew mode.
+* **Three signals** needs three scientists to respond to one sighting.
+  Use Commander to get them home in time. R sends each response.
+* **The other channel** changes who is reporting. Press J for station
+  evidence. Decide whether a missed delivery warrants quarantine.
+
+See [the mission guide](../book/src/missions.md) for routes and controls.
 All seven missions are available immediately. The game marks wins on the
 mission list. Each shift starts with its own crew and inventory. Companions
 follow scripted priorities using each scientist's legal actions and local

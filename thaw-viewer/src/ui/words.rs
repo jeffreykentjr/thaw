@@ -69,17 +69,18 @@ pub fn ago(now: u64, then: u64, tick_rate: f32) -> String {
 /// A scientist's role, by agent index; the models and portraits use the
 /// same cycle (`art/iso_world.rs`).
 pub fn role(agent: usize) -> &'static str {
-    match agent % 3 {
+    match agent % 4 {
         0 => "Surveyor",
         1 => "Engineer",
-        _ => "Biologist",
+        2 => "Biologist",
+        _ => "Cartographer",
     }
 }
 
-/// A role name that stays unique on teams larger than three: "Surveyor",
-/// then "Surveyor 2" for agent 3.
+/// A role name that stays unique on teams larger than four: "Surveyor",
+/// then "Surveyor 2" for agent 4.
 pub fn role_name(agent: usize) -> String {
-    let n = agent / 3;
+    let n = agent / 4;
     if n == 0 {
         role(agent).to_string()
     } else {
@@ -229,7 +230,8 @@ mod tests {
         assert_eq!(role_name(0), "Surveyor");
         assert_eq!(role_name(1), "Engineer");
         assert_eq!(role_name(2), "Biologist");
-        assert_eq!(role_name(3), "Surveyor 2");
+        assert_eq!(role_name(3), "Cartographer");
+        assert_eq!(role_name(4), "Surveyor 2");
     }
 
     #[test]
@@ -245,7 +247,8 @@ mod tests {
         assert_eq!(scientist_name(3), "Wegener");
         assert_eq!(scientist_name(7), "Turing");
         assert_eq!(scientist_name(8), "Scientist 8");
-        assert_eq!(role_name(3), "Surveyor 2");
+        assert_eq!(role_name(3), "Cartographer");
+        assert_eq!(role_name(4), "Surveyor 2");
         assert_eq!(zone_name(None, 0, 0), "Station Nansen");
         assert_eq!(zone_name(Some("Kappa Station"), 0, 0), "Station Nansen");
         assert_eq!(zone_name(Some("North Camp"), 0, 0), "North Camp");

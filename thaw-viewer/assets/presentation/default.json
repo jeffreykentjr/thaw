@@ -1,8 +1,8 @@
 {
   "version": 1,
   "resources": {
-    "obsidian": {"scene": "embedded://mesh/thaw_scree_cluster.glb#Scene0", "scale": 0.7, "biome": "geothermal_ore"},
-    "silica": {"scene": "embedded://mesh/thaw_cryo_outcrop.glb#Scene0", "scale": 0.35, "biome": "cryo_crystal"},
+    "obsidian": {"scene": "embedded://mesh/thaw_obsidian_stock.glb#Scene0", "scale": 1.28, "biome": "geothermal_ore", "contacts": [[-2.59, 3.85, -1.24], [2.60, 3.35, 1.31]]},
+    "silica": {"scene": "embedded://mesh/thaw_silica_stock.glb#Scene0", "scale": 1.24, "biome": "cryo_crystal", "contacts": [[-2.59, 3.94, -1.86], [2.60, 3.95, 1.86]]},
     "moon_ice": {"scene": "embedded://mesh/thaw_cryo_outcrop.glb#Scene0", "scale": 0.5, "biome": "cryo_crystal"}
   },
   "fauna": {

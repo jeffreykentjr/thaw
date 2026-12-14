@@ -1,0 +1,67 @@
+{
+  "first_supply": {
+    "sender": "Fourier",
+    "opening": "The pipes knock twice before the heat falls. You can feel it through a glove. Let’s get the first shift home.",
+    "reply": "The pipes went quiet. I can hear Kepler’s kettle again."
+  },
+  "changing_habitat": {
+    "sender": "Kepler",
+    "opening": "You can read yesterday's ice line in the crystal. If we wait for a clean sample, the heaters could stop.",
+    "reply": "The air has cleared. Put a second mark on that ice line."
+  },
+  "living_colony": {
+    "sender": "Margulis",
+    "opening": "We put flags around the grove last night. This morning three of them were lying flat. Something else needs the same harvest.",
+    "reply": "The filters have enough. Leave the flags out. I want to see where the grazers go next."
+  },
+  "field_emergency": {
+    "sender": "Fourier",
+    "opening": "The pipes are quiet this time. That vibration is coming through the floor. Leave the channel clear.",
+    "reply": "It’s gone. Did you catch that last vibration on the recorder?"
+  },
+  "research_fieldwork": {
+    "sender": "Kepler",
+    "opening": "The heat cell that keeps us warm also buys us a way across. Which side of the gate will we be on when the ice lifts?",
+    "reply": "We can get a reading from both sides of the crossing now."
+  },
+  "reconnect_expedition": {
+    "sender": "Wegener",
+    "opening": "Take a spare pane up with the relay. If the ridge shifts, the long way back is the only way back.",
+    "reply": "The relay is back. Give me one call from the far end before we leave."
+  },
+  "conflicting_reports": {
+    "sender": "Wegener",
+    "opening": "I trust the voice. I need to know when that message was sent, and what we could see from the ridge.",
+    "reply": "Nansen held. File the original report with the station log. I want both versions."
+  },
+  "flood_recovery_714": {
+    "sender": "Wegener",
+    "opening": "Yesterday the south spur was the long way home. This morning it may be the only way.",
+    "reply": "South spur is on the chart. Tomorrow we take the high road."
+  },
+  "flood_recovery_733": {
+    "sender": "Wegener",
+    "opening": "The markers on the lower trail went under before dawn. I can still see the north spur.",
+    "reply": "We got the last crate across. I’m moving the trail markers to North spur."
+  },
+  "three_signals_229": {
+    "sender": "Fourier",
+    "opening": "I can feel the roof flex. One person on the signal won't be enough. Get two others to the dome.",
+    "reply": "Three voices, and then I could hear the pipes again."
+  },
+  "three_signals_251": {
+    "sender": "Fourier",
+    "opening": "The shortest path to the ice lens has gone. Send someone now. We still need three voices here.",
+    "reply": "I heard the third call from the other side of the dome. The roof stopped shaking."
+  },
+  "station_receipts_654": {
+    "sender": "Margulis",
+    "opening": "The report says there’s something over the basin. I can see all the way to the lake. Ask for another reading.",
+    "reply": "Keep the call and the reading together. We’ll need both to explain the decision."
+  },
+  "station_receipts_693": {
+    "sender": "Margulis",
+    "opening": "This time the crystal is farther out. Check every report before you pull someone off the run.",
+    "reply": "We can give the next shift a warm room and the time to check what we heard."
+  }
+}

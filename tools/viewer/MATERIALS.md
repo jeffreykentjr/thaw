@@ -49,6 +49,27 @@ separate.
 .venv/bin/python tools/viewer/finish_expedition_kit.py target/art/launch-source target/expedition-preview/mesh
 ```
 
+## Assemble the field equipment and ice
+
+Run these recipes last. The second replaces both crystal files in the preview
+directory with the current Glass Basin geometry.
+
+```sh
+.venv/bin/python tools/viewer/build_fieldworks.py target/expedition-preview/mesh
+.venv/bin/python tools/viewer/build_basin_ice.py target/expedition-preview/mesh
+```
+
+The field kit uses a separate glTF scene per moving component. Keep the
+scene order aligned with `Part` in `thaw-viewer/src/art/fieldworks.rs`.
+The kit also supplies the colony's roots and fertile cups. Obsidian and
+silica have standalone models for the presentation pack.
+
+The ice recipe prints triangle centers for `art/work_surface.rs`. The last
+point is the crown used when the working face is buried. Check both the
+contacts and tangent frames with `tools/viewer/test_procedural_surfaces.py`.
+Use `tools/viewer/promo/field.py --help` to reproduce the silent field clips
+from recorded controller seats.
+
 ## Build the airborne leviathan
 
 The lofts, pigment, skin texture and glide clip are built together. The first
@@ -727,3 +748,24 @@ does not change the separate procedural talus plates. Review whole frozen,
 close, follow, and art reference views before accepting a candidate. The
 current branch candidate has local mapping and frame checks; visual acceptance
 and browser and motion coverage remain separate requirements.
+
+## Crew and pressure helmets
+
+Wegener wears ivory and carries a route drum. Rebuild the cartographer
+from the same rig as the three original crew. Run these commands at the
+repository root with Blender 5.2 and the Python environment from the viewer
+tools. Keep the painted intermediate so a visor revision only needs the
+last two steps.
+
+```sh
+mkdir -p target/suits
+blender -b -t 1 --python-exit-code 1 --python tools/viewer/build_scientist_organic_trio.py -- cartographer target/suits/raw.glb
+.venv/bin/python tools/viewer/paint_suits.py target/suits/raw.glb target/suits/painted.glb --role cartographer
+.venv/bin/python tools/viewer/pressure_helmet.py target/suits/painted.glb thaw-viewer/assets/mesh/thaw_scientist_cartographer.glb --role cartographer
+blender -b -t 1 --python-exit-code 1 --python tools/viewer/render_scientist_portraits.py -- cartographer
+```
+
+For each original role, run the helmet step on the painted suit before
+rendering the portrait. The shell follows Head. The surveyor's lenses
+follow Chest with the sensor rack. The wrist readers follow LowerArm.R.
+Check the attachments with `.venv/bin/python -m pytest -q tools/viewer/test_scientist_equipment.py`.

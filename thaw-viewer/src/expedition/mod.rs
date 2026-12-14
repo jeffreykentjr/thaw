@@ -2,11 +2,14 @@
 //! Only the selected controller's seat goes to the renderer.
 mod campaign;
 mod commands;
+mod crew;
+mod guide;
 mod menu;
 mod orders;
 #[cfg(test)]
 mod proofs;
 mod radio;
+mod record;
 mod save;
 mod view;
 
@@ -28,7 +31,15 @@ pub struct Expedition {
     pub loading: bool,
     pub has_save: bool,
     pub fast: bool,
+    duration: u64,
     pub error: Option<String>,
+    record: record::Record,
+}
+
+impl Expedition {
+    pub(crate) fn goal_tick(&self, index: usize) -> Option<u64> {
+        self.record.at.get(index).copied().flatten()
+    }
 }
 
 struct Host {
@@ -39,6 +50,9 @@ struct Host {
     selected: u32,
     granted: usize,
     orders: Vec<Option<Order>>,
+    duties: Vec<crew::Duty>,
+    // Original saves replay with their original routing and crew policy.
+    classic: bool,
     pending: Vec<Option<Action>>,
     radios: Vec<radio::CompanionRadio>,
     playing: bool,
@@ -48,6 +62,7 @@ struct Host {
     due: f64,
     link: LinkQueue,
     journal: save::Journal,
+    record: record::Record,
 }
 
 impl Host {
@@ -72,7 +87,10 @@ impl Host {
         }
         let mut memory = view::Memory::default();
         memory.remember(&game.observations()[..granted]);
+        let mut record = record::Record::default();
+        record.watch(&episode, &game.observations()[..granted]);
         Ok(Self {
+            record,
             game,
             episode,
             config,
@@ -80,6 +98,8 @@ impl Host {
             granted,
             selected: 0,
             orders,
+            duties: vec![crew::Duty::default(); count],
+            classic: false,
             pending: vec![None; count],
             radios: (0..count).map(|_| Default::default()).collect(),
             playing: false,
@@ -90,6 +110,16 @@ impl Host {
             link,
             journal: save::Journal::default(),
         })
+    }
+
+    fn start_shift(&mut self) -> Result<(), String> {
+        self.accept(&SeatCommand {
+            turn_id: self.turn,
+            tool: "start_game".into(),
+            arguments: json!({}),
+            source: "key".into(),
+        })?;
+        Ok(())
     }
 
     fn send(&mut self, msg: Server) {
@@ -185,6 +215,19 @@ impl Host {
             obs,
         }));
         if let Some(score) = self.game.outcome() {
+            let met: Vec<bool> = score
+                .scenario_results
+                .iter()
+                .flatten()
+                .map(|r| r.met)
+                .collect();
+            let (summary, retry) = record::summary(
+                &self.episode,
+                &self.record,
+                &met,
+                self.config.kind(),
+                self.config.pace() as f32,
+            );
             self.send(Server::End(SeatEnd {
                 seq: self.seq + 1,
                 outcome: score.outcome.clone(),
@@ -193,7 +236,9 @@ impl Host {
                 score: json!({
                     "coverage": mapped as f64 / self.episode.zones.len().max(1) as f64,
                     "objectives_met": score.scenario_results.iter().flatten().filter(|r| r.met).count(),
-                    "objectives": score.scenario_results.iter().flatten().count(),
+                    "objectives": met.len(),
+                    "timeline": summary,
+                    "retry": retry,
                 }),
                 reveal_token: None,
             }));
@@ -336,9 +381,21 @@ impl Host {
     fn advance(&mut self) -> Result<(), String> {
         let mut batch = Vec::new();
         for k in 0..self.orders.len() {
+            if k >= self.granted && !self.classic {
+                self.duties[k].plan(
+                    k,
+                    &self.config,
+                    &self.game.observations()[k],
+                    self.game.metadata(),
+                    &mut self.orders[k],
+                );
+            }
             if let Some(action) = self.pending[k].take() {
                 batch.push((k as u32, action));
             } else if let Some(order) = &mut self.orders[k] {
+                if self.classic {
+                    order.classic();
+                }
                 let result = order.step(&self.game.observations()[k], self.game.metadata());
                 if order.finished() || result.is_err() {
                     self.orders[k] = None;
@@ -348,7 +405,9 @@ impl Host {
                     Err(e) if k < self.granted => {
                         self.memory.events.push(format!("Order stopped: {e}"))
                     }
-                    Err(_) => self.radios[k].order_stopped(),
+                    Err(_) if self.classic || self.duties[k].failed(self.game.tick()) => {
+                        self.radios[k].order_stopped()
+                    }
                     _ => {}
                 }
             }
@@ -359,6 +418,8 @@ impl Host {
             }
         }
         self.game.step(batch)?;
+        self.record
+            .watch(&self.episode, &self.game.observations()[..self.granted]);
         self.memory
             .remember(&self.game.observations()[..self.granted]);
         Ok(())
@@ -377,7 +438,9 @@ pub fn install(app: &mut App) -> SeatLink {
         loading: false,
         has_save: save::exists(),
         fast: false,
+        duration: 0,
         error: None,
+        record: default(),
     })
     .insert_resource(Screen::Title)
     .insert_non_send(None::<Host>)
@@ -429,13 +492,12 @@ fn run(
         && !h.playing
         && h.selected == 0
         && h.game.outcome().is_none()
-        && h.config.chapter == expedition.settings.chapter
+        && h.config.mission().id == expedition.settings.mission().id
         && h.config.crew() == expedition.settings.crew()
     {
-        // Speed changes don't require rebuilding the terrain or the crew.
+        // Keep the same station view while browsing. Only the new briefing
+        // and local settings are needed until the player accepts the shift.
         h.config = expedition.settings.clone();
-        h.hello();
-        h.publish();
         expedition.restart = false;
         return;
     }
@@ -444,6 +506,9 @@ fn run(
         if camera.mode.is_ego() {
             camera.toggle_ego();
         }
+        let preview = *screen == Screen::Title
+            && !expedition.loading
+            && host.as_ref().as_ref().is_some_and(|h| !h.playing);
         let generation = host.as_ref().as_ref().map_or(1, |h| h.generation + 1);
         link.outbox.clear();
         link.queue.drain();
@@ -451,7 +516,14 @@ fn run(
         let game = if loading {
             save::resume(&expedition.settings, generation, link.queue.clone())
         } else {
-            Host::new(expedition.settings.clone(), generation, link.queue.clone())
+            Host::new(expedition.settings.clone(), generation, link.queue.clone()).and_then(
+                |mut h| {
+                    if *screen == Screen::Play {
+                        h.start_shift()?;
+                    }
+                    Ok(h)
+                },
+            )
         };
         match game {
             Ok(mut h) => {
@@ -459,8 +531,15 @@ fn run(
                     expedition.settings = h.config.clone();
                     *screen = Screen::Play;
                 }
-                h.hello();
-                h.publish();
+                // Building a local host is cheap. Keep the current 3D scene
+                // alive while choosing a chapter or seed, and install the
+                // selected map only once when the player presses Start.
+                if !preview {
+                    h.hello();
+                    h.publish();
+                }
+                expedition.duration = h.episode.max_ticks.unwrap_or_default();
+                expedition.record = h.record.clone();
                 *host = Some(h);
                 expedition.error = None;
             }
@@ -479,6 +558,19 @@ fn run(
     };
     if *screen != Screen::Play || h.game.outcome().is_some() {
         link.outbox.clear();
+        return;
+    }
+    if !h.playing && expedition.error.is_none() {
+        // Both keyboard and pointer launch the same way. Discard any key
+        // sent against the previous title scene, including a second Enter.
+        link.outbox.clear();
+        if let Err(e) = h.start_shift() {
+            expedition.error = Some(e);
+            *screen = Screen::Title;
+            return;
+        }
+        h.hello();
+        h.publish();
         return;
     }
     let mut dirty = false;
@@ -502,6 +594,9 @@ fn run(
     }
     if dirty {
         h.publish();
+        if expedition.record != h.record {
+            expedition.record = h.record.clone();
+        }
         if h.game.outcome().is_some() {
             if let Err(message) = save::clear_if_resumed(h) {
                 expedition.error = Some(message);
@@ -520,20 +615,34 @@ fn run(
 /// Packaged-build diagnostic. It runs without a display or a player profile.
 /// Drive the same command path as the desk and let the station score the shift.
 pub fn check() -> Result<(), String> {
-    for chapter in 0..campaign::CHAPTERS.len() {
-        let config = Campaign {
-            chapter,
+    for mission in campaign::CHAPTERS
+        .iter()
+        .chain(campaign::CHALLENGES.iter().flatten())
+    {
+        let mut config = Campaign {
             companions: false,
             ..default()
         };
+        if !config.select(mission.id) {
+            return Err("Unknown expedition".into());
+        }
         let mut host = Host::new(config, 1, LinkQueue::default())?;
+        let letter = mission.dispatch();
+        if letter.opening.trim().is_empty() || letter.reply.trim().is_empty() {
+            return Err(format!("Missing station letter for {}", mission.title));
+        }
+        host.start_shift()?;
         host.hello();
         host.publish();
         host.advance()?;
         host.publish();
         println!(
-            "Loaded {} (crew size {}).",
+            "Loaded {}{} (crew size {}).",
             host.config.mission().title,
+            host.config
+                .seed()
+                .map(|s| format!(" seed {s}"))
+                .unwrap_or_default(),
             host.granted
         );
     }

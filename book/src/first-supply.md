@@ -1,10 +1,10 @@
 # First supply
 
-Take Fourier’s place. Kepler is looking for power supplies. Margulis needs samples for the biofilter. Wegener handles visible maintenance needs. Your job is heat.
+Take Fourier’s place. Kepler is looking for power supplies. Margulis needs samples for the biofilter. Wegener watches Nansen and can cover an overdue crew delivery. Your job is heat.
 
 ## Start your shift
 
-In the [native preview](install.md#native-game-preview), choose **First supply**. Choose Fourier with three companions and Learning pace. Press **C** to change the crew or **P** to change the pace. Choose **Start shift**, then press **Enter** when you’re ready to start the clock. Continue to [Bring home heat](#bring-home-heat).
+In the [native preview](install.md#native-game-preview), choose **First supply**. Choose **Crew** with **C** and **Learning** with **P**. At this pace the shift lasts four minutes. **T** toggles the field guide. Press **Enter** or click **Start shift** when you’re ready. The clock starts once the field is ready. Continue to [Bring home heat](#bring-home-heat).
 
 ### Using the Python launcher instead
 
@@ -19,10 +19,15 @@ The first command checks that a scripted team can win, repeat and replay the mis
 
 ## Bring home heat
 
-1. Press **O** for Orders. Choose the thermal supply trip. You can click an entry or press its number.
-2. Watch Fourier go out for geothermal ore. Press **V** to see the trip from inside her suit. Press **V** again to return to the map.
-3. Let the order finish. Fourier brings the ore back, processes it into heat cells and deposits them. A new work command would replace her order.
-4. Check the three delivery counters. You need at least one of each finished item. Wait for the debrief when the clock runs out.
+Try the manual trip the first time. In the native game the field guide follows your cargo and location. If your hands are busy, let the current action finish before giving the next command.
+
+1. Click **Basin Site 2**, or press **M**, type **114** and press **Enter**. Use **V** to look through the helmet and **V** again to return to the map.
+2. At the site, press **G** to gather geothermal ore. Wait for the ore to appear in your cargo.
+3. Click **Station Nansen** to return. The keyboard destination is **100**.
+4. Press **P** at the station. Choose the heat cell recipe if the station offers a choice. If every processing slot is busy, wait for a teammate to finish.
+5. Press **D** to deliver the heat cell. Check the three shipments. The time beside a finished delivery tells you when Nansen received it.
+
+For a quick replay, press **O** and choose **1** for the full thermal trip. Fourier will walk, gather, return, process and deliver. Issuing another work command replaces this order.
 
 | Station system | Gather | Deliver |
 | --- | --- | --- |
@@ -30,15 +35,15 @@ The first command checks that a scripted team can win, repeat and replay the mis
 | Power | Cryo crystal | Fuel rod |
 | Biofilter | Xenoflora sample | Filter compound |
 
-If the heat counter hasn’t moved, press **H** for the log. A queued command is still waiting to take effect. If the trip stopped, check the reason, your position and your cargo. For manual work, click a destination on the map, use **G** at the ore site, return to the station, then use **P** and **D** as processing and deposit become available. **B** opens the actions you can take now.
+If the heat counter hasn’t moved, press **H** for the log. A queued command is still waiting to take effect. If the trip stopped, check the reason, your position and your cargo. **B** opens the actions you can take now.
 
 ## Set the pace and save your shift
 
 In the native preview, hold **F** during play with the menus closed to advance time quickly. Release it to return to your chosen pace. Try it after all three deliveries. The station still uses supplies while time runs faster.
 
-Press **Esc** to pause a running shift. Choose **Save shift and return to menu** to stop here. There’s one local save slot. Saving again replaces the previous shift. At the expedition menu, press **L** or choose **Resume saved shift** to continue. Finishing a resumed shift clears its save.
+Press **Esc** to pause a running shift. Choose **Save shift and return to menu** to stop here. There’s one local save slot. Saving again replaces the previous shift. At the expedition menu, press **L** or choose **Resume save** to continue. Finishing a resumed shift clears that save. Changing missions leaves it intact. A shift saved by the original desktop preview keeps its original crew behavior. If a newer build made the save or its mission is missing, the menu explains why it cannot open the file.
 
-At the debrief, press **R** to retry. Press **N** to return to the expedition menu. After a win the next mission is selected if one remains.
+The debrief shows elapsed times for completed tasks and marks a missed goal. For a missed delivery, check which supply trip would fill it. Press **R** to retry. Press **N** to return to the expedition menu. After a win the next mission is selected if one remains.
 
 ## Direct the crew
 
@@ -52,4 +57,4 @@ Select a scientist with **Tab** or a portrait. Try giving Fourier the thermal tr
 
 Press **Z** for an overview. As commander you see what your crew can currently observe. In a single seat you get one scientist’s view and the reports that reach you by radio.
 
-The scripted crew works from its own observations and the public map. In First supply each supply order covers a single trip. Take command yourself for [missions](missions.md) that need research, custom recipes or a decision about a teammate.
+The local companions use fixed rules and need no network or model. Each plans from its own observations, visible open routes and the public map. In the native game a scientist weighs travel times, waits for a processing slot and can retry a blocked run. A free teammate can scout a nearby harvest. You still handle heat. Take command yourself for [missions](missions.md) that need research, custom recipes or a decision about a teammate.

@@ -2,7 +2,10 @@
 //! A pending action must settle before the order can issue another one.
 
 use serde_json::Value;
-use std::collections::VecDeque;
+use std::{
+    cmp::Reverse,
+    collections::{BTreeSet, BinaryHeap, VecDeque},
+};
 use thaw_protocol::{
     Action, EpisodeInfo, Observation, ProcessTarget, SeatOrder, SelfState, StructureType,
 };
@@ -18,6 +21,7 @@ enum Task {
     Process(u64),
     Deposit(u64),
     Relay,
+    Scout(u32),
     Maintain(Option<&'static str>),
 }
 
@@ -29,6 +33,7 @@ pub struct Order {
     pending: Option<(&'static str, u64)>,
     site: Option<u32>,
     finished: bool,
+    classic: bool,
 }
 
 impl Order {
@@ -65,7 +70,24 @@ impl Order {
             pending: None,
             site: None,
             finished: false,
+            classic: false,
         })
+    }
+
+    pub fn classic(&mut self) {
+        self.classic = true;
+    }
+
+    pub fn scout(zone: u32, tick: u64) -> Self {
+        Self {
+            task: Task::Scout(zone),
+            started: tick,
+            phase: "assigned",
+            pending: None,
+            site: None,
+            finished: false,
+            classic: false,
+        }
     }
 
     pub fn finished(&self) -> bool {
@@ -79,6 +101,7 @@ impl Order {
             Task::Process(_) => "Process cargo".into(),
             Task::Deposit(_) => "Deliver cargo".into(),
             Task::Relay => "Build relay".into(),
+            Task::Scout(_) => "Patrol".into(),
             Task::Maintain(Some(system)) => format!("Maintain {system}"),
             Task::Maintain(None) => "Watch the station".into(),
         };
@@ -161,7 +184,7 @@ impl Order {
             Task::Supply { raw, good, .. } => {
                 if let Some(slot) = cargo(own, good) {
                     if own.current_zone != info.outpost.zone_id {
-                        Some(travel(obs, info, own.current_zone, info.outpost.zone_id)?)
+                        Some(self.travel(obs, info, own.current_zone, info.outpost.zone_id)?)
                     } else {
                         let destination = offers
                             .can_deposit
@@ -179,6 +202,20 @@ impl Order {
                 } else {
                     return self.make_item(obs, info, own, Some(raw), false);
                 }
+            }
+            Task::Scout(target) => {
+                if own.current_zone == target {
+                    self.site = Some(target);
+                }
+                let destination = if self.site.is_some() {
+                    info.outpost.zone_id
+                } else {
+                    target
+                };
+                if destination == own.current_zone {
+                    return self.finish();
+                }
+                Some(self.travel(obs, info, own.current_zone, destination)?)
             }
             Task::Relay => {
                 let site = *self.site.get_or_insert_with(|| {
@@ -205,7 +242,7 @@ impl Order {
                     };
                 }
                 if own.current_zone != site {
-                    Some(travel(obs, info, own.current_zone, site)?)
+                    Some(self.travel(obs, info, own.current_zone, site)?)
                 } else {
                     Some(Action::Build {
                         structure_type: StructureType::CommRelay,
@@ -236,7 +273,7 @@ impl Order {
                     return self.make_item(obs, info, own, None, true);
                 }
                 if own.current_zone != info.outpost.zone_id {
-                    Some(travel(obs, info, own.current_zone, info.outpost.zone_id)?)
+                    Some(self.travel(obs, info, own.current_zone, info.outpost.zone_id)?)
                 } else if offers.can_maintain.iter().any(|s| s == system) {
                     Some(Action::Maintenance {
                         subsystem: system.into(),
@@ -273,6 +310,30 @@ impl Order {
         Ok(Some(action))
     }
 
+    fn travel(
+        &self,
+        obs: &Observation,
+        info: &EpisodeInfo,
+        start: u32,
+        destination: u32,
+    ) -> Result<Action, String> {
+        if self.classic {
+            return classic_travel(obs, info, start, destination);
+        }
+        let (_, hop) = path(obs, info, start, destination).ok_or("No open route in sight")?;
+        if !obs.available_actions.can_move || start == destination {
+            return Err("Cannot travel now".into());
+        }
+        let zone = info
+            .zones
+            .iter()
+            .find(|z| z.zone_id == hop)
+            .ok_or("Unknown route endpoint")?;
+        Ok(Action::Move {
+            target: zone.position,
+        })
+    }
+
     fn make_item(
         &mut self,
         obs: &Observation,
@@ -293,7 +354,7 @@ impl Order {
         {
             if own.current_zone != info.outpost.zone_id {
                 return self.issue(
-                    travel(obs, info, own.current_zone, info.outpost.zone_id)?,
+                    self.travel(obs, info, own.current_zone, info.outpost.zone_id)?,
                     obs.tick,
                 );
             }
@@ -328,9 +389,18 @@ impl Order {
             .filter(|n| n.accessible && n.estimated_quantity >= 1. && accepts(&n.resource_type))
             .filter_map(|n| {
                 let target = n.zone_id?;
-                let action = travel(obs, info, own.current_zone, target).ok()?;
-                let distance = (n.position.x - own.position.x).hypot(n.position.y - own.position.y);
-                Some((distance, n.node_id, action))
+                let action = self.travel(obs, info, own.current_zone, target).ok()?;
+                let cost = if self.classic {
+                    (n.position.x - own.position.x).hypot(n.position.y - own.position.y)
+                } else {
+                    // Include the return leg, and a full gather if the source is in use.
+                    let outbound = path(obs, info, own.current_zone, target)?.0;
+                    let inbound = path(obs, info, target, info.outpost.zone_id)?.0;
+                    let wait = u64::from(n.being_gathered_by.is_some())
+                        * u64::from(info.params.gather_duration);
+                    (outbound + inbound + wait) as f32
+                };
+                Some((cost, n.node_id, action))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
             .ok_or("No reachable source in sight. Explore a nearby zone first.")?;
@@ -370,8 +440,52 @@ fn process(station: &ProcessTarget, slot: u32, material: bool) -> Option<Action>
     })
 }
 
-/// Dispatch one hop at a time, rechecking the scientist's visible routes on arrival.
-fn travel(
+/// Travel time in ticks and the next stop. Replan at each arrival. Public
+/// lengths alone never grant access to a route outside the scientist's view.
+pub(super) fn path(
+    obs: &Observation,
+    info: &EpisodeInfo,
+    start: u32,
+    destination: u32,
+) -> Option<(u64, u32)> {
+    let speed = obs.own_movement_speed.unwrap_or(info.params.movement_speed);
+    let mut open = BinaryHeap::from([Reverse((0, start, start))]);
+    let mut seen = BTreeSet::new();
+    while let Some(Reverse((ticks, first, zone))) = open.pop() {
+        if zone == destination {
+            return Some((ticks, first));
+        }
+        if !seen.insert(zone) {
+            continue;
+        }
+        for r in obs.visible_routes.iter().filter(|r| r.traversable) {
+            let next = if r.zone_a == zone {
+                r.zone_b
+            } else if r.zone_b == zone {
+                r.zone_a
+            } else {
+                continue;
+            };
+            if seen.contains(&next) {
+                continue;
+            }
+            let Some(route) = info.routes.iter().find(|a| a.route_id == r.route_id) else {
+                continue;
+            };
+            let rate = speed * r.movement_speed_multiplier.unwrap_or(1.);
+            if rate <= 0. {
+                continue;
+            }
+            let duration = (route.length / rate).ceil().max(1.) as u64;
+            let hop = if zone == start { next } else { first };
+            open.push(Reverse((ticks.saturating_add(duration), hop, next)));
+        }
+    }
+    None
+}
+
+/// Preserve the original fewest-hop policy for existing save files.
+fn classic_travel(
     obs: &Observation,
     info: &EpisodeInfo,
     start: u32,
@@ -441,6 +555,32 @@ mod tests {
         assert!(Order::new(&json!({"kind":"gather","node_id":-1}), 1).is_none());
         let mut repeat = Order::new(&json!({"kind":"gather","node_id":1}), 1).unwrap();
         assert!(repeat.step(&obs, game.metadata()).is_err());
+    }
+
+    #[test]
+    fn a_storm_can_make_a_longer_route_faster_and_floods_remove_options() {
+        let game = LocalGame::new(
+            include_str!("../../challenges/flood_recovery_714.toml"),
+            None,
+        )
+        .unwrap();
+        let mut obs = game.observations()[0].clone();
+        let next = |o: &Observation| path(o, game.metadata(), 100, 102).map(|(_, hop)| hop);
+        assert_eq!(next(&obs), Some(102));
+        for r in &mut obs.visible_routes {
+            if r.route_id == 1 {
+                r.movement_speed_multiplier = Some(0.1);
+            }
+        }
+        assert_eq!(next(&obs), Some(101));
+        for r in &mut obs.visible_routes {
+            if r.route_id < 2 {
+                r.traversable = false;
+            }
+        }
+        assert_eq!(next(&obs), Some(103));
+        obs.visible_routes.retain(|r| r.route_id != 3);
+        assert_eq!(next(&obs), None);
     }
 
     #[test]

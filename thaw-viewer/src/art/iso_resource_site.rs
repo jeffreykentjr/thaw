@@ -1,8 +1,8 @@
 //! Authored cryo outcrops at each observed crystal resource site.
 //!
 //! One visual site is staged beside the first crystal-field node in each zone. It
-//! has no simulation state. Seat views show it only while the node is in
-//! that seat's current observation.
+//! shows the bare footwall when the observed stock is exhausted. Seat
+//! views show it only while the node is in that seat's current observation.
 
 use bevy::camera::visibility::RenderLayers;
 use bevy::prelude::*;
@@ -17,8 +17,9 @@ use crate::seat::model::SeatFrames;
 use super::regions;
 
 const SCENE: &str = "embedded://mesh/thaw_cryo_outcrop.glb#Scene0";
+const SPALLED: &str = "embedded://mesh/thaw_cryo_outcrop.glb#Scene1";
 const SITE_SCALE: f32 = 0.78;
-// The seam geometry in build_cryo_outcrop.py is centered near (1.2, 5.7)
+// The seam geometry in build_basin_ice.py is centered near (1.2, 5.7)
 // in the scene's X/Z plane. Aim the Gather cue there, not at the empty aisle.
 const SEAM_LOCAL: Vec2 = Vec2::new(1.2, 5.7);
 
@@ -26,10 +27,17 @@ const SEAM_LOCAL: Vec2 = Vec2::new(1.2, 5.7);
 pub(crate) struct CryoOutcrop {
     node: u64,
     zone: u32,
+    stocked: bool,
 }
 
 impl CryoOutcrop {
-    pub(super) fn visible(&self, fog: &FogView, tick: f32, frames: Option<&SeatFrames>) -> bool {
+    pub(super) fn visible(
+        &self,
+        replay: &crate::replay::Replay,
+        fog: &FogView,
+        tick: f32,
+        frames: Option<&SeatFrames>,
+    ) -> bool {
         let visible = if let Some(frames) = frames {
             frames
                 .at(tick)
@@ -42,7 +50,22 @@ impl CryoOutcrop {
                         || (fog.focus.is_none() && node.state == FogState::Remembered)
                 })
         };
-        regions::region_known(fog, self.zone) && visible
+        if !visible || !regions::region_known(fog, self.zone) {
+            return false;
+        }
+        // A remembered node keeps its last observed quantity even when
+        // the recording includes more recent omniscient measurements.
+        let stocked = if fog.on
+            && let Some(node) = fog.node(self.node)
+            && node.state == FogState::Remembered
+        {
+            node.remembered.is_none_or(|q| q > 0.)
+        } else {
+            replay
+                .try_frame(tick)
+                .is_none_or(|f| super::presentation::resource_stocked(f, self.node))
+        };
+        stocked == self.stocked
     }
 }
 
@@ -215,26 +238,30 @@ pub fn spawn_sites(
         ) else {
             continue;
         };
-        super::surface_layers::spawn(
-            &mut commands,
-            construction,
-            (
-                DespawnOnExit(ViewState::Ready),
-                CryoOutcrop {
-                    node: node.id,
-                    zone,
-                },
-                super::iso_eye_ground::EyeScale::new(super::iso_eye_ground::EYE_CRYSTAL_SCALE),
-                WorldAssetRoot(server.load(SCENE)),
-                RenderLayers::layer(0),
-                transform,
-                Visibility::Hidden,
-            ),
-        );
+        for (stocked, scene) in [(true, SCENE), (false, SPALLED)] {
+            super::surface_layers::spawn(
+                &mut commands,
+                construction,
+                (
+                    DespawnOnExit(ViewState::Ready),
+                    CryoOutcrop {
+                        node: node.id,
+                        zone,
+                        stocked,
+                    },
+                    super::iso_eye_ground::EyeScale::new(super::iso_eye_ground::EYE_CRYSTAL_SCALE),
+                    WorldAssetRoot(server.load(scene)),
+                    RenderLayers::layer(0),
+                    transform,
+                    Visibility::Hidden,
+                ),
+            );
+        }
     }
 }
 
 pub fn update_sites(
+    replay: Res<ReplayRes>,
     fog: Res<FogView>,
     playback: Res<Playback>,
     seat_frames: Option<Res<SeatFrames>>,
@@ -242,11 +269,61 @@ pub fn update_sites(
 ) {
     for (site, mut visibility) in &mut sites {
         // Seat frames require the resource in the current obs.world payload.
-        let visible = site.visible(&fog, playback.tick, seat_frames.as_deref());
+        let visible = site.visible(&replay, &fog, playback.tick, seat_frames.as_deref());
         *visibility = if visible {
             Visibility::Inherited
         } else {
             Visibility::Hidden
         };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::overlay_fog::NodeFog;
+    use crate::replay::{Frame, NodeFrame, Replay};
+
+    #[test]
+    fn exhaustion_and_regrowth_cannot_change_a_remembered_face() {
+        let mut replay = Replay::default();
+        for (tick, q) in [(1, 10.), (2, 0.), (3, 1.)] {
+            replay.frames.push(Frame {
+                tick,
+                nodes: Some(vec![NodeFrame {
+                    id: 7,
+                    q,
+                    acc: true,
+                    by: None,
+                }]),
+                ..default()
+            });
+        }
+        let selected = |fog: &FogView, tick| {
+            [true, false].map(|stocked| {
+                CryoOutcrop {
+                    node: 7,
+                    zone: 4,
+                    stocked,
+                }
+                .visible(&replay, fog, tick, None)
+            })
+        };
+        let mut fog = FogView::default();
+        assert_eq!(selected(&fog, 1.), [true, false]);
+        assert_eq!(selected(&fog, 2.), [false, true]);
+        assert_eq!(selected(&fog, 3.), [true, false]);
+        fog.on = true;
+        assert_eq!(selected(&fog, 3.), [false, false]);
+        fog.zones.insert(4, FogState::Remembered);
+        fog.nodes.insert(
+            7,
+            NodeFog {
+                state: FogState::Remembered,
+                remembered: Some(0.),
+                seen: Some(2),
+            },
+        );
+        assert_eq!(selected(&fog, 3.), [false, true]);
     }
 }

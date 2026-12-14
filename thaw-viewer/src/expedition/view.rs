@@ -18,6 +18,13 @@ pub const TOOLS: &[&str] = &[
     "repel",
     "quarantine",
     "send_message",
+    "store_raw",
+    "take_raw",
+    "give_raw",
+    "set_team_marker",
+    "claim_team_task",
+    "release_team_task",
+    "publish_route",
 ];
 
 fn point(p: Position2D) -> SeatPoint {
@@ -158,11 +165,19 @@ fn offers(obs: &Observation, own: &SelfState, selected: u32) -> SeatAvailableAct
         }),
         can_maintain: a.can_maintain.clone(),
         can_quarantine: a.can_quarantine.as_ref().map(|q| json!(q)),
-        can_store_raw: vec![],
-        can_take_raw: vec![],
-        can_set_team_marker: None,
-        can_give_raw: vec![],
-        can_publish_route: vec![],
+        can_store_raw: a.can_store_raw.clone(),
+        can_take_raw: a.can_take_raw.clone(),
+        can_set_team_marker: a.can_set_team_marker.clone(),
+        can_give_raw: a
+            .can_give_raw
+            .iter()
+            .map(|target| SeatRawHandoffTarget {
+                agent_id: target.agent_id,
+                position: Some(point(target.position)),
+                raw_inventory_slots: target.raw_inventory_slots.clone(),
+            })
+            .collect(),
+        can_publish_route: a.can_publish_route.clone(),
     }
 }
 
@@ -498,8 +513,24 @@ impl Memory {
                 .collect(),
             events: self.events.clone(),
             observed_events: std::mem::take(&mut self.effects),
-            extraction: None,
-            raw_cache: None,
+            extraction: b.extraction_depot.as_ref().map(|d| SeatExtraction {
+                heat_cells: Some(json!(d.heat_cells)),
+                fuel_rods: Some(json!(d.fuel_rods)),
+                filter_compound: Some(json!(d.filter_compound)),
+                ticks_until_extraction: Some(d.ticks_until_extraction),
+            }),
+            raw_cache: o.raw_cache.as_ref().map(|cache| SeatRawCache {
+                slots: cache
+                    .slots
+                    .iter()
+                    .map(|s| SeatRawSlot {
+                        slot_index: s.slot_index,
+                        item_type: s.item_type.clone(),
+                        quantity: s.quantity,
+                        quality: s.quality.into(),
+                    })
+                    .collect(),
+            }),
             team_markers: o.team_markers.clone(),
             shared_routes: o.shared_routes.clone(),
             research_unlocked: o.research_unlocked.clone(),

@@ -440,6 +440,7 @@ fn crystal_formation(
     index: u32,
     joined: bool,
     plates: bool,
+    ground: impl Fn(Vec2) -> f32,
 ) -> Option<Transform> {
     let slate = [
         Color::srgb(0.22, 0.34, 0.39),
@@ -458,11 +459,18 @@ fn crystal_formation(
     for j in 0..plate_count {
         let a = turn + j as f32 * 2.399_963;
         let r = 7.0 + (j % 3) as f32 * 2.0;
-        let base = p + Vec3::new(a.cos() * r, 0.0, a.sin() * r);
+        let at = p.xz() + Vec2::from_angle(a) * r;
+        let floor = ground(at);
+        // Sample each fragment, not its parent fan. On a steep cut even
+        // the nearest fragment can be several meters downhill.
+        if (floor - p.y).abs() > 2.2 {
+            continue;
+        }
+        let base = Vec3::new(at.x, floor - 0.54, at.y);
         mesh.mineral_plate(
             base,
-            1.0 + (j % 3) as f32 * 0.4,
-            0.7 + (j % 4) as f32 * 0.33,
+            0.82 + (j % 3) as f32 * 0.3,
+            0.43 + (j % 4) as f32 * 0.17,
             a,
             hash(index + 47, j as u32, 0x6f41),
             &slate,
@@ -673,6 +681,7 @@ pub fn spawn_dressing(
             Biome::MossHollow => 10,
         };
         let mut clusters = Vec::new();
+        let mut shelves = Vec::new();
         let mineral_beds: Vec<(Vec2, f32)> = if region.biome == Biome::CrystalField {
             landform_patch::section_anchors(&replay.map, "mineral")
                 .into_iter()
@@ -732,6 +741,7 @@ pub fn spawn_dressing(
                         index,
                         joined_glacier,
                         plates,
+                        ground_at,
                     ));
                 }
                 Biome::MossHollow => {
@@ -762,6 +772,23 @@ pub fn spawn_dressing(
                     continue;
                 }
                 let p = Vec3::new(at.x, ground_at(at) + 0.2, at.y);
+                let seed = hash(region.zone, index, 0x31b9);
+                if generated {
+                    // Calving shelves occupy the ridge footprint on the
+                    // expedition maps. Sink both ends into the terrain.
+                    let rotation = Quat::from_rotation_y(seed * std::f32::consts::TAU);
+                    let along = (rotation * Vec3::X).xz();
+                    let left = ground_at(at - along * 5.);
+                    let right = ground_at(at + along * 5.);
+                    let roll = ((right - left) / 10.).clamp(-0.49, 0.49).atan();
+                    let floor = p.y.min((left + right) * 0.5);
+                    shelves.push(
+                        Transform::from_xyz(at.x, floor - 0.82, at.y)
+                            .with_rotation(rotation * Quat::from_rotation_z(roll))
+                            .with_scale(Vec3::new(1., 0.67 + seed * 0.51, 0.78)),
+                    );
+                    continue;
+                }
                 let blue = [
                     Color::srgb(0.50, 0.69, 0.75),
                     Color::srgb(0.40, 0.60, 0.70),
@@ -770,7 +797,6 @@ pub fn spawn_dressing(
                     Color::srgb(0.35, 0.52, 0.63),
                     Color::srgb(0.78, 0.87, 0.84),
                 ];
-                let seed = hash(region.zone, index, 0x31b9);
                 kit.ridge(
                     p,
                     Vec2::from_angle(seed * std::f32::consts::TAU),
@@ -794,22 +820,27 @@ pub fn spawn_dressing(
                     .with_scale(Vec3::splat(0.6 + 0.5 * size)),
             );
         }
-        for transform in clusters {
-            super::surface_layers::spawn(
-                &mut commands,
-                construction,
-                (
-                    DespawnOnExit(ViewState::Ready),
-                    DressingZone(region.zone),
-                    super::iso_eye_ground::EyeScale::new(super::iso_eye_ground::EYE_CRYSTAL_SCALE),
-                    WorldAssetRoot(
-                        asset_server.load("embedded://mesh/thaw_crystal_cluster.glb#Scene0"),
+        for (path, field) in [
+            ("embedded://mesh/thaw_crystal_cluster.glb#Scene0", clusters),
+            ("embedded://mesh/thaw_crystal_cluster.glb#Scene1", shelves),
+        ] {
+            for transform in field {
+                super::surface_layers::spawn(
+                    &mut commands,
+                    construction,
+                    (
+                        DespawnOnExit(ViewState::Ready),
+                        DressingZone(region.zone),
+                        super::iso_eye_ground::EyeScale::new(
+                            super::iso_eye_ground::EYE_CRYSTAL_SCALE,
+                        ),
+                        WorldAssetRoot(asset_server.load(path)),
+                        RenderLayers::layer(0),
+                        transform,
+                        Visibility::Hidden,
                     ),
-                    RenderLayers::layer(0),
-                    transform,
-                    Visibility::Hidden,
-                ),
-            );
+                );
+            }
         }
         if !swatches.positions.is_empty() {
             let positions = swatches.positions.clone();
