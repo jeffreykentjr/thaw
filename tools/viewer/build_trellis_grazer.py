@@ -1084,14 +1084,18 @@ def model(bones):
 
 
 def export():
-    """Pack the body, skin, textures and clips into one self-contained GLB."""
     bones = skeleton()
-    animal = model(bones)
+    return pack_animal("Trellis grazer", "Grazer skin", bones, model(bones), animate, STRIDE,
+                       (("Idle", 2.85), ("Walk", 1.0), ("Feed", 1.90)))
+
+
+def pack_animal(label, skin, bones, animal, sample, stride, clips):
+    """Pack a quadruped's body, skin, tactile atlas and clips into a GLB."""
     doc = {
-        "asset": {"version": "2.0", "generator": "Thaw trellis grazer"},
+        "asset": {"version": "2.0", "generator": "Thaw " + label.lower()},
         "scene": 0,
-        "scenes": [{"name": "Trellis grazer", "nodes": [0, 1]}],
-        "nodes": [{"name": "Grazer skin", "mesh": 0, "skin": 0}],
+        "scenes": [{"name": label, "nodes": [0, 1]}],
+        "nodes": [{"name": skin, "mesh": 0, "skin": 0}],
         "bufferViews": [],
         "accessors": [],
         "animations": [],
@@ -1152,9 +1156,9 @@ def export():
     indices = put(np.concatenate(animal.triangles).ravel(), "SCALAR", 5123, 34963)
     doc["meshes"] = [
         {
-            "name": "Trellis grazer",
+            "name": label,
             "primitives": [{"attributes": attrs, "indices": indices, "material": 0}],
-            "extras": {"thaw_motion": {"walk_stride": STRIDE, "forward": "+Z"}},
+            "extras": {"thaw_motion": {"walk_stride": stride, "forward": "+Z"}},
         }
     ]
     for i, pixels in enumerate(atlas()):
@@ -1172,17 +1176,17 @@ def export():
         doc["nodes"].append({"name": name, "translation": offset.tolist()})
     doc["skins"] = [
         {
-            "name": "Trellis grazer",
+            "name": label,
             "joints": list(node.values()),
             "skeleton": node["Body"],
             "inverseBindMatrices": put(inverse_bind.reshape(-1, 16), "MAT4"),
         }
     ]
 
-    for name, duration in (("Idle", 2.85), ("Walk", 1.0), ("Feed", 1.90)):
+    for name, duration in clips:
         times = np.linspace(0.0, 1.0, 81)
         track = put(times * duration, "SCALAR", bounds=True)
-        shift, rotations = animate(bones, name, times)
+        shift, rotations = sample(bones, name, times)
         channels = []
         samplers = []
         for joint, values in [("Body", shift), *rotations.items()]:

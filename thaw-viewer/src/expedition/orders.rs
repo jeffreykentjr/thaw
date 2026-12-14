@@ -16,6 +16,7 @@ enum Task {
         lane: &'static str,
         raw: &'static str,
         good: &'static str,
+        field: Option<u32>,
     },
     Gather(u64),
     Process(u64),
@@ -46,7 +47,12 @@ impl Order {
                     "biofilter" => ("filtration", "XenofloraSample", "FilterCompound"),
                     _ => return None,
                 };
-                Task::Supply { lane, raw, good }
+                Task::Supply {
+                    lane,
+                    raw,
+                    good,
+                    field: None,
+                }
             }
             "gather" => Task::Gather(args["node_id"].as_u64()?),
             "process" => Task::Process(args["station_id"].as_u64()?),
@@ -76,6 +82,21 @@ impl Order {
 
     pub fn classic(&mut self) {
         self.classic = true;
+    }
+
+    /// The expedition briefing names the distant harvests. Only an actual
+    /// gather offer at the destination authorizes taking a sample there.
+    pub fn basin_supply(&mut self) {
+        if let Task::Supply {
+            ref mut field, raw, ..
+        } = self.task
+        {
+            *field = Some(match raw {
+                "GeothermalOre" => super::basin::RIME,
+                "CryoCrystal" => super::basin::GLASS,
+                _ => super::basin::MELTWATER,
+            });
+        }
     }
 
     pub fn scout(zone: u32, tick: u64) -> Self {
@@ -181,7 +202,27 @@ impl Order {
                         slot: *d.depositable_inventory_slots.first()? as usize,
                     })
                 }),
-            Task::Supply { raw, good, .. } => {
+            Task::Supply {
+                raw, good, field, ..
+            } => {
+                if let Some(site) = field {
+                    let loaded = cargo(own, raw).is_some() || cargo(own, good).is_some();
+                    let destination = if loaded { info.outpost.zone_id } else { site };
+                    if own.current_zone != destination {
+                        // A named destination works like M. The simulator follows
+                        // the connected trails or reports a closed crossing.
+                        let target = info
+                            .zones
+                            .iter()
+                            .find(|z| z.zone_id == destination)
+                            .ok_or("The field site isn't on this map")?
+                            .position;
+                        if !offers.can_move {
+                            return Err("Cannot travel now".into());
+                        }
+                        return self.issue(Action::Move { target }, obs.tick);
+                    }
+                }
                 if let Some(slot) = cargo(own, good) {
                     if own.current_zone != info.outpost.zone_id {
                         Some(self.travel(obs, info, own.current_zone, info.outpost.zone_id)?)

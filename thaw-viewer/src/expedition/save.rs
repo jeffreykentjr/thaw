@@ -243,6 +243,15 @@ pub(super) fn clear_if_resumed(host: &Host) -> Result<(), String> {
 }
 
 #[cfg(test)]
+pub(super) fn check_checkpoint(host: &Host) -> Vec<u8> {
+    let bytes = encode(host).unwrap();
+    let resumed = restore(bytes.clone(), &Campaign::default(), 2, LinkQueue::default()).unwrap();
+    assert_eq!(host.config.mission().id, resumed.config.mission().id);
+    tests::same_state(host, &resumed);
+    bytes
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::{Value, json};
@@ -273,7 +282,7 @@ mod tests {
         host
     }
 
-    fn same_state(a: &Host, b: &Host) {
+    pub(super) fn same_state(a: &Host, b: &Host) {
         assert_eq!(a.game.tick(), b.game.tick());
         assert_eq!(a.selected, b.selected);
         assert_eq!(a.granted, b.granted);

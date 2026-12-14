@@ -34,6 +34,7 @@ pub(crate) struct SplatRules {
     pub warm_reach: Vec2,
     /// The warm valley joining each known vent or moss zone to a known
     /// camp: half-widths in zone radii where snow is gone (x) and back (y).
+    /// A zero width leaves ice between the clearings.
     pub warm_valley: Vec2,
     /// The camp's warm apron as a share of the warm reach.
     pub camp_apron: f32,
@@ -312,10 +313,11 @@ pub(crate) fn weights(
     // The valleys between warm zones and the camp. The update path treats
     // a change in the known warm zones as a full rebuild (TerrainGlobals).
     let floor_of = |index: usize| floors.get(index).copied().unwrap_or(0.0);
-    if let Some((camp_index, camp)) = regions
-        .iter()
-        .enumerate()
-        .find(|(_, r)| r.biome == Biome::Camp)
+    if rules.warm_valley.y > 0.0
+        && let Some((camp_index, camp)) = regions
+            .iter()
+            .enumerate()
+            .find(|(_, r)| r.biome == Biome::Camp)
     {
         for (index, region) in regions
             .iter()
@@ -559,6 +561,44 @@ mod tests {
         assert_eq!(a[2], 0.0);
         // Warm ground is ochre with moss and lichen patches.
         assert!(b[1] + b[2] > 0.5, "ochre ground {b:?}");
+    }
+
+    #[test]
+    fn isolated_heat_does_not_repaint_the_ice_between_sites() {
+        let sites = [
+            Region {
+                zone: 100,
+                center: Vec2::ZERO,
+                radius: 46.,
+                biome: Biome::Camp,
+            },
+            Region {
+                zone: 107,
+                center: Vec2::new(-355., 0.),
+                radius: 46.,
+                biome: Biome::VentField,
+            },
+        ];
+        let at = |regions: &[Region], rules: &SplatRules| {
+            weights(
+                Vec2::new(-152., 0.),
+                flat(),
+                open_profile(),
+                SplatLandform::default(),
+                SplatKnowledge::default(),
+                regions,
+                &[],
+                &[],
+                rules,
+                1.,
+            )
+        };
+        let isolated = SplatRules {
+            warm_valley: Vec2::ZERO,
+            ..Default::default()
+        };
+        assert_eq!(at(&sites[..1], &isolated), at(&sites, &isolated));
+        assert_ne!(at(&sites, &SplatRules::default()), at(&sites, &isolated));
     }
 
     #[test]

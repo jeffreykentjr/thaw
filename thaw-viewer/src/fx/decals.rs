@@ -112,44 +112,97 @@ pub(super) fn actor_decals(
         if *vis == Visibility::Hidden {
             continue;
         }
-        let Some((kind, model_scale)) = children.iter().find_map(|child| {
+        let Some((kind, body)) = children.iter().find_map(|child| {
             models
                 .get(child)
                 .ok()
                 .filter(|(_, v, _)| **v != Visibility::Hidden)
-                .map(|(model, _, mt)| (model.kind(), mt.scale.x))
+                .map(|(model, _, mt)| (model.kind(), mt))
         }) else {
             continue;
         };
-        let (radius, alpha) = match kind {
-            "leviathan" => (26.0 * crate::art::iso_world::LEVIATHAN_SIZE, 0.3),
-            "grazer" => (9.5, shadow_alpha),
-            _ => (8.0, shadow_alpha),
-        };
-        // A leviathan's shadow follows its body's size, so it shrinks with
-        // a repelled body as it leaves.
-        let s = if kind == "leviathan" {
-            (model_scale / crate::art::iso_world::LEVIATHAN_MODEL_SCALE).clamp(0.0, 1.2)
-        } else {
-            t.scale.x
-        };
-        // Steam thins under a hovering leviathan so a column never washes
-        // out its wings.
         if kind == "leviathan" {
-            buffer.actors.push(super::particles::Clearance {
-                at: t.translation,
-                radius: super::particles::LEVIATHAN_CLEARANCE,
-                above: t.translation.y + crate::art::iso_world::LEVIATHAN_HOVER
-                    - crate::art::iso_world::LEVIATHAN_UNDERSIDE,
-                keep: super::particles::NEAR_LEVIATHAN_ALPHA,
-            });
+            air_column(&mut buffer, t, body, clock.t);
+            continue;
         }
+        let radius = if kind == "grazer" { 9.5 } else { 8.0 };
         buffer.decals.push(Decal::new(
-            Vec2::new(t.translation.x, t.translation.z),
-            radius * s,
-            SHADOW_COLOR.with_alpha(alpha),
+            t.translation.xz(),
+            radius * t.scale.x,
+            SHADOW_COLOR.with_alpha(shadow_alpha),
             atlas::SHADOW,
         ));
+    }
+}
+
+/// The shadow travels with the hull. A rising wing casts a shorter, softer
+/// patch. A climbing animal leaves the ground behind before leaving the sky.
+fn air_column(buffer: &mut FxBuffer, root: &Transform, body: &Transform, seconds: f32) {
+    use super::particles::{Clearance, Particle, hash3};
+    use crate::art::iso_world::{LEVIATHAN_HOVER, LEVIATHAN_MODEL_SCALE, LEVIATHAN_UNDERSIDE};
+
+    let rise = (body.translation.y - LEVIATHAN_HOVER).max(0.0);
+    let shade = (1.0 - rise / 100.0).max(0.0).powi(2);
+    if shade <= 0.0 {
+        return;
+    }
+    let hull = root.translation + body.translation;
+    let rotation = root.rotation * body.rotation;
+    let size = body.scale.x / LEVIATHAN_MODEL_SCALE;
+    let at = |x, z| rotation * Vec3::new(x, 0.0, z) * size;
+    for (x, z, radius, alpha) in [
+        (0.0, 0.0, 27.0, 0.28),
+        (0.0, 23.0, 21.0, 0.23),
+        (0.0, -22.0, 16.0, 0.17),
+        (-24.0, 5.0, 18.0, 0.20),
+        (24.0, 5.0, 18.0, 0.20),
+    ] {
+        let offset = at(x, z);
+        let light = (1.0 + offset.y / LEVIATHAN_HOVER).max(0.6);
+        buffer.decals.push(Decal::new(
+            (hull + offset).xz(),
+            radius * size * (1.0 + rise / 140.0) * light,
+            SHADOW_COLOR.with_alpha(alpha * shade / light),
+            atlas::SHADOW,
+        ));
+    }
+    // Steam thins under the animal. Shed drops are deliberately local,
+    // so they give away nothing about the path of a hidden animal.
+    if rise > LEVIATHAN_UNDERSIDE {
+        return;
+    }
+    buffer.actors.push(Clearance {
+        at: root.translation,
+        radius: super::particles::LEVIATHAN_CLEARANCE,
+        above: hull.y - LEVIATHAN_UNDERSIDE,
+        keep: super::particles::NEAR_LEVIATHAN_ALPHA,
+    });
+    let shed = (1.0 - rise / LEVIATHAN_UNDERSIDE).powi(2);
+    for i in 0..38 {
+        let t = seconds * 0.83 + hash3(i, 44, 7);
+        let age = t.fract();
+        let random = |k| hash3(i, t.floor() as u32, k);
+        let side = if i % 2 == 0 { 1.0 } else { -1.0 };
+        let edge = at(side * (6.2 + 3.7 * random(0)), random(1) * 34.0 - 14.0);
+        let fall = Vec3::new(-1.9 * age, -7.0 - 51.0 * age * age, age);
+        let alpha = shed * (age * 10.0).min(1.0) * ((1.0 - age) * 4.0).min(1.0);
+        let drop = if i % 6 == 0 {
+            Particle::new(
+                hull + edge + fall,
+                0.68 + random(2) * 0.6,
+                LinearRgba::rgb(0.11, 0.065, 0.04).with_alpha(alpha * 0.7),
+                atlas::chip(i),
+            )
+        } else {
+            Particle::new(
+                hull + edge + fall,
+                0.38 + random(2) * 0.45,
+                LinearRgba::rgb(0.78, 1.08, 1.25).with_alpha(alpha * 0.62),
+                atlas::STREAK,
+            )
+            .stretched(Vec3::NEG_Y, 0.58 + age * 2.1)
+        };
+        buffer.particles.push(drop.clear_of_actors());
     }
 }
 

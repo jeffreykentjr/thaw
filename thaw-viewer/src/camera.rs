@@ -313,6 +313,53 @@ impl CameraRig {
         let context = context.clamp_length_max(max_px * scale);
         self.center_on(scientist + self.unproject_delta(context), scale)
     }
+
+    /// Open the long expedition at the station. Z can still fit the whole
+    /// basin. Preserve an explicit launch camera or the player's wheel zoom.
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    pub(crate) fn start_shift(&mut self, long_trails: bool) {
+        if self.seat_auto_zoom {
+            self.set_mode(if long_trails {
+                CameraMode::Follow
+            } else {
+                CameraMode::Full
+            });
+            self.started = false;
+        }
+    }
+
+    /// A distant scientist can be several screens away on the basin map.
+    /// After changing crew, settle on them before accepting the next click.
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    pub(crate) fn change_seat(&mut self) {
+        if matches!(self.mode, CameraMode::Scene | CameraMode::Follow) {
+            self.started = false;
+        }
+    }
+
+    /// Leave room for the four separate consoles around the station. Ease
+    /// back to field scale on the trail, without crossing a zoom threshold.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn station_context(at: Vec2) -> f32 {
+        let t = (1. - at.length() / 155.).clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    }
+
+    /// Frame the first trail from the station, then look a short way ahead as
+    /// the selected scientist walks. The midpoint of a long trail may be two
+    /// viewports away. Keep that lead on screen even at the closest zoom.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn basin_center(&self, position: Vec2, facing: Vec2, height: f32, scale: f32) -> Vec2 {
+        let room = 0.32 - 0.225 * Self::station_context(position);
+        let lead = self
+            .project_delta(facing - position)
+            .clamp_length_max(self.area_half.min_element() * room * scale);
+        let lift = height * (1.0 - self.squash().powi(2)).max(0.).sqrt();
+        self.center_on(
+            position + self.unproject_delta(lead + Vec2::Y * lift),
+            scale,
+        )
+    }
 }
 
 /// The art camera looks across the ground at a dimetric angle. The map's
@@ -538,6 +585,31 @@ pub fn target(rig: &CameraRig, replay: &Replay, tick: f32, focus: Focus) -> (Vec
                     1.0
                 };
                 let scale = rig.follow_base_scale() / (rig.follow_zoom * adaptive).min(ZOOM_MAX);
+                #[cfg(not(target_arch = "wasm32"))]
+                if rig.local_follow
+                    && crate::art::basin::matches(&replay.map)
+                    && let Some(at) = focus
+                        .scientist()
+                        .and_then(|k| replay.agent_position(k, tick))
+                {
+                    let facing = if tick < 60. && at.length_squared() < 1. {
+                        replay
+                            .map
+                            .zones
+                            .iter()
+                            .find(|z| z.id == 107)
+                            .map_or(p, |z| Vec2::new(z.x, z.y))
+                    } else {
+                        p
+                    };
+                    let scale = if rig.seat_auto_zoom {
+                        scale * (1. + 0.47 * CameraRig::station_context(at))
+                    } else {
+                        scale
+                    };
+                    let height = crate::art::iso_world::public_ground(at, &replay.map) + 6.;
+                    return (rig.basin_center(at, facing, height, scale), scale);
+                }
                 return (rig.follow_center(p, scale), scale);
             }
             match action_box(replay, tick) {
@@ -1012,8 +1084,8 @@ pub fn edge_spot(rel: Vec2, half: Vec2) -> Option<(Vec2, Vec2)> {
 /// moved along the edge past any marker or obstacle it would overlap. `spots` holds
 /// each marker's spot, direction and label width; the result is the spots
 /// moved. A marker stays inside the edge band; it tries spots out along the
-/// whole edge, nearest first, and keeps its own spot only when every one is
-/// taken.
+/// whole edge, nearest first. A full row of cockpit instruments can leave
+/// no gap on that edge. In that case try a second row below the instruments.
 pub fn stack_edge_markers(
     spots: &[(Vec2, Vec2, f32)],
     half: Vec2,
@@ -1051,6 +1123,16 @@ pub fn stack_edge_markers(
                     }
                 })
                 .find(|&q| free(q))
+                .or_else(|| {
+                    let inward = if on_side {
+                        -Vec2::X * at.x.signum()
+                    } else {
+                        -Vec2::Y * at.y.signum()
+                    };
+                    (1..=5).map(|n| *at + inward * n as f32 * 24.).find(|&q| {
+                        free(q) && rect(q).min.cmpge(-half).all() && rect(q).max.cmple(half).all()
+                    })
+                })
                 .unwrap_or(*at);
         }
         placed.push(rect(p));
@@ -1164,6 +1246,24 @@ pub fn edge_markers(
     let window_view = window.as_deref().map_or(view, |w| {
         Rect::from_center_half_size(-rig.area_offset, Vec2::new(w.width(), w.height()) / 2.0)
     });
+    // This expedition has long trails. Point to open exits from the
+    // nearest site and the way home. Z still shows every destination.
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    let waypost = (rig.local_follow
+        && rig.mode == CameraMode::Follow
+        && crate::art::basin::matches(&replay.map))
+    .then(|| {
+        replay
+            .map
+            .zones
+            .iter()
+            .map(|z| Vec2::new(z.x, z.y))
+            .min_by(|a, b| {
+                a.distance_squared(center)
+                    .total_cmp(&b.distance_squared(center))
+            })
+    })
+    .flatten();
     let mut shown: Vec<(EdgeTarget, Entity, Vec2, Vec2, String)> = Vec::new();
     for (entity, target, _, mut vis, _) in &mut markers {
         let world = match *target {
@@ -1176,6 +1276,24 @@ pub fn edge_markers(
             EdgeTarget::Scientist(k) => replay.agent_position(k, pb.tick),
             EdgeTarget::Threat(n) => threats.get(n).map(|a| Vec2::new(a.x, a.y)),
         };
+        #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+        if let (Some(here), EdgeTarget::Zone(id), Some(at)) = (waypost, *target, world)
+            && !replay.map.zones.iter().any(|z| z.id == id && z.is_outpost)
+            && at != here
+            && !replay.map.routes.iter().any(|r| {
+                let joins = (r.a == here.to_array() && r.b == at.to_array())
+                    || (r.b == here.to_array() && r.a == at.to_array());
+                joins
+                    && !frame
+                        .and_then(|f| f.routes.as_ref())
+                        .into_iter()
+                        .flatten()
+                        .any(|s| Some(s.id) == r.id && !s.ok)
+            })
+        {
+            *vis = Visibility::Hidden;
+            continue;
+        }
         // A zone whose name plate is on screen needs no marker: the plate
         // already names it.
         let plate_seen = match *target {
@@ -1432,7 +1550,7 @@ fn iso_depth_range(rig: &CameraRig) -> (f32, f32) {
     ((640.0 - reach).min(0.0), (640.0 + reach).max(1000.0))
 }
 
-/// A straight dolly with independent aim points for a world-only capture.
+/// An optional cubic path lets a capture follow a bend at continuous speed.
 /// Sample the replay clock so a still and the same frame of a clip match.
 /// The seat continues to own visibility and character positions.
 #[derive(Resource, Debug, serde::Deserialize)]
@@ -1441,14 +1559,29 @@ pub struct Dolly {
     eye: [[f32; 3]; 2],
     aim: [[f32; 3]; 2],
     fov: f32,
+    #[serde(default)]
+    eye_handles: Option<[[f32; 3]; 2]>,
+    #[serde(default)]
+    aim_handles: Option<[[f32; 3]; 2]>,
 }
 
 impl Dolly {
     fn pose(&self, tick: f32) -> (Transform, PerspectiveProjection) {
         let t = ((tick - self.ticks[0]) / (self.ticks[1] - self.ticks[0]).max(0.001)).clamp(0., 1.);
-        let point = |pair: [[f32; 3]; 2]| Vec3::from(pair[0]).lerp(Vec3::from(pair[1]), t);
+        let point = |pair: [[f32; 3]; 2], handles: Option<[[f32; 3]; 2]>| {
+            let [a, b] = pair.map(Vec3::from);
+            let Some([u, v]) = handles else {
+                return a.lerp(b, t);
+            };
+            let (u, v) = (Vec3::from(u), Vec3::from(v));
+            let middle = u.lerp(v, t);
+            a.lerp(u, t)
+                .lerp(middle, t)
+                .lerp(middle.lerp(v.lerp(b, t), t), t)
+        };
         (
-            Transform::from_translation(point(self.eye)).looking_at(point(self.aim), Vec3::Y),
+            Transform::from_translation(point(self.eye, self.eye_handles))
+                .looking_at(point(self.aim, self.aim_handles), Vec3::Y),
             PerspectiveProjection {
                 fov: self.fov.clamp(5., 120.).to_radians(),
                 near: crate::ego::NEAR,
@@ -1548,6 +1681,29 @@ pub fn map_area_half(w: f32, h: f32, bottom: f32) -> Vec2 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    fn expedition_starts_near_the_west_trail_and_keeps_distant_sites_out_of_frame() {
+        let mut rig = CameraRig::new(CameraMode::Full, FOLLOW_ZOOM, false);
+        rig.seat_auto_zoom = true;
+        rig.local_follow = true;
+        rig.area_half = Vec2::new(640., 360.);
+        rig.full_scale = 1.8;
+        rig.start_shift(true);
+        assert_eq!(rig.mode, CameraMode::Follow);
+        let scale = rig.follow_base_scale() / rig.follow_zoom;
+        let west = Vec2::new(-355., 0.);
+        assert_eq!(CameraRig::station_context(west), 0.);
+        assert_eq!(CameraRig::station_context(Vec2::ZERO), 1.);
+        let scale = scale * (1. + 0.47 * CameraRig::station_context(Vec2::ZERO));
+        let aim = rig.basin_center(Vec2::ZERO, west, 0., scale);
+        assert!(aim.x < 0.);
+        assert!((rig.project_delta(aim) / scale).length() < 120.);
+        assert!((rig.project_delta(west - aim) / scale).x.abs() > rig.area_half.x);
+        rig.start_shift(false);
+        assert_eq!(rig.mode, CameraMode::Full);
+    }
 
     #[test]
     fn overview_depth_includes_ground_on_both_sides_of_the_eye() {
@@ -1691,6 +1847,20 @@ mod tests {
         );
         assert_eq!(out[0].y, at.y);
         assert!(out[0].x.abs() <= half.x - 34.0);
+    }
+
+    #[test]
+    fn a_full_instrument_row_pushes_a_trail_label_just_inboard() {
+        let half = Vec2::new(640., 360.);
+        let at = Vec2::new(40., 320.);
+        let instruments = Rect::new(-640., 245., 640., 360.);
+        let pos = stack_edge_markers(&[(at, Vec2::Y, 100.)], half, &[instruments])[0];
+        assert!(
+            marker_rect(pos, Vec2::Y, 100.)
+                .intersect(instruments)
+                .is_empty()
+        );
+        assert_eq!(pos.x, at.x);
     }
 
     #[test]

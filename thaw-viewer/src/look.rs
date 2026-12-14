@@ -2088,13 +2088,14 @@ fn apply_emissive(
 /// zoom and the haze runs from the bottom of the screen to the top.
 fn fit_shadows_and_fog(
     rig: Res<CameraRig>,
+    dolly: Option<Res<crate::camera::Dolly>>,
     look: Res<LookConfig>,
     window: Single<&Window, With<PrimaryWindow>>,
     mut suns: Query<&mut CascadeShadowConfig, With<Sun>>,
     mut fogs: Query<&mut DistanceFog, With<IsoCamera>>,
     air: Res<crate::render_tier::AirSupport>,
 ) {
-    if rig.mode.is_ego() {
+    if rig.mode.is_ego() || dolly.is_some() {
         fit_ego_shadows_and_fog(&look, *air, &mut suns, &mut fogs);
         return;
     }

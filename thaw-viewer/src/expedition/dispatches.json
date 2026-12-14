@@ -1,4 +1,9 @@
 {
+  "far_shore": {
+    "sender": "Margulis",
+    "opening": "The hollow is green under the ice. Let the herd feed there. We’ll take our samples from the far shore.",
+    "reply": "The culture survived the walk back. The first leaf opened on my desk."
+  },
   "first_supply": {
     "sender": "Fourier",
     "opening": "The pipes knock twice before the heat falls. You can feel it through a glove. Let’s get the first shift home.",

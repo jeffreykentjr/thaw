@@ -578,6 +578,27 @@ impl<'a> CreatureSamples<'a> {
         })
     }
 
+    /// The long projecting beak needs the whole ridgeback footprint. Draw
+    /// its approach in compressed space instead of freezing it in place
+    /// the instant the point-sized simulator actor comes inside that gap.
+    pub fn ridgeback(&self, at: Vec2, radius: f32) -> Option<(Vec2, Vec2)> {
+        let target = self
+            .now
+            .iter()
+            .copied()
+            .min_by(|a, b| at.distance_squared(*a).total_cmp(&at.distance_squared(*b)))?;
+        let (mut offset, towards) = stalking_step(at, target, radius)?;
+        // Approaching a group, also leave room for any other visible suit.
+        for &other in &self.now {
+            if other == target {
+                continue;
+            }
+            let away = at + offset - other;
+            offset += away.normalize_or_zero() * overlap(radius + SUIT_RADIUS, away.length());
+        }
+        Some((offset, towards))
+    }
+
     /// The step back of creature `id`, recorded at `recorded` and drawn at
     /// `shown` before the step, for a drawn footprint radius `radius` (the
     /// footprint times the creature's pose scale): averaged over the push
@@ -605,6 +626,14 @@ impl<'a> CreatureSamples<'a> {
         }
         sum / weight.max(1e-6)
     }
+}
+
+fn stalking_step(at: Vec2, target: Vec2, radius: f32) -> Option<(Vec2, Vec2)> {
+    let gap = radius + SUIT_RADIUS + 0.25;
+    let delta = target - at;
+    let offset = overlap(2.0 * gap, delta.length()) * 0.5;
+    let towards = delta.try_normalize().unwrap_or(Vec2::X);
+    (offset > 0.).then_some((-towards * offset, towards))
 }
 
 /// `SIDESTEP_SECONDS` in ticks for this replay.
@@ -978,6 +1007,21 @@ mod tests {
         assert_eq!(share(0.0, 1.5, 0.0, 1.5), 0.5);
         assert_eq!(share(0.0, 0.0, 0.0, 0.0), 0.5);
         assert_eq!(share(1.0, 0.0, 1.0, 0.0), 0.0);
+    }
+
+    #[test]
+    fn ridgeback_closes_without_putting_its_beak_through_the_suit() {
+        let radius = 13.4;
+        let mut previous = f32::MAX;
+        for step in (0..=60).rev() {
+            let distance = step as f32 * 0.25;
+            let (offset, toward) = stalking_step(-Vec2::X * distance, Vec2::ZERO, radius).unwrap();
+            let separation = distance - offset.dot(toward);
+            assert!(separation < previous);
+            assert!(separation > radius + SUIT_RADIUS);
+            previous = separation;
+        }
+        assert_eq!(stalking_step(Vec2::X * 50., Vec2::ZERO, radius), None);
     }
 
     #[test]

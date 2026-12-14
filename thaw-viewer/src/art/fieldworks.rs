@@ -42,7 +42,11 @@ enum Part {
 
 impl Part {
     fn scene(self) -> String {
-        format!("embedded://mesh/thaw_fieldworks.glb#Scene{}", self as u8)
+        match self {
+            Self::Rhizomes => "embedded://mesh/thaw_moss_colony.glb#Scene1".into(),
+            Self::Cups => "embedded://mesh/thaw_moss_colony.glb#Scene2".into(),
+            _ => format!("embedded://mesh/thaw_fieldworks.glb#Scene{}", self as u8),
+        }
     }
 }
 
@@ -298,6 +302,7 @@ pub(super) fn update(
         if let Some(snapshot) = seat
             && snapshot.research_count != 0
             && presentation::station_layout().is_none()
+            && !super::basin::matches(&replay.map)
             && let Some(camp) = replay
                 .map
                 .zones

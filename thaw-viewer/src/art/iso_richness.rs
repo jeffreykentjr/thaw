@@ -372,7 +372,33 @@ pub fn spawn_richness(
                 "thaw_trellis_moss_spent.glb",
             ),
         ];
-        for &(offset, scale, yaw, mesh) in composed.iter().chain(understory.iter()) {
+        // Two mature colonies meet at the saddle in Moss Hollow. Beyond
+        // the outflow the spray gives way to small, wind-bent fronds.
+        let mut banks = Vec::new();
+        if super::basin::matches(&replay.map) {
+            let deep = region.zone == 135;
+            for i in 0..if deep { 26 } else { 13 } {
+                let t = i as f32;
+                let age = (i * 7) % 11;
+                let direction = Vec2::from_angle(t * 2.39996 + 0.11);
+                let p = direction * (67. + 32. * (t * 1.63).sin());
+                if !deep && p.y > 5. {
+                    continue;
+                }
+                let (name, size) = match age {
+                    0..=2 if deep => (
+                        "thaw_trellis_moss_adult.glb",
+                        1.2 + 0.8 * (t * 1.7).cos().abs(),
+                    ),
+                    3..=6 => ("thaw_trellis_moss_juvenile.glb", 1.2),
+                    _ => ("thaw_trellis_moss_frond.glb", 0.87),
+                };
+                banks.push((p, size, t * 1.86, name));
+            }
+        }
+        for &(offset, scale, yaw, mesh) in
+            composed.iter().chain(understory.iter()).chain(banks.iter())
+        {
             let at = region.center + offset;
             if transect.is_some_and(|place| place.clears_crawler(at)) {
                 continue;

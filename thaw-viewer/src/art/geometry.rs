@@ -1124,7 +1124,7 @@ fn readiness(
     let mut image_ids = Vec::new();
     let mut drawable_assets = public_layers.primary_valid(&meshes);
     drawable_assets &= super::station_layout::drawable(
-        super::presentation::station_layout().is_some(),
+        super::presentation::station_layout().is_some() || super::basin::matches(&replay.map),
         &replay,
         &fog,
         &meshes,

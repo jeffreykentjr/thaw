@@ -10,7 +10,7 @@ For the expedition menu under development, use the graphics dependencies listed 
 (cd thaw-viewer && cargo run --release --features expedition)
 ```
 
-Choose **First supply** for the introductory mission. The following instructions cover the separate Python tools used in this guide.
+The [mission menu](missions.md) offers eight story chapters and six challenge cases. Choose **First supply** for the introduction or **The far shore** for a longer expedition. The following instructions cover the separate Python tools used in this guide.
 
 ## Simulator and local tools
 

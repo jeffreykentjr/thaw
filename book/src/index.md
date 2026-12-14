@@ -17,4 +17,4 @@ When comparing agents after training, keep the scenario, build, seed and clock f
 
 The ice on Arrhenius b is warming from below. At Station Nansen, the crew needs samples of the life spreading across the exposed ground to keep its air and water clean.
 
-The [native game preview](install.md#native-game-preview) is under development. Take Fourier’s shift in [First supply](first-supply.md) with three local companions. Then try directing the whole crew or [choose another mission](missions.md). The playable scenarios introduce the setting and controls. Research results come from separate runs.
+The [native game preview](install.md#native-game-preview) is under development. Take Fourier’s shift in [First supply](first-supply.md) with three local companions. Then follow the crew to [The far shore](missions.md#the-far-shore) or [choose another mission](missions.md). The playable scenarios introduce the setting and controls. Research results come from separate runs.

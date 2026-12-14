@@ -11,6 +11,8 @@ struct Step {
     position: Option<Vec2>,
     distance: f64,
     heading: Option<Vec2>,
+    turn_from: Option<Vec2>,
+    turn_since: u64,
     mode: usize,
     mode_since: u64,
     blend_from: [f32; 3],
@@ -31,6 +33,8 @@ impl DerivedTable for TravelHistory {
                         position: None,
                         distance,
                         heading: None,
+                        turn_from: None,
+                        turn_since: frame.tick,
                         mode: 0,
                         mode_since: frame.tick,
                         blend_from: [1.0, 0.0, 0.0],
@@ -43,17 +47,34 @@ impl DerivedTable for TravelHistory {
             let history = self.0.entry(animal.id).or_default();
             let previous = history.last();
             let motion = previous.and_then(|s| s.position).map(|p| position - p);
-            let heading = motion
-                .filter(|v| v.length_squared() > 0.000_001)
-                .or_else(|| previous.and_then(|s| s.heading));
             let elapsed = previous.map_or(1, |s| frame.tick.saturating_sub(s.tick).max(1));
             let traveling = motion.is_some_and(|v| v.length() / elapsed as f32 > 0.001);
-            let mode = if matches!(animal.state.as_str(), "feeding" | "foraging") && !traveling {
+            let feeding = matches!(animal.state.as_str(), "feeding" | "foraging") && !traveling;
+            let mode = if feeding || animal.state == "attacking" {
                 2
-            } else if traveling || matches!(animal.state.as_str(), "hunting" | "retreating") {
+            } else if traveling {
                 1
             } else {
                 0
+            };
+            let last = previous.and_then(|s| s.heading);
+            let direction = motion.filter(|_| traveling).map(Vec2::normalize);
+            // A repelled ridgeback backs away, facing the source. Starting
+            // a new forward cycle here would snap it through half a turn.
+            let backing = animal.state == "retreating"
+                && animal.kind == "stalker"
+                && direction.zip(last).is_some_and(|(a, b)| a.dot(b) < -0.8);
+            let heading = if feeding {
+                Some(super::fauna_spacing::FeedingStep::facing())
+            } else {
+                direction.map(|v| if backing { -v } else { v }).or(last)
+            };
+            let (turn_from, turn_since) = match previous.filter(|s| s.position.is_some()) {
+                Some(old) if last.zip(heading).is_some_and(|(a, b)| a.dot(b) > 0.9998) => {
+                    (old.turn_from, old.turn_since)
+                }
+                Some(old) => (turned(old, frame.tick as f32, episode), frame.tick),
+                None => (None, frame.tick),
             };
             let (mode_since, blend_from) =
                 if let Some(old) = previous.filter(|s| s.position.is_some()) {
@@ -68,9 +89,9 @@ impl DerivedTable for TravelHistory {
                     (frame.tick, initial)
                 };
             let distance = previous.map_or(0.0, |s| s.distance)
-                + previous
-                    .and_then(|s| s.position)
-                    .map_or(0.0, |p| f64::from(p.distance(position)));
+                + previous.and_then(|s| s.position).map_or(0.0, |p| {
+                    f64::from(p.distance(position)) * if backing { -1.0 } else { 1.0 }
+                });
             history.set(
                 frame.tick,
                 Step {
@@ -78,6 +99,8 @@ impl DerivedTable for TravelHistory {
                     position: Some(position),
                     distance,
                     heading,
+                    turn_from,
+                    turn_since,
                     mode,
                     mode_since,
                     blend_from,
@@ -102,7 +125,10 @@ impl DerivedTable for TravelHistory {
 }
 
 fn weights(step: &Step, tick: f32, episode: &EpisodeInfo) -> [f32; 3] {
-    let duration = episode.tick_rate.unwrap_or(60.0).max(1.0) * 0.25;
+    // Start the walk promptly. A long idle crossfade would carry planted
+    // paws forward for much of a short charge.
+    let seconds = if step.mode == 1 { 0.065 } else { 0.25 };
+    let duration = episode.tick_rate.unwrap_or(60.0).max(1.0) * seconds;
     let phase = ((tick - step.mode_since as f32) / duration).clamp(0.0, 1.0);
     let ease = phase * phase * (3.0 - 2.0 * phase);
     std::array::from_fn(|i| {
@@ -136,12 +162,24 @@ pub(super) fn cycle(replay: &Replay, id: u32, tick: f32, stride: f32) -> f32 {
         as f32
 }
 
+fn turned(step: &Step, tick: f32, episode: &EpisodeInfo) -> Option<Vec2> {
+    let to = step.heading?;
+    let Some(from) = step.turn_from else {
+        return Some(to);
+    };
+    let seconds = episode.tick_rate.unwrap_or(60.0).max(1.0);
+    let t = ((tick - step.turn_since as f32) / (0.14 * seconds)).clamp(0., 1.);
+    let angle = from.angle_to(to) * (t * t * (3. - 2. * t));
+    Some(Vec2::from_angle(angle).rotate(from))
+}
+
 /// Preserve the last observed travel direction through a stationary interval.
 /// Use this only for restricted records or an unrestricted spectator. A
 /// focused full-state spectator needs its own past-visibility check.
 pub(super) fn heading(replay: &Replay, id: u32, tick: f32) -> Option<Vec2> {
     let at = replay.frames.get(replay.sample(tick).a)?.tick;
-    replay.table::<TravelHistory>()?.0.get(&id)?.at(at)?.heading
+    let step = replay.table::<TravelHistory>()?.0.get(&id)?.at(at)?;
+    turned(step, tick, &replay.episode)
 }
 
 pub(super) fn profile(extras: &str) -> Option<(f32, bool)> {
@@ -251,6 +289,36 @@ mod tests {
         assert!(heading(&replay, 8, 6.0).unwrap().x > 0.0);
         replay.push_frame(frame(1, Some(0.09)));
         assert!(heading(&replay, 8, 1.0).unwrap().x > 0.0);
+    }
+
+    #[test]
+    fn a_repelled_stalker_backs_out_of_its_stride_then_settles() {
+        let mut replay = Replay::default();
+        replay.register::<TravelHistory>();
+        for (t, x, state) in [
+            (0, 0., "lurking"),
+            (1, 0.6, "hunting"),
+            (2, 1.2, "hunting"),
+            (3, 0.6, "retreating"),
+            (4, 0., "retreating"),
+            (5, 0., "retreating"),
+            (21, 0., "retreating"),
+            (25, 0., "attacking"),
+            (41, 0., "attacking"),
+        ] {
+            let mut f = frame(t, Some(x));
+            f.fauna[0].kind = "stalker".into();
+            f.fauna[0].state = state.into();
+            replay.push_frame(f);
+        }
+        for t in [2., 3., 4., 21.] {
+            assert_eq!(heading(&replay, 8, t), Some(Vec2::X));
+        }
+        for t in [0., 0.5, 1., 1.5, 2.] {
+            assert!((cycle(&replay, 8, t, 8.4) - cycle(&replay, 8, 4. - t, 8.4)).abs() < 1e-5);
+        }
+        assert_eq!(blend_weights(&replay, 8, 21.), Some([1., 0., 0.]));
+        assert_eq!(blend_weights(&replay, 8, 41.), Some([0., 0., 1.]));
     }
 
     #[test]

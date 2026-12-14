@@ -57,6 +57,8 @@ def render(path, eye, target=(0, 0, 0), frame=23):
 if args.preview:
     scene.render.resolution_x, scene.render.resolution_y = 832, 520
     scene.cycles.samples = 8
+    render(args.preview / "mouth.png", (11, -126, -12), (0, -47, -2))
+    render(args.preview / "jaw.png", (-28, -101, -14), (0, -46, -3), 54)
     render(args.preview / "iso.png", (128, -164, 132))
     render(args.preview / "head.png", (49, -106, 14), (0, -38, 0))
     render(args.preview / "below.png", (88, -195, -113), (0, -2, 0), 43)

@@ -1,5 +1,6 @@
 //! Offline desktop game. The headless simulation owns a separate ECS world.
 //! Only the selected controller's seat goes to the renderer.
+mod basin;
 mod campaign;
 mod commands;
 mod crew;
@@ -80,8 +81,10 @@ impl Host {
             if count != 4 {
                 return Err("This mission needs a four-scientist crew.".into());
             }
-            for &(k, lane) in config.supply_roles() {
-                orders[k] = Order::new(&json!({"kind":"supply_trip","lane":lane}), game.tick());
+            if config.kind() != "far_shore" {
+                for &(k, lane) in config.supply_roles() {
+                    orders[k] = Order::new(&json!({"kind":"supply_trip","lane":lane}), game.tick());
+                }
             }
             orders[3] = Order::new(&json!({"kind":"maintain"}), game.tick());
         }
@@ -297,8 +300,26 @@ impl Host {
             }
             _ if !self.playing => Err("Start the mission first."),
             "standing_order" => {
-                let order =
+                let mut order =
                     Order::new(&c.arguments, self.game.tick()).ok_or("Order unavailable.")?;
+                if self.config.kind() == "far_shore" {
+                    if c.arguments["kind"] == "supply_trip" {
+                        match c.arguments["lane"].as_str() {
+                            Some("power") if !self.record.crossings[0] => {
+                                return Err(
+                                    "Use the pump at Vent Ridge (114) to open Glass Basin.",
+                                );
+                            }
+                            Some("biofilter") if !self.record.crossings[1] => {
+                                return Err(
+                                    "Use the radio on Outer Ridge (128) to open Moss Hollow.",
+                                );
+                            }
+                            _ => {}
+                        }
+                    }
+                    order.basin_supply();
+                }
                 self.pending[k] = None;
                 self.orders[k] = Some(order);
                 Ok("assigned")
@@ -381,7 +402,14 @@ impl Host {
     fn advance(&mut self) -> Result<(), String> {
         let mut batch = Vec::new();
         for k in 0..self.orders.len() {
-            if k >= self.granted && !self.classic {
+            if k >= self.granted && self.config.kind() == "far_shore" {
+                self.pending[k] = basin::support(
+                    k,
+                    &self.game.observations()[k],
+                    self.game.metadata(),
+                    &mut self.orders[k],
+                );
+            } else if k >= self.granted && !self.classic {
                 self.duties[k].plan(
                     k,
                     &self.config,
@@ -535,6 +563,7 @@ fn run(
                 // alive while choosing a chapter or seed, and install the
                 // selected map only once when the player presses Start.
                 if !preview {
+                    camera.start_shift(h.config.kind() == "far_shore");
                     h.hello();
                     h.publish();
                 }
@@ -569,15 +598,20 @@ fn run(
             *screen = Screen::Title;
             return;
         }
+        camera.start_shift(h.config.kind() == "far_shore");
         h.hello();
         h.publish();
         return;
     }
+    let previous = h.selected;
     let mut dirty = false;
     for text in link.outbox.take() {
         if let Ok(msg) = serde_json::from_str(&text) {
             dirty |= h.request(msg);
         }
+    }
+    if h.selected != previous && h.config.kind() == "far_shore" {
+        camera.change_seat();
     }
     if h.playing && !warmup.is_some_and(|w| w.preparing()) {
         let rate = if fast { 360. } else { h.config.pace() };

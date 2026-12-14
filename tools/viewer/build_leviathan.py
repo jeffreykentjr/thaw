@@ -94,15 +94,25 @@ class Rig:
         self.t = np.linspace(0, 2.5, 61)
         th = self.t * (2 * pi / self.t[-1])
         self.trunk = self.add("Body", np.zeros(3), np.zeros((len(th), 3)))
-        self.jaw = self.add("Throat", xyz(0, -34, -3), 0,
-                            .031 * sin(th - .8) + .014 * sin(2 * th))
+        self.jaw = self.add("Throat", xyz(0, -35, -3), 0,
+                            .087 * sin(th - .8) + .018 * sin(2 * th - .3))
+        self.palate = self.add("Palate", xyz(0, -37, 2), 0, -.028*sin(th-.42))
         self.fins = {}
         self.palps = {}
+        self.streamers = {}
         self.spans = np.array([11., 19, 29, 39, 49, 59, 69])
         for sign, side in zip(SIDES, ("L", "R")):
             self.palps[sign] = self.add(
                 "Scoop_" + side, xyz(sign * 14, -37, -1), 0,
                 .054 * sin(th - .75), 0, sign * .047 * sin(th - 1.3))
+            self.streamers[sign] = []
+            for i in range(3):
+                # The flexible fronds sit on the fixed thorax. Their holdfasts
+                # stay put while the free ends trail the lobe's downstroke.
+                anchor = mantle(-17 + 5.7*i, sign*(pi - .67))
+                self.streamers[sign].append(self.add(
+                    f"Frond_{side}_{i}", anchor, 0,
+                    .17*sin(th - i*.58 + sign*.62), .18*cos(th - i*.58), .056*sin(2*th)))
             joints = np.zeros((len(self.spans), 3), int)
             for row in range(3):
                 chord = row / 2
@@ -183,6 +193,17 @@ class Rig:
             i = np.minimum(k.astype(int), len(self.tail) - 2)
             joints[:, :2] = np.asarray(self.tail)[np.column_stack([i, i + 1])]
             weights[:, 0], weights[:, 1] = 1 - (k - i), k - i
+        elif part == "breath":
+            # The opening changes shape with pressure. Lock the seam and
+            # grade both valves through the hinge to keep the cheeks intact.
+            hinge = soft((CHEEK-y) / 6.6)
+            throat = soft((-37-y) / 6.6) * soft((y-CHEEK)/5) * .42
+            bend = hinge + throat
+            lower = soft((1.88 - coords[:, 2]) / 6.3)
+            joints[:, 1:3] = [self.jaw, self.palate]
+            weights[:, 0] = 1 - bend
+            weights[:, 1] = bend*lower
+            weights[:, 2] = bend*(1-lower)
         elif part in ("L", "R"):
             lut = self.fins[-1 if part == "L" else 1]
             k = np.interp(abs(x), self.spans, np.arange(len(self.spans)))
@@ -281,15 +302,18 @@ def mantle(y, a):
     strength = soft((y + 43) / 18) * soft((38 - y) / 23)
     ribs = (.5 + .5 * cos(18*a + .8*sin(y*.14))) ** 2
     ridges = strength * (.55 * ribs + .65 * cos(a * 5)) * cos(a) ** 2
-    height = z + rz * cos(a) + ridges
+    # Leave depth for the pharynx behind the brow and under the eye.
+    head = soft((-34.6 - y) / 10)
+    cushion = head * (1.9*soft((cos(a)-.32)*1.9) - 4.25*soft((-cos(a)-.30)*2.0))
+    height = z + rz * cos(a) + ridges + cushion
     socket = ((y + 43.28) / 3.65)**2 + ((height - 1.53) / 1.66)**2
     x -= np.sign(x) * .83 * soft(1.35 - socket)
     return xyz(x, y, height)
 
 
 def build_trunk(s):
-    t, v = grid(84, 57)
-    y = -49.8 + (60 + 49.8) * (.62 * t + .38 * soft(t))
+    t, v = grid(88, 121)
+    y = CHEEK + (60 - CHEEK) * (.62 * t + .38 * soft(t))
     a = 2*pi * (v - .5)
     body = mantle(y, a)
     color = mix(INK, VIOLET, .62 + .3 * cos(16*a + y*.14))
@@ -302,7 +326,7 @@ def build_trunk(s):
     # chamber beneath it, leaving a dark crease below a nacreous edge.
     for sign in SIDES:
         for k, (start, stop, start_angle, end_angle) in enumerate([
-                (-47, 51, .27, .17), (-44, 33, .53, .78), (-39, 19, .80, 1.04)]):
+                (-45.8, 51, .27, .17), (-44, 33, .53, .78), (-39, 19, .80, 1.04)]):
             u, v = grid(36, 13)
             y = start + (stop - start) * u
             a = sign * (start_angle + (end_angle - start_angle) * u
@@ -344,66 +368,157 @@ def build_trunk(s):
             s.tube(path, r*.80, ridge, aspect=.91, up=(sign, 0, -1))
 
 
+# Cut the trunk at a real cross section. A continuous skin turns over
+# the rim and back down the throat. Station zero is the seam, 4 the
+# leading edge and 11 the closed end of the recessed lumen.
+CHEEK = -46.25
+MUCOSA = np.array([.34, .066, .102])
+CARMINE = np.array([.138, .022, .053])
+COPPER = np.array([.67, .236, .125])
+NACRE = np.array([.59, .43, .395])
+
+
+def pharynx(t, a):
+    """A flattened, double-arched scoop. The tissue folds into a deep valve."""
+    u, v = sin(a), cos(a)
+    width, height, center, depth, slope = profile(t, [
+        (0, 12.4, 4.2, 1.3, CHEEK, 0.),
+        (1, 14.25, 8.36, .11, -48.6, 1.36),
+        (2, 15.78, 9.24, -.45, -52., 3.14),
+        (3, 15.48, 9.62, -1.05, -55.37, 4.36),
+        (4, 14.09, 8.22, -1.55, -56.42, 4.94),
+        (5, 13.30, 6.74, -1.49, -55.14, 4.60),
+        (6, 12.76, 6.52, -1.25, -52.34, 4.16),
+        (7, 10.36, 5.51, -.94, -50.11, 3.2),
+        (8, 8.69, 4.4, -.48, -47.1, 2.4),
+        (9, 6.22, 3.42, -.36, -43.09, 1.5),
+        (10, 3.1, 1.74, -.3, -39.82, .55),
+        (11, .02, .02, -.14, -37.43, 0.)])
+    inside = soft((t - 4.1)*1.45)
+    moisture = .19*cos(22*a + .55*sin(5*a) + .43*t)
+    floor = (1 - v)*.5
+    # Central notch in the roof, wide floor, commissures swept upward.
+    r = 1 + .087*u*u + .019*sin(5*a-.41*t) + .016*cos(8*a-.83)
+    channels = (.067*sin(14*a + 1.3*sin(t) + .56*sin(5*a))
+                + .027*cos(25*a - .68*t) + .062*cos(5.71*t + 1.1*sin(3*a)))
+    r += inside * channels
+    height *= 1 - .23 * soft((t-5.15)/2)
+    center += .73*soft((t-5.45)/2)
+    x = u * width * (1 + .085*v - .13*floor*floor + .45*(r-1))
+    y = depth + slope*u**2 + .75*v + moisture*.47
+    z = center + height * (v*r - .137*soft(v*2)*np.exp(-11*u*u) + .095*u*u)
+    return mix(mantle(CHEEK + np.zeros_like(a), a), xyz(x, y, z), soft(t))
+
+
+def mouth(s):
+    # Color by depth and angular exposure. Wet folds turn from cool mineral
+    # enamel to rose and plum, then into the shadow of the central valve.
+    t, a = grid(82, 121)
+    t, a = t*11, (2*a - 1)*pi
+    tissue = pharynx(t, a)
+    cells = sin(21*a + .54*sin(9*a) + .68*t)
+    grain = .5 + .35*sin(6*a + t*.43) + .15*cells
+    skin = mix(SHELL, TIDE*.7, .8*grain)
+    skin = mix(skin, MIST, .63*soft(-cos(a)*2))
+    skin = mix(skin, INK, .73*soft((t - 2.6)*1.6))
+    skin = mix(skin, PEARL, (.36+.24*grain)*np.exp(-((t-3.28)/.19)**2))
+    skin = mix(skin, NACRE, (.36+.31*grain)*np.exp(-((t-4.06)/.43)**2))
+    lining = mix(CARMINE, MUCOSA, grain)
+    lining = mix(lining, COPPER, .5*soft(cells)*soft((6.21-t)*1.4))
+    lining *= (.43 + .49*soft(7.8-t) + .20*sin(5.6*t+1.16*sin(3*a)))[..., None]
+    color = mix(skin, lining, soft((t-4.03)*1.31))
+    color = mix(color, WINE*.11, soft(.41*(t-8)))
+    s.patch(tissue, color, [0, -1, 0], "breath")
+
+    # A pair of folded muscular valves closes the lumen well behind the
+    # gills. Stagger the lobes instead of pinching all the rows to a pole.
+    for sign in SIDES:
+        u, v = grid(31, 17)
+        t = pi*(2*u-1)
+        k = (1+cos(t*.5))*.5
+        x = 6.14*sin(.49*t)
+        y = -43.18 + .57*cos(t*1.6) + .42*sign
+        z = sign*(1.33+.26*cos(t)) + .42*sin(1.26*t)
+        a = 2*pi*v
+        yoke = xyz(0, 1.91*cos(a)*k, (1.51+.21*cos(3.3*t))*sin(a)*k)
+        throat = xyz(x, y, z) + yoke
+        tint = mix(CARMINE, INK, .64+.19*cos(9*t + sin(a)))
+        tint = mix(tint, MUCOSA*.86, .53*soft(-sign*sin(a)*2-.81)*soft(-cos(a)*2))
+        s.patch(throat, tint, yoke, "breath")
+
+        # Throat drums: pleated lips that continue around both cheeks.
+        for row, depth in enumerate((2.12, 2.73, 3.31, 3.94, 4.64, 5.76, 7.22, 8.49)):
+            u = np.linspace(0, 1, 61)
+            a = sign*(.075 + (pi-.16)*u)
+            t = depth + .15*sin(a*3 + row*.73) + .055*cos(13*a + row*.6)
+            center = pharynx(t, a)
+            color = (VIOLET, SHELL, MIST, TIDE, COPPER, CARMINE, MUCOSA, WINE)[row]
+            edge = (TIDE, TIDE, PEARL, MIST, NACRE, MUCOSA, COPPER, MUCOSA)[row]
+            r = (.25 + .08*sin(6*a + row*1.4)) * (.06 + sin(pi*u)**.58)
+            col = mix(color, edge, .26 + .25*cos(9*a + t))
+            s.tube(center, r, col, "breath", aspect=1.12, up=(0, -1, 0))
+        # Two banks of backward-curving filter leaves. Each buried root
+        # runs along the inner cheek, each tapered web twists into the flow.
+        for k in range(10):
+            u, v = grid(16, 11)
+            a0 = .34 + .239*k + .027*sin(k*2.71 + sign*.81)
+            a = sign*(a0 - .39*sin(u*pi*.8) + .11*u)
+            depth = 5.26 + .12*cos(k*1.9) + 2.88*u
+            root = pharynx(depth, a)
+            # Keep the folded section open even at a buried end. A pinched
+            # ring collapses its tangents and turns black in the PBR shader.
+            reach = .048 + (2.19 + 1.34*sin(a0) + .63*cos(3.8*k + sign)) * sin(pi*u)**.83
+            radial = xyz(sin(a), 0, cos(a))
+            side = xyz(cos(a), 0, -sin(a))
+            # Slide the free lip down and under its neighbor. A narrow
+            # translucent-looking edge catches the cold sky at grazing angles.
+            a1 = 2*pi*v
+            lip = .5 - .5*cos(a1)
+            fall = reach * (.28 - 1.28*lip) + .24*cos(pi*u)**8
+            twist = reach * (.36*lip*sin(3.3*u + .58) + .11*sin(a1))
+            ring = (radial * fall[..., None] + side * twist[..., None])
+            pos = root + ring + xyz(0, -.24*reach*lip, -(lip*reach)**1.08*.24)
+            col = mix(WINE, MUCOSA, .19+.66*lip+.10*sin(k*1.8))
+            col = mix(col, COPPER, .68*soft(3.8*(lip-.6)))
+            col = mix(col, NACRE, .69*soft((lip-.92)*15))
+            col = col * (.65 + .32*cos(4*u-1.37) + .12*sin(28*u+k))[..., None]
+            s.patch(pos, col, ring, "breath")
+
+        # A soft, branching throat floor, seen through the two filter fans.
+        for k in range(3):
+            u = np.linspace(0, 1, 28)
+            a = sign*(3.095 - k*.16 - .168*sin(u*pi) - .061*cos(k+u*5))
+            path = pharynx(4.86 + .32*k + 4.63*u, a)
+            width = .074 + (.49 - k*.068)*sin(pi*u)**.78
+            path[:, 2] += .03*width
+            s.tube(path, width, mix(MUCOSA, CARMINE, u), "breath", aspect=1.42)
+            path[:, 2] += width*1.20
+            s.tube(path, width*.3, mix(COPPER, MUCOSA, u), "breath", sides=6)
+
+        # Paired arches over the intake. Fluted leading edges disappear
+        # under the forehead keels and shelter small sensory pits.
+        for k in range(3):
+            u = np.linspace(0, 1, 30)
+            arc = sign*(.11 + .24*k + .11*sin(3.3*u))
+            t = 3.73*(1-u)
+            head = pharynx(t, arc)
+            back = mantle(CHEEK + (u-.5)*19, arc)
+            anchor = mix(head, back, soft((u-.47)*5))
+            r = .028 + (1.28-.16*k)*sin(pi*u)**.78
+            col = mix(SHELL, TIDE, .39 + .36*sin(6*u + .86*k))
+            s.tube(anchor, r, col, "breath")
+            anchor[:, 2] += r*.76
+            s.tube(anchor, r*.2, mix(MIST, SHELL, u), "breath", sides=7)
+        for k in range(13):
+            a = sign*(.33 + .158*k + .035*sin(k*2.31))
+            p = pharynx(3.66+.067*sin(4*k), a)
+            r = .16 + .12*cos(k*2.33 + .62*sign)
+            s.oval(p, (r, .75*r, r), mix(PEARL, COPPER, .33*(1+sin(k))),
+                   "breath", steps=6, sides=7)
+
+
 def build_face(s):
-    # A ventral funnel rather than a hinged jaw. Each hemibranch has a
-    # row of overlapping vanes running from the crown into the throat.
-    jaw = s.rig.jaw
-    s.oval([0, -38.4, -4.5], [14.6, 11.6, 3.5], MIST*.52, jaw, steps=14, sides=24)
-    s.oval([0, -42.4, -1.34], [14.4, 8.4, 3.14], INK*.30, jaw, steps=12, sides=21)
-    # A dark soft palate behind the aperture and a continuous bridge of
-    # pale tissue where the two fans meet.
-    s.oval([0, -49.66, -2.58], [6.14, 1.77, 3.75], INK*.16, jaw, steps=10, sides=18)
-    s.oval([0, -48.26, -6.43], [7.22, 3.12, 2.03], MIST*.63, jaw, steps=11, sides=20)
-    for sign in SIDES:
-        t, v = grid(61, 8)
-        x = 14.2*t + 2.64*v*(1-t) + .73*sin(pi*v)
-        z = 2.49 - 3.05*t - (8.3 - 4.5*t)*v
-        y = -51.55 + 6.34*(x/14.2)**2 + 1.64*v**2
-        ridges = sin(2*pi*14*t)
-        front = xyz(sign*x, y + .089*ridges, z)
-        color = mix(INK*.11, [.066, .046, .071], soft(.51 - .5*ridges) * sin(pi*v))
-        s.patch(front, color, [0, -1, 0], jaw, loop=False)
-        for k in range(6):
-            u = np.linspace(0, 1, 13)
-            t = .016 + k * .149
-            x = 14.2*t + 2.84*u*(1-t) + 1.05*sin(pi*u)
-            z = 4.02 - 3.78*t - (10.17 - 5.18*t)*u
-            y = (-51.88 + 6.34*(x/14.2)**2 + 1.41*u**2
-                 + .40*cos(pi*u) + 1.79*(1-u)**5)
-            r = (.46 + .058*cos(k))*(.095 + sin(pi*u)**.68)
-            col = mix(TIDE*.37, MIST*.57, u)
-            s.tube(xyz(sign*x, y, z), r, col, jaw, up=(0, -1, 0), aspect=1.4)
-    # Pale throat ridges continue under both fans.
-    u = np.linspace(-1, 1, 33)
-    for k in range(4):
-        x = u*(14 - k*1.48)
-        y = -51.53 + 7.89*u**2 + .64*k + 2.15*k*u**2
-        z = -5.69 + 1.13*u**2 - .74*k
-        r = (.81 - .057*k)*(.07 + .87*cos(.5*pi*u)**.55)
-        s.tube(xyz(x, y, z), r, mix(MIST*.84, TIDE, abs(u)), jaw, sides=8)
-    # A bony forehead shield overlaps the bases of the filter fans.
-    u, v = grid(26, 29)
-    a = 2*pi*v
-    y, z, width, depth = profile(u, [
-        (0, -53.63, -.78, .004, .004), (.13, -52.41, .32, 2.53, 1.84),
-        (.27, -51.4, 2.15, 5.94, 1.95), (.56, -47.0, 3.66, 8.26, 2.08),
-        (.8, -41.3, 4.5, 8.46, 2.46), (1, -34, 6.45, .08, .08)])
-    ring = xyz(width*cos(a), 1.15*cos(a)**2 * sin(pi*u), depth*sin(a))
-    col = mix(INK, VIOLET, soft(.5 + .7*sin(a)))
-    col = mix(col, TIDE, .84 * soft(12*(.083 - abs(sin(a) - .4))))
-    col = mix(col, MIST, .57 * soft((.27-u)*5))
-    s.patch(xyz(0, y, z) + ring, col, ring)
-    for sign in SIDES:
-        for k in range(2):
-            t = np.linspace(0, 1, 22)
-            x, y, z, r = profile(t, [
-                (0, .4, -53.08, .43, .025), (.28, 2.15 + k*1.76, -50.75, 3.86, .78),
-                (.55, 3.14 + k*3.02, -46.5, 5.66, 1.12), (.82, 3.82 + k*3.31, -40, 7.64, .94),
-                (1, 3.7 + k*3.52, -34, 9.18, .02)])
-            path = xyz(sign*x, y + .86*k, z - .41*k)
-            s.tube(path, r, mix(SHELL, VIOLET, t), sides=11, aspect=.75)
-            path[:, 2] += .57*r
-            s.tube(path, .25*r, mix(MIST, TIDE, t), sides=7)
+    mouth(s)
 
     # Paired, rolled feeding lobes unfold from the cheeks. A thick leading
     # lip and shaded inner groove make their curl visible from below as well.
@@ -430,13 +545,6 @@ def build_face(s):
             path = xyz(sign*(px - k*1.42*sin(pi*.81*t)), py + k*1.44*t, pz - k*1.03*t)
             s.tube(path, r, mix(TIDE*.5, MIST, t), s.rig.palps[sign], aspect=.64)
 
-        # The ends of the filter vanes disappear under a fleshy overhang.
-        t = np.linspace(0, 1, 24)
-        x0, y0, z0, r = profile(t, [
-            (0, 1, -51.56, .32, .06), (.33, 5.17, -50.37, 1.12, 1.1),
-            (.72, 9.63, -47.19, .77, 1.13), (1, 14.26, -42.2, .24, .07)])
-        s.tube(xyz(sign*x0, y0, z0), r, mix(INK, VIOLET, t), aspect=.87)
-
         # The aperture follows the curvature of the cheek. Hood, iris
         # and catchlight share one surface inside the mantle recess.
         u, v = grid(59, 33)
@@ -457,7 +565,7 @@ def build_face(s):
         axis = u + .064 - .176*v
         iris = np.hypot(axis*3.62, (v + .035)*2.79)
         amber = soft((1.10 - iris)*12) * soft((iris - .62)*11)
-        eye = mix(INK*.12, GOLD*.55, amber * (.83 - .55*v))
+        eye = mix(INK*.12, mix(GOLD, MIST, .46)*.42, amber * (.77 - .51*v))
         eye = mix(eye, TIDE*.56, .54*soft((edge + .26)*8)*soft(-v*6))
         glint = np.hypot((axis + .092)*17, (v - .082)*18)
         eye = mix(eye, PEARL*1.28, soft(1.54 - glint))
@@ -539,7 +647,32 @@ def build_lobes(s):
 
 
 def build_colony(s):
-    """Uneven clusters of cup-shaped epibionts settle in the mantle folds."""
+    """Attached life finds purchase in the seams of the gill folds and keels."""
+    for sign in SIDES:
+        for k, joint in enumerate(s.rig.streamers[sign]):
+            anchor = mantle(-17 + 5.7*k, sign*(pi - .67))
+            u = np.linspace(0, 1, 26)
+            length = 13 + 1.7*k + 1.2*cos(4*k + sign)
+            t = u*length
+            x = sign*(.25*t + u*sin(t*.66 + 2*k))
+            y = t*(.41 + .6*u)
+            z = .96 - .56*t - (3.5 + k)*sin(3.51*u) + u*sin(t*.89)
+            arm = anchor + xyz(x, y, z)
+            radius = .52*(1-u)**1.45 + .14 + .14*sin(3*pi*u)**2
+            col = mix(INK, TIDE, soft(1.6*u))
+            col = mix(col, PEARL, soft((u-.75)*4)*.67)
+            s.tube(arm, radius, col, joint, aspect=.62, sides=7, up=(sign, 0, 0))
+            for i in range(7, 25, 4):
+                bud = arm[i]
+                scale = .31+.31*abs(sin(i+.3*k))
+                s.oval(bud, [scale, scale*.63, scale*.74], mix(TIDE, PEARL, u[i]*.75),
+                       joint, steps=5, sides=7)
+                along = np.linspace(0, 1, 10)
+                branch = bud + xyz(sign*along*(1.4+.8*cos(i)), 3.62*along,
+                                   -1.6*sin(2.3*along))
+                width = .034 + scale*.74*sin(pi*along)**.72
+                s.tube(branch, width, mix(TIDE, MIST, along), joint, aspect=.41, sides=5)
+
     rng = np.random.default_rng(613)
     _, v = grid(7, 8)
     radii = np.asarray([.69, .98, .8, .82, .64, .52, .14])[:, None]
@@ -550,7 +683,7 @@ def build_colony(s):
             for _ in range(count):
                 y = y0 + rng.normal(0, 2.05)
                 a = sign * (a0 + rng.normal(0, .066))
-                r = rng.uniform(.31, 1.05)
+                r = rng.uniform(.44, 1.24)
                 origin = mantle(y, a)
                 up = xyz(sin(a), .26, cos(a))
                 local = xyz(radii*cos(2*pi*v), radii*sin(2*pi*v), 0)
@@ -665,6 +798,11 @@ def export(surface, path):
         vals = np.concatenate([chunk[key] for chunk in surface.data])
         if not np.isfinite(vals).all():
             raise ValueError(key)
+        if key in ("NORMAL", "TANGENT"):
+            if np.max(abs(np.linalg.norm(vals[:, :3], axis=1) - 1)) > 1e-5:
+                raise ValueError(f"Degenerate {key} at a loft boundary")
+            if key == "TANGENT" and np.any(abs(vals[:, 3]) != 1):
+                raise ValueError("Missing tangent handedness")
         if key == "COLOR_0":
             rgba = np.column_stack([vals, np.ones(len(vals))])
             attrs[key] = accessor(np.rint(rgba.clip(0, 1)*255), "u1", normalized=True)
@@ -684,7 +822,7 @@ def export(surface, path):
         Image.fromarray(bitmap).save(png, format="PNG", compress_level=8)
         textures.append(dict(source=len(images)))
         images.append(dict(bufferView=view(png.getvalue()), mimeType="image/png"))
-    pbr = dict(baseColorTexture=dict(index=0), roughnessFactor=.50, metallicFactor=0.)
+    pbr = dict(baseColorTexture=dict(index=0), roughnessFactor=.53, metallicFactor=0.)
     material = dict(name="Leviathan_Mantle", pbrMetallicRoughness=pbr,
                     normalTexture=dict(index=1, scale=.74))
     joints = list(range(2, 2 + len(rig.names)))

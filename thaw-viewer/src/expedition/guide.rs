@@ -56,7 +56,7 @@ fn site(episode: &SeatEpisode, id: u32) -> &str {
         .unwrap_or("the field")
 }
 
-fn cargo(obs: &SeatObservation, item: &str) -> bool {
+pub(super) fn cargo(obs: &SeatObservation, item: &str) -> bool {
     obs.agent.inventory.iter().any(|s| {
         s.quantity > 0.
             && s.item
@@ -65,7 +65,7 @@ fn cargo(obs: &SeatObservation, item: &str) -> bool {
     })
 }
 
-fn missing(obs: &SeatObservation, item: &str) -> bool {
+pub(super) fn missing(obs: &SeatObservation, item: &str) -> bool {
     obs.scenario_item_progress
         .iter()
         .flatten()
@@ -384,6 +384,9 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, mode: &Mode) -> String {
     }
     let busy = input::in_flight(Some(obs));
     if input::repel_zone(&obs.available_actions).is_some() && !exp.record.repelled {
+        if kind == "far_shore" {
+            return super::basin::signal(exp, obs);
+        }
         if kind == "three_signals" {
             let points = obs
                 .available_actions
@@ -468,6 +471,9 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, mode: &Mode) -> String {
             _ => "Work underway. Wait for it to finish before the next command.",
         }
         .into();
+    }
+    if kind == "far_shore" {
+        return super::basin::coach(exp, obs, mode);
     }
     if kind == "reconnect_expedition" {
         return relay(obs, ep);

@@ -26,6 +26,7 @@ enum Select {
 #[derive(Component)]
 enum Label {
     Number,
+    Previous,
     Board,
     Case,
     Guide,
@@ -218,7 +219,14 @@ pub fn briefing(parent: &mut ChildSpawnerCommands, kit: &UiKit) {
             ));
         });
         p.spawn(pair()).with_children(|r| {
-            key(r, kit, "Previous", "Left", false, Select::Previous);
+            station_key(
+                r,
+                kit,
+                "Left",
+                false,
+                Select::Previous,
+                (kit.text("", Face::Strong, 19., color::INK), Label::Previous),
+            );
             key(r, kit, "Next", "Right", false, Select::Next);
             station_key(
                 r,
@@ -404,6 +412,9 @@ struct Hint;
 
 fn objective(c: &super::Campaign) -> &'static str {
     match (c.kind(), c.crew()) {
+        ("far_shore", true) => {
+            "Take the west trail to Rime Shelf. Bring heat home to power the vent pump. Kepler handles fuel. Meet Margulis at the far shore."
+        }
         ("first_supply", true) => {
             "Bring a heat cell home. Kepler takes power and Margulis handles filters. For a quick trip, use O then 1."
         }
@@ -517,6 +528,8 @@ fn update(
                     secs % 60
                 )
             }
+            Label::Previous if ch.id == "first_supply" => "Far shore".into(),
+            Label::Previous => "Previous".into(),
             Label::Name => ch.title.into(),
             Label::Dispatch => format!("{}    “{}”", letter.sender, letter.opening),
             Label::Goal => exp.error.clone().unwrap_or_else(|| objective(c).into()),
@@ -620,7 +633,7 @@ fn choose(
 #[derive(Component)]
 struct Cover;
 
-// Display the station render during shader and mesh preparation. The same
+// Display the crossing during shader and mesh preparation. The same
 // view readiness signal that gates controls also releases the cover.
 fn loading_screen(mut commands: Commands, mut images: ResMut<Assets<Image>>, kit: UiKit) {
     let image = crate::ui::assets::png(&mut images, include_bytes!("../../assets/ui/nansen.png"));

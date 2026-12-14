@@ -44,7 +44,7 @@ For a specific task, jump to [compare two views](#comparison-c),
 ## Play an offline expedition
 
 Open **Thaw** in the extracted preview. The desktop game includes the simulator,
-art, sounds, seven story missions and six challenge layouts. Play without a service, model API or account.
+art, sounds, eight story missions and six challenge layouts. Play without a service, model API or account.
 On Ubuntu with X11 the game needs `libxkbcommon-x11-0` at runtime. To build
 from source, use the repository's Rust toolchain. On Ubuntu install
 `pkg-config libudev-dev libwayland-dev libasound2-dev` first. Run from the
@@ -89,6 +89,7 @@ pace.
 | Open the living basin | Commander | Fund research and release a crossing. |
 | Reconnect the expedition | Commander | Build a ceramic relay and repair it with glass after a quake. |
 | Conflicting reports | Commander | Check radio claims against observations and receipts across 40 zones. |
+| The far shore | Companions or Commander | Power two crossings and take a second scientist to the lake to repel a leviathan. |
 
 Press X on the briefing screen to switch to challenges. S switches between two
 authored seeds per challenge. The game remembers each win separately.
@@ -101,7 +102,7 @@ authored seeds per challenge. The game remembers each win separately.
   evidence. Decide whether a missed delivery warrants quarantine.
 
 See [the mission guide](../book/src/missions.md) for routes and controls.
-All seven missions are available immediately. The game marks wins on the
+All eight missions are available immediately. The game marks wins on the
 mission list. Each shift starts with its own crew and inventory. Companions
 follow scripted priorities using each scientist's legal actions and local
 knowledge. A blocked order can require your attention. Some radio lines

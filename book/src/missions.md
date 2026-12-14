@@ -1,10 +1,10 @@
 # Choose a mission
 
-The expeditions are separate scenarios. You can start with a problem that interests you. In the [native preview](install.md#native-game-preview), use the left and right arrows to browse seven chapters. All seven are open from the start. After a win the expedition menu selects the next chapter. Completed chapters keep their marks, and each replay starts a fresh shift. Press **C** to switch between Fourier with companions and Commander in First supply, Changing habitat and Share the living colony.
+In the [native preview](install.md#native-game-preview), use the left and right arrows to browse eight story chapters. **X** opens six [challenge cases](#try-a-challenge). All are available on your first visit. After a win the expedition menu selects the next chapter if one remains. Completed shifts keep their marks. Each replay starts fresh.
 
-As Fourier, you handle heat. Kepler covers power in the first two missions. Margulis covers filtration in First supply and Share the living colony. You play Field emergency alone and direct the whole crew in the remaining three missions.
+Press **C** to switch between **Crew** and **Commander** in First supply, Changing habitat, Share the living colony and [The far shore](#the-far-shore). As Fourier, you handle heat. Kepler covers power in the first two chapters. Margulis covers filtration in First supply and Share the living colony. You play Field emergency alone. Open the living basin, Reconnect the expedition and Conflicting reports put you in command of the crew.
 
-For the story chapters, the [Python launcher](install.md#add-the-player-view) accepts the mission name in both commands.
+The [Python launcher](install.md#add-the-player-view) supports the first seven story chapters. Use the same mission name in both commands. The far shore and the challenges run in the native game only.
 
 ```sh
 .venv/bin/python tools/worlds/verify.py --mission field_emergency
@@ -28,6 +28,19 @@ In `field_emergency`, one scientist can drive off a leviathan. Gather geothermal
 
 The mission goal panel tells you what counts. A station that’s still standing at the deadline can miss a delivery target.
 
+## The far shore
+
+From First supply, press **Left** once. Choose **Learning** for nine minutes or **Standard** for three. All seven sites share one clock. A delivery at Station Nansen can power equipment on the other side of the map.
+
+The camera follows your scientist. Arrows point to open trails nearby and the way home. Use **Z** to fit the whole map and again to return. To travel by number, press **M**, type the number and press **Enter**.
+
+1. **Rime Shelf (107)** lies west of **Station Nansen (100)**. Use **O** then **1** to collect ore and deliver a heat cell. The shipment powers a pump.
+2. Go to **Vent Ridge (114)**. Press **B** and choose **Open Glass Basin**. The crossing opens and the crystal thaws.
+3. Take the trail through **Glass Basin (121)** to **Outer Ridge (128)**. In Crew, Kepler brings the fuel rod home. In Commander, assign that trip with **O** then **2**. Once the fuel arrives, use **B** at Outer Ridge to open Moss Hollow.
+4. Meet Margulis at **Moss Hollow (135)**. Leave the colony there for the grazers. Head to **Meltwater Basin (142)** for living samples. Margulis will follow. In Commander, stage two scientists at the hollow and send both to the shore.
+5. When the leviathan appears at the shore, press **R**. Stay there while Margulis responds. In Commander, use **Tab** to select the other scientist on the shore and send the second signal yourself. You have 36 seconds between signals at Learning pace or 12 at Standard. Energy drains while the animal is overhead.
+6. After the leviathan leaves, use **O** then **3** for a filtration trip. Bring three filter compounds home to complete the expedition.
+
 ## Try a challenge
 
 In the native game press **X** on the briefing screen to switch between story missions and challenges. Use the arrows to choose a challenge and **S** to switch between its two cases. Each seed selects a fixed layout and event schedule. Replaying a seed lets you try a different plan under the same starting conditions. Each case records its own completion.
@@ -46,7 +59,7 @@ Bring heat and power to Nansen. The direct routes to Split vent and Glass Basin 
 
 Deliver heat and power while keeping three scientists near Nansen. When the leviathan arrives, press **R**, switch with **Tab** and repeat with two more scientists. All three calls must land within the same response window. The later arrival gives you 24 seconds at learning pace. The earlier arrival gives you 18. Standard pace runs three times faster.
 
-On both of these challenges, you can pass a raw sample to a nearby teammate with **U** or use the station cache with **S** to store and **K** to take. Check **More** for route sharing and team notes.
+In The broken causeway, Three signals and The far shore, you can pass a raw sample to a nearby teammate with **U** or use the station cache with **S** to store and **K** to take. Check **More** for route sharing and team notes.
 
 ### The other channel
 
