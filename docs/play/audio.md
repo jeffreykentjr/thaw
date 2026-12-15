@@ -4,6 +4,20 @@ The viewer places its sound in the world. This page covers what a listener
 hears from where, how to try it, how it was measured, and its limits. The
 code is `thaw-viewer/src/audio.rs` and `thaw-viewer/src/audio/`.
 
+## Field recordings
+
+In the desktop game a newly visible herd calls once. The leviathan's
+arrival and departure are distinct. A successful signal plays a pulse.
+Only a confirmed retreat in the scientist's observations plays the
+departure sound. Switching scientists can change which events you hear.
+
+Ore, crystal and biological samples have different contact sounds.
+Rebuild the field and interface cues from the checked-in sounds with
+`.venv/bin/python tools/viewer/build_field_sounds.py`. The complete rebuild
+uses `.venv/bin/python tools/viewer/build_audio_samples.py CACHE` with the Kenney Impact
+Sounds and Sci-Fi Sounds archives in CACHE as impact.zip and scifi.zip.
+The [radio recordings](../../tools/viewer/radio/README.md) are separate.
+
 ## What a viewer hears
 
 - **First person hears from the eye.** In `--camera ego` the listener stands
@@ -119,10 +133,10 @@ and a softer biological contact through optional `contact_sounds`. The
 [runnable authoring example](../../tools/viewer/CONTACT_AUDIO.md#hear-candidates-with-an-explicit-pack)
 stages original clips and passes their actual bytes to native and browser
 consumers. Each material cue retains the executed contact's frozen identity and
-position. Missing classes or invalid clips use the existing Gather sample;
-missing, custom and ambiguous material evidence stays generic. Old packs and the
-bundled game keep their existing sounds. The staged clips remain external,
-unbundled and unaccepted pending fresh source, runtime and listening review.
+position. If the pack omits a material, the game uses its bundled sound for
+that material. A rejected clip falls back to generic Gather, as does missing,
+custom or ambiguous material evidence. The staged examples are separate from
+the bundled clips.
 Spectator recordings retain generic behavior because they do not publish an
 executed-result node. Encoded headroom checks and deterministic mixer output do
 not establish visible contact, browser continuity or listening acceptance.
@@ -187,6 +201,8 @@ receipt plays the output handoff. A pending repel starts the charge, its success
 plays the pulse, and a typed placed observed event separately establishes the
 creature response. A successful pulse alone does not claim retreat. The response
 uses reserved alert voices; world mute also mutes machinery and its room return.
-Missing or invalid new phases stay silent; invalid completion or pulse members
-retain their existing bundled fallback. The same optional bytes flow through
+In a seat view, omitting the retreat clip keeps the bundled response.
+Processing startup, machinery and charge need a pack. A selected phase clip
+that fails validation stays silent. Invalid completion and pulse clips fall
+back to the bundled sounds. The same optional bytes flow through
 native and browser staging and deterministic offline mixdown.

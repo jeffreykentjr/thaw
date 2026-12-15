@@ -183,9 +183,30 @@ fn wordmark(kit: &UiKit, height: f32) -> impl Bundle + use<> {
     )
 }
 
+#[derive(Component)]
+struct BriefingMark;
+
+// On short windows leave room for three lines of objectives and all five
+// button rows. Shrink the mark before giving up any of the controls.
+fn fit_briefing_mark(
+    window: Single<&Window, With<bevy::window::PrimaryWindow>>,
+    scale: Res<UiScale>,
+    mut marks: Query<&mut Node, With<BriefingMark>>,
+) {
+    let room = window.height() / scale.0 - 610.;
+    let height = (room / 1.26).clamp(0., 78.);
+    for mut mark in &mut marks {
+        if mark.height != Val::Px(height) {
+            mark.height = Val::Px(height);
+            mark.width = Val::Px(height * 4.32);
+            mark.margin = UiRect::vertical(Val::Px(height * 0.13));
+        }
+    }
+}
+
 pub fn briefing(parent: &mut ChildSpawnerCommands, kit: &UiKit) {
     instrument(parent, kit, |p| {
-        p.spawn(wordmark(kit, 78.));
+        p.spawn((wordmark(kit, 78.), BriefingMark));
         p.spawn(kit.text("Station Nansen   ·   Arrhenius b", Face::Strong, 20., KEYS));
         p.spawn(kit.hairline());
         p.spawn((kit.text("", Face::Strong, 18., KEYS), Label::Number));
@@ -413,16 +434,16 @@ struct Hint;
 fn objective(c: &super::Campaign) -> &'static str {
     match (c.kind(), c.crew()) {
         ("far_shore", true) => {
-            "Take the west trail to Rime Shelf. Bring heat home to power the vent pump. Kepler handles fuel. Meet Margulis at the far shore."
+            "Deliver heat. Kepler brings fuel. Meet Margulis at Moss Hollow. Signal together at Meltwater Basin and deliver three filter compounds."
         }
         ("first_supply", true) => {
-            "Bring a heat cell home. Kepler takes power and Margulis handles filters. For a quick trip, use O then 1."
+            "You’re Fourier. Bring heat. Kepler handles power and Margulis handles filters. Deliver all three. Keep Nansen running to 0:00. Hold F to speed up."
         }
         ("changing_habitat", true) => {
             "Visit Valley Site 1 to thaw the ore, then order a thermal trip. Kepler will deliver power. Let the weather clear the pollution."
         }
         ("living_colony", true) => {
-            "Take a thermal trip to Mineral ledge. Margulis will race the grazers to Trellis grove for filtration."
+            "Bring ore from Mineral ledge for heat. Margulis races the grazers to Trellis grove for two filter compounds."
         }
         ("flood_recovery", true) => {
             "Bring heat from Split vent. Kepler will supply power. When the causeway floods, return by Ice bridge and the spur."
@@ -441,6 +462,11 @@ fn update(
     mut choices: Query<(&Select, &mut Node)>,
 ) {
     if !exp.is_changed() && !screen.is_changed() && !seat.is_changed() && !desk.is_changed() {
+        return;
+    }
+    // Selection changes in PreUpdate. The host installs that mission and
+    // its duration in Last. Keep the entire previous card until both agree.
+    if *screen == Screen::Title && exp.restart {
         return;
     }
     let c = &exp.settings;
@@ -480,7 +506,7 @@ fn update(
             }
         }
     }
-    let help = super::guide::coach(&seat, &exp, &desk.mode);
+    let help = super::guide::coach(&seat, &exp, &desk);
     for mut visible in &mut hint {
         visible.set_if_neq(
             if *screen == Screen::Play && seat.end.is_none() && !help.is_empty() {
@@ -510,7 +536,7 @@ fn update(
                     "Commander"
                 };
                 let status = if c.completed.iter().any(|id| id == ch.id) {
-                    "     ·     Completed"
+                    "   ·   Completed"
                 } else {
                     ""
                 };
@@ -520,12 +546,16 @@ fn update(
                 } else {
                     "Mission"
                 };
-                let secs = (exp.duration as f64 / c.pace()).ceil() as u64;
+                let clock = if exp.error.is_some() {
+                    String::new()
+                } else {
+                    let secs = (exp.duration as f64 / c.pace()).ceil() as u64;
+                    format!(" {}:{:02}", secs / 60, secs % 60)
+                };
                 format!(
-                    "{board} {} / {count}    ·    {team}    ·    {}:{:02}{status}",
+                    "{board} {} / {count}   ·   {team}   ·   {}{clock}{status}",
                     index + 1,
-                    secs / 60,
-                    secs % 60
+                    c.pace_name()
                 )
             }
             Label::Previous if ch.id == "first_supply" => "Far shore".into(),
@@ -548,7 +578,7 @@ fn update(
             .into(),
             Label::Crew if c.crew() => "Crew".into(),
             Label::Crew => "Commander".into(),
-            Label::Pace => if c.slow { "Learning" } else { "Standard" }.into(),
+            Label::Pace => c.pace_name().into(),
         };
         if text.0 != value {
             text.0 = value;
@@ -708,7 +738,7 @@ impl Plugin for Menu {
                     .in_set(crate::playback::StateWrite::Screens)
                     .before(crate::ui::screens::screen_keys),
             )
-            .add_systems(Update, update)
+            .add_systems(Update, (update, fit_briefing_mark))
             .add_systems(
                 PostUpdate,
                 (

@@ -121,6 +121,7 @@ pub struct Engine<B: Backend = kira::backend::DefaultBackend> {
     /// chimes, cues with no place), playing straight on the World bus.
     direct: Vec<(Sound, StaticSoundHandle)>,
     radio: Voice,
+    contact_index: usize,
     work: Voice,
     work_shot: Option<Shot>,
 }
@@ -200,6 +201,7 @@ impl<B: Backend> Engine<B> {
             voices,
             direct: Vec::new(),
             radio,
+            contact_index: 0,
             work,
             work_shot: None,
         })
@@ -243,7 +245,12 @@ pub(super) fn load_sound(
             ),
         }
     }
-    let mut data = StaticSoundData::from_cursor(Cursor::new(sound.bytes()))
+    let fallback = if sound.contact() {
+        Sound::Gather
+    } else {
+        sound
+    };
+    let mut data = StaticSoundData::from_cursor(Cursor::new(fallback.bytes()))
         .map_err(|error| format!("{sound:?}: {error}"))?;
     // New phases have no historical counterpart. An invalid or missing member
     // must stay silent, while completion and repel retain their old fallback.
@@ -435,8 +442,19 @@ impl<B: Backend> Speaker for Engine<B> {
         }
     }
     fn play(&mut self, sound: Sound, bus: Bus, shot: Shot) -> bool {
+        // Small changes to repeated contacts. Speech, warnings and the
+        // timing of the impact are independent of this sequence.
+        let speed = if sound.contact() && !super::bank::selected(sound) {
+            let rates = [1.0, 0.968, 1.027, 0.986, 1.044, 0.976, 1.013];
+            let rate = rates[self.contact_index];
+            self.contact_index = (self.contact_index + 1) % rates.len();
+            rate
+        } else {
+            1.0
+        };
         let data = self
             .data(sound)
+            .playback_rate(speed)
             .volume(Decibels(db(shot.gain)))
             .panning(Panning(shot.pan.clamp(-1.0, 1.0)))
             .start_time(StartTime::Delayed(Duration::from_secs_f32(
@@ -531,14 +549,19 @@ impl<B: Backend> Speaker for Engine<B> {
     }
 
     fn buses(&mut self, master: f32, gains: [f32; 5]) {
-        let levels = [
-            db(master),
-            db(gains[0]),
-            db(gains[1]),
-            db(gains[2]),
-            db(gains[3]),
-            db(gains[4]),
-        ];
+        // Follow actual speech playback, including its release. A muted
+        // headset should never lower the rest of the mix.
+        let speaking = gains[Bus::Radio as usize] > 0.001 && self.radio.busy();
+        let mut levels = [0.0; 6];
+        levels[0] = db(master);
+        for bus in Bus::ALL {
+            let gain = match (speaking, bus) {
+                (true, Bus::Ambience | Bus::Music) => 0.56,
+                (true, Bus::World) => 0.76,
+                _ => 1.0,
+            };
+            levels[bus as usize + 1] = db(gains[bus as usize] * gain);
+        }
         for (i, level) in levels.into_iter().enumerate() {
             if (level - self.bus_db[i]).abs() < 0.05 {
                 continue;
@@ -549,7 +572,8 @@ impl<B: Backend> Speaker for Engine<B> {
                     .main_track()
                     .set_volume(Decibels(level), tween(40));
             } else {
-                self.buses[i - 1].set_volume(Decibels(level), tween(40));
+                let fade = if speaking || level <= -60.0 { 40 } else { 180 };
+                self.buses[i - 1].set_volume(Decibels(level), tween(fade));
                 // The bus's reverb return follows the bus.
                 let room = match Bus::ALL[i - 1] {
                     Bus::World => Some(&mut self.rooms[0]),
@@ -557,13 +581,14 @@ impl<B: Backend> Speaker for Engine<B> {
                     _ => None,
                 };
                 if let Some(room) = room {
-                    room.set_volume(Decibels(level), tween(40));
+                    room.set_volume(Decibels(level), tween(fade));
                 }
             }
         }
     }
 
     fn stop(&mut self) {
+        self.contact_index = 0;
         self.radio.stop();
         self.work.stop();
         self.work_shot = None;
@@ -926,6 +951,41 @@ mod tests {
         })
         .unwrap();
         (engine, slot)
+    }
+
+    #[test]
+    fn delivered_speech_makes_room_only_while_audible() {
+        let (mut engine, slot) = capture();
+        let mut levels = [1.; 5];
+        let world = Bus::World as usize + 1;
+        let air = Bus::Ambience as usize + 1;
+        engine.buses(1., levels);
+        assert!(engine.play(Sound::RadioKeplerPacked, Bus::Radio, Shot::flat(1.)));
+        engine.buses(1., levels);
+        assert!(engine.bus_db[air] < engine.bus_db[world] && engine.bus_db[world] < 0.);
+        assert_eq!(engine.bus_db[Bus::Radio as usize + 1], 0.);
+        levels[Bus::Radio as usize] = 0.;
+        engine.buses(1., levels);
+        assert_eq!(engine.bus_db[world], 0.);
+        render(&slot, &mut Vec::new(), RATE as usize * 4);
+        engine.buses(1., [1.; 5]);
+        assert_eq!(engine.bus_db[air], 0.);
+    }
+
+    #[test]
+    fn ordinary_gathers_have_distinct_material_contacts() {
+        let generic = load_sound(Sound::Gather, None).unwrap();
+        let mut heard = vec![generic];
+        for sound in [
+            Sound::GatherOre,
+            Sound::GatherCrystal,
+            Sound::GatherBiological,
+        ] {
+            let data = load_sound(sound, super::super::bank::contact_bytes(sound)).unwrap();
+            assert!(!heard.contains(&data));
+            validate_contact(&data).unwrap();
+            heard.push(data);
+        }
     }
 
     #[test]

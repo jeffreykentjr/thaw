@@ -1295,7 +1295,7 @@ fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, Stri
     if hello.controller.is_some() {
         for phrase in crate::audio::radio::phrases()
             .iter()
-            .filter(|p| p.sender == hello.seat)
+            .filter(|p| !p.companion && p.sender == hello.seat)
         {
             gestures.push((
                 Gesture::Send(

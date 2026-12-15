@@ -45,8 +45,8 @@ control runs only when FFmpeg is installed:
 
 The recipes and generated candidates are original Thaw work under the
 repository license. They do not reuse the ElevenLabs radio cast or relabel
-the bundled CC0 sounds. The full existing `build_audio_samples.py` behavior
-and library rebuild command are unchanged.
+the bundled CC0 sounds. The default game has separate material sounds made
+with `build_field_sounds.py` from the bundled CC0 cuts.
 
 ## Hear candidates with an explicit pack
 
@@ -55,7 +55,7 @@ key is `crystal`, `ore` or `biological`; each value is a relative `.ogg` path un
 the pack's root. Contact paths and their root must be literal paths without
 percent escapes, URL query/fragment markers or control characters. Native
 loading refuses symlinks, directories, pipes and files larger than 1 MiB;
-unsupported native platforms retain Gather. Omit a key to keep the existing Gather sample for that class.
+unsupported native platforms retain Gather. Omit a key to keep the bundled material sound for that class.
 Native loads the supplied bytes, and both browser renderers fetch the same files
 through their pack asset source. Runtime decoding rejects an overlarge, empty,
 nonfinite, over-peak, long, late-peaking or sustained clip and uses Gather.

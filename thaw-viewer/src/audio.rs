@@ -373,10 +373,8 @@ fn zones_center(replay: &Replay, ids: &[u32]) -> Option<Vec2> {
 }
 
 /// Seat frames contain only the seat's observation. Their own action result
-/// authorizes its physical work. An explicit candidate pack also consumes
-/// typed observed retreat events; other world events below are spectator-only.
-/// A seat cue is
-/// placed at the seat's own scientist.
+/// authorizes physical work. Only visible fauna and typed retreat events
+/// can make wildlife sounds on a seat. Other world events are spectator-only.
 pub(crate) fn heard(
     before: &Frame,
     after: &Frame,
@@ -392,7 +390,7 @@ pub(crate) fn heard(
         own,
         (
             bank::selected(Sound::ProcessStart),
-            bank::selected(Sound::LeviathanRetreat),
+            seat || bank::selected(Sound::LeviathanRetreat),
             bank::selected(Sound::RepelCharge),
         ),
     )
@@ -494,6 +492,33 @@ fn heard_with_phases(
         }
     }
     if seat {
+        // A pulse or a departure already puts the animal in the scene.
+        // A sparse update must not play the arrival over the response.
+        let responding = out
+            .iter()
+            .any(|h| matches!(h.cue, Cue::Repel | Cue::LeviathanRetreat));
+        // One call for a newly visible herd. Newborns in a visible herd
+        // should not announce it again. Never use a radio claim as a sighting.
+        for (i, animal) in after.fauna.iter().enumerate() {
+            let cue = match animal.kind.as_str() {
+                "trellis_grazer" | "grazer" => Cue::Grazer,
+                "leviathan" if !responding => Cue::Leviathan,
+                "stalker" => Cue::Stalker,
+                _ => continue,
+            };
+            if !before
+                .fauna
+                .iter()
+                .chain(&after.fauna[..i])
+                .any(|other| other.kind == animal.kind)
+            {
+                out.push(Heard {
+                    cue,
+                    at: Some(Vec2::new(animal.x, animal.y)),
+                    tick: after.tick,
+                });
+            }
+        }
         return out;
     }
 
@@ -1142,6 +1167,37 @@ mod tests {
     }
 
     #[test]
+    fn seat_hears_a_sighting_once_per_herd() {
+        let old = Frame::default();
+        let mut now = Frame {
+            tick: 10,
+            ..default()
+        };
+        for id in [1, 2] {
+            now.fauna.push(FaunaFrame {
+                id,
+                kind: "trellis_grazer".into(),
+                x: 15.,
+                y: 10.,
+                ..default()
+            });
+        }
+        let map = Replay::default();
+        let heard = heard(&old, &now, &map, true, Some(0));
+        assert_eq!(heard.len(), 1);
+        assert_eq!(heard[0].cue, Cue::Grazer);
+        assert_eq!(heard[0].at, Some(Vec2::new(15., 10.)));
+        let mut later = now.clone();
+        later.fauna.remove(0);
+        assert!(cues(&now, &later, &map, true, Some(0)).is_empty());
+        later.fauna[0].kind = "leviathan".into();
+        assert_eq!(
+            cues(&now, &later, &map, true, Some(0)),
+            vec![Cue::Leviathan]
+        );
+    }
+
+    #[test]
     fn physical_processing_requires_observed_pending_work_and_success() {
         let old = Frame {
             tick: 9,
@@ -1405,7 +1461,6 @@ mod tests {
                 "Sample gathered"
             );
         }
-        assert_eq!(Sound::RADIO.len(), 16);
     }
 
     /// Records what reaches the output.

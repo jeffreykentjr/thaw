@@ -42,12 +42,12 @@ pub const CHAPTERS: &[Chapter] = &[
     chapter!(
         "first_supply",
         "First supply",
-        "Supply heat, power and filtration. Start with a thermal supply trip. Assign the other two trips to different scientists."
+        "Press O for orders and Tab to switch scientists. Deliver heat, power and filters. Keep Nansen running to 0:00. Hold F to speed up."
     ),
     chapter!(
         "changing_habitat",
         "Changing habitat",
-        "Explore the frozen valley. Bring heat and power home and allow the weather to clear the pollution."
+        "Thaw the ore at Valley Site 1. Deliver a heat cell and a fuel rod. Leave time for the weather to clear the pollution."
     ),
     chapter!(
         "living_colony",
@@ -57,7 +57,7 @@ pub const CHAPTERS: &[Chapter] = &[
     chapter!(
         "field_emergency",
         "Field emergency",
-        "Bring ore from Basin Site 2 and deliver heat. Stay at Nansen. When the leviathan arrives, open Actions and repel it."
+        "Deliver heat from Basin Site 2, then stay at Nansen. Press R when the leviathan arrives to drive it off."
     ),
     chapter!(
         "research_fieldwork",
@@ -67,18 +67,18 @@ pub const CHAPTERS: &[Chapter] = &[
     chapter!(
         "reconnect_expedition",
         "Reconnect the expedition",
-        "Make ceramic from obsidian and build the relay. Bring glass made from silica and wait at the relay. Repair it after the quake."
+        "Make ceramic and glass at Nansen. Build the relay at Ridge Site 1. Repair it with the glass after the quake."
     ),
     chapter!(
         "conflicting_reports",
         "Conflicting reports",
-        "Deliver power and keep Nansen alive. Compare radio reports with direct observations and station receipts before acting."
+        "Deliver a fuel rod and keep Nansen running. Corruption can distort reports. Check the evidence with J before using quarantine."
     ),
     chapter!(
         "../../challenges/",
         "far_shore",
         "The far shore",
-        "Send Fourier west to Rime Shelf for heat. Open two crossings, signal together at Meltwater Basin and bring the samples home."
+        "Deliver heat and fuel. Send two scientists to Moss Hollow, then signal with both at Meltwater Basin. Deliver three filter compounds."
     ),
 ];
 
@@ -200,6 +200,9 @@ impl Campaign {
     }
     pub fn crew(&self) -> bool {
         self.companions && self.supports_crew()
+    }
+    pub fn pace_name(&self) -> &'static str {
+        if self.slow { "Learning" } else { "Standard" }
     }
     pub fn pace(&self) -> f64 {
         if self.slow { 10. } else { 30. }

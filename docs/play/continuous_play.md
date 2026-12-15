@@ -249,6 +249,11 @@ and the ordinary receipt cue. Audio plays after delivery to a granted recipient,
 with captions available even when audio is muted. Choose a phrase only when you
 want that scientist to make that statement.
 
+Kepler and Margulis can also voice six reports automatically during a shift.
+Listen for blocked supply runs, crystal collection, nearby foragers and
+changes in valley pollution. The wind and field sounds ease back while a
+voice plays. Muting the radio leaves the rest of the mix alone.
+
 ## End, reconnect, and review
 
 Reloading the browser resumes this local controller with its grants, selected

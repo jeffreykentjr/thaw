@@ -628,6 +628,7 @@ fn readings(
                 .map(|end| debrief(end, pace))
                 .unwrap_or_default(),
             Dial::Result => match seat.end.as_ref().map(|e| e.outcome.as_str()) {
+                Some("win") if game.settings.kind() == "far_shore" => "Shore survey complete",
                 Some("win") => "Mission accomplished",
                 Some("loss") => "Station lost",
                 Some("partial") => "Mission incomplete",

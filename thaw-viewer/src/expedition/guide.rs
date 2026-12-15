@@ -40,7 +40,7 @@ use super::Expedition;
 use crate::{
     seat::{
         SeatRes,
-        desk::Mode,
+        desk::{Desk, Mode},
         input::{self, ActionKind},
     },
     ui::words,
@@ -116,7 +116,7 @@ fn heat_step(obs: &SeatObservation, ep: &SeatEpisode) -> (Option<ActionKind>, &'
     } else {
         (
             Some(ActionKind::Move),
-            "1 / 5    Click Basin Site 2 for ore, or press M to type a destination.",
+            "1 / 5    Click Basin Site 2 or press M, type 114 and hit Enter.",
         )
     }
 }
@@ -258,7 +258,7 @@ fn radio(
             })
             .unwrap_or_default();
         return Some(format!(
-            "{note}Use J to compare radio warnings with direct observations."
+            "{note}Check reports with J. Keep Nansen running to 0:00."
         ));
     }
     None
@@ -337,7 +337,7 @@ fn waiting(obs: &SeatObservation, exp: &Expedition) -> String {
         return "Your shipment is in. Check the outstanding deliveries on the mission panel."
             .into();
     }
-    "All deliveries received. Hold F to finish the shift faster.".into()
+    "All deliveries in. Keep Nansen running to 0:00. Hold F to speed up.".into()
 }
 
 fn next_run(obs: &SeatObservation, exp: &Expedition) -> Option<(&'static str, &'static str, u32)> {
@@ -360,7 +360,8 @@ fn next_run(obs: &SeatObservation, exp: &Expedition) -> Option<(&'static str, &'
     })
 }
 
-pub(super) fn coach(seat: &SeatRes, exp: &Expedition, mode: &Mode) -> String {
+pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
+    let mode = &desk.mode;
     if let Some(e) = &exp.error {
         return e.clone();
     }
@@ -416,7 +417,31 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, mode: &Mode) -> String {
     {
         return line;
     }
+    let active = obs.orders.iter().find(|o| o.scientist == obs.agent.id);
+    let run = next_run(obs, exp);
     match mode {
+        Mode::Pick(None, _) if desk.orders_open => {
+            if active.is_some() {
+                return "A new order replaces this one. Press Esc to keep it.".into();
+            }
+            if kind == "first_supply"
+                && let Some((_, lane, key)) = run
+            {
+                return format!("Press {key} for the full {lane} trip. Esc closes orders.");
+            }
+            if kind == "far_shore" {
+                if missing(obs, "HeatCell") {
+                    return "Press 1 for the heat trip to Rime Shelf.".into();
+                }
+                if exp.record.repelled {
+                    return "Press 3 for the filtration trip to Meltwater Basin.".into();
+                }
+                if !exp.settings.crew() && exp.record.crossings[0] && missing(obs, "FuelRod") {
+                    return "Press 2 for the fuel trip to Glass Basin.".into();
+                }
+            }
+            return "Choose an order for this scientist. Esc closes the list.".into();
+        }
         Mode::Pick(Some(ActionKind::Process), _)
             if kind == "first_supply" && cargo(obs, "GeothermalOre") =>
         {
@@ -437,8 +462,6 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, mode: &Mode) -> String {
         }
         _ => {}
     }
-    let active = obs.orders.iter().find(|o| o.scientist == obs.agent.id);
-    let run = next_run(obs, exp);
     if active.is_some() && run.is_some() && !exp.settings.crew() {
         return "Order underway. Press Tab to switch to a free scientist.".into();
     }

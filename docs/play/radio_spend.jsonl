@@ -14,3 +14,15 @@
 {"t": 1791040029, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 18, "est": 18, "note": "margulis_leviathan:1"}
 {"t": 1791040031, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 28, "est": 28, "note": "margulis_ready:1"}
 {"t": 1791040032, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 27, "est": 27, "note": "margulis_receipts:1"}
+{"t": 1797299966, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 59, "est": 59, "note": "shore-film/K01:1"}
+{"t": 1797299978, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 61, "est": 61, "note": "shore-film/F02:1"}
+{"t": 1797299980, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 70, "est": 70, "note": "shore-film/G03:1"}
+{"t": 1797299983, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 45, "est": 45, "note": "shore-film/F05:1"}
+{"t": 1797299984, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 39, "est": 39, "note": "shore-film/F06:1"}
+{"t": 1797299985, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 34, "est": 34, "note": "shore-film/K07:1"}
+{"t": 1797299986, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 68, "est": 68, "note": "kepler_stopped:1"}
+{"t": 1797299987, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 73, "est": 73, "note": "margulis_stopped:1"}
+{"t": 1797299988, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 54, "est": 54, "note": "kepler_foragers:1"}
+{"t": 1797299989, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 72, "est": 72, "note": "margulis_limit:1"}
+{"t": 1797299991, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 57, "est": 57, "note": "margulis_clear:1"}
+{"t": 1797299992, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 58, "est": 58, "note": "kepler_packed:1"}
