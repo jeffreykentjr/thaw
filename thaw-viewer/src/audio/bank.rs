@@ -119,7 +119,12 @@ pub(crate) fn contact_sources() -> impl Iterator<Item = &'static str> {
 }
 
 pub(super) fn contact_bytes(sound: Sound) -> Option<&'static [u8]> {
-    let sample = CONTACTS.get()?.iter().find(|s| s.sound == sound)?;
+    let Some(sample) = CONTACTS
+        .get()
+        .and_then(|samples| samples.iter().find(|s| s.sound == sound))
+    else {
+        return (sound.contact() || sound == Sound::LeviathanRetreat).then(|| sound.bytes());
+    };
     #[cfg(not(target_arch = "wasm32"))]
     return Some(&sample.bytes);
     #[cfg(target_arch = "wasm32")]
@@ -134,23 +139,18 @@ macro_rules! bank {
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub enum Sound {
             $($sound),*,
-            GatherCrystal,
-            GatherOre,
-            GatherBiological,
             ProcessStart,
             ProcessWork,
             RepelCharge,
-            LeviathanRetreat,
         }
 
         impl Sound {
             pub const ALL: &[Sound] = &[$(Sound::$sound),*,
-                Sound::GatherCrystal, Sound::GatherOre, Sound::GatherBiological,
-                Sound::ProcessStart, Sound::ProcessWork, Sound::RepelCharge, Sound::LeviathanRetreat];
+                Sound::ProcessStart, Sound::ProcessWork, Sound::RepelCharge];
 
-            #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-            fn path(self) -> &'static str {
-                FILES[if self.contact() || self.phase() { Sound::Gather as usize } else { self as usize }]
+            #[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
+            pub(super) fn path(self) -> &'static str {
+                FILES[if self.phase() && self != Sound::LeviathanRetreat { Sound::Gather as usize } else { self as usize }]
             }
 
             /// On the web the samples are fetched with the art; read
@@ -161,8 +161,7 @@ macro_rules! bank {
                     $(Sound::$sound => include_bytes!(
                         concat!("../../assets/audio/", $file, ".ogg")
                     )),*,
-                    Sound::GatherCrystal | Sound::GatherOre | Sound::GatherBiological
-                    | Sound::ProcessStart | Sound::ProcessWork | Sound::RepelCharge | Sound::LeviathanRetreat =>
+                    Sound::ProcessStart | Sound::ProcessWork | Sound::RepelCharge =>
                         include_bytes!("../../assets/audio/gather.ogg"),
                 };
                 #[cfg(target_arch = "wasm32")]
@@ -178,6 +177,9 @@ bank! {
     DepositBio => "deposit_bio",
     Process => "process",
     Gather => "gather",
+    GatherCrystal => "gather_crystal",
+    GatherOre => "gather_ore",
+    GatherBiological => "gather_biological",
     Critical => "critical",
     Failed => "failed",
     PowerDown => "power_down",
@@ -188,6 +190,7 @@ bank! {
     Grazer => "grazer",
     Stalker => "stalker",
     Leviathan => "leviathan",
+    LeviathanRetreat => "retreat",
     Repel => "repel",
     Message => "message",
     Rejected => "rejected",
@@ -220,6 +223,12 @@ bank! {
     RadioMargulisLeviathan => "radio_margulis_leviathan",
     RadioMargulisReady => "radio_margulis_ready",
     RadioMargulisReceipts => "radio_margulis_receipts",
+    RadioKeplerStopped => "radio_kepler_stopped",
+    RadioMargulisStopped => "radio_margulis_stopped",
+    RadioKeplerForagers => "radio_kepler_foragers",
+    RadioMargulisLimit => "radio_margulis_limit",
+    RadioMargulisClear => "radio_margulis_clear",
+    RadioKeplerPacked => "radio_kepler_packed",
 }
 
 pub(super) fn selected(sound: Sound) -> bool {
@@ -249,13 +258,13 @@ impl Sound {
     pub(super) fn action(self) -> bool {
         self.phase() || matches!(self, Self::Process | Self::Repel)
     }
-    fn contact(self) -> bool {
+    pub(super) fn contact(self) -> bool {
         matches!(
             self,
             Self::GatherCrystal | Self::GatherOre | Self::GatherBiological
         )
     }
-    pub const RADIO: [Sound; 16] = [
+    pub const RADIO: [Sound; 22] = [
         Sound::RadioFourierReturning,
         Sound::RadioFourierHeat,
         Sound::RadioFourierRidge,
@@ -272,6 +281,12 @@ impl Sound {
         Sound::RadioMargulisLeviathan,
         Sound::RadioMargulisReady,
         Sound::RadioMargulisReceipts,
+        Sound::RadioKeplerStopped,
+        Sound::RadioMargulisStopped,
+        Sound::RadioKeplerForagers,
+        Sound::RadioMargulisLimit,
+        Sound::RadioMargulisClear,
+        Sound::RadioKeplerPacked,
     ];
 }
 

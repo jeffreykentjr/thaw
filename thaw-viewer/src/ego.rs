@@ -4071,10 +4071,18 @@ fn view_model_raised_in(
         BeatKind::Deposit => (0.15, -0.1, 1.3),
         BeatKind::Process => (0.1, -0.25, 0.8),
     };
+    // Load the probe gradually while the head remains planted. Reversing
+    // the wrist in three frames made the hand snap through the sample.
+    let stroke = if kind == BeatKind::Gather { 0.17 } else { 0.06 };
     let (pitch, thrust) = if u < IMPACT {
         (wind * ease_out(u / IMPACT), 0.0)
-    } else if u < IMPACT + 0.06 {
-        let a = ease_in((u - IMPACT) / 0.06);
+    } else if u < IMPACT + stroke {
+        let t = (u - IMPACT) / stroke;
+        let a = if kind == BeatKind::Gather {
+            t * t * (3.0 - 2.0 * t)
+        } else {
+            ease_in(t)
+        };
         (wind + (strike - wind) * a, push * a)
     } else if u < HOLD_END {
         (strike, push)
@@ -4180,7 +4188,7 @@ fn view_model_aimed_in(
 /// the visor, and the forearm's length from the wrist (the glove's origin)
 /// to the elbow. The forearm runs from the wrist along `VM_ARM` in the
 /// view-model's own space, as the forearm model is built
-/// (`tools/viewer/build_field_instrument.py`, `ARM`).
+/// (`tools/viewer/build_expedition_glove.py`, `ARM`).
 const VM_SHOULDER: Vec3 = Vec3::new(2.4, -3.2, -0.4);
 const VM_FOREARM: f32 = 3.4;
 const VM_ARM: Vec3 = Vec3::new(1.1, -0.45, 0.55);
@@ -4188,15 +4196,19 @@ const VM_ARM: Vec3 = Vec3::new(1.1, -0.45, 0.55);
 fn view_model_shoulder(aspect: f32) -> Vec3 {
     VM_SHOULDER - Vec3::new(2.0, 1.0, 0.0) * (16.0 / 9.0 - aspect).clamp(0.0, 0.45)
 }
-/// The point of the glove that touches the work for a deposit or a process,
-/// in the view-model's own space: the front of the fist, where it holds the
-/// cargo it hands over and meets the door's panel.
+/// The front of the grip where the hand passes cargo into the hatch.
 pub const VM_PALM: Vec3 = Vec3::new(-0.2, -0.05, -0.75);
 
-/// The point of the view-model that touches the work in a beat of `kind`:
-/// the instrument's tip for a gather or a repel, the glove for the rest.
+/// The pressure pad at the end of the extended index finger.
+const VM_INDEX: Vec3 = Vec3::new(-0.194, -0.363, -1.238);
+
+/// The contact used by the wrist solver and the work effects.
 pub fn contact_point(kind: BeatKind) -> Vec3 {
-    if shows_tool(kind) { VM_TIP } else { VM_PALM }
+    match kind {
+        BeatKind::Process => VM_INDEX,
+        BeatKind::Deposit => VM_PALM,
+        BeatKind::Gather | BeatKind::Repel => VM_TIP,
+    }
 }
 
 /// How far the view-model is raised at `tick` for scientist `k`: a run of
@@ -4275,7 +4287,10 @@ fn view_model_reach_in(
         } else {
             0.0
         };
-        let roll = 0.17 + (std::f32::consts::FRAC_PI_2 - 0.17) * narrow;
+        // Turn the forearm onto the work, then relax it into the return.
+        // At impact the wrist stays planted with the tip through the hold.
+        let turn = 0.17 + 0.18 * (1.0 - crate::art::motion_plan::reach_weight(u));
+        let roll = turn + (std::f32::consts::FRAC_PI_2 - turn) * narrow;
         pose.rotation *= Quat::from_axis_angle(VM_TIP.normalize(), roll);
     }
     pose
@@ -4283,6 +4298,83 @@ fn view_model_reach_in(
 
 #[allow(clippy::too_many_arguments)]
 fn view_model_reach_base(
+    kind: BeatKind,
+    u: f32,
+    raise: f32,
+    settled: f32,
+    vfov: f32,
+    aspect: f32,
+    eye: Transform,
+    target: Option<Vec3>,
+    player: bool,
+) -> Transform {
+    let pose = solve_wrist(kind, u, raise, settled, vfov, aspect, eye, target, player);
+    present_grip(
+        pose,
+        kind,
+        vfov,
+        aspect,
+        player,
+        raise * (settled * 3.0).min(1.0),
+    )
+}
+
+/// Turn the hand around the contacting pad, including on tools aimed
+/// past full reach. The work stays in place as the wrist swings under it.
+fn present_grip(
+    mut pose: Transform,
+    kind: BeatKind,
+    vfov: f32,
+    aspect: f32,
+    player: bool,
+    weight: f32,
+) -> Transform {
+    if weight <= 0.0 || !matches!(kind, BeatKind::Gather | BeatKind::Process) {
+        return pose;
+    }
+    let contact = contact_point(kind);
+    // Finger extension changes the last few centimeters of the pose
+    // without increasing how far the scientist can reach from the bench.
+    let anchor = if kind == BeatKind::Process {
+        VM_INDEX.lerp(VM_PALM, weight)
+    } else {
+        contact
+    };
+    let tip = pose.transform_point(anchor);
+    let half_v = (vfov * 0.5).tan();
+    let half_h = half_v * aspect;
+    if kind == BeatKind::Gather {
+        // A straight-on grip hides the cutter behind the wrist. Approach
+        // from the right when there is space beside the contact. In the
+        // narrow replay also lift a low wrist clear of the scrubber.
+        let face = Vec3::new(-tip.z, 0.0, tip.x).normalize_or_zero();
+        let axis = pose.rotation * VM_TIP.normalize();
+        let room = ((0.30 - tip.x / (-tip.z * half_h).max(0.01)) / 0.20).clamp(0.0, 1.0);
+        let wide = ((aspect - 1.48) / 0.26).clamp(0.0, 1.0);
+        let yaw = (0.72 + face.dot(axis)).clamp(0.0, 0.71) * room * wide;
+        let ndc_y = pose.translation.y / (-pose.translation.z * half_v).max(0.01);
+        let lift = if player {
+            0.0
+        } else {
+            (-ndc_y - 0.25).clamp(0.0, 0.26) * (1.0 - wide)
+        };
+        pose.rotation = Quat::from_rotation_y(yaw * weight)
+            * Quat::from_rotation_x(-lift * weight)
+            * pose.rotation;
+    } else {
+        // Show the index above the other fingers instead of hiding the
+        // contact behind a fist pointed along the sight line.
+        let touch = pose.rotation * VM_INDEX.normalize();
+        let pointing = Vec3::new(-0.80, -0.13, -0.58).normalize();
+        let swing = Quat::from_rotation_arc(touch, pointing);
+        pose.rotation = Quat::IDENTITY.slerp(swing, weight) * pose.rotation;
+    }
+    pose.translation = tip - pose.rotation * contact;
+    pose
+}
+
+#[allow(clippy::too_many_arguments)]
+fn solve_wrist(
     kind: BeatKind,
     u: f32,
     raise: f32,
@@ -4317,7 +4409,7 @@ fn view_model_reach_base(
         r
     };
     let local = eye.compute_affine().inverse().transform_point3(target);
-    let contact = contact_point(kind);
+    let contact = if shows_tool(kind) { VM_TIP } else { VM_PALM };
     let arm = VM_ARM.normalize();
     let shoulder = view_model_shoulder(aspect);
     let elbow = rest.translation + rest.rotation * arm * VM_FOREARM;
@@ -4372,8 +4464,7 @@ fn view_model_reach_base(
 /// How far the glove's fingers close at beat progress `u`, 0 open to 1
 /// the authored grip: closed on the instrument for a gather or a repel;
 /// for a deposit, closed on the cargo until the impact, opened as it lets
-/// go, then easing half shut; for a process, open as it reaches, flat on
-/// the panel at the impact, then easing half shut.
+/// go, then easing half shut. A process extends the index only.
 pub fn finger_curl(kind: BeatKind, u: f32) -> f32 {
     use crate::fx::beats::{HOLD_END, IMPACT};
     let after = |from: f32| {
@@ -4394,25 +4485,63 @@ pub fn finger_curl(kind: BeatKind, u: f32) -> f32 {
     }
 }
 
-/// The finger joints' opening at full open, radians, about the glove's own
-/// Z axis (the axis the fingers' knuckles line up along): the knuckle
-/// hinge lifts a little, the middle joint straightens the curled tip
-/// forward, so an open hand is flat; and the thumb swings out.
-const FINGER_OPEN: f32 = 0.35;
-const FINGER_TIP_OPEN: f32 = 1.4;
-const THUMB_OPEN: f32 = 0.5;
+/// The raked axis of the sampler handle, from the heel to the index.
+const GRIP_AXIS: Vec3 = Vec3::new(-0.09418, 0.797088, -0.596474);
+const FINGER_OPEN: f32 = 0.59;
+const FINGER_TIP_OPEN: f32 = 1.23;
+const FINGER_PAD_OPEN: f32 = 0.66;
+const THUMB_OPEN: f32 = 0.50;
 
 /// A hinged part of the glove, with its rest (grip) rotation.
 #[derive(Component, Clone, Copy, Debug)]
 pub struct GloveJoint {
     pub kind: GloveJointKind,
+    digit: u8,
     rest: Quat,
+}
+
+impl GloveJoint {
+    fn bind(name: &str, rest: Quat) -> Option<Self> {
+        let kind = GloveJointKind::from_name(name)?;
+        let digit = if kind == GloveJointKind::Thumb {
+            0
+        } else {
+            name.split_whitespace().nth(1)?.parse().ok()?
+        };
+        (digit < 4).then_some(Self { kind, digit, rest })
+    }
+
+    fn rotation(self, kind: BeatKind, u: f32) -> Quat {
+        let curl = finger_curl(kind, u);
+        let curl = match kind {
+            // The index presses the panel. The other fingers stay out
+            // of its way, with the little finger closed most tightly.
+            BeatKind::Process if self.kind == GloveJointKind::Thumb => 0.65,
+            BeatKind::Process if self.digit == 3 => {
+                let point = crate::art::motion_plan::reach_weight(u);
+                curl * (1.0 - point)
+            }
+            BeatKind::Process => 0.85 - 0.13 * f32::from(self.digit) + curl * 0.18,
+            BeatKind::Deposit => {
+                // The outer two fingers trail the thumb during handoff.
+                let follow = if self.kind == GloveJointKind::Thumb {
+                    0.0
+                } else {
+                    f32::from(3 - self.digit) * 0.009
+                };
+                finger_curl(kind, u - follow)
+            }
+            _ => curl,
+        };
+        self.rest * self.kind.turn(curl)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GloveJointKind {
     Knuckle,
     Middle,
+    Pad,
     Thumb,
 }
 
@@ -4425,6 +4554,7 @@ impl GloveJointKind {
         match rest.split_once(' ') {
             None => rest.parse::<u8>().ok().map(|_| Self::Knuckle),
             Some((n, "tip")) => n.parse::<u8>().ok().map(|_| Self::Middle),
+            Some((n, "pad")) => n.parse::<u8>().ok().map(|_| Self::Pad),
             _ => None,
         }
     }
@@ -4433,9 +4563,10 @@ impl GloveJointKind {
     pub fn turn(self, curl: f32) -> Quat {
         let open = 1.0 - curl.clamp(0.0, 1.0);
         match self {
-            Self::Knuckle => Quat::from_axis_angle(-VM_TIP.normalize(), FINGER_OPEN * open),
-            Self::Middle => Quat::from_axis_angle(-VM_TIP.normalize(), FINGER_TIP_OPEN * open),
-            Self::Thumb => Quat::from_rotation_x(THUMB_OPEN * open),
+            Self::Knuckle => Quat::from_axis_angle(-GRIP_AXIS, FINGER_OPEN * open),
+            Self::Middle => Quat::from_axis_angle(-GRIP_AXIS, FINGER_TIP_OPEN * open),
+            Self::Pad => Quat::from_axis_angle(-GRIP_AXIS, FINGER_PAD_OPEN * open),
+            Self::Thumb => Quat::from_axis_angle(GRIP_AXIS, THUMB_OPEN * open),
         }
     }
 }
@@ -4449,13 +4580,13 @@ pub struct HeldCargo;
 /// The held cargo's size in the view-model (its model is in meters): a
 /// sample cartridge that fills the glove's grip, held along the grip's
 /// axis, where the instrument's handle sits for a gather.
-const CARGO_SCALE: f32 = 2.2;
-const CARGO_IN_HAND: Vec3 = Vec3::new(-0.06, 0.08, -0.38);
+const CARGO_SCALE: f32 = 1.61;
+const CARGO_IN_HAND: Vec3 = Vec3::new(-0.056917, -0.218172, -0.360475);
 
 /// The cargo's pose in the glove's own space.
 fn cargo_in_hand() -> Transform {
     Transform::from_translation(CARGO_IN_HAND)
-        .with_rotation(Quat::from_rotation_arc(Vec3::Y, VM_TIP.normalize()))
+        .with_rotation(Quat::from_rotation_arc(Vec3::Y, GRIP_AXIS))
         .with_scale(Vec3::splat(CARGO_SCALE))
 }
 
@@ -4473,7 +4604,7 @@ pub fn cargo_place(u: f32, glove: Transform, released: Transform) -> Option<Tran
     let a = ((u - IMPACT) / (HOLD_END - IMPACT)).clamp(0.0, 1.0);
     (a < 1.0).then(|| {
         let mut left = released * held;
-        left.translation += left.rotation * Vec3::Y * 0.4 * a;
+        left.translation += released.rotation * VM_TIP.normalize() * 0.4 * a;
         left.scale *= 1.0 - ease_in(a);
         left
     })
@@ -4627,12 +4758,9 @@ pub fn tag_glove_joints(
         // A primitive inherits its node's motion. Applying the hinge again
         // on the primitive would rotate the finger twice when it opens.
         if mesh.is_none()
-            && let Some(kind) = GloveJointKind::from_name(name.as_str())
+            && let Some(joint) = GloveJoint::bind(name.as_str(), transform.rotation)
         {
-            commands.entity(entity).insert(GloveJoint {
-                kind,
-                rest: transform.rotation,
-            });
+            commands.entity(entity).insert(joint);
         }
     }
 }
@@ -4861,7 +4989,14 @@ pub fn pose_view_model(
             Some(site),
             player_hand,
         ),
-        None => view_model_raised_in(beat.kind, phase, raise, vfov, aspect, player_hand),
+        None => present_grip(
+            view_model_raised_in(beat.kind, phase, raise, vfov, aspect, player_hand),
+            beat.kind,
+            vfov,
+            aspect,
+            player_hand,
+            raise,
+        ),
     };
     let mut pose = reach(u);
     // The next sample can begin during the previous hold. Carry that grip
@@ -4905,9 +5040,8 @@ pub fn pose_view_model(
         transform.set_if_neq(pose);
         visibility.set_if_neq(shown);
     }
-    let curl = finger_curl(beat.kind, u);
     for (joint, mut t) in &mut joints {
-        let want = joint.rest * joint.kind.turn(curl);
+        let want = joint.rotation(beat.kind, u);
         if t.rotation != want {
             t.rotation = want;
         }
@@ -7745,6 +7879,25 @@ mod own_work {
     }
 
     #[test]
+    fn the_sampler_loads_progressively_after_contact() {
+        let kind = BeatKind::Gather;
+        let aspect = 16.0 / 9.0;
+        let rotation = |u| view_model_raised(kind, u, 1.0, vertical_fov(aspect), aspect).rotation;
+        let dt = 1.0 / (60.0 * kind.seconds());
+        let impact = crate::fx::beats::IMPACT;
+        let mut previous = rotation(impact);
+        for frame in 1..=12 {
+            let next = rotation(impact + frame as f32 * dt);
+            assert!(
+                previous.angle_between(next) < 0.18,
+                "wrist snap at frame {frame}"
+            );
+            previous = next;
+        }
+        assert!(rotation(impact).angle_between(previous) > 0.8);
+    }
+
+    #[test]
     fn gather_pose_stays_continuous_between_impacts() {
         for target in [
             Vec3::new(3.0, 2.0, -9.0),
@@ -8031,6 +8184,15 @@ mod own_work {
 
     #[cfg(not(target_arch = "wasm32"))]
     fn field_mesh_data(asset: &[u8], triangles: bool) -> Vec<(String, Vec<Vec3>)> {
+        posed_field_mesh(asset, triangles, None)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn posed_field_mesh(
+        asset: &[u8],
+        triangles: bool,
+        work: Option<(BeatKind, f32)>,
+    ) -> Vec<(String, Vec<Vec3>)> {
         let word =
             |offset| u32::from_le_bytes(asset[offset..offset + 4].try_into().unwrap()) as usize;
         let json_len = word(12);
@@ -8053,6 +8215,7 @@ mod own_work {
             parent: Mat4,
             parts: &mut Vec<(String, Vec<Vec3>)>,
             triangles: bool,
+            work: Option<(BeatKind, f32)>,
         ) {
             let value = &document["nodes"][node];
             let matrix = if let Some(m) = value["matrix"].as_array() {
@@ -8073,8 +8236,14 @@ mod own_work {
                     vector(value.get("translation"), Vec3::ZERO),
                 )
             };
-            let matrix = parent * matrix;
             let name = value["name"].as_str().unwrap_or("");
+            let matrix = if let Some((kind, u)) = work
+                && let Some(joint) = GloveJoint::bind(name, Quat::IDENTITY)
+            {
+                parent * matrix * Mat4::from_quat(joint.rotation(kind, u))
+            } else {
+                parent * matrix
+            };
             if let Some(mesh) = value["mesh"].as_u64() {
                 let mut points = Vec::new();
                 for primitive in document["meshes"][mesh as usize]["primitives"]
@@ -8145,6 +8314,7 @@ mod own_work {
                         matrix,
                         parts,
                         triangles,
+                        work,
                     );
                 }
             }
@@ -8158,6 +8328,7 @@ mod own_work {
                 Mat4::IDENTITY,
                 &mut parts,
                 triangles,
+                work,
             );
         }
         parts
@@ -9301,10 +9472,60 @@ mod own_work {
         }
     }
 
-    /// The fingers grip the instrument through a gather or a repel; close
-    /// on the cargo into a deposit and open as it is handed over; are open
-    /// as a process reaches and flat at its impact; and settle half shut.
-    /// The joints' authored shape is the grip.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn the_four_finger_pads_seat_on_the_sampler_handle() {
+        let tool = field_mesh_parts(include_bytes!("../assets/mesh/thaw_field_instrument.glb"));
+        let hand = field_mesh_parts(include_bytes!("../assets/mesh/thaw_field_forearm.glb"));
+        let cylinder = |p: Vec3| {
+            let offset = p - CARGO_IN_HAND;
+            let along = offset.dot(GRIP_AXIS);
+            (along, (offset - GRIP_AXIS * along).length())
+        };
+        // The straight section between the two flared end stops.
+        for end in [-0.41_f32, 0.43] {
+            let rim = tool
+                .iter()
+                .flat_map(|(_, vertices)| vertices)
+                .filter(|&&p| {
+                    let (z, r) = cylinder(p);
+                    (z - end).abs() < 0.001 && (r - 0.159).abs() < 0.001
+                });
+            assert!(rim.count() >= 24, "missing grip at {end}");
+        }
+        for i in 0..4 {
+            let pad = format!("finger {i} pad");
+            let nearest = hand
+                .iter()
+                .filter(|(n, _)| n == &pad)
+                .flat_map(|(_, vertices)| vertices)
+                .map(|&p| cylinder(p))
+                .filter(|(z, _)| (-0.41..=0.43).contains(z))
+                .map(|(_, r)| r)
+                .fold(f32::INFINITY, f32::min);
+            assert!((nearest - 0.159).abs() < 0.004, "{pad} radius {nearest}");
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn the_bundled_index_pad_reaches_the_console_before_the_other_fingers() {
+        use crate::fx::beats::{HOLD_END, IMPACT};
+        let asset = include_bytes!("../assets/mesh/thaw_field_forearm.glb");
+        for u in [IMPACT, HOLD_END] {
+            let parts = posed_field_mesh(asset, false, Some((BeatKind::Process, u)));
+            let mut presses = false;
+            for (name, vertices) in parts {
+                if name == "finger 3 pad" {
+                    presses = vertices.iter().any(|p| p.distance(VM_INDEX) < 0.005);
+                } else if name.starts_with("finger ") && !name.starts_with("finger 3") {
+                    assert!(vertices.iter().all(|p| p.z > VM_INDEX.z + 0.10), "{name}");
+                }
+            }
+            assert!(presses, "the index pad must make contact at phase {u}");
+        }
+    }
+
     #[test]
     fn the_fingers_grip_carry_open_and_settle() {
         use crate::fx::beats::{HOLD_END, IMPACT};
@@ -9317,6 +9538,7 @@ mod own_work {
         for joint in [
             GloveJointKind::Knuckle,
             GloveJointKind::Middle,
+            GloveJointKind::Pad,
             GloveJointKind::Thumb,
         ] {
             assert_eq!(joint.turn(1.0), Quat::IDENTITY);

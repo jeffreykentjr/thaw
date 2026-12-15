@@ -120,7 +120,7 @@ fn label(goal: &Goal) -> String {
         Goal::MaintainStructureHealth { .. } => "Relay health".into(),
         Goal::CleanZonePollution { .. } => "Clear air in the valley".into(),
         Goal::SurviveTicks { .. } => "Station survival".into(),
-        Goal::RepelLeviathan { .. } => "Repel the leviathan".into(),
+        Goal::RepelLeviathan { .. } => "Leviathan response".into(),
         _ => "Field objective".into(),
     }
 }
@@ -128,7 +128,7 @@ fn label(goal: &Goal) -> String {
 fn retry(goal: &Goal, kind: &str) -> &'static str {
     match goal {
         Goal::RepelLeviathan { .. } if kind == "far_shore" => {
-            "Two scientists must signal at Meltwater Basin. In Crew, use R when Margulis reaches you. In Commander, switch and signal twice."
+            "Meet at Moss Hollow. Cross to Meltwater Basin together. Use R with each scientist. In Crew, Margulis answers automatically."
         }
         Goal::RepelLeviathan { .. } if kind == "three_signals" => {
             "Keep three scientists at Nansen. At the warning, press R and switch with Tab. A second call from the same person won't count."
@@ -148,11 +148,19 @@ fn retry(goal: &Goal, kind: &str) -> &'static str {
         Goal::CompleteResearch { .. } => {
             "Deliver heat from Gate camp first. That funds the crossing."
         }
+        Goal::SurviveTicks { .. } if kind == "conflicting_reports" => {
+            "Send a fuel trip with O then 2. Use J to compare messages with the station log and keep Nansen running to 0:00."
+        }
         Goal::SurviveTicks { .. } if kind == "station_receipts" => {
             "Check a leviathan alert against the reported site. At Nansen, press B to quarantine the sender if the warning doesn't match."
         }
         Goal::SurviveTicks { .. } => {
             "Watch for low reserves. Send a fuel run early while you check the radio."
+        }
+        Goal::DeliverItemQuantity { item }
+            if kind == "far_shore" && item.observation_id() == "FilterCompound" =>
+        {
+            "Moss Hollow cannot supply three filter compounds. After the two signals, press O then 3 to bring samples home from the shore."
         }
         _ if kind == "far_shore" => {
             "Heat powers Vent Ridge. Fuel powers Outer Ridge. Use B at each control and take living samples from Meltwater Basin."

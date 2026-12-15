@@ -1,8 +1,9 @@
 # Local radio bank
 
-The owner authorized 16 short phrases in the accepted trailer cast, with at
-most two takes per phrase and a hard cap of 5,000 ElevenLabs characters as
-part of the richer-worlds plan. `generate.py` uses the lore repository's
+The original 16 selectable phrases and six automatic reports use the
+approved cast. The owner authorized the additional companion and trailer
+recordings on December 15. They share the existing limit of two takes per
+phrase and a cap of 5,000 ElevenLabs characters. `generate.py` uses the lore repository's
 capped client and records every call in `docs/play/radio_spend.jsonl`.
 One take is the default. A second take requires an explicit phrase selector;
 the ledger rejects a third. Existing files are reused, never regenerated on
@@ -27,7 +28,9 @@ Generate from the repository root:
 This is a paid authoring command. Runtime playback and all materials and
 world generation run locally.
 
-The completed batch contains 16 first takes and used 427 characters, including
-all calls in the ledger. No second takes or failed generation calls occurred.
-Cash spend is not inferred from characters on the grant account. Distribution
-terms are recorded in `thaw-viewer/assets/LICENSES.md`.
+The original 16 radio takes used 427 characters. On December 15 we
+remastered the dry takes, then recorded six automatic reports and six
+trailer lines (690 additional grant characters). The shared ledger now
+covers 1,117 characters. All were first takes. The cast used Eleven v4.
+No cash cost is inferred from the grant. See `thaw-viewer/assets/LICENSES.md`
+for distribution terms.

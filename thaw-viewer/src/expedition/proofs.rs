@@ -706,6 +706,12 @@ fn shore(crew: bool) {
             issue = Some(select(0));
         }
         if let Some(g) = issue {
+            if matches!(phase, 11 | 15) {
+                // Each guide destination must agree with a legal winning
+                // walk. The second responder joins at the hollow first.
+                let (_, stop) = super::basin::instruction(&host.record, crew, obs);
+                assert!(matches!(g, Gesture::MoveZone(site) if site == stop));
+            }
             if matches!(phase, 3 | 7 | 12 | 16 | 20) {
                 let bytes = super::save::check_checkpoint(&host);
                 if let Some(root) = std::env::var_os("THAW_SHORE_OUT") {

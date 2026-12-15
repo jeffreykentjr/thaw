@@ -14,5 +14,11 @@
   {"id":"margulis_rain","sender":2,"cast":"MARGULIS","text":"The rain is cleaning the basin."},
   {"id":"margulis_leviathan","sender":2,"cast":"MARGULIS","text":"I see a leviathan."},
   {"id":"margulis_ready","sender":2,"cast":"MARGULIS","text":"Ready for the strike window."},
-  {"id":"margulis_receipts","sender":2,"cast":"MARGULIS","text":"Check the station receipts."}
+  {"id":"margulis_receipts","sender":2,"cast":"MARGULIS","text":"Check the station receipts."},
+  {"id":"kepler_stopped","sender":1,"cast":"KEPLER","text":"Power run stopped. Fourier, can you bring the fuel rods?","direction":"[concerned]","companion":true},
+  {"id":"margulis_stopped","sender":2,"cast":"MARGULIS","text":"Filter run stopped. Fourier, can you bring the filter compounds?","direction":"[urgent]","companion":true},
+  {"id":"kepler_foragers","sender":1,"cast":"KEPLER","text":"Foragers in sight. Get the ore while you can.","direction":"[urgent]","companion":true},
+  {"id":"margulis_limit","sender":2,"cast":"MARGULIS","text":"Pollution is over the limit. I'll keep an eye on the valley.","direction":"[concerned]","companion":true},
+  {"id":"margulis_clear","sender":2,"cast":"MARGULIS","text":"The valley is back within the pollution limit.","direction":"[relieved]","companion":true},
+  {"id":"kepler_packed","sender":1,"cast":"KEPLER","text":"Crystal packed. I'll bring it back for fuel rods.","direction":"[upbeat]","companion":true}
 ]

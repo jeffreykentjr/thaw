@@ -11,6 +11,9 @@ pub struct CompanionRadio {
     stopped: bool,
 }
 
+const POWER_STOP: &str = "Power run stopped. Fourier, can you bring the fuel rods?";
+const FILTER_STOP: &str = "Filter run stopped. Fourier, can you bring the filter compounds?";
+const PACKED: &str = "Crystal packed. I'll bring it back for fuel rods.";
 const POWER: &str = "Power supply is running low.";
 const REPAIR: &str = "The relay needs repairs.";
 const THAW: &str = "The habitat is thawing.";
@@ -52,8 +55,8 @@ impl CompanionRadio {
             .as_deref()
             .and_then(|goals| goals.first());
         let text = match sender {
-            1 if self.stopped => "Power run stopped. Fourier, can you bring the fuel rods?",
-            2 if self.stopped => "Filter run stopped. Fourier, can you bring the filter compounds?",
+            1 if self.stopped => POWER_STOP,
+            2 if self.stopped => FILTER_STOP,
             1 if obs
                 .visible_fauna
                 .iter()
@@ -94,7 +97,7 @@ impl CompanionRadio {
                     .iter()
                     .any(|s| s.item_type.as_deref() == Some("CryoCrystal")) =>
             {
-                "Crystal packed. I'll bring it back for fuel rods."
+                PACKED
             }
             2 if obs
                 .visible_fauna
@@ -146,6 +149,12 @@ mod tests {
     #[test]
     fn only_the_existing_cast_and_exact_phrases_are_voiced() {
         for (sender, text) in [
+            (1, POWER_STOP),
+            (2, FILTER_STOP),
+            (1, FORAGERS),
+            (2, POLLUTION),
+            (2, CLEAR),
+            (1, PACKED),
             (1, POWER),
             (1, REPAIR),
             (2, THAW),

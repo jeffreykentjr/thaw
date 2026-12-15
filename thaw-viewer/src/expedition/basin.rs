@@ -108,8 +108,11 @@ pub fn support(
     }
 }
 
-fn instruction(exp: &Expedition, obs: &SeatObservation) -> (&'static str, u32) {
-    let crew = exp.settings.crew();
+pub(super) fn instruction(
+    record: &super::record::Record,
+    crew: bool,
+    obs: &SeatObservation,
+) -> (&'static str, u32) {
     let here = obs.agent.zone;
     if missing(obs, "HeatCell") {
         return if here == Some(RIME) {
@@ -121,7 +124,7 @@ fn instruction(exp: &Expedition, obs: &SeatObservation) -> (&'static str, u32) {
             )
         };
     }
-    if !exp.record.crossings[0] {
+    if !record.crossings[0] {
         return (
             "Heat powers the pump. Go to Vent Ridge (114) and use B to open Glass Basin.",
             VENT,
@@ -150,21 +153,26 @@ fn instruction(exp: &Expedition, obs: &SeatObservation) -> (&'static str, u32) {
             )
         };
     }
-    if !exp.record.crossings[1] {
+    if !record.crossings[1] {
         return (
             "Fuel online. Use B on Outer Ridge (128) to open Moss Hollow.",
             OUTER,
         );
     }
-    if !exp.record.repelled {
+    if !record.repelled {
         return if here == Some(MELTWATER) {
             (
                 "Stay at the shore. Signal with R when the leviathan appears.",
                 MELTWATER,
             )
+        } else if crew && here != Some(MOSS) {
+            (
+                "Meet Margulis at Moss Hollow (135). Leave the colony for the herd.",
+                MOSS,
+            )
         } else if crew {
             (
-                "Head to Meltwater Basin (142). Margulis will join you at Moss Hollow.",
+                "Go to Meltwater Basin (142). Margulis follows you to the shore.",
                 MELTWATER,
             )
         } else if obs
@@ -175,24 +183,21 @@ fn instruction(exp: &Expedition, obs: &SeatObservation) -> (&'static str, u32) {
             >= 2
         {
             (
-                "Send both from the hollow to Meltwater Basin (142). Signal quickly. The shore drains energy.",
+                "Send both to Meltwater Basin (142). Signal quickly. The shore drains energy.",
                 MELTWATER,
             )
         } else {
             (
-                "Gather two people at Moss Hollow (135). Tab switches scientists. The far shore drains energy.",
+                "Gather two at Moss Hollow (135). Use Tab to switch scientists.",
                 MOSS,
             )
         };
     }
     if here == Some(MELTWATER) {
-        (
-            "The shore is clear. Press O then 3 for a filtration trip.",
-            100,
-        )
+        ("Press O then 3 to bring home three filter compounds.", 100)
     } else {
         (
-            "Bring back samples from Meltwater Basin (142). O then 3 orders the trip.",
+            "Nansen needs three filter compounds. O then 3 sends a trip to the shore.",
             MELTWATER,
         )
     }
@@ -216,10 +221,10 @@ pub fn coach(exp: &Expedition, obs: &SeatObservation, mode: &Mode) -> String {
             100,
         )
     } else {
-        instruction(exp, obs)
+        instruction(&exp.record, exp.settings.crew(), obs)
     };
     if matches!(mode, Mode::Target) {
-        return format!("Enter {destination} for the next stop, then press Enter.");
+        return format!("Type {destination} for the next stop, then press Enter.");
     }
     if let Some(control) = obs
         .available_actions

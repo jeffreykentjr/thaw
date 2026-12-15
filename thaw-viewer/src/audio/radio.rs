@@ -17,6 +17,10 @@ use thaw_protocol::seat::SeatRadioMessage;
 
 #[derive(Deserialize)]
 pub struct Phrase {
+    #[cfg(test)]
+    id: String,
+    #[serde(default)]
+    pub companion: bool,
     pub sender: u32,
     pub text: String,
 }
@@ -115,6 +119,19 @@ pub(super) fn update(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn every_recording_matches_its_caption_and_role() {
+        assert_eq!(phrases().len(), Sound::RADIO.len());
+        let mut seen = HashSet::new();
+        for (phrase, sound) in phrases().iter().zip(Sound::RADIO) {
+            assert!(seen.insert((phrase.sender, &phrase.text)));
+            assert_eq!(
+                sound.path(),
+                format!("assets/audio/radio_{}.ogg", phrase.id)
+            );
+        }
+    }
+
     #[test]
     fn sender_and_received_text_must_match_and_changed_payloads_are_not_repaired() {
         let mut message = SeatRadioMessage {

@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Rebuild the viewer's sound samples from their CC0 sources.
 
-Downloads the three Kenney packs (CC0) into CACHE, cuts and shapes one clip
+Downloads the two Kenney packs (CC0) into CACHE, cuts and shapes one clip
 per cue with ffmpeg, trims silence, sets loudness, and writes mono 44.1 kHz
-OGG Vorbis files to thaw-viewer/assets/audio/. The wind loop is synthesized here (own
-work). Needs ffmpeg with libvorbis, numpy and scipy.
+OGG Vorbis files to thaw-viewer/assets/audio/. The wind loop is synthesized here. The final step builds
+field and interface sounds from the new cuts. To rebuild just those sounds
+offline, run tools/viewer/build_field_sounds.py. Needs ffmpeg with libvorbis, numpy and scipy.
 
-    python3 tools/viewer/build_audio_samples.py [CACHE]
+    .venv/bin/python tools/viewer/build_audio_samples.py [CACHE]
 """
 
+import io
 import subprocess
 import sys
 import urllib.request
@@ -21,8 +23,6 @@ from scipy import signal
 RATE = 44_100
 OUT = Path(__file__).resolve().parents[2] / "thaw-viewer" / "assets" / "audio"
 PACKS = {
-    "interface": "https://kenney.nl/media/pages/assets/interface-sounds/"
-    "fa43c1dd4d-1677589452/kenney_interface-sounds.zip",
     "scifi": "https://kenney.nl/media/pages/assets/sci-fi-sounds/"
     "6b296f9ecf-1677589334/kenney_sci-fi-sounds.zip",
     "impact": "https://kenney.nl/media/pages/assets/impact-sounds/"
@@ -30,7 +30,7 @@ PACKS = {
 }
 
 # name: (pack, file, ffmpeg filter or None, loudness class)
-# Loudness classes: "world" and "alert" are world cues, "ui" the interface.
+# Loudness classes: "world" and "alert" are world cues.
 CUES = {
     "deposit_thermal": (
         "scifi",
@@ -39,8 +39,6 @@ CUES = {
         "world",
     ),
     "deposit_power": ("impact", "impactMetal_light_002", None, "world"),
-    "deposit_bio": ("impact", "impactGlass_medium_001", None, "world"),
-    "process": ("scifi", "computerNoise_002", "atrim=0:0.45,afade=t=out:st=0.25:d=0.2", "world"),
     "gather": ("impact", "footstep_snow_001", "asetrate=37485,aresample=44100", "world"),
     "critical": (
         "scifi",
@@ -51,12 +49,6 @@ CUES = {
     "failed": ("scifi", "explosionCrunch_000", None, "alert"),
     "power_down": ("scifi", "doorClose_001", "asetrate=30870,aresample=44100", "alert"),
     "ice": ("impact", "impactGlass_heavy_001", "asetrate=35280,aresample=44100", "world"),
-    "front": (
-        "impact",
-        "impactGlass_heavy_004",
-        "asetrate=26460,aresample=44100,apad=pad_dur=0.6",
-        "alert",
-    ),
     "flood": (
         "scifi",
         "thrusterFire_002",
@@ -64,32 +56,7 @@ CUES = {
         "alert",
     ),
     "plague": ("scifi", "slime_000", None, "alert"),
-    "grazer": ("impact", "impactSoft_heavy_001", "asetrate=35280,aresample=44100", "world"),
-    "stalker": (
-        "scifi",
-        "forceField_003",
-        "asetrate=26460,aresample=44100,lowpass=f=1800",
-        "alert",
-    ),
-    "leviathan": ("scifi", "lowFrequency_explosion_000", None, "alert"),
-    "repel": ("scifi", "laserLarge_001", None, "world"),
-    "message": ("interface", "drop_002", None, "world"),
-    "rejected": ("interface", "glass_003", "asetrate=26460,aresample=44100", "world"),
-    "quarantine": ("scifi", "forceField_001", None, "world"),
-    "win": ("interface", "confirmation_004", None, "alert"),
-    "loss": ("interface", "minimize_005", "asetrate=35280,aresample=44100", "alert"),
-    # Interface: glass taps, not beeps (the frosted instrument glass HUD).
-    "ui_click": ("interface", "glass_005", None, "ui"),
-    "ui_hover": ("interface", "glass_006", "asetrate=52920,aresample=44100,highpass=f=1500", "ui"),
-    "ui_open": ("interface", "glass_001", None, "ui"),
-    "ui_close": ("interface", "glass_003", "asetrate=37485,aresample=44100", "ui"),
-    "ui_confirm": ("interface", "glass_004", "afade=t=out:st=0.3:d=0.35", "ui"),
-    "ui_error": ("interface", "glass_002", "asetrate=28665,aresample=44100", "ui"),
-    "ui_toast": ("interface", "glass_002", None, "ui"),
 }
-# The "front" cue layers a low boom under the pitched ice crack.
-FRONT_LAYER = ("scifi", "lowFrequency_explosion_001")
-
 # Loops: (pack, file, filter) or None for the synthesized wind.
 LOOPS = {
     "amb_wind": None,
@@ -104,7 +71,7 @@ LOOP_SECONDS = 6.0
 FADE = 1.0
 
 # Short-term (100 ms window) peak loudness in dBFS per class; loops use RMS.
-TARGET = {"world": -15.0, "alert": -13.0, "ui": -21.0}
+TARGET = {"world": -15.0, "alert": -13.0}
 LOOP_RMS = -20.0
 PEAK_CEILING = -1.0
 
@@ -114,7 +81,10 @@ def fetch(cache: Path, pack: str) -> zipfile.ZipFile:
     if not path.exists():
         cache.mkdir(parents=True, exist_ok=True)
         with urllib.request.urlopen(PACKS[pack]) as r:
-            path.write_bytes(r.read())
+            data = r.read()
+        if not zipfile.is_zipfile(io.BytesIO(data)):
+            raise ValueError(f"Expected a zip archive. Cache the Kenney {pack} pack at {path}.")
+        path.write_bytes(data)
     return zipfile.ZipFile(path)
 
 
@@ -215,17 +185,16 @@ def main() -> None:
     cache = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("/tmp/thaw-audio-src")
     for name, (pack, src, filt, cls) in CUES.items():
         x = trim(load(cache, pack, src, filt))
-        if name == "front":
-            boom = trim(load(cache, *FRONT_LAYER, None))
-            n = max(len(x), len(boom))
-            x = np.pad(x, (0, n - len(x))) + 0.8 * np.pad(boom, (0, n - len(boom)))
         encode(level(x, TARGET[cls], short_term_db), OUT / f"{name}.ogg")
     for name, spec in LOOPS.items():
         x = wind() if spec is None else load(cache, *spec)
         x = loopable(x)
         encode(level(x, LOOP_RMS, rms_db), OUT / f"{name}.ogg")
+    from build_field_sounds import main as build_field_sounds
+
+    build_field_sounds()
     total = sum(p.stat().st_size for p in OUT.glob("*.ogg"))
-    print(f"{len(CUES) + len(LOOPS)} clips, {total / 1024:.0f} KiB")
+    print(f"Audio bank: {total / 1024:.0f} KiB")
 
 
 if __name__ == "__main__":

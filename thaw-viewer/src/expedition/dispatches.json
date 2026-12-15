@@ -1,43 +1,43 @@
 {
   "far_shore": {
     "sender": "Margulis",
-    "opening": "The hollow is green under the ice. Let the herd feed there. We’ll take our samples from the far shore.",
-    "reply": "The culture survived the walk back. The first leaf opened on my desk."
+    "opening": "The herd needs Moss Hollow, and there’s too little there for three filters. Let’s check the shore together.",
+    "reply": "Two witnesses. Wegener inked in the shoreline. The samples are in our filters, and I can hear Kepler’s kettle again."
   },
   "first_supply": {
     "sender": "Fourier",
-    "opening": "The pipes knock twice before the heat falls. You can feel it through a glove. Let’s get the first shift home.",
-    "reply": "The pipes went quiet. I can hear Kepler’s kettle again."
+    "opening": "We came to find out why this ice stayed warm through an eclipse. Now the thaw is right under our floor.",
+    "reply": "The pipes have stopped knocking. I can hear Kepler’s kettle again. He says the ice line moved overnight."
   },
   "changing_habitat": {
     "sender": "Kepler",
-    "opening": "You can read yesterday's ice line in the crystal. If we wait for a clean sample, the heaters could stop.",
-    "reply": "The air has cleared. Put a second mark on that ice line."
+    "opening": "See those bands? The crystal kept a record of the thaw. To power Nansen I have to grind it up.",
+    "reply": "I drew the crystal before we used it. See the green thread in the crack? Margulis found a whole grove of it."
   },
   "living_colony": {
     "sender": "Margulis",
-    "opening": "We put flags around the grove last night. This morning three of them were lying flat. Something else needs the same harvest.",
-    "reply": "The filters have enough. Leave the flags out. I want to see where the grazers go next."
+    "opening": "Those green threads clean the air we breathe. Out here they’re breakfast for a herd of grazers.",
+    "reply": "The filters are full. The grazers all stopped chewing at the same instant. Did you feel that through your boots?"
   },
   "field_emergency": {
     "sender": "Fourier",
-    "opening": "The pipes are quiet this time. That vibration is coming through the floor. Leave the channel clear.",
-    "reply": "It’s gone. Did you catch that last vibration on the recorder?"
+    "opening": "The floor is shaking. This time it’s coming from above the dome. I’m the only one here to send the signal.",
+    "reply": "It turned east when I signaled. I lost sight of it at the gate. What’s past there that it wants?"
   },
   "research_fieldwork": {
     "sender": "Kepler",
-    "opening": "The heat cell that keeps us warm also buys us a way across. Which side of the gate will we be on when the ice lifts?",
-    "reply": "We can get a reading from both sides of the crossing now."
+    "opening": "The gate is frozen shut. If we can get heat to it, we’ll see what drew that animal across the ridge.",
+    "reply": "Open water. I tried to send the coordinates back to Nansen. How much of that got through?"
   },
   "reconnect_expedition": {
     "sender": "Wegener",
-    "opening": "Take a spare pane up with the relay. If the ridge shifts, the long way back is the only way back.",
-    "reply": "The relay is back. Give me one call from the far end before we leave."
+    "opening": "I got two words from Kepler. ‘Open water.’ Let’s get a relay up there so he can tell us where.",
+    "reply": "The relay works. Now I’ve got two reports about the same patch of ice, and I can’t put both on the map."
   },
   "conflicting_reports": {
     "sender": "Wegener",
-    "opening": "I trust the voice. I need to know when that message was sent, and what we could see from the ridge.",
-    "reply": "Nansen held. File the original report with the station log. I want both versions."
+    "opening": "A warning can be old and still sound like me. Check when it was sent and what you can see there now.",
+    "reply": "I’ve marked the shoreline in pencil. Tomorrow we send two people out together to check it."
   },
   "flood_recovery_714": {
     "sender": "Wegener",

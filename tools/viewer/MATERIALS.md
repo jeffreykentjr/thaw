@@ -365,10 +365,15 @@ is unchanged.
 ## Close-view field equipment
 
 Run `.venv/bin/python tools/viewer/build_expedition_glove.py` to rebuild
-the bundled gauntlet and sample probe. The four fingers and thumb have
-independent hinge origins. The wrist seal and sleeve meet at the flex
-pivot. The grip closes in the right-hand direction along the shaft. During
-a gather the viewer sweeps the probe shoes, neck and housing against
+the bundled gauntlet and sample probe. The handle sits at an angle to
+the probe. The back of the hand bridges the wrist seal and four knuckles.
+Three hinges per finger close around the handle, with the thumb braced
+on the other side. The sample vessel uses this same grip. Keep the handle
+axis and center in sync with `GRIP_AXIS` and `CARGO_IN_HAND` in `ego.rs`.
+For console work the index straightens and presses the panel with the
+tip of the glove. A native test checks the pad vertices in this pose.
+
+During a gather the viewer sweeps the probe shoes, neck and housing against
 visible fungal surfaces and retracts the wrist to the first contact.
 This affects only the rendered pose.
 The thumbnail in the scene is too small to check that fit. Review the

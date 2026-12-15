@@ -290,6 +290,450 @@ class Kit:
         self.skin(p[:, None] + np.asarray(radii)[:, None, None] * v, c, m)
 
 
+# The handle rises from the heel to the contact head. A is the
+# instrument axis, H the shaft under the fingers, B the back of the
+# grip toward the viewer. Keep H and CENTER in sync with ego.rs.
+H = 0.76 * A + np.sqrt(1 - 0.76**2) * U
+B = np.cross(R, H)
+CENTER = 0.310 * A - 0.291 * U
+GRIP = 0.159
+buckskin = (0.39, 0.222, 0.098)
+suede = (0.266, 0.113, 0.047)
+trim = (0.695, 0.578, 0.343)
+seal = (0.029, 0.046, 0.054)
+
+
+def padded(k, centers, radii, wide, c, oval=1, exponent=0.8, sides=20):
+    """Loft a leather panel with visible compressed seams along both edges."""
+    centers = np.asarray(centers)
+    normal = unit(np.cross(unit(np.gradient(centers, axis=0)), wide))
+    across = unit(np.cross(normal, unit(np.gradient(centers, axis=0))))
+    a = np.arange(sides) * tau / sides
+
+    def signed(t):
+        return (np.sign(t) * np.abs(t) ** exponent)[None, :, None]
+
+    stitch = np.exp(-(((np.abs(np.cos(a)) - 0.81) / 0.081) ** 2))
+    rings = np.array(radii)[:, None, None] * (
+        signed(np.cos(a)) * across[:, None] * oval + signed(np.sin(a)) * normal[:, None]
+    )
+    light = np.array(c) * (1 - 0.46 * stitch[:, None])
+    k.skin(
+        centers[:, None] + rings * (1 - 0.056 * stitch[None, :, None]),
+        light,
+        fabric,
+    )
+
+
+def gauntlet(k):
+    k.node("glove palm")
+    # Compressible concertina under the outer ring. The spherical end
+    # stays inside the pivot when the elbow turns under the working hand.
+    k.loft(
+        ORIGIN,
+        ARM,
+        [
+            (-0.023, 0.001),
+            (-0.01, 0.098),
+            (0.025, 0.165),
+            (0.12, 0.211),
+            (0.199, 0.249),
+            (0.235, 0.237, 0.69),
+            (0.268, 0.258),
+            (0.293, 0.253),
+            (0.308, 0.23, 0.69),
+            (0.356, 0.265),
+            (0.404, 0.265),
+            (0.49, 0.252),
+            (0.57, 0.204),
+            (0.635, 0.12),
+            (0.661, 0.002),
+        ],
+        seal,
+        fabric,
+        sides=36,
+    )
+    # From the carpal tunnel to the knuckle line. Cut the shell on the
+    # bias to provide space at the thumb web while narrowing the heel.
+    back = np.array(
+        [
+            CENTER + R * x + B * y + H * z
+            for x, y, z in [
+                (0.24, 0.76, 0.021),
+                (0.247, 0.66, 0.038),
+                (0.243, 0.566, 0.059),
+                (0.227, 0.44, 0.041),
+                (0.234, 0.305, 0.003),
+                (0.247, 0.209, -0.018),
+                (0.271, 0.118, -0.006),
+                (0.281, 0.02, 0.0),
+                (0.268, -0.058, 0.006),
+                (0.257, -0.109, 0.031),
+                (0.242, -0.152, 0.017),
+            ]
+        ]
+    )
+    # For this loft the wider dimension follows the four knuckles.
+    angle = np.arange(40) * tau / 40
+    along = unit(np.gradient(back, axis=0))
+    lateral = unit(np.cross(along, H))
+    across = np.cross(lateral, along)
+    width = np.array(
+        [0.0002, 0.198, 0.246, 0.301, 0.37, 0.406, 0.441, 0.451, 0.435, 0.334, 0.0002]
+    )
+    depth = np.array(
+        [0.0002, 0.161, 0.209, 0.194, 0.18, 0.155, 0.131, 0.121, 0.102, 0.081, 0.0002]
+    )
+
+    def p(v):
+        return (np.sign(v) * np.abs(v) ** 0.81)[None, :, None]
+
+    yoke = (
+        back[:, None, :]
+        + p(np.cos(angle)) * width[:, None, None] * across[:, None, :]
+        + p(np.sin(angle)) * depth[:, None, None] * lateral[:, None, :]
+    )
+    k.skin(yoke, hide, fabric)
+    # The reinforced palm runs behind the strap all the way into the
+    # cuff. Horizontal tucks close up as the wrist comes under load.
+    padded(
+        k,
+        [
+            CENTER + R * x + B * y + H * z
+            for x, y, z in [
+                (0.28, 0.668, -0.018),
+                (0.235, 0.609, 0.032),
+                (0.14, 0.578, 0.051),
+                (0.088, 0.527, 0.056),
+                (0.066, 0.453, 0.062),
+                (0.083, 0.38, 0.041),
+                (0.094, 0.332, 0.038),
+            ]
+        ],
+        [0.002, 0.079, 0.114, 0.117, 0.102, 0.089, 0.002],
+        H,
+        seal,
+        oval=1.91,
+    )
+    for n in range(3):
+        k.curve(
+            [
+                CENTER
+                + R * (0.082 - 0.034 * n + x)
+                + B * (0.628 - 0.028 * n + y)
+                + H * z
+                for x, y, z in [
+                    (0.02, -0.022, -0.12),
+                    (0.014, 0.004, -0.085),
+                    (0.0, 0.012, -0.028),
+                    (0.004, 0.012, 0.034),
+                    (0.013, -0.003, 0.112),
+                    (0.015, -0.012, 0.148),
+                ]
+            ],
+            [0.001, 0.009, 0.014, 0.012, 0.008, 0.001],
+            R,
+            cloth,
+            sides=10,
+        )
+    # Rolled bindings frame the leather inset on the back of the hand.
+    for i in (-1, 1):
+        path = yoke[2:10, 4 if i > 0 else 16]
+        k.curve(
+            path,
+            [0.003, 0.009, 0.01, 0.011, 0.012, 0.012, 0.009, 0.003],
+            H,
+            ink,
+            sides=8,
+        )
+    # Web joins the saddle of the handle behind the index finger.
+    padded(
+        k,
+        [
+            CENTER + R * x + B * y + H * z
+            for x, y, z in [
+                (0.239, 0.60, 0.093),
+                (0.178, 0.503, 0.08),
+                (0.143, 0.391, 0.104),
+                (0.129, 0.32, 0.128),
+                (0.111, 0.272, 0.139),
+                (0.083, 0.221, 0.154),
+                (0.059, 0.171, 0.19),
+            ]
+        ],
+        [0.061, 0.142, 0.165, 0.159, 0.143, 0.104, 0.006],
+        H,
+        suede,
+        oval=1.5,
+    )
+
+    for index, (position, radius, end) in enumerate(
+        [
+            (-0.335, 0.096, 183),
+            (-0.122, 0.107, 198),
+            (0.102, 0.112, 207),
+            (0.337, 0.106, 194),
+        ]
+    ):
+        digit(k, index, position, radius, end)
+    thumb(k)
+
+
+def digit(k, index, t, r, end):
+    # Place the loaded pads on the actual grip radius. Pad thickness
+    # changes with pressure, so the backs are fuller than the tips.
+    name = f"finger {index}"
+
+    def around(a):
+        a = np.radians(a)
+        return R * cos(a) - B * sin(a)
+
+    def point(a, height=0.0, offset=0.0):
+        return CENTER + (t + offset) * H + (GRIP + r + height) * around(a)
+
+    # The two lower joints blend into their neighbors with rounded caps
+    # so the lining remains covered when the hand opens.
+    mcp = point(17)
+    pip = point(103)
+    dip = point(157)
+    k.node(name, mcp)
+    padded(
+        k,
+        [
+            point(a)
+            for a in (-24, -14, 1, 16, 27, 38, 54, 68, 79, 91, 99, 105, 112, 117)
+        ],
+        r
+        * np.array(
+            [
+                0.02,
+                0.87,
+                1.04,
+                1.10,
+                1.05,
+                1,
+                0.96,
+                0.96,
+                0.99,
+                1.04,
+                1,
+                0.87,
+                0.54,
+                0.01,
+            ]
+        ),
+        H,
+        cloth,
+        oval=0.98,
+    )
+    # Rounded knuckle caps with compressed pleats before the next joint.
+    padded(
+        k,
+        [point(a, r * 0.79) for a in (-11, 0, 14, 24, 33, 45, 55, 59)],
+        r * np.array([0.01, 0.30, 0.45, 0.47, 0.43, 0.38, 0.25, 0.01]),
+        H,
+        seal,
+        oval=1.98,
+    )
+    for a in (66, 76, 86):
+        k.curve(
+            [
+                point(a, h * r, v * r)
+                for h, v in (
+                    (0.68, -0.88),
+                    (0.95, -0.62),
+                    (1.0, 0),
+                    (0.95, 0.62),
+                    (0.68, 0.88),
+                )
+            ],
+            [0.003, 0.011, 0.016, 0.011, 0.003],
+            around(a),
+            rubber,
+            sides=9,
+        )
+    k.node(name + " tip", pip, name)
+    padded(
+        k,
+        [point(a) for a in (81, 86, 94, 101, 112, 122, 136, 145, 154, 163, 169, 173)],
+        r
+        * np.array(
+            [0.02, 0.47, 0.82, 1, 1.02, 0.98, 0.94, 0.96, 0.95, 0.79, 0.5, 0.01]
+        ),
+        H,
+        hide,
+        oval=0.99,
+    )
+    padded(
+        k,
+        [point(a, r * 0.83) for a in (90, 95, 105, 118, 129, 140, 147, 151)],
+        r * np.array([0.012, 0.25, 0.39, 0.40, 0.37, 0.34, 0.21, 0.01]),
+        H,
+        buckskin,
+        oval=2.07,
+    )
+    for a in (107, 116):
+        k.curve(
+            [
+                point(a, h * r, v * r)
+                for h, v in (
+                    (1, -0.65),
+                    (1.16, -0.44),
+                    (1.23, 0),
+                    (1.16, 0.44),
+                    (1, 0.65),
+                )
+            ],
+            [0.001, 0.006, 0.008, 0.006, 0.001],
+            around(a),
+            suede,
+            sides=8,
+        )
+
+    k.node(name + " pad", dip, name + " tip")
+    angles = np.linspace(138, end + 14, 12)
+    widths = r * np.array(
+        [0.02, 0.59, 0.85, 0.98, 0.99, 0.975, 0.965, 0.955, 0.91, 0.78, 0.5, 0.01]
+    )
+    padded(k, [point(a, -0.01 * r) for a in angles], widths, H, seal, oval=0.96)
+    padded(
+        k,
+        [point(a, r * 0.79) for a in np.linspace(151, end + 4, 8)],
+        r * np.array([0.01, 0.27, 0.37, 0.38, 0.38, 0.36, 0.24, 0.005]),
+        H,
+        buckskin,
+        oval=2.29,
+    )
+    for a in (166, 177):
+        k.curve(
+            [
+                point(a, h * r, v * r)
+                for h, v in (
+                    (0.86, -0.66),
+                    (1.07, -0.46),
+                    (1.18, 0),
+                    (1.07, 0.46),
+                    (0.86, 0.66),
+                )
+            ],
+            [0.001, 0.005, 0.007, 0.005, 0.001],
+            around(a),
+            rubber,
+            sides=8,
+        )
+
+
+def thumb(k):
+    # A broad opposing thumb rides over the middle finger, with its own
+    # flex crease, nail guard, and a double line of waxed topstitching.
+    centers = np.array(
+        [
+            CENTER + R * x + B * y + H * z
+            for x, y, z in [
+                (0.235, 0.445, 0.214),
+                (0.174, 0.444, 0.217),
+                (0.086, 0.403, 0.21),
+                (-0.01, 0.383, 0.207),
+                (-0.102, 0.354, 0.19),
+                (-0.18, 0.327, 0.168),
+                (-0.241, 0.315, 0.118),
+                (-0.288, 0.285, 0.044),
+                (-0.324, 0.241, -0.014),
+                (-0.349, 0.196, -0.066),
+                (-0.36, 0.153, -0.113),
+                (-0.359, 0.124, -0.147),
+                (-0.35, 0.107, -0.167),
+                (-0.342, 0.098, -0.178),
+            ]
+        ]
+    )
+    radii = np.array(
+        [
+            0.0002,
+            0.135,
+            0.147,
+            0.143,
+            0.13,
+            0.14,
+            0.137,
+            0.121,
+            0.116,
+            0.118,
+            0.111,
+            0.095,
+            0.061,
+            0.004,
+        ]
+    )
+    k.node("opposing thumb", centers[0])
+    padded(k, centers, radii, H, buckskin, oval=1.04)
+    # Follow the outside of the joint, away from the finger pads.
+    outward = -unit(np.cross(np.gradient(centers, axis=0), H))
+    surface = centers + outward * radii[:, None]
+    for u, v in [(1, 7), (7, 13)]:
+        padded(
+            k,
+            surface[u:v] - outward[u:v] * 0.017,
+            [0.001, 0.036, 0.04, 0.04, 0.033, 0.002],
+            H,
+            seal,
+            oval=2.53,
+            exponent=0.64,
+        )
+    for s in (-1, 1):
+        edge = (surface - outward * 0.037 + s * 0.093 * H)[1:12]
+        k.curve(
+            edge,
+            [
+                0.002,
+                0.009,
+                0.009,
+                0.009,
+                0.009,
+                0.009,
+                0.009,
+                0.009,
+                0.009,
+                0.009,
+                0.002,
+            ],
+            H,
+            suede,
+            sides=9,
+        )
+        for i in range(1, 9):
+            p, q = edge[i] + s * 0.008 * H, edge[i + 1] + s * 0.008 * H
+            k.curve(
+                [
+                    p * 0.96 + q * 0.04,
+                    p * 0.84 + q * 0.16,
+                    p * 0.4 + q * 0.6,
+                    p * 0.28 + q * 0.72,
+                ],
+                [0.001, 0.003, 0.003, 0.001],
+                H,
+                trim,
+                sides=6,
+            )
+    for i in (3, 4):
+        k.curve(
+            [
+                surface[i] + H * v + outward[i] * h
+                for v, h in [
+                    (-0.08, 0.005),
+                    (-0.06, 0.021),
+                    (0, 0.023),
+                    (0.06, 0.021),
+                    (0.08, 0.005),
+                ]
+            ],
+            [0.001, 0.011, 0.011, 0.011, 0.001],
+            outward[i],
+            signal if i == 3 else trim,
+            sides=12,
+        )
+
+
 def glove():
     k = Kit()
     # Soft-shell insulation with an asymmetric gathers pattern along the
@@ -430,154 +874,7 @@ def glove():
             fabric,
             sides=36,
         )
-    # Wrist seal extends into the heel. The outside is a continuous contour
-    # from the wrist over the metacarpals to the first finger.
-    k.node("glove palm")
-    k.curve(
-        [
-            ARM * 0.49,
-            ARM * 0.36,
-            ARM * 0.25,
-            R * 0.21 + A * 0.035,
-            R * 0.207 + A * 0.15,
-            R * 0.21 + A * 0.33,
-            R * 0.215 + A * 0.48,
-            R * 0.215 + A * 0.59,
-            R * 0.20 + A * 0.675,
-            R * 0.19 + A * 0.71,
-        ],
-        [0.194, 0.238, 0.207, 0.183, 0.171, 0.158, 0.154, 0.143, 0.09, 0.006],
-        U,
-        hide,
-        sides=24,
-        oval=1.34,
-        exponent=0.8,
-    )
-    k.curve(
-        [
-            R * 0.28 + A * t + U * 0.042
-            for t in (-0.043, 0.045, 0.2, 0.43, 0.585, 0.652)
-        ],
-        [0.01, 0.086, 0.094, 0.076, 0.056, 0.006],
-        U,
-        rubber,
-        oval=1.91,
-        exponent=0.72,
-    )
-    k.curve(
-        [R * 0.222 + A * t - U * 0.046 for t in (-0.12, -0.04, 0.18, 0.3, 0.35)],
-        [0.01, 0.082, 0.096, 0.051, 0.01],
-        U,
-        chamois,
-        oval=1.5,
-    )
-    # Four different padded phalanges hug the shaft. The palm heel slopes
-    # away under the little finger. Roll the pads around the knuckles.
-    for i, (t, r) in enumerate(
-        ((-0.033, 0.082), (0.139, 0.092), (0.324, 0.096), (0.511, 0.091))
-    ):
-        name = f"finger {i}"
-
-        def place(deg, radius=0.126, shift=0):
-            a = np.radians(deg)
-            return A * (t + shift) + (R * cos(a) - U * sin(a)) * (r + radius)
-
-        pivot = place(30)
-        middle = place(167)
-        k.node(name, pivot)
-        k.curve(
-            [place(a) for a in (1, 16, 32, 53, 73, 95, 114, 130, 145, 163, 173, 181)],
-            r
-            * np.array(
-                [0.69, 0.92, 1.07, 1.05, 1, 0.96, 1.03, 1.05, 1, 0.96, 0.69, 0.02]
-            ),
-            A,
-            cloth,
-            oval=0.95,
-            exponent=0.84,
-        )
-        # A stitched outer welt, then a split backing in soft, contrasting
-        # leather. The end rounds over the proximal joint.
-        for start, end, color in [(31, 89, rubber), (96, 153, hide)]:
-            for radial, base, pad in [(0.86, 1.0, rubber), (1.0, 0.78, color)]:
-                k.curve(
-                    [place(a, 0.126 + radial * r) for a in np.linspace(start, end, 7)],
-                    r * base * np.array([0.025, 0.21, 0.28, 0.305, 0.28, 0.21, 0.025]),
-                    A,
-                    pad,
-                    paint,
-                    sides=10,
-                    oval=2.48,
-                    exponent=0.66,
-                )
-        k.curve(
-            [place(a, 0.126 + r * 1.05) for a in (65, 69, 73, 76)],
-            [0.003, 0.019, 0.019, 0.003],
-            A,
-            signal if i == 3 else enamel,
-            paint,
-            sides=10,
-            oval=2.55,
-        )
-        k.node(name + " tip", middle, name)
-        k.curve(
-            [place(a) for a in (151, 159, 168, 181, 200, 218, 232, 244, 250)],
-            r * np.array([0.01, 0.77, 0.98, 1, 0.97, 0.94, 0.85, 0.53, 0.01]),
-            A,
-            rubber,
-            exponent=0.83,
-        )
-        k.curve(
-            [place(a, 0.126 + 0.90 * r) for a in (173, 181, 194, 207, 222, 232, 239)],
-            [0.002, 0.014, 0.021, 0.022, 0.020, 0.014, 0.002],
-            A,
-            chamois,
-            sides=12,
-            oval=3.1,
-            exponent=0.73,
-        )
-        for angle in (190, 200, 210):
-            k.curve(
-                [
-                    place(angle, 0.126 + 0.90 * r + 0.021, shift)
-                    for shift in (-0.041, -0.033, 0.033, 0.041)
-                ],
-                [0.001, 0.005, 0.005, 0.001],
-                R,
-                cloth,
-                sides=6,
-            )
-    # Opposition starts at the thenar pad and crosses the index from
-    # above the shaft. Retain the independent thumb joint when delivering cargo.
-    thumb = np.array(
-        [
-            (0.23, -0.105, 0.235),
-            (0.195, -0.171, 0.394),
-            (0.141, -0.197, 0.518),
-            (0.038, -0.182, 0.618),
-            (-0.076, -0.153, 0.679),
-            (-0.157, -0.076, 0.692),
-            (-0.185, 0.031, 0.654),
-            (-0.175, 0.104, 0.611),
-            (-0.153, 0.146, 0.568),
-        ]
-    )
-    points = thumb @ np.stack((R, -U, A))
-    k.node("opposing thumb", points[0])
-    k.curve(
-        points,
-        [0.068, 0.108, 0.116, 0.113, 0.112, 0.105, 0.10, 0.08, 0.003],
-        A,
-        cloth,
-        sides=18,
-    )
-    k.curve(
-        points[3:] + A * 0.084,
-        [0.012, 0.036, 0.037, 0.032, 0.026, 0.01],
-        A,
-        rubber,
-        oval=0.88,
-    )
+    gauntlet(k)
     k.save(MESH / "thaw_field_forearm.glb")
 
 
@@ -750,32 +1047,90 @@ def cartridges(k):
 def sampler():
     k = Kit()
     k.node("thermal sampler")
-    # The handle runs through all four fingers, with a lanyard lock at
-    # the heel and a compressible gasket under the removable sensor head.
+    # A raked pressure grip seats the four pads under the barrel. The
+    # shaft flares above the index finger into a short load-bearing yoke.
+    k.loft(
+        CENTER,
+        H,
+        [
+            (-0.583, 0.001),
+            (-0.578, 0.172),
+            (-0.559, 0.193),
+            (-0.529, 0.194),
+            (-0.51, 0.178),
+            (-0.46, 0.16),
+            (-0.41, GRIP),
+            *[
+                (t + offset, radius, shade)
+                for t in np.linspace(-0.391, 0.412, 16)
+                for offset, radius, shade in [
+                    (-0.015, GRIP, 0.88),
+                    (-0.003, GRIP - 0.004, 0.56),
+                    (0.003, GRIP - 0.004, 0.56),
+                    (0.015, GRIP, 1.0),
+                ]
+            ],
+            (0.43, GRIP),
+            (0.471, 0.168),
+            (0.494, 0.178),
+            (0.51, 0.188),
+            (0.558, 0.174),
+            (0.58, 0.121),
+            (0.599, 0.001),
+        ],
+        rubber,
+        fabric,
+        sides=32,
+        guide=R,
+    )
+    for t, r, w, c in [
+        (-0.569, 0.183, 0.014, steel),
+        (-0.533, 0.198, 0.028, rubber),
+        (-0.498, 0.178, 0.027, signal),
+        (0.485, 0.179, 0.02, steel),
+        (0.509, 0.193, 0.023, ink),
+    ]:
+        k.band(CENTER + H * t, H, r, w, c, metal, sides=32)
+    # Beveled ceramic saddle and locking ring. Leave a recess above
+    # the curved web, and expose the removable cell's lock at the heel.
     k.loft(
         ORIGIN,
         A,
         [
-            (-0.28, 0.001),
-            (-0.275, 0.108),
-            (-0.245, 0.14),
-            (-0.228, 0.14),
-            (-0.22, 0.128),
-            (0.721, 0.128),
-            (0.74, 0.153),
-            (0.795, 0.153),
-            (0.8, 0.11),
+            (0.548, 0.001),
+            (0.57, 0.089),
+            (0.595, 0.128),
+            (0.644, 0.155),
+            (0.692, 0.18),
+            (0.757, 0.18),
+            (0.81, 0.155),
+            (0.854, 0.149),
+            (0.874, 0.001),
         ],
         rubber,
-        sides=24,
+        guide=R,
+        exponent=0.71,
+        oval=0.89,
     )
+    k.band(A * 0.753, A, 0.182, 0.062, enamel, guide=R, exponent=0.72, oval=0.92)
+    k.band(A * 0.807, A, 0.164, 0.039, steel, guide=R, exponent=0.70, oval=0.93)
     for t, r, w, c in [
-        (-0.246, 0.143, 0.036, steel),
-        (-0.189, 0.136, 0.039, signal),
-        (0.774, 0.162, 0.055, steel),
-        (0.83, 0.18, 0.052, rubber),
+        (-0.581, 0.152, 0.028, rubber),
+        (-0.594, 0.126, 0.017, steel),
+        (-0.602, 0.111, 0.009, ink),
     ]:
-        k.band(A * t, A, r, w, c, metal)
+        k.band(CENTER + H * t, H, r, w, c, metal, sides=24)
+    k.band(
+        CENTER - 0.611 * H,
+        H,
+        0.079,
+        0.014,
+        steel,
+        metal,
+        guide=B,
+        oval=0.19,
+        exponent=0.55,
+    )
     # Fluted amber ferrule, flared shoulders, and a rounded triangular
     # ceramic housing with a dark split line between the two castings.
     k.loft(
