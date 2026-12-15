@@ -1,7 +1,7 @@
 //! The sample set, compiled into the native binary; the web build fetches
 //! `FILES` with the art (`asset_source::raw_sources`), so a new sample is
 //! one line in `bank!` below. `tools/viewer/build_audio_samples.py`
-//! rebuilds the ordinary files from their CC0 sources. Explicit packs can
+//! rebuilds the ordinary files from CC0 and public domain sources. Explicit packs can
 //! add separately licensed physical action stems.
 
 use std::sync::OnceLock;
@@ -132,20 +132,20 @@ pub(super) fn contact_bytes(sound: Sound) -> Option<&'static [u8]> {
 }
 
 macro_rules! bank {
-    ($($sound:ident => $file:literal),* $(,)?) => {
+    ($($(#[$gate:meta])? $sound:ident => $file:literal),* $(,)?) => {
         /// Every sample's path, in `Sound` order.
-        pub const FILES: &[&str] = &[$(concat!("assets/audio/", $file, ".ogg")),*];
+        pub const FILES: &[&str] = &[$($(#[$gate])? concat!("assets/audio/", $file, ".ogg")),*];
 
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub enum Sound {
-            $($sound),*,
+            $($(#[$gate])? $sound),*,
             ProcessStart,
             ProcessWork,
             RepelCharge,
         }
 
         impl Sound {
-            pub const ALL: &[Sound] = &[$(Sound::$sound),*,
+            pub const ALL: &[Sound] = &[$($(#[$gate])? Sound::$sound),*,
                 Sound::ProcessStart, Sound::ProcessWork, Sound::RepelCharge];
 
             #[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
@@ -158,7 +158,7 @@ macro_rules! bank {
             pub fn bytes(self) -> &'static [u8] {
                 #[cfg(not(target_arch = "wasm32"))]
                 return match self {
-                    $(Sound::$sound => include_bytes!(
+                    $($(#[$gate])? Sound::$sound => include_bytes!(
                         concat!("../../assets/audio/", $file, ".ogg")
                     )),*,
                     Sound::ProcessStart | Sound::ProcessWork | Sound::RepelCharge =>
@@ -204,6 +204,38 @@ bank! {
     UiConfirm => "ui_confirm",
     UiError => "ui_error",
     UiToast => "ui_toast",
+    GatherTake2 => "gather_2",
+    GatherTake3 => "gather_3",
+    GatherCrystalTake2 => "gather_crystal_2",
+    GatherCrystalTake3 => "gather_crystal_3",
+    GatherOreTake2 => "gather_ore_2",
+    GatherOreTake3 => "gather_ore_3",
+    GatherBiologicalTake2 => "gather_biological_2",
+    GatherBiologicalTake3 => "gather_biological_3",
+    ProcessTake2 => "process_2",
+    ProcessTake3 => "process_3",
+    RepelTake2 => "repel_2",
+    RepelTake3 => "repel_3",
+    GrazerTake2 => "grazer_2",
+    GrazerTake3 => "grazer_3",
+    UiClickTake2 => "ui_click_2",
+    UiClickTake3 => "ui_click_3",
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    FieldWarmth => "field_warmth",
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    FieldThaw => "field_thaw",
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    FieldHerd => "field_herd",
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    FieldHorizon => "field_horizon",
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    FieldCollector => "field_collector",
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    FieldRelay => "field_relay",
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    FieldChannel => "field_channel",
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    FieldLake => "field_lake",
     Wind => "amb_wind",
     Hum => "amb_hum",
     Vent => "amb_vent",
@@ -238,6 +270,26 @@ pub(super) fn selected(sound: Sound) -> bool {
 }
 
 impl Sound {
+    /// Alternate recordings share the first take's gameplay identity. A pack
+    /// that supplies its own action or contact owns every take of that sound.
+    pub(super) fn take(self, index: u8) -> Self {
+        if index == 0 || selected(self) {
+            return self;
+        }
+        let (second, third) = match self {
+            Self::Gather => (Self::GatherTake2, Self::GatherTake3),
+            Self::GatherCrystal => (Self::GatherCrystalTake2, Self::GatherCrystalTake3),
+            Self::GatherOre => (Self::GatherOreTake2, Self::GatherOreTake3),
+            Self::GatherBiological => (Self::GatherBiologicalTake2, Self::GatherBiologicalTake3),
+            Self::Process => (Self::ProcessTake2, Self::ProcessTake3),
+            Self::Repel => (Self::RepelTake2, Self::RepelTake3),
+            Self::Grazer => (Self::GrazerTake2, Self::GrazerTake3),
+            Self::UiClick => (Self::UiClickTake2, Self::UiClickTake3),
+            _ => return self,
+        };
+        if index == 1 { second } else { third }
+    }
+
     pub(super) fn from_action_key(key: &str) -> Option<Self> {
         Some(match key {
             "process_start" => Self::ProcessStart,

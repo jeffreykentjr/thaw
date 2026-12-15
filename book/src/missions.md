@@ -2,7 +2,11 @@
 
 An orbiter found a patch of ice that stayed warm through an eclipse. Nansen’s crew came to learn what lay beneath it. The thaw is spreading, and the station now depends on the living samples the crew came to study.
 
-In the [native preview](install.md#native-game-preview), use the left and right arrows to browse eight story chapters. **X** opens six [challenge cases](#try-a-challenge). All are available on your first visit. After a win the expedition menu selects the next chapter if one remains. Completed shifts keep their marks. Each replay starts fresh.
+In the [native preview](install.md#native-game-preview), start with **First supply**. Press **B** for the crew’s note and shift settings. The left and right arrows browse the eight story chapters. **X** opens six [challenge cases](#try-a-challenge). You can start anywhere.
+
+Win a chapter to add a scene to the **Field log**. Press **Enter** to advance the conversation or **Esc** to leave. On the result screen, **B** opens the shift report, **R** retries the mission and **N** takes you to the next briefing after a win. At mission selection, press **J** to revisit a scene and use the arrows to turn the pages.
+
+The scenes use footage from recorded expeditions. The crew remembers details of your own shift, such as which shipment arrived first or who went into isolation. A new win updates that chapter’s entry. Each mission starts with its own supplies and crew.
 
 Press **C** to switch between **Crew** and **Commander** in First supply, Changing habitat, Share the living colony and [The far shore](#the-far-shore). In Crew, you play Fourier. Field emergency is solo. In the other three chapters you direct everyone.
 
@@ -10,7 +14,7 @@ Press **C** to switch between **Crew** and **Commander** in First supply, Changi
 
 In `first_supply`, bring home a heat cell. Kepler supplies power, Margulis supplies the filters and Wegener watches the station. [Learn the trip](first-supply.md) one step at a time, or press **O** then **1** to order it. In **Commander**, assign the three trips yourself. Use **Tab** to switch scientists between orders.
 
-All three shipments must arrive and Nansen must hold until the clock reaches **0:00**. Once the deliveries are in, hold **F** to speed up. The debrief shows when the shipments reached the station.
+All three shipments must arrive and Nansen must hold until the clock reaches **0:00**. Once the deliveries are in, hold **F** to speed up. Press **B** on the result screen to see when the shipments reached the station.
 
 ## A changing landscape
 
@@ -47,8 +51,14 @@ The camera follows your scientist. Arrows point to open trails nearby and the wa
 2. Go to **Vent Ridge (114)**. Press **B** and choose **Open Glass Basin**. The crossing opens and the crystal thaws.
 3. Take the trail through **Glass Basin (121)** to **Outer Ridge (128)**. In Crew, Kepler brings the fuel rod home. In Commander, assign that trip with **O** then **2**. Once the fuel arrives, use **B** at Outer Ridge to open Moss Hollow.
 4. Meet Margulis at **Moss Hollow (135)**. Head to **Meltwater Basin (142)** for living samples. Margulis will follow. In Commander, stage two scientists at the hollow and send both to the shore.
-5. When the leviathan appears at the shore, press **R**. Stay there while Margulis responds. In Commander, use **Tab** to select the other scientist on the shore and send the second signal yourself. You have 36 seconds between signals at Learning pace or 12 at Standard. Energy drains while the animal is overhead.
+5. When the leviathan appears at the shore, press **R**. Stay there while Margulis responds. In Commander, use **Tab** to select the other scientist on the shore and send the second signal yourself. Fast-forward drops to your chosen pace as soon as a scientist you control can signal. You have 36 seconds between signals at Learning pace or 12 at Standard. Energy drains while the animal is overhead.
 6. Wait for **Repelled leviathan** on the station panel. When the guide asks for three filter compounds, press **O** then **3** once. One trip brings all three home and completes the expedition.
+
+### What goes on the chart?
+
+After the crew returns, Wegener asks what to send the next shift. Choose **1** to mark the crossing or **2** to keep both readings. After the conversation, press **N** to follow the route into **The broken causeway** or check the next warning in **The other channel**, depending on your choice.
+
+You’ve already won when Wegener asks. You can leave with **Esc** and return to the decision later in the **Field log**. Both assignments stay available under **Challenges**.
 
 ## Try a challenge
 

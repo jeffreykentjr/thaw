@@ -11,11 +11,25 @@ arrival and departure are distinct. A successful signal plays a pulse.
 Only a confirmed retreat in the scientist's observations plays the
 departure sound. Switching scientists can change which events you hear.
 
-Ore, crystal and biological samples have different contact sounds.
-Rebuild the field and interface cues from the checked-in sounds with
-`.venv/bin/python tools/viewer/build_field_sounds.py`. The complete rebuild
-uses `.venv/bin/python tools/viewer/build_audio_samples.py CACHE` with the Kenney Impact
-Sounds and Sci-Fi Sounds archives in CACHE as impact.zip and scifi.zip.
+Listen for a glass fracture and a ringing sheet of ice when collecting
+crystal. Ore lands with a low metal knock and loose grit. Biological
+samples pull apart with a wet rustle. These contacts, generic gathering,
+processing, repelling, grazing and interface clicks each have three takes.
+The mixer advances each sequence only when a sound plays. Seeking starts
+the sequences over. An explicit pack keeps its own recording for every take.
+
+The [Yellowstone sound library](https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm)
+supplies the animal calls, geysers and lake ice. The leviathan combines
+a low grizzly growl with the upper register of an elk bugle. Its departure
+uses two surges of steam recorded at Beehive Geyser. The grazer breathes
+and chews at close range. See [credits](../../thaw-viewer/assets/LICENSES.md)
+for recordists and prop sources.
+
+Run `.venv/bin/python tools/viewer/build_field_sounds.py CACHE` for the
+foreground sounds or `.venv/bin/python tools/viewer/build_audio_samples.py CACHE`
+to include the loops. Install NumPy and SciPy in the project environment
+and use ffmpeg with libvorbis. The first run downloads source clips into
+CACHE. Keep that directory for offline rebuilds.
 The [radio recordings](../../tools/viewer/radio/README.md) are separate.
 
 ## What a viewer hears

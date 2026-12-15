@@ -9,6 +9,7 @@ pub(super) struct Record {
     pub crossings: [bool; 2],
     pub responders: Vec<u32>,
     pub repelled: bool,
+    pub signal_offer: Option<u32>,
     pub filings: Vec<(u32, u64)>,
 }
 
@@ -51,6 +52,14 @@ impl Record {
                 self.responders.push(id);
             }
         }
+        // Only the player's own seat in Crew, all controllable seats in
+        // Commander. Prefer someone who has yet to answer the call.
+        self.signal_offer = granted
+            .iter()
+            .enumerate()
+            .filter(|(_, o)| o.available_actions.can_repel.is_some())
+            .map(|(id, _)| id as u32)
+            .min_by_key(|id| self.responders.contains(id));
         for (index, group) in episode.scenario_goal_groups.iter().enumerate() {
             // The authored missions all have one requirement per group. Never
             // invent an exact completion time for an unsupported criterion.

@@ -6,7 +6,13 @@ use bevy::prelude::*;
 use crate::replay::Replay;
 
 const EASE_TICKS: f32 = 20.0;
-const AXIS: Vec2 = Vec2::splat(std::f32::consts::FRAC_1_SQRT_2);
+// Co-located scientists spread along (1, 1). Put the feeding line across
+// their path so they can walk between animals to reach the same node.
+const AXIS: Vec2 = Vec2::new(
+    -std::f32::consts::FRAC_1_SQRT_2,
+    std::f32::consts::FRAC_1_SQRT_2,
+);
+const AISLE: f32 = 4.0 * super::avoidance::SUIT_RADIUS;
 
 /// The simulator piles a herd on the exact same feeding point. As another
 /// joins, the previous members step half a body pitch down the feeding line.
@@ -53,9 +59,9 @@ pub(super) fn steps(
         .filter(|(f, _)| visible.contains(&f.id))
         .map(|(f, _)| {
             (
-                f.id,
-                radius(&f.kind) * 2.2 + 2.0,
-                None::<(f32, f32)>,
+                *f,
+                radius(&f.kind) * 2.2 + 2.0 + AISLE,
+                None::<(f32, f32, usize)>,
                 FeedingStep::default(),
             )
         })
@@ -72,25 +78,40 @@ pub(super) fn steps(
             })
             .collect();
         feeding.sort_unstable_by_key(|f| f.id);
-        for (id, spacing, newer, step) in &mut group {
-            let rank = feeding.iter().find(|a| a.id == *id).map(|a| {
+        for (animal, spacing, newer, step) in &mut group {
+            let id = animal.id;
+            let rank = feeding.iter().find(|a| a.id == id).map(|a| {
                 let mut rank = 0.0;
+                let mut count = 1;
                 for b in &feeding {
                     if a.kind == b.kind
                         && a.id != b.id
                         && Vec2::new(a.x - b.x, a.y - b.y).length_squared() < 4.0
                     {
                         rank += if a.id < b.id { -0.5 } else { 0.5 };
+                        count += 1;
                     }
                 }
-                rank
+                (rank, count)
             });
-            let position = rank.unwrap_or(0.0);
-            if let Some((next, since)) = *newer {
-                // An arriving animal starts outside the herd, never inside
-                // another body. Older members make room over the same span.
-                let from = if rank.is_none() && next > 0.0 {
-                    next + 0.5
+            let (position, count) = rank.unwrap_or_default();
+            if let Some((next, since, size)) = *newer {
+                // A herd seen for the first time is already spread out.
+                // Only a birth among visible residents needs a step. Two
+                // simultaneous arrivals must leave two half-pitches free.
+                let from = if rank.is_none() && size > 1 {
+                    let residents = feeding
+                        .iter()
+                        .filter(|a| {
+                            a.kind == animal.kind
+                                && Vec2::new(a.x - animal.x, a.y - animal.y).length_squared() < 4.0
+                        })
+                        .count();
+                    if residents == 0 {
+                        next
+                    } else {
+                        next + next.signum() * size.saturating_sub(residents) as f32 * 0.5
+                    }
                 } else {
                     position
                 };
@@ -104,7 +125,7 @@ pub(super) fn steps(
             } else {
                 step.offset = position * *spacing;
             }
-            *newer = Some((position, age));
+            *newer = Some((position, age, count));
         }
         if age >= EASE_TICKS {
             break;
@@ -112,7 +133,7 @@ pub(super) fn steps(
     }
     group
         .into_iter()
-        .map(|(id, _, _, step)| (id, step))
+        .map(|(animal, _, _, step)| (animal.id, step))
         .collect()
 }
 
@@ -141,7 +162,7 @@ mod tests {
     use super::*;
     use crate::replay::{FaunaFrame, Frame};
 
-    const SPACING: f32 = 19.6;
+    const SPACING: f32 = 19.6 + super::AISLE;
 
     fn positions(replay: &Replay, tick: f32, visible: &[u32]) -> Vec<(u32, Vec2)> {
         super::positions(replay, tick, visible, |_| 8.0)
@@ -178,6 +199,42 @@ mod tests {
                 },
             ],
             ..default()
+        }
+    }
+
+    #[test]
+    fn a_newly_seen_group_is_already_spread_around_the_approach() {
+        let mut r = replay();
+        let ids = [7, 8, 9, 10];
+        r.frames[0].fauna.clear();
+        for frame in &mut r.frames[1..] {
+            frame.fauna = ids.map(animal).to_vec();
+        }
+        let radius = 15.4;
+        let shown = |at| super::positions(&r, at, &ids, |_| radius);
+        assert_eq!(shown(30.0), shown(50.0));
+        let station = Vec2::new(30.0, -12.0);
+        let route = Vec2::new(0.23, 1.0);
+        for (_, body) in shown(30.0) {
+            for meters in -70..=0 {
+                let feet = station - Vec2::X * 5.0 + route * meters as f32;
+                assert!(body.distance(feet) > radius + super::super::avoidance::SUIT_RADIUS);
+            }
+        }
+    }
+
+    #[test]
+    fn two_newborns_fit_beside_two_residents_at_every_phase() {
+        let mut r = replay();
+        r.frames[0].fauna.push(animal(8));
+        for frame in &mut r.frames[1..] {
+            frame.fauna = [7, 8, 9, 10].map(animal).to_vec();
+        }
+        for tick in [30., 31., 35., 40., 49., 50.] {
+            let line = positions(&r, tick, &[7, 8, 9, 10]);
+            for pair in line.windows(2) {
+                assert!((pair[0].1.distance(pair[1].1) - SPACING).abs() < 1e-4);
+            }
         }
     }
 

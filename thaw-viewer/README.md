@@ -56,9 +56,9 @@ cargo run --release --manifest-path thaw-viewer/Cargo.toml --features expedition
 
 ### Your first shift
 
-1. Press **1** or click tab **01** for **First supply**. Keep **Crew**, **Learning**
-   and the field guide on. Press Enter to begin. Time starts once the field
-   is ready. Press T on the briefing screen to toggle the guide.
+1. Press **1** or use the arrows for **First supply**. Press **B** for shift setup.
+   Keep **Crew**, **Learning** and the field guide on. Press Enter to begin.
+   Time starts once the field is ready. Press T to toggle the guide in setup.
 2. Click Basin Site 2 and press G when you arrive. Once you have the ore,
    click Station Nansen to return. Press P to process a heat cell, then D
    to deliver it. Kepler handles power and Margulis handles filtration.
@@ -68,8 +68,9 @@ cargo run --release --manifest-path thaw-viewer/Cargo.toml --features expedition
    G to gather, P to process, D to deposit and B for local actions. The
    choices depend on what your scientist can see and do.
 4. Check all three deliveries in the mission panel. Hold F to speed through
-   the rest of the shift. After the debrief, N returns to mission selection
-   and R retries the shift.
+   the rest of the shift. After a win, press Enter to advance the scene or
+   Esc to skip it. On the result screen, B opens the report, N returns to
+   mission selection and R retries the shift.
 
 ### Crew, pace and progression
 
@@ -78,7 +79,9 @@ available. In Commander, Tab changes scientist. Give each a standing order
 with O and switch to another while the first continues working. Press P at
 mission selection to switch between Learning (10 ticks per second) and
 Standard (30). The mission clock and work costs count the same ticks at either
-pace.
+pace. Holding F speeds up the clock until a scientist you control can
+signal a leviathan. Time returns to your chosen pace for the response.
+Release F and press it again after the threat passes to speed up.
 
 | Mission | Crew | What changes |
 | --- | --- | --- |
@@ -102,17 +105,25 @@ authored seeds per challenge. The game remembers each win separately.
   evidence. Decide whether a missed delivery warrants quarantine.
 
 See [the mission guide](../book/src/missions.md) for routes and controls.
-All eight missions are available immediately. The game marks wins on the
-mission list. Each shift starts with its own crew and inventory. Companions
-follow scripted priorities using each scientist's legal actions and local
-knowledge. A blocked order can require your attention. Some radio lines
-are voiced and others appear only as text.
+All eight missions are available immediately. Each shift starts with its own
+crew and inventory. Companions follow scripted priorities using each
+scientist's legal actions and local knowledge. A blocked order can require
+your attention. Some radio lines are voiced and others appear only as text.
+
+A story win adds a scene to the **Field log**. Press J at mission selection
+and use the arrows to revisit scenes. The footage comes from recorded
+expeditions. The crew's notes reflect your latest win in each chapter.
+
+After **The far shore**, mark the crossing with 1 or keep both readings
+with 2. The decision leads to **The broken causeway** or **The other
+channel** when you press N on the result screen. You can revisit the
+decision in the field log. Both challenges stay open.
 
 Press Esc to close a choice or pause. **Save shift and return to menu**
 replaces one local save. Press L on the title screen to resume. Keep the
 same preview build for an unfinished shift. The game rebuilds your shift
 by replaying accepted commands, including changes of scientist and orders.
-It stores the shift in `shift.json` and preferences and wins in
+It stores the shift in `shift.json` and your settings, wins and field log in
 `expedition.json`. Both live in `$XDG_DATA_HOME/thaw` when set, otherwise
 `~/.local/share/thaw` on Linux or `~/Library/Application Support/thaw` on Mac.
 

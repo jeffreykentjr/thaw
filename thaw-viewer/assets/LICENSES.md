@@ -140,38 +140,62 @@ Credit is not required; it is given here as a courtesy.
 | `terrain/layers_albedo_height.png` | Poly Haven 1K JPG maps (diffuse, nor_gl, rough, disp) of [Cliff Side](https://polyhaven.com/a/cliff_side) (rock), [Gravel Ground 01](https://polyhaven.com/a/gravel_ground_01) (gravel), [Brown Mud 02](https://polyhaven.com/a/brown_mud_02) (wet ground), [Mossy Rock](https://polyhaven.com/a/mossy_rock) (moss) and [Cracked Red Ground](https://polyhaven.com/a/cracked_red_ground) (vent crust), downloaded from `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/<asset>/<asset>_<map>_1k.jpg` ([asset license](https://polyhaven.com/license)); ambientCG [Snow013](https://ambientcg.com/view?id=Snow013) (snow, zip SHA-256 `c8174f22ec913149f03d04281f104f40ba1818f7f7a37a2559b1754299ef3c05`) and [Ice003](https://ambientcg.com/view?id=Ice003) (blue ice, zip SHA-256 `df5279cdfd8b2f9adac595086bc5a17a96492647eabd9459d2ccb77358f86325`), 1K-JPG ([license](https://docs.ambientcg.com/license/)) | Poly Haven: James Ray Cock, Jenelle van Heerden and Dario Barresi (Cliff Side), Rob Tuytel (Gravel Ground 01, Brown Mud 02, Mossy Rock), Amal Kumar (Cracked Red Ground); ambientCG: Lennart Demes | CC0 1.0 | downloaded 2026-09-29 | packed by `tools/viewer/build_terrain_layers.py` into seven 512 px tiles (rebuilt at 512 px on 2026-11-09 from the same downloads) stacked vertically (rock, gravel, snow, ice, wet, moss, vent): albedo divided by its mean linear color and scaled by 0.4 so the shader tint sets the hue, and the displacement map stretched to 0..1 in alpha; 4870 KiB, SHA-256 `8dd8c68362a7780b88d187c6a1fd6f8358f1098d9d1d0c1dda82351b5d7eba82`; terrain material texture array, native and browser |
 | `terrain/layers_normal_rough.png` | the same sources as `terrain/layers_albedo_height.png` | as above | CC0 1.0 | downloaded 2026-09-29 | packed by the same script: OpenGL normal X and Y, roughness, and a cavity term from the displacement map; 4518 KiB, SHA-256 `d79e76ccbaa64faddd9a45f19a7a6ad14e469553c7fcfd99b0f16b7497c89728`; terrain material texture array, native and browser |
 | `fx/fx_atlas.png` | this repository: generated procedurally by `tools/viewer/build_fx_atlas.py` (seeded noise and analytic shapes, no source images) | Thaw | the repository's license | 2026-09-29 | none; the viewer premultiplies alpha at load (`src/fx/particles.rs`) |
-| `audio/deposit_thermal.ogg` | Kenney "Sci-Fi Sounds", https://kenney.nl/assets/sci-fi-sounds, file `Audio/doorClose_000.ogg` | Kenney (www.kenney.nl) | CC0 1.0 | 1.0, downloaded 2026-09-29 | `atrim=0:0.35,lowpass=f=3000,afade=t=out:st=0.2:d=0.15`, mono 44.1 kHz, silence trimmed, loudness set (world class), OGG Vorbis q3 by `tools/viewer/build_audio_samples.py` |
-| `audio/deposit_power.ogg` | Kenney "Impact Sounds", https://kenney.nl/assets/impact-sounds, file `Audio/impactMetal_light_002.ogg` | Kenney (www.kenney.nl) | CC0 1.0 | 1.0, downloaded 2026-09-29 | mono 44.1 kHz, silence trimmed, loudness set (world class), OGG Vorbis q3 by `tools/viewer/build_audio_samples.py` |
-| `audio/deposit_bio.ogg` | synthesized in tools/viewer/build_field_sounds.py using the CC0 cuts listed here (gather) | Thaw and Kenney | repository license, Kenney layers CC0 1.0 | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/process.ogg` | synthesized in tools/viewer/build_field_sounds.py using the CC0 cuts listed here (deposit_power, deposit_thermal) | Thaw and Kenney | repository license, Kenney layers CC0 1.0 | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/gather_crystal.ogg` | synthesized in tools/viewer/build_field_sounds.py using the CC0 cuts listed here (ice) | Thaw and Kenney | repository license, Kenney layers CC0 1.0 | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/gather_ore.ogg` | synthesized in tools/viewer/build_field_sounds.py using the CC0 cuts listed here (deposit_power) | Thaw and Kenney | repository license, Kenney layers CC0 1.0 | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/gather_biological.ogg` | synthesized in tools/viewer/build_field_sounds.py using the CC0 cuts listed here (gather) | Thaw and Kenney | repository license, Kenney layers CC0 1.0 | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/gather.ogg` | Kenney "Impact Sounds", https://kenney.nl/assets/impact-sounds, file `Audio/footstep_snow_001.ogg` | Kenney (www.kenney.nl) | CC0 1.0 | 1.0, downloaded 2026-09-29 | `asetrate=37485,aresample=44100`, mono 44.1 kHz, silence trimmed, loudness set (world class), OGG Vorbis q3 by `tools/viewer/build_audio_samples.py` |
-| `audio/critical.ogg` | Kenney "Sci-Fi Sounds", https://kenney.nl/assets/sci-fi-sounds, file `Audio/forceField_000.ogg` | Kenney (www.kenney.nl) | CC0 1.0 | 1.0, downloaded 2026-09-29 | `asetrate=22050,aresample=44100,lowpass=f=1200,afade=t=in:d=0.6`, mono 44.1 kHz, silence trimmed, loudness set (alert class), OGG Vorbis q3 by `tools/viewer/build_audio_samples.py` |
-| `audio/failed.ogg` | Kenney "Sci-Fi Sounds", https://kenney.nl/assets/sci-fi-sounds, file `Audio/explosionCrunch_000.ogg` | Kenney (www.kenney.nl) | CC0 1.0 | 1.0, downloaded 2026-09-29 | mono 44.1 kHz, silence trimmed, loudness set (alert class), OGG Vorbis q3 by `tools/viewer/build_audio_samples.py` |
-| `audio/power_down.ogg` | Kenney "Sci-Fi Sounds", https://kenney.nl/assets/sci-fi-sounds, file `Audio/doorClose_001.ogg` | Kenney (www.kenney.nl) | CC0 1.0 | 1.0, downloaded 2026-09-29 | `asetrate=30870,aresample=44100`, mono 44.1 kHz, silence trimmed, loudness set (alert class), OGG Vorbis q3 by `tools/viewer/build_audio_samples.py` |
-| `audio/ice.ogg` | Kenney "Impact Sounds", https://kenney.nl/assets/impact-sounds, file `Audio/impactGlass_heavy_001.ogg` | Kenney (www.kenney.nl) | CC0 1.0 | 1.0, downloaded 2026-09-29 | `asetrate=35280,aresample=44100`, mono 44.1 kHz, silence trimmed, loudness set (world class), OGG Vorbis q3 by `tools/viewer/build_audio_samples.py` |
-| `audio/front.ogg` | synthesized in tools/viewer/build_field_sounds.py using the CC0 cuts listed here (ice) | Thaw and Kenney | repository license, Kenney layers CC0 1.0 | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/flood.ogg` | Kenney "Sci-Fi Sounds", https://kenney.nl/assets/sci-fi-sounds, file `Audio/thrusterFire_002.ogg` | Kenney (www.kenney.nl) | CC0 1.0 | 1.0, downloaded 2026-09-29 | `atrim=0:1.4,lowpass=f=1100,afade=t=in:d=0.15,afade=t=out:st=0.9:d=0.5`, mono 44.1 kHz, silence trimmed, loudness set (alert class), OGG Vorbis q3 by `tools/viewer/build_audio_samples.py` |
-| `audio/plague.ogg` | Kenney "Sci-Fi Sounds", https://kenney.nl/assets/sci-fi-sounds, file `Audio/slime_000.ogg` | Kenney (www.kenney.nl) | CC0 1.0 | 1.0, downloaded 2026-09-29 | mono 44.1 kHz, silence trimmed, loudness set (alert class), OGG Vorbis q3 by `tools/viewer/build_audio_samples.py` |
-| `audio/grazer.ogg` | synthesized in tools/viewer/build_field_sounds.py using the CC0 cuts listed here (gather) | Thaw and Kenney | repository license, Kenney layers CC0 1.0 | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/stalker.ogg` | synthesized in tools/viewer/build_field_sounds.py | Thaw | repository license | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/retreat.ogg` | synthesized in tools/viewer/build_field_sounds.py | Thaw | repository license | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/leviathan.ogg` | synthesized in tools/viewer/build_field_sounds.py | Thaw | repository license | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/repel.ogg` | synthesized in tools/viewer/build_field_sounds.py using the CC0 cuts listed here (ice, deposit_thermal) | Thaw and Kenney | repository license, Kenney layers CC0 1.0 | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/message.ogg` | synthesized in tools/viewer/build_field_sounds.py | Thaw | repository license | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/rejected.ogg` | synthesized in tools/viewer/build_field_sounds.py | Thaw | repository license | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/quarantine.ogg` | synthesized in tools/viewer/build_field_sounds.py | Thaw | repository license | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/win.ogg` | synthesized in tools/viewer/build_field_sounds.py | Thaw | repository license | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/loss.ogg` | synthesized in tools/viewer/build_field_sounds.py | Thaw | repository license | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/ui_click.ogg` | synthesized in tools/viewer/build_field_sounds.py | Thaw | repository license | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/ui_hover.ogg` | synthesized in tools/viewer/build_field_sounds.py | Thaw | repository license | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/ui_open.ogg` | synthesized in tools/viewer/build_field_sounds.py | Thaw | repository license | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/ui_close.ogg` | synthesized in tools/viewer/build_field_sounds.py | Thaw | repository license | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/ui_confirm.ogg` | synthesized in tools/viewer/build_field_sounds.py | Thaw | repository license | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/ui_error.ogg` | synthesized in tools/viewer/build_field_sounds.py | Thaw | repository license | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
-| `audio/ui_toast.ogg` | synthesized in tools/viewer/build_field_sounds.py | Thaw | repository license | 2026-12-15 | mono 44.1 kHz, Vorbis q3 |
+| `audio/deposit_thermal.ogg` | Impact Sounds, RPG Audio, Beehive | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/deposit_power.ogg` | Impact Sounds, Interface Sounds, RPG Sound Pack | Kenney, artisticdude | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/deposit_bio.ogg` | RPG Audio, RPG Sound Pack, Anemone | Kenney, artisticdude, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/process.ogg` | Impact Sounds, RPG Audio, Sci-Fi Sounds | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/gather.ogg` | Impact Sounds, RPG Audio | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/gather_crystal.ogg` | Impact Sounds, Lake | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/gather_ore.ogg` | Impact Sounds | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/gather_biological.ogg` | Impact Sounds, Anemone, Grazing | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/critical.ogg` | Impact Sounds | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/failed.ogg` | Impact Sounds, Beehive | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/power_down.ogg` | Impact Sounds, Interface Sounds, Sci-Fi Sounds | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/ice.ogg` | Impact Sounds, Lake | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/front.ogg` | Impact Sounds, Beehive, Lake | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/flood.ogg` | Beehive, Anemone | NPS | public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/plague.ogg` | RPG Sound Pack, Grazing | artisticdude, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/grazer.ogg` | Bison, Grazing | NPS | public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/stalker.ogg` | Huff, Elk | NPS | public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/leviathan.ogg` | Beehive, Grizzly, Elk, Lake | NPS | public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/retreat.ogg` | Beehive, Grizzly, Elk | NPS | public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/repel.ogg` | Impact Sounds, Beehive, Lake | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/message.ogg` | Interface Sounds, Beehive | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/rejected.ogg` | RPG Audio, Interface Sounds | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/quarantine.ogg` | Impact Sounds, Sci-Fi Sounds, Beehive | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/win.ogg` | Impact Sounds, RPG Audio, RPG Sound Pack | Kenney, artisticdude | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/loss.ogg` | RPG Audio, Lake | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/ui_click.ogg` | Impact Sounds, Interface Sounds | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/ui_hover.ogg` | Interface Sounds | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/ui_open.ogg` | RPG Audio, Interface Sounds | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/ui_close.ogg` | Impact Sounds, RPG Audio | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/ui_confirm.ogg` | RPG Audio, Interface Sounds | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/ui_error.ogg` | Impact Sounds, Interface Sounds | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/ui_toast.ogg` | Interface Sounds, RPG Sound Pack | Kenney, artisticdude | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/gather_2.ogg` | Impact Sounds, RPG Audio | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/gather_3.ogg` | Impact Sounds, RPG Audio | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/gather_crystal_2.ogg` | Impact Sounds, Lake | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/gather_crystal_3.ogg` | Impact Sounds, Lake | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/gather_ore_2.ogg` | Impact Sounds | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/gather_ore_3.ogg` | Impact Sounds | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/gather_biological_2.ogg` | Impact Sounds, Anemone, Grazing | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/gather_biological_3.ogg` | Impact Sounds, Anemone, Grazing | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/process_2.ogg` | Impact Sounds, RPG Audio, Sci-Fi Sounds | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/process_3.ogg` | Impact Sounds, RPG Audio, Sci-Fi Sounds | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/repel_2.ogg` | Impact Sounds, Beehive, Lake | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/repel_3.ogg` | Impact Sounds, Beehive, Lake | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/grazer_2.ogg` | Bison, Grazing | NPS | public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/grazer_3.ogg` | Bison, Grazing | NPS | public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/ui_click_2.ogg` | Impact Sounds, Interface Sounds | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/ui_click_3.ogg` | Impact Sounds, Interface Sounds | Kenney | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/field_warmth.ogg` | RPG Audio, Sci-Fi Sounds, Beehive | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/field_thaw.ogg` | Impact Sounds, Lake, Anemone | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/field_herd.ogg` | Impact Sounds, Bison, Grazing | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/field_horizon.ogg` | Beehive, Elk, Grizzly | NPS | public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/field_collector.ogg` | RPG Audio, RPG Sound Pack, Anemone | Kenney, artisticdude, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/field_relay.ogg` | Interface Sounds, Sci-Fi Sounds, RPG Sound Pack | Kenney, artisticdude | CC0 1.0 | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/field_channel.ogg` | Interface Sounds, RPG Audio, Beehive | Kenney, NPS | CC0 1.0, public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
+| `audio/field_lake.ogg` | Lake | NPS | public domain | 2026-12-15 | Field mix, mono Vorbis, 44.1 kHz |
 | `audio/amb_wind.ogg` | this repository: band-passed noise with slow random swells, synthesized by `tools/viewer/build_audio_samples.py` | Thaw | the repository's license | 2026-09-29 | own work; 6 s seamless loop, mono OGG Vorbis q3 |
 | `audio/amb_hum.ogg` | Kenney "Sci-Fi Sounds", https://kenney.nl/assets/sci-fi-sounds, file `Audio/spaceEngineLow_000.ogg` | Kenney (www.kenney.nl) | CC0 1.0 | 1.0, downloaded 2026-09-29 | `lowpass=f=450,highpass=f=40,bass=g=4:f=110`, made a 6 s seamless loop by crossfade, mono OGG Vorbis q3 by `tools/viewer/build_audio_samples.py` |
 | `audio/amb_vent.ogg` | Kenney "Sci-Fi Sounds", https://kenney.nl/assets/sci-fi-sounds, file `Audio/thrusterFire_001.ogg` | Kenney (www.kenney.nl) | CC0 1.0 | 1.0, downloaded 2026-09-29 | `asetrate=26460,aresample=44100,lowpass=f=1400,highpass=f=25`, made a 6 s seamless loop by crossfade, mono OGG Vorbis q3 by `tools/viewer/build_audio_samples.py` |
@@ -183,6 +207,29 @@ Credit is not required; it is given here as a courtesy.
 | `look.ron` | this repository: the lighting, post-processing and quality presets read by `src/look.rs` | Thaw | the repository's license | 2026-09-29 | own work; placeholder values until the art bible |
 | `terrain/layers_albedo_height.png` | Poly Haven 1K JPG maps (diffuse, nor_gl, rough, disp) of [Cliff Side](https://polyhaven.com/a/cliff_side) (rock), [Gravel Ground 01](https://polyhaven.com/a/gravel_ground_01) (gravel), [Brown Mud 02](https://polyhaven.com/a/brown_mud_02) (wet ground), [Mossy Rock](https://polyhaven.com/a/mossy_rock) (moss) and [Cracked Red Ground](https://polyhaven.com/a/cracked_red_ground) (vent crust), downloaded from `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/<asset>/<asset>_<map>_1k.jpg` ([asset license](https://polyhaven.com/license)); ambientCG [Snow013](https://ambientcg.com/view?id=Snow013) (snow, zip SHA-256 `c8174f22ec913149f03d04281f104f40ba1818f7f7a37a2559b1754299ef3c05`) and [Ice003](https://ambientcg.com/view?id=Ice003) (blue ice, zip SHA-256 `df5279cdfd8b2f9adac595086bc5a17a96492647eabd9459d2ccb77358f86325`), 1K-JPG ([license](https://docs.ambientcg.com/license/)) | Poly Haven: James Ray Cock, Jenelle van Heerden and Dario Barresi (Cliff Side), Rob Tuytel (Gravel Ground 01, Brown Mud 02, Mossy Rock), Amal Kumar (Cracked Red Ground); ambientCG: Lennart Demes | CC0 1.0 | downloaded 2026-09-29 | packed by `tools/viewer/build_terrain_layers.py` into seven 512 px tiles (rebuilt at 512 px on 2026-11-09 from the same downloads) stacked vertically (rock, gravel, snow, ice, wet, moss, vent): albedo divided by its mean linear color and scaled by 0.4 so the shader tint sets the hue, and the displacement map stretched to 0..1 in alpha; 4870 KiB, SHA-256 `8dd8c68362a7780b88d187c6a1fd6f8358f1098d9d1d0c1dda82351b5d7eba82`; terrain material texture array, native and browser |
 | `terrain/layers_normal_rough.png` | the same sources as `terrain/layers_albedo_height.png` | as above | CC0 1.0 | downloaded 2026-09-29 | packed by the same script: OpenGL normal X and Y, roughness, and a cavity term from the displacement map; 4518 KiB, SHA-256 `d79e76ccbaa64faddd9a45f19a7a6ad14e469553c7fcfd99b0f16b7497c89728`; terrain material texture array, native and browser |
+
+## Field mix sources
+
+The foreground sounds use cuts, filtering, changes in playback rate and
+layering. [The recipe](../../tools/viewer/build_field_sounds.py) gives the
+source filename, offset and processing for every layer and alternate take.
+
+Kenney released [Impact Sounds](https://kenney.nl/assets/impact-sounds),
+[Interface Sounds](https://kenney.nl/assets/interface-sounds),
+[Sci-Fi Sounds](https://kenney.nl/assets/sci-fi-sounds) and
+[RPG Audio](https://kenney.nl/assets/rpg-audio) under CC0 1.0.
+The [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) is
+by artisticdude under CC0 1.0. The recipe uses the
+[Open Game SFX mirror](https://github.com/Mcamento8/open-game-sfx-index/blob/34bbe8b525b5ceff3804915ea745532af11f6055/SOURCES.md).
+
+The National Park Service identifies its [Yellowstone sound library](https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm)
+recordings as public domain. The names in the table refer to these recordings.
+
+- [Bison](https://www.nps.gov/yell/learn/photosmultimedia/sounds-bison.htm) on Mary Mountain Trail by Shan Burson, NPS.
+- [Grazing](https://www.nps.gov/yell/learn/photosmultimedia/sounds-bisoneating.htm) and [Lake](https://www.nps.gov/yell/learn/photosmultimedia/sounds-singinglake.htm) by Jennifer Jerrett, NPS.
+- [Grizzly and Huff](https://www.nps.gov/yell/learn/photosmultimedia/grizzlysounds.htm) by Jennifer Jerrett, NPS and MSU Acoustic Atlas, and Dan Bergum, NPS, respectively.
+- [Elk](https://www.nps.gov/yell/learn/photosmultimedia/sounds-elk.htm) and [Anemone](https://www.nps.gov/yell/learn/photosmultimedia/sounds-anemone-geysers.htm) by Jennifer Jerrett, NPS and MSU Acoustic Atlas.
+- [Beehive](https://www.nps.gov/yell/learn/photosmultimedia/sounds-beehivegeyser.htm) by Peter Comley, NPS and MSU Acoustic Atlas.
 
 ## Delivered crew radio
 

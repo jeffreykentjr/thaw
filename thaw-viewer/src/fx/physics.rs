@@ -659,7 +659,9 @@ pub fn hits(
             && new > old
             && recent(frame.tick)
             && let Some(from) = nearest(frame, frame.tick)
-            && !out.iter().any(|h: &Hit| h.tick.abs_diff(frame.tick) < 3)
+            // Frames are visited newest first. A later arrival must not
+            // erase an earlier shove already visible during the response.
+            && !out.iter().any(|h: &Hit| h.tick <= frame.tick && frame.tick - h.tick < 3)
         {
             out.push(Hit {
                 tick: frame.tick,
@@ -1064,6 +1066,16 @@ mod tests {
             hits(&replay, &|_| hidden.clone(), 5, at, 110.0).is_empty(),
             "from nowhere seen"
         );
+        let mut second = replay.frames[1].clone();
+        second.tick = 102;
+        second.fauna[0].repel_points = Some(2);
+        replay.frames.push(second);
+        let paired = hits(&replay, &|_| open.clone(), 5, at, 110.0);
+        assert_eq!(
+            paired.iter().map(|h| h.tick).collect::<Vec<_>>(),
+            [100, 102]
+        );
+        replay.frames.pop();
         // Hidden at the hit and seen a moment later: still not drawn. The
         // fog that counts is the one at the hit's tick.
         replay.frames[1].agents[0].last = Some("repel".into());

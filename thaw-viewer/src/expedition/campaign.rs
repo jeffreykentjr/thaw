@@ -139,6 +139,7 @@ pub struct Campaign {
     pub companions: bool,
     pub slow: bool,
     pub completed: Vec<String>,
+    pub(super) journal: super::story::Journal,
 }
 impl Default for Campaign {
     fn default() -> Self {
@@ -150,6 +151,7 @@ impl Default for Campaign {
             companions: true,
             slow: true,
             completed: vec![],
+            journal: super::story::Journal::default(),
         }
     }
 }

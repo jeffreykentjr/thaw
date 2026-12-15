@@ -2,6 +2,7 @@
 //! Only the selected controller's seat goes to the renderer.
 mod basin;
 mod campaign;
+mod cinema;
 mod commands;
 mod crew;
 mod guide;
@@ -12,6 +13,7 @@ mod proofs;
 mod radio;
 mod record;
 mod save;
+mod story;
 mod view;
 
 use crate::playback::LocalTickFraction;
@@ -19,6 +21,7 @@ use crate::seat::link::{LinkEvent, LinkQueue, SeatLink};
 use crate::ui::screens::Screen;
 use bevy::prelude::*;
 use campaign::Campaign;
+use cinema::Cinema;
 pub use menu::{briefing, debrief_buttons, pause_buttons};
 use orders::Order;
 use serde_json::json;
@@ -58,6 +61,7 @@ struct Host {
     pending: Vec<Option<Action>>,
     radios: Vec<radio::CompanionRadio>,
     playing: bool,
+    wait_for_release: bool,
     generation: u64,
     seq: u64,
     turn: u64,
@@ -107,6 +111,7 @@ impl Host {
             pending: vec![None; count],
             radios: (0..count).map(|_| Default::default()).collect(),
             playing: false,
+            wait_for_release: false,
             generation,
             seq: 0,
             turn: 0,
@@ -400,6 +405,30 @@ impl Host {
         true
     }
 
+    // Do not resume a held F automatically when the animal departs.
+    fn fast_forward(&mut self, held: bool) -> bool {
+        if !held {
+            self.wait_for_release = false;
+        } else if self.record.signal_offer.is_some() && !self.record.repelled {
+            self.wait_for_release = true;
+        }
+        held && !self.wait_for_release
+    }
+
+    fn advance_due(&mut self, fast: bool) -> Result<(), String> {
+        while self.due >= 1. && self.game.outcome().is_none() {
+            self.advance()?;
+            self.due -= 1.;
+            if fast && !self.fast_forward(true) {
+                // Publish the first tick with a response available. Do not
+                // spend the rest of the accelerated frame on the next frame.
+                self.due = 0.;
+                break;
+            }
+        }
+        Ok(())
+    }
+
     fn advance(&mut self) -> Result<(), String> {
         let mut batch = Vec::new();
         for k in 0..self.orders.len() {
@@ -475,6 +504,7 @@ pub fn install(app: &mut App) -> SeatLink {
     .init_resource::<LocalTickFraction>()
     .insert_non_send(None::<Host>)
     .add_systems(Last, run)
+    .add_plugins(cinema::FieldLog)
     .add_plugins(menu::Menu);
     link
 }
@@ -490,7 +520,11 @@ fn run(
         Res<crate::seat::controls::SeatDesk>,
     ),
     warmup: Option<Res<crate::seat::hud::ViewWarmup>>,
-    (mut camera, mut phase): (ResMut<crate::camera::CameraRig>, ResMut<LocalTickFraction>),
+    (mut camera, mut phase, mut cinema): (
+        ResMut<crate::camera::CameraRig>,
+        ResMut<LocalTickFraction>,
+        ResMut<Cinema>,
+    ),
 ) {
     if expedition.saving {
         expedition.saving = false;
@@ -509,9 +543,10 @@ fn run(
             *screen = Screen::Title;
         }
     }
-    let fast = *screen == Screen::Play
-        && desk.mode == crate::seat::desk::Mode::Idle
-        && keys.pressed(KeyCode::KeyF);
+    let fast = host.as_mut().as_mut().is_some_and(|h| {
+        h.fast_forward(keys.pressed(KeyCode::KeyF)) && h.playing && h.game.outcome().is_none()
+    }) && *screen == Screen::Play
+        && desk.mode == crate::seat::desk::Mode::Idle;
     if fast != expedition.fast {
         expedition.fast = fast;
     }
@@ -619,14 +654,16 @@ fn run(
     if h.playing && !warmup.is_some_and(|w| w.preparing()) {
         let rate = if fast { 360. } else { h.config.pace() };
         h.due += time.delta_secs_f64().min(0.25) * rate;
-        while h.due >= 1. && h.game.outcome().is_none() {
-            if let Err(e) = h.advance() {
+        if h.due >= 1. {
+            let before = h.game.tick();
+            if let Err(e) = h.advance_due(fast) {
                 expedition.error = Some(e);
                 h.playing = false;
-                break;
             }
-            dirty = true;
-            h.due -= 1.;
+            dirty |= h.game.tick() != before;
+            if fast && (h.wait_for_release || !h.playing || h.game.outcome().is_some()) {
+                expedition.fast = false;
+            }
         }
         phase.0 = h.due as f32;
     }
@@ -643,6 +680,10 @@ fn run(
         }
         if h.game.outcome().is_some_and(|o| o.outcome == "win") {
             expedition.settings.complete();
+            expedition.settings.record_win(&h.episode, &h.record);
+            if expedition.settings.challenge.is_none() {
+                cinema.show_win(expedition.settings.chapter);
+            }
             if let Err(e) = expedition.settings.save() {
                 expedition.error = Some(e.to_string());
             }
@@ -771,6 +812,47 @@ mod tests {
             assert_eq!(seat.hello.as_ref().unwrap().seat, obs.obs.agent.id);
             assert_eq!(seat.can_select_scientist(2), !companions);
         }
+    }
+
+    #[test]
+    fn speedup_stops_on_the_first_signal_offer_and_waits_for_a_new_press() {
+        let mut c = Campaign::default();
+        assert!(c.select("field_emergency"));
+        let mut host = Host::new(c, 1, LinkQueue::default()).unwrap();
+        host.start_shift().unwrap();
+        assert!(host.fast_forward(true));
+        host.due = 600.;
+        host.advance_due(true).unwrap();
+        assert_eq!(host.record.signal_offer, Some(0));
+        assert_eq!(host.due, 0.);
+        assert!(!host.fast_forward(true));
+        let stopped = host.game.tick();
+        assert!(stopped < 600);
+        host.due = 1.5;
+        host.advance_due(false).unwrap();
+        assert_eq!(host.game.tick(), stopped + 1);
+        assert_eq!(host.due, 0.5);
+
+        // A companion's private offer cannot slow a single-seat player.
+        // The same offer is actionable when both scientists are controlled.
+        let offered = host.game.observations()[0].clone();
+        let mut away = offered.clone();
+        away.available_actions.can_repel = None;
+        let seats = [away, offered];
+        host.record.watch(&host.episode, &seats[..1]);
+        assert_eq!(host.record.signal_offer, None);
+        assert!(!host.fast_forward(true));
+        assert!(!host.fast_forward(false));
+        assert!(host.fast_forward(true));
+        host.record.watch(&host.episode, &seats);
+        assert_eq!(host.record.signal_offer, Some(1));
+        assert!(!host.fast_forward(true));
+        assert!(!host.fast_forward(false));
+        assert!(!host.fast_forward(true));
+        host.record.repelled = true;
+        assert!(!host.fast_forward(true));
+        assert!(!host.fast_forward(false));
+        assert!(host.fast_forward(true));
     }
 
     #[test]
