@@ -401,6 +401,22 @@ fn drop_stale_atmosphere(
 #[derive(Component)]
 pub struct Air;
 
+fn helmet_features(l: &crate::look::Look) -> Image {
+    let t = &l.tier;
+    let lift = t.atmosphere.feature_lift();
+    crate::look::ego_sky_features_cubemap(
+        l,
+        &l.camera.ego(),
+        crate::look::EGO_SKY_SIZE,
+        t.atmosphere.disk_gain,
+        |sin| {
+            let at = sin.clamp(0.0, 1.0) * (lift.len() - 1) as f32;
+            let i = (at as usize).min(lift.len() - 2);
+            lift[i].lerp(lift[i + 1], at - i as f32)
+        },
+    )
+}
+
 /// Set the tier's features on the art camera, on the first frame and
 /// whenever the look or the view changes (after `look::apply_camera_look`,
 /// whose sky it replaces under the atmosphere).
@@ -415,13 +431,23 @@ pub fn apply_render_tier(
     cameras: Query<(Entity, Option<&Skybox>), With<IsoCamera>>,
     added: Query<(), Added<IsoCamera>>,
     mut air: Query<(Entity, &mut Atmosphere, &mut Transform), With<Air>>,
+    local: Option<Res<crate::playback::LocalTickFraction>>,
+    mut sky: Local<crate::look::SkyCache>,
     mut was_ego: Local<Option<bool>>,
     // Held across leaving first person: the render world can still read
     // the medium the frame the atmosphere goes.
     mut medium: Local<Option<Handle<ScatteringMedium>>>,
 ) {
+    let changed = look.is_changed() || air_support.is_changed();
+    sky.prepare(
+        &look.look,
+        changed,
+        local.is_some() && atmosphere(&look.quality, *air_support, true),
+        helmet_features,
+        &mut images,
+    );
     let ego = rig.mode.is_ego();
-    if cameras.is_empty() || (!look.is_changed() && added.is_empty() && *was_ego == Some(ego)) {
+    if cameras.is_empty() || (!changed && added.is_empty() && *was_ego == Some(ego)) {
         return;
     }
     *was_ego = Some(ego);
@@ -456,21 +482,7 @@ pub fn apply_render_tier(
             commands.entity(entity).despawn();
         }
     }
-    let features = atmosphere.then(|| {
-        let l = &look.look;
-        let lift = t.atmosphere.feature_lift();
-        images.add(crate::look::ego_sky_features_cubemap(
-            l,
-            &l.camera.ego(),
-            crate::look::EGO_SKY_SIZE,
-            t.atmosphere.disk_gain,
-            |sin| {
-                let at = sin.clamp(0.0, 1.0) * (lift.len() - 1) as f32;
-                let i = (at as usize).min(lift.len() - 2);
-                lift[i].lerp(lift[i + 1], at - i as f32)
-            },
-        ))
-    });
+    let features = atmosphere.then(|| sky.image(&look.look, helmet_features, &mut images));
     for (camera, skybox) in &cameras {
         let mut e = commands.entity(camera);
         if ssao(q, ego) {
@@ -683,6 +695,18 @@ mod tests {
     fn leaving_first_person_leaves_nothing_of_the_tier_behind() {
         let (mut app, camera, sun) = app(true);
         app.update();
+        let textures = |app: &App| {
+            let camera = app.world().entity(camera);
+            (
+                camera.get::<Skybox>().unwrap().image.as_ref().unwrap().id(),
+                camera
+                    .get::<bevy::light::EnvironmentMapLight>()
+                    .unwrap()
+                    .specular_map
+                    .id(),
+            )
+        };
+        let first = textures(&app);
         let on = tier_left(&mut app, camera, sun);
         for want in [
             "atmosphere settings",
@@ -704,6 +728,9 @@ mod tests {
         app.world_mut().resource_mut::<CameraRig>().toggle_ego();
         app.update();
         assert_eq!(tier_left(&mut app, camera, sun), Vec::<&str>::new());
+        app.world_mut().resource_mut::<CameraRig>().toggle_ego();
+        app.update();
+        assert_eq!(textures(&app), first);
     }
 
     #[test]

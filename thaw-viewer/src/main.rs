@@ -1012,6 +1012,19 @@ fn main() {
     );
     camera_rig.seat_auto_zoom = seat.is_some() && !args.camera_set && !explicit_zoom;
     let plugins = DefaultPlugins.build();
+    // Keep local play from waking a worker for every hardware thread each
+    // frame. Leave room for the renderer, audio and window compositor.
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    let plugins = if matches!(seat, Some(seat::SeatSource::Expedition)) {
+        plugins.set(bevy::app::TaskPoolPlugin {
+            task_pool_options: bevy::app::TaskPoolOptions {
+                max_total_threads: 8,
+                ..default()
+            },
+        })
+    } else {
+        plugins
+    };
     // Run the real GPU renderer without needing a logged-in desktop on a build Mac.
     #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
     let plugins = if (args.expedition && args.screenshot.is_some())

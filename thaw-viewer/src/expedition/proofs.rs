@@ -701,9 +701,10 @@ fn shore(crew: bool) {
                 _ => None,
             };
             issue = next;
-        } else if matches!(phase, 10 | 14) && due <= tick {
-            // Switching leaves the first responder on the trail.
-            issue = Some(select(0));
+        } else if !crew && matches!(phase, 10 | 14 | 17) && due <= tick {
+            // Switch while the first scientist walks or signals. Both pulses
+            // should be in flight together before the animal turns away.
+            issue = Some(select(if phase == 17 { 2 } else { 0 }));
         }
         if let Some(g) = issue {
             if matches!(phase, 11 | 15) {
@@ -749,6 +750,7 @@ fn shore(crew: bool) {
                     7 => 90,
                     11 => 610,
                     15 => 235,
+                    16 | 17 if !crew => 1,
                     _ => 23,
                 };
             phase += 1;

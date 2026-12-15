@@ -13,6 +13,7 @@ use bevy::prelude::*;
 enum Select {
     Previous,
     Next,
+    Tab(usize),
     Board,
     Case,
     Guide,
@@ -26,7 +27,6 @@ enum Select {
 #[derive(Component)]
 enum Label {
     Number,
-    Previous,
     Board,
     Case,
     Guide,
@@ -40,12 +40,18 @@ enum Label {
     Continue,
 }
 
-#[derive(Component)]
-struct StationKey {
-    primary: bool,
+#[derive(Component, Clone, Copy)]
+enum StationKey {
+    Start,
+    Tab,
+    Page,
+    Pause,
 }
 
-const DARK: Color = Color::srgb(0.025, 0.078, 0.102);
+const PAPER: Color = Color::srgb(0.923, 0.938, 0.908);
+const INK: Color = Color::srgb(0.043, 0.16, 0.205);
+const NOTE: Color = Color::srgb(0.185, 0.32, 0.352);
+const SEA: Color = Color::srgb(0.018, 0.327, 0.376);
 const KEYS: Color = Color::srgb(0.68, 0.81, 0.85);
 
 fn key(
@@ -53,21 +59,26 @@ fn key(
     kit: &UiKit,
     label: &str,
     hint: &str,
-    primary: bool,
+    kind: StationKey,
     action: impl Bundle,
 ) {
+    let ink = if matches!(kind, StationKey::Page) {
+        INK
+    } else {
+        color::INK
+    };
+    let size = if matches!(kind, StationKey::Start) {
+        23.
+    } else {
+        19.
+    };
     station_key(
         p,
         kit,
         hint,
-        primary,
+        kind,
         action,
-        kit.text(
-            label,
-            Face::Strong,
-            if primary { 22. } else { 19. },
-            if primary { DARK } else { color::INK },
-        ),
+        kit.text(label, Face::Strong, size, ink),
     );
 }
 
@@ -75,48 +86,77 @@ fn station_key(
     p: &mut ChildSpawnerCommands,
     kit: &UiKit,
     hint: &str,
-    primary: bool,
+    kind: StationKey,
     action: impl Bundle,
     text: impl Bundle,
 ) {
+    let primary = matches!(kind, StationKey::Start);
+    let shortcut = matches!(kind, StationKey::Page) && !hint.is_empty();
     p.spawn((
         ControlButton,
         UiButton::default(),
-        StationKey { primary },
+        kind,
         Node {
-            max_height: Val::Px(if primary { 55. } else { 40. }),
-            min_height: Val::Px(if primary { 44. } else { 30. }),
-            flex_grow: 1.,
-            height: Val::Px(if primary { 55. } else { 40. }),
-            padding: UiRect::horizontal(Val::Px(if primary { 18. } else { 10. })),
-            justify_content: JustifyContent::SpaceBetween,
+            max_height: Val::Px(if primary { 55. } else { 42. }),
+            min_height: Val::Px(if primary { 44. } else { 33. }),
+            flex_grow: if primary { 3. } else { 1. },
+            flex_basis: if shortcut { Val::ZERO } else { Val::Auto },
+            height: Val::Px(if primary { 55. } else { 42. }),
+            padding: UiRect::horizontal(Val::Px(if primary { 18. } else { 6. })),
+            justify_content: match kind {
+                StationKey::Page if shortcut => JustifyContent::FlexStart,
+                StationKey::Page => JustifyContent::Center,
+                _ => JustifyContent::SpaceBetween,
+            },
             align_items: AlignItems::Center,
-            column_gap: Val::Px(12.),
+            column_gap: Val::Px(8.),
             ..default()
         },
-        BackgroundColor(if primary { color::AMBER } else { Color::NONE }),
+        BackgroundColor(Color::NONE),
         action,
     ))
     .with_children(|b| {
+        if shortcut {
+            b.spawn((
+                Node {
+                    min_width: Val::Px(28.),
+                    height: Val::Px(28.),
+                    padding: UiRect::horizontal(Val::Px(6.)),
+                    border: UiRect::bottom(Val::Px(2.)),
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::Center,
+                    flex_shrink: 0.,
+                    ..default()
+                },
+                BackgroundColor(Color::srgb(0.824, 0.875, 0.857)),
+                BorderColor::all(Color::srgb(0.529, 0.636, 0.644)),
+                children![kit.text(hint, Face::MonoBold, 15.5, INK)],
+            ));
+        }
         b.spawn(text);
-        if !hint.is_empty() {
-            b.spawn(kit.text(hint, Face::Strong, 17., if primary { DARK } else { KEYS }));
+        if !hint.is_empty() && !shortcut {
+            let ink = if primary { color::INK } else { KEYS };
+            b.spawn(kit.text(hint, Face::Mono, 16., ink));
         }
     });
 }
 
-// These switches share the normal pointer, keyboard and sound behavior.
-// The paint belongs to the polar instrument, with a single amber start key.
 fn station_keys(mut keys: Query<(&StationKey, &UiButton, &UiInteraction, &mut BackgroundColor)>) {
+    use StationKey::*;
+    use UiInteraction::*;
     for (key, button, pointer, mut bg) in &mut keys {
-        let paint = match (key.primary, button.disabled, *pointer) {
-            (_, true, _) => color::DIM,
-            (true, _, UiInteraction::None) => color::AMBER,
-            (true, _, UiInteraction::Hovered) => Color::srgb(1., 0.84, 0.53),
-            (true, _, UiInteraction::Pressed) => color::INK,
-            (false, _, UiInteraction::None) => Color::NONE,
-            (false, _, UiInteraction::Hovered) => Color::srgb(0.105, 0.225, 0.265),
-            (false, _, UiInteraction::Pressed) => Color::srgb(0.18, 0.32, 0.35),
+        let paint = match (key, button.disabled, *pointer) {
+            (_, true, _) => NOTE,
+            (Start, _, None) => SEA,
+            (Start, _, Hovered) => Color::srgb(0.04, 0.414, 0.464),
+            (Start, _, Pressed) => INK,
+            (Tab, _, _) if button.active => PAPER,
+            (Tab, _, None) => Color::srgb(0.625, 0.732, 0.724),
+            (Page | Pause, _, None) => Color::NONE,
+            (Pause, _, Hovered) => Color::srgb(0.105, 0.225, 0.265),
+            (Pause, _, Pressed) => Color::srgb(0.18, 0.32, 0.35),
+            (_, _, Hovered) => Color::srgb(0.761, 0.87, 0.853),
+            (_, _, Pressed) => Color::srgb(0.56, 0.754, 0.712),
         };
         bg.set_if_neq(BackgroundColor(paint));
     }
@@ -183,125 +223,212 @@ fn wordmark(kit: &UiKit, height: f32) -> impl Bundle + use<> {
     )
 }
 
-#[derive(Component)]
-struct BriefingMark;
+fn rule() -> impl Bundle {
+    (
+        Node {
+            height: Val::Px(1.5),
+            flex_shrink: 0.,
+            ..default()
+        },
+        BackgroundColor(NOTE.with_alpha(0.46)),
+    )
+}
 
-// On short windows leave room for three lines of objectives and all five
-// button rows. Shrink the mark before giving up any of the controls.
-fn fit_briefing_mark(
-    window: Single<&Window, With<bevy::window::PrimaryWindow>>,
-    scale: Res<UiScale>,
-    mut marks: Query<&mut Node, With<BriefingMark>>,
-) {
-    let room = window.height() / scale.0 - 610.;
-    let height = (room / 1.26).clamp(0., 78.);
-    for mut mark in &mut marks {
-        if mark.height != Val::Px(height) {
-            mark.height = Val::Px(height);
-            mark.width = Val::Px(height * 4.32);
-            mark.margin = UiRect::vertical(Val::Px(height * 0.13));
-        }
+fn switches() -> Node {
+    Node {
+        column_gap: Val::Px(10.),
+        align_items: AlignItems::Center,
+        ..default()
     }
 }
 
+// One tab per entry in the current log. The seed switch remains independent.
+fn tabs(p: &mut ChildSpawnerCommands, kit: &UiKit) {
+    p.spawn(Node {
+        flex_direction: FlexDirection::Column,
+        row_gap: Val::Px(3.),
+        margin: UiRect::top(Val::Px(111.)),
+        ..default()
+    })
+    .with_children(|stack| {
+        for i in 0..super::campaign::CHAPTERS
+            .len()
+            .max(super::campaign::CHALLENGES.len())
+        {
+            stack
+                .spawn((
+                    ControlButton,
+                    UiButton::default(),
+                    StationKey::Tab,
+                    Select::Tab(i),
+                    Node {
+                        width: Val::Px(51.),
+                        height: Val::Px(58.),
+                        align_items: AlignItems::Center,
+                        justify_content: JustifyContent::Center,
+                        ..default()
+                    },
+                    BackgroundColor(PAPER),
+                ))
+                .with_children(|tab| {
+                    tab.spawn(kit.text(format!("{:02}", i + 1), Face::MonoBold, 19., INK));
+                });
+        }
+    });
+}
+
 pub fn briefing(parent: &mut ChildSpawnerCommands, kit: &UiKit) {
-    instrument(parent, kit, |p| {
-        p.spawn((wordmark(kit, 78.), BriefingMark));
-        p.spawn(kit.text("Station Nansen   ·   Arrhenius b", Face::Strong, 20., KEYS));
-        p.spawn(kit.hairline());
-        p.spawn((kit.text("", Face::Strong, 18., KEYS), Label::Number));
-        p.spawn((kit.text("", Face::Display, 44., color::INK), Label::Name));
-        p.spawn((kit.text("", Face::Body, 20., color::INK), Label::Goal));
-        p.spawn(Node {
-            align_items: AlignItems::Center,
-            column_gap: Val::Px(16.),
-            margin: UiRect::vertical(Val::Px(5.)),
+    parent
+        .spawn(Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(24.),
+            max_width: Val::Percent(96.),
+            height: Val::Px(705.),
+            max_height: Val::Percent(95.),
             ..default()
         })
-        .with_children(|r| {
-            r.spawn((
+        .with_children(|row| {
+            tabs(row, kit);
+            row.spawn((
                 Node {
-                    width: Val::Px(76.),
-                    height: Val::Px(76.),
-                    flex_shrink: 0.,
+                    width: Val::Px(568.),
+                    flex_direction: FlexDirection::Column,
+                    padding: UiRect::axes(Val::Px(30.), Val::Px(24.)),
+                    justify_content: JustifyContent::SpaceBetween,
+                    row_gap: Val::Px(6.),
                     ..default()
                 },
-                ImageNode::new(kit.art.portrait(0)),
-                Speaker,
-            ));
-            r.spawn((
-                kit.text("", Face::Body, 18., color::INK),
-                Label::Dispatch,
-                Node {
-                    flex_basis: Val::Px(0.),
-                    flex_grow: 1.,
+                BackgroundColor(PAPER),
+                BoxShadow::new(
+                    Color::srgba(0.01, 0.075, 0.095, 0.32),
+                    Val::Px(4.),
+                    Val::Px(8.),
+                    Val::ZERO,
+                    Val::Px(24.),
+                ),
+            ))
+            .with_children(|p| {
+                p.spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        width: Val::Percent(100.),
+                        height: Val::Percent(100.),
+                        ..default()
+                    },
+                    ImageNode {
+                        image: kit.art.frost.clone(),
+                        color: NOTE.with_alpha(0.4),
+                        image_mode: NodeImageMode::Tiled {
+                            tile_x: true,
+                            tile_y: true,
+                            stretch_value: 1.,
+                        },
+                        ..default()
+                    },
+                    bevy::ui::FocusPolicy::Pass,
+                ));
+                p.spawn(Node {
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::SpaceBetween,
                     ..default()
-                },
-            ));
+                })
+                .with_children(|header| {
+                    header.spawn((
+                        ImageNode {
+                            color: INK,
+                            ..ImageNode::new(kit.art.thaw.clone())
+                        },
+                        Node {
+                            width: Val::Px(155.52),
+                            height: Val::Px(36.),
+                            ..default()
+                        },
+                    ));
+                    header.spawn(kit.caps(
+                        "Station Nansen   /   Arrhenius b",
+                        Face::Caption,
+                        18.,
+                        NOTE,
+                        0.08,
+                    ));
+                });
+                p.spawn(rule());
+                p.spawn(Node {
+                    flex_direction: FlexDirection::Column,
+                    row_gap: Val::Px(6.),
+                    ..default()
+                })
+                .with_children(|body| {
+                    body.spawn((kit.text("", Face::Display, 46., INK), Label::Name));
+                    body.spawn((kit.text("", Face::Strong, 19., SEA), Label::Number));
+                    body.spawn((kit.text("", Face::Strong, 21., INK), Label::Goal));
+                });
+                p.spawn(Node {
+                    align_items: AlignItems::Center,
+                    column_gap: Val::Px(16.),
+                    ..default()
+                })
+                .with_children(|r| {
+                    r.spawn((
+                        Node {
+                            width: Val::Px(78.),
+                            height: Val::Px(78.),
+                            flex_shrink: 0.,
+                            ..default()
+                        },
+                        ImageNode::new(kit.art.portrait(0)),
+                        Speaker,
+                    ));
+                    r.spawn((
+                        kit.text("", Face::Strong, 19., NOTE),
+                        Label::Dispatch,
+                        Node {
+                            flex_basis: Val::Px(0.),
+                            flex_grow: 1.,
+                            ..default()
+                        },
+                    ));
+                });
+                p.spawn(Node {
+                    flex_direction: FlexDirection::Column,
+                    row_gap: Val::Px(6.),
+                    ..default()
+                })
+                .with_children(|p| {
+                    use StationKey::Page;
+                    let label = |kind| (kit.text("", Face::Strong, 19., INK), kind);
+                    p.spawn(rule());
+                    p.spawn(switches()).with_children(|r| {
+                        key(r, kit, "Previous", "Left", Page, Select::Previous);
+                        key(r, kit, "Next", "Right", Page, Select::Next);
+                        station_key(r, kit, "X", Page, Select::Board, label(Label::Board));
+                    });
+                    p.spawn(rule());
+                    p.spawn(switches()).with_children(|r| {
+                        station_key(r, kit, "C", Page, Select::Mode, label(Label::Crew));
+                        station_key(r, kit, "S", Page, Select::Case, label(Label::Case));
+                        station_key(r, kit, "P", Page, Select::Pace, label(Label::Pace));
+                    });
+                    p.spawn(switches()).with_children(|r| {
+                        station_key(r, kit, "T", Page, Select::Guide, label(Label::Guide));
+                        key(r, kit, "Resume save", "L", Page, Select::Load);
+                    });
+                    p.spawn(rule());
+                    p.spawn(switches()).with_children(|r| {
+                        key(r, kit, "Sound", "", Page, MenuAction::Settings);
+                        key(r, kit, "Quit", "", Page, MenuAction::Quit);
+                        key(
+                            r,
+                            kit,
+                            "Start shift",
+                            "Enter",
+                            StationKey::Start,
+                            MenuAction::Begin,
+                        );
+                    });
+                });
+            });
         });
-        p.spawn(pair()).with_children(|r| {
-            station_key(
-                r,
-                kit,
-                "Left",
-                false,
-                Select::Previous,
-                (kit.text("", Face::Strong, 19., color::INK), Label::Previous),
-            );
-            key(r, kit, "Next", "Right", false, Select::Next);
-            station_key(
-                r,
-                kit,
-                "X",
-                false,
-                Select::Board,
-                (kit.text("", Face::Strong, 19., color::INK), Label::Board),
-            );
-        });
-        p.spawn(kit.hairline());
-        p.spawn(pair()).with_children(|r| {
-            station_key(
-                r,
-                kit,
-                "C",
-                false,
-                Select::Mode,
-                (kit.text("", Face::Strong, 19., color::INK), Label::Crew),
-            );
-            station_key(
-                r,
-                kit,
-                "S",
-                false,
-                Select::Case,
-                (kit.text("", Face::Strong, 19., color::INK), Label::Case),
-            );
-            station_key(
-                r,
-                kit,
-                "P",
-                false,
-                Select::Pace,
-                (kit.text("", Face::Strong, 19., color::INK), Label::Pace),
-            );
-        });
-        p.spawn(pair()).with_children(|r| {
-            station_key(
-                r,
-                kit,
-                "T",
-                false,
-                Select::Guide,
-                (kit.text("", Face::Strong, 19., color::INK), Label::Guide),
-            );
-            key(r, kit, "Resume save", "L", false, Select::Load);
-        });
-        key(p, kit, "Start shift", "Enter", true, MenuAction::Begin);
-        p.spawn(pair()).with_children(|r| {
-            key(r, kit, "Sound", "", false, MenuAction::Settings);
-            key(r, kit, "Quit", "", false, MenuAction::Quit);
-        });
-    });
 }
 
 #[derive(Component)]
@@ -339,11 +466,18 @@ pub fn debrief_buttons(p: &mut ChildSpawnerCommands, kit: &UiKit) {
         p,
         kit,
         "N",
-        true,
+        StationKey::Start,
         Select::Home,
-        (kit.text("", Face::Strong, 22., DARK), Label::Continue),
+        (kit.text("", Face::Strong, 22., color::INK), Label::Continue),
     );
-    key(p, kit, "Replay mission", "R", false, Select::Retry);
+    key(
+        p,
+        kit,
+        "Replay mission",
+        "R",
+        StationKey::Pause,
+        Select::Retry,
+    );
 }
 
 fn report(seat: &SeatRes, chapter: &super::campaign::Chapter) -> String {
@@ -385,20 +519,41 @@ pub fn pause_buttons(parent: &mut ChildSpawnerCommands, kit: &UiKit) {
             });
         }
         p.spawn(kit.hairline());
-        key(p, kit, "Resume shift", "Esc", true, MenuAction::Resume);
+        key(
+            p,
+            kit,
+            "Resume shift",
+            "Esc",
+            StationKey::Start,
+            MenuAction::Resume,
+        );
         key(
             p,
             kit,
             "Save shift and return to menu",
             "",
-            false,
+            StationKey::Pause,
             Select::Save,
         );
-        key(p, kit, "Restart mission", "", false, Select::Retry);
-        key(p, kit, "Expeditions", "", false, Select::Home);
+        key(
+            p,
+            kit,
+            "Restart mission",
+            "",
+            StationKey::Pause,
+            Select::Retry,
+        );
+        key(p, kit, "Expeditions", "", StationKey::Pause, Select::Home);
         p.spawn(pair()).with_children(|row| {
-            key(row, kit, "Sound", "", false, MenuAction::Settings);
-            key(row, kit, "Quit", "", false, MenuAction::Quit);
+            key(
+                row,
+                kit,
+                "Sound",
+                "",
+                StationKey::Pause,
+                MenuAction::Settings,
+            );
+            key(row, kit, "Quit", "", StationKey::Pause, MenuAction::Quit);
         });
     });
 }
@@ -459,7 +614,7 @@ fn update(
     mut labels: Query<(&Label, &mut Text)>,
     mut hint: Query<&mut Visibility, With<Hint>>,
     (kit, mut speakers): (UiKit, Query<&mut ImageNode, With<Speaker>>),
-    mut choices: Query<(&Select, &mut Node)>,
+    mut choices: Query<(&Select, &mut Node, &mut UiButton)>,
 ) {
     if !exp.is_changed() && !screen.is_changed() && !seat.is_changed() && !desk.is_changed() {
         return;
@@ -467,6 +622,32 @@ fn update(
     // Selection changes in PreUpdate. The host installs that mission and
     // its duration in Last. Keep the entire previous card until both agree.
     if *screen == Screen::Title && exp.restart {
+        return;
+    }
+    // In the field the seat can change every frame. Leave the hidden
+    // briefing, tabs and report alone until a menu actually opens.
+    if *screen == Screen::Play && seat.end.is_none() {
+        let help = super::guide::coach(&seat, &exp, &desk);
+        for mut visible in &mut hint {
+            visible.set_if_neq(if help.is_empty() {
+                Visibility::Hidden
+            } else {
+                Visibility::Inherited
+            });
+        }
+        if let Some((_, mut text)) = labels
+            .iter_mut()
+            .find(|(label, _)| matches!(label, Label::Help))
+            && text.0 != help
+        {
+            text.0 = help;
+        }
+        return;
+    }
+    for mut visible in &mut hint {
+        visible.set_if_neq(Visibility::Hidden);
+    }
+    if *screen == Screen::Title && !exp.is_changed() && !screen.is_changed() {
         return;
     }
     let c = &exp.settings;
@@ -484,41 +665,35 @@ fn update(
             speaker.image = portrait;
         }
     }
-    for (choice, mut button) in &mut choices {
-        if matches!(
-            choice,
-            Select::Mode | Select::Save | Select::Load | Select::Case
-        ) {
-            let display = if match choice {
-                Select::Save => {
-                    seat.end.is_none() && seat.clock.as_ref().is_some_and(|c| c.state == "running")
+    for (choice, mut button, mut state) in &mut choices {
+        let visible = match choice {
+            Select::Tab(i) => {
+                let (current, count) = c.position();
+                if state.active != (*i == current) {
+                    state.active = *i == current;
                 }
-                Select::Load => exp.has_save,
-                Select::Case => c.challenge.is_some(),
-                _ => c.supports_crew(),
-            } {
-                Display::Flex
-            } else {
-                Display::None
-            };
-            if button.display != display {
-                button.display = display;
+                *i < count
             }
+            Select::Save => {
+                seat.end.is_none() && seat.clock.as_ref().is_some_and(|c| c.state == "running")
+            }
+            Select::Load => exp.has_save,
+            Select::Case => c.challenge.is_some(),
+            Select::Mode => c.supports_crew(),
+            _ => continue,
+        };
+        let display = if visible {
+            Display::Flex
+        } else {
+            Display::None
+        };
+        if button.display != display {
+            button.display = display;
         }
-    }
-    let help = super::guide::coach(&seat, &exp, &desk);
-    for mut visible in &mut hint {
-        visible.set_if_neq(
-            if *screen == Screen::Play && seat.end.is_none() && !help.is_empty() {
-                Visibility::Inherited
-            } else {
-                Visibility::Hidden
-            },
-        );
     }
     for (label, mut text) in &mut labels {
         let value = match label {
-            Label::Help => help.clone(),
+            Label::Help => continue,
             Label::Report => report(&seat, ch),
             Label::Continue
                 if seat.end.as_ref().is_some_and(|e| e.outcome == "win")
@@ -528,12 +703,13 @@ fn update(
             }
             Label::Continue => "Expeditions".into(),
             Label::Number => {
-                let team = if c.mission().id == "field_emergency" {
-                    "Solo"
-                } else if c.crew() {
-                    "Crew"
+                // The mode switch already shows the crew on flexible missions.
+                let team = if c.supports_crew() {
+                    ""
+                } else if ch.id == "field_emergency" {
+                    "   ·   Solo"
                 } else {
-                    "Commander"
+                    "   ·   Commander"
                 };
                 let status = if c.completed.iter().any(|id| id == ch.id) {
                     "   ·   Completed"
@@ -550,16 +726,10 @@ fn update(
                     String::new()
                 } else {
                     let secs = (exp.duration as f64 / c.pace()).ceil() as u64;
-                    format!(" {}:{:02}", secs / 60, secs % 60)
+                    format!("   ·   {}:{:02}", secs / 60, secs % 60)
                 };
-                format!(
-                    "{board} {} / {count}   ·   {team}   ·   {}{clock}{status}",
-                    index + 1,
-                    c.pace_name()
-                )
+                format!("{board} {} of {count}{team}{clock}{status}", index + 1)
             }
-            Label::Previous if ch.id == "first_supply" => "Far shore".into(),
-            Label::Previous => "Previous".into(),
             Label::Name => ch.title.into(),
             Label::Dispatch => format!("{}    “{}”", letter.sender, letter.opening),
             Label::Goal => exp.error.clone().unwrap_or_else(|| objective(c).into()),
@@ -586,6 +756,22 @@ fn update(
     }
 }
 
+fn open_tab(c: &mut super::Campaign, index: usize) -> bool {
+    let (current, count) = c.position();
+    if index == current || index >= count {
+        return false;
+    }
+    *c.challenge.as_mut().unwrap_or(&mut c.chapter) = index;
+    true
+}
+
+fn tab_shortcut(key: &KeyCode) -> Option<Select> {
+    let crate::seat::desk::Intent::Digit(digit) = crate::seat::controls::key_intent(*key)? else {
+        return None;
+    };
+    Some(Select::Tab(digit.to_digit(10)?.checked_sub(1)? as usize))
+}
+
 fn choose(
     mut exp: ResMut<Expedition>,
     mut screen: ResMut<Screen>,
@@ -606,6 +792,7 @@ fn choose(
         ]
         .into_iter()
         .find_map(|(k, s)| keys.just_pressed(k).then_some(s))
+        .or_else(|| keys.get_just_pressed().find_map(tab_shortcut))
     } else if *screen == Screen::Play && seat.end.is_some() {
         if keys.just_pressed(KeyCode::KeyN) {
             Some(Select::Home)
@@ -626,6 +813,11 @@ fn choose(
     let has_save = exp.has_save;
     let c = &mut exp.settings;
     match action {
+        Select::Tab(i) => {
+            if !open_tab(c, i) {
+                return;
+            }
+        }
         Select::Previous => c.browse(false),
         Select::Next => c.browse(true),
         Select::Board => c.challenge = c.challenge.is_none().then_some(0),
@@ -738,7 +930,7 @@ impl Plugin for Menu {
                     .in_set(crate::playback::StateWrite::Screens)
                     .before(crate::ui::screens::screen_keys),
             )
-            .add_systems(Update, (update, fit_briefing_mark))
+            .add_systems(Update, update)
             .add_systems(
                 PostUpdate,
                 (
@@ -748,5 +940,32 @@ impl Plugin for Menu {
                 )
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
             );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbered_tabs_follow_the_current_log_and_keep_the_challenge_seed_choice() {
+        let mut c = super::super::Campaign::default();
+        let Some(Select::Tab(shore)) = tab_shortcut(&KeyCode::Numpad8) else {
+            panic!()
+        };
+        assert!(open_tab(&mut c, shore));
+        assert_eq!(c.mission().id, "far_shore");
+        c.challenge = Some(0);
+        c.case = 1;
+        assert!(!open_tab(&mut c, shore));
+        let Some(Select::Tab(channel)) = tab_shortcut(&KeyCode::Digit3) else {
+            panic!()
+        };
+        assert!(open_tab(&mut c, channel));
+        assert_eq!(c.mission().id, "station_receipts_693");
+        assert!(!open_tab(&mut c, channel));
+        c.challenge = None;
+        assert_eq!(c.mission().id, "far_shore");
+        assert!(tab_shortcut(&KeyCode::Digit0).is_none());
     }
 }

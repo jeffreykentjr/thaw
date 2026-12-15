@@ -282,17 +282,35 @@ fn fit_camera(
         Vec2::new(-PANEL_WIDTH / 2.0, (bottom - LEGEND_HEIGHT) / 2.0)
     };
     #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
-    let offset_px = if briefing.0.is_some()
-        && briefing.1.as_deref() == Some(&crate::ui::screens::Screen::Title)
-    {
+    let at_title =
+        briefing.0.is_some() && briefing.1.as_deref() == Some(&crate::ui::screens::Screen::Title);
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    let offset_px = if at_title {
         Vec2::new(
-            (300. * crate::ui::widgets::ui_scale_for(h)).min(w * 0.28),
+            (322. * crate::ui::widgets::ui_scale_for(h)).min(w * 0.28),
             0.,
         )
     } else {
         offset_px
     };
     let centre = (bounds.min + bounds.max) / 2.0 - rig.unproject_delta(offset_px * scale);
+    // The launcher reopens the last map. On a long route the map midpoint
+    // can be several hills away from Nansen. Fit the station beside the
+    // mission tabs until the player starts the shift.
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    let (centre, scale) = if at_title
+        && rig.mode == camera::CameraMode::Full
+        && rig.seat_auto_zoom
+        && let Some(home) = replay.map.zones.iter().find(|z| z.is_outpost)
+    {
+        let clear_width = w - 2. * offset_px.x;
+        let scale = (154. / clear_width).max(178. / h);
+        let station = Vec2::new(home.x, home.y);
+        let dome = rig.unproject_delta(Vec2::Y * 9. - offset_px * scale);
+        (station + dome, scale)
+    } else {
+        (centre, scale)
+    };
     // The full-map fit, then the rig's mode (camera.rs); in the full-map
     // mode, once settled, the camera is exactly this fit.
     rig.full_center = centre;

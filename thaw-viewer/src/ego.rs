@@ -3817,9 +3817,8 @@ pub fn work_site(
                 .fauna
                 .iter()
                 .find(|f| f.x == site.x && f.y == site.y)?;
-            let (lift, body) = crate::fx::beats::fauna_body(&fauna.kind);
-            let center = Vec3::new(site.x, ground(replay, fog, site) + lift, site.y);
-            Some(center + (eye - center).normalize_or_zero() * body)
+            let at = Vec3::new(site.x, ground(replay, fog, site), site.y);
+            Some(crate::fx::beats::fauna_contact(&fauna.kind, at, eye))
         }
     }
 }

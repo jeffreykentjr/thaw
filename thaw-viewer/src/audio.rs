@@ -222,7 +222,7 @@ impl Output {
         // On the web the samples arrive with the art; wait for them.
         if mix.enabled && self.engine.is_none() && !self.failed && crate::asset_source::raw_ready()
         {
-            match Engine::new(Default::default()) {
+            match Engine::open() {
                 Ok(engine) => self.engine = Some(engine),
                 Err(e) => {
                     warn!("sound unavailable: {e}");
