@@ -232,6 +232,9 @@ fn emissive(store: &mut Assets<StandardMaterial>, color: Color) -> Handle<Standa
     })
 }
 
+// Keep one evaluation of the relief across the sliced and direct builders.
+// Inlining on Apple silicon can round the same vertex differently.
+#[cfg_attr(target_vendor = "apple", inline(never))]
 pub(super) fn height_at(p: Vec2) -> f32 {
     let broad = (p.x * 0.018).sin() * (p.y * 0.025).cos() * 3.2;
     let ridges = ((p.x * 0.077).sin() * (p.y * 0.063).sin()).abs() * 2.4;

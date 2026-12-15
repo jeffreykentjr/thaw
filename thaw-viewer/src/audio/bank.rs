@@ -345,8 +345,7 @@ impl Sound {
 #[cfg(all(test, unix))]
 mod tests {
     use super::read_contact;
-    use rustix::fs::{CWD, FileType, Mode, mknodat};
-    use std::{fs, os::unix::fs::symlink};
+    use std::{fs, os::unix::fs::symlink, process::Command};
 
     #[test]
     fn optional_contact_reads_are_confined_regular_and_bounded() {
@@ -365,14 +364,15 @@ mod tests {
         symlink(root.join("sub/valid.ogg"), root.join("inside.ogg")).unwrap();
         symlink(root.join("sub"), root.join("linked")).unwrap();
         symlink("/etc/hosts", root.join("outside.ogg")).unwrap();
-        mknodat(
-            CWD,
-            root.join("pipe.ogg"),
-            FileType::Fifo,
-            Mode::RUSR | Mode::WUSR,
-            0,
-        )
-        .unwrap();
+        // macOS has the POSIX utility but lacks rustix's mknodat.
+        assert!(
+            Command::new("mkfifo")
+                .args(["-m", "600"])
+                .arg(root.join("pipe.ogg"))
+                .status()
+                .unwrap()
+                .success()
+        );
         fs::write(root.join("large.ogg"), vec![1; 1_048_577]).unwrap();
         for name in [
             "inside.ogg",
