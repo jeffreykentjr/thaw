@@ -577,8 +577,10 @@ pub(crate) fn sample_time(
     match phase {
         Phase::Gait { stride, offset } => (cycle(stride) + offset).rem_euclid(1.0) * duration,
         Phase::Looping { rate } => (seconds * rate + agent as f32 * 0.17).rem_euclid(duration),
-        Phase::At(t) => t.clamp(0.0, duration),
-        Phase::FromEnd(t) => (duration - t).clamp(0.0, duration),
+        // Bevy wraps even a zero-speed player at exactly the duration.
+        // Keep the end pose through the fade into work or idle.
+        Phase::At(t) => t.clamp(0.0, duration.next_down()),
+        Phase::FromEnd(t) => (duration - t).clamp(0.0, duration.next_down()),
     }
 }
 
@@ -654,6 +656,18 @@ mod tests {
             ClipState::from_motion(AgentMotion::Idle, true, 0.0),
             S::Idle
         );
+    }
+
+    #[test]
+    fn held_end_poses_do_not_wrap_to_the_standing_frame() {
+        let length = Clip::KneelDown.seconds();
+        let layers = own(ClipState::Kneel, length + ENTER_BLEND * 0.25);
+        let down = layers.iter().find(|l| l.clip == Clip::KneelDown).unwrap();
+        assert!(down.weight > 0.5);
+        for phase in [down.phase, Phase::FromEnd(0.0)] {
+            let time = sample_time(phase, length, 0.0, 0, |_| unreachable!());
+            assert!(time < length && length - time < 1e-5);
+        }
     }
 
     #[test]

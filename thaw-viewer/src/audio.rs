@@ -234,6 +234,59 @@ impl Output {
     }
 }
 
+/// The desktop chapter film requests a single accent when the shot opens.
+/// It is separate from replay events and never generates a Heard message.
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+#[derive(Message, Clone, Copy)]
+pub(crate) struct FieldCue(pub usize);
+
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+impl FieldCue {
+    fn scene(self) -> Option<(Sound, Shot)> {
+        // Screen position, air absorption and reflections are fixed to the
+        // composition of the film. The live camera may already be elsewhere.
+        let (sound, pan, cutoff, wet) = match self.0 {
+            0 => (Sound::FieldWarmth, -0.12, 5600., 0.25),
+            1 => (Sound::FieldThaw, 0.21, 9500., 0.13),
+            2 => (Sound::FieldHerd, -0.29, 6100., 0.09),
+            3 => (Sound::FieldHorizon, 0.32, 3200., 0.16),
+            4 => (Sound::FieldCollector, -0.14, 8600., 0.11),
+            5 => (Sound::FieldRelay, 0.19, 7200., 0.18),
+            6 => (Sound::FieldChannel, 0.05, 4400., 0.05),
+            7 => (Sound::FieldLake, -0.18, 5400., 0.16),
+            _ => return None,
+        };
+        Some((
+            sound,
+            Shot {
+                pan,
+                cutoff,
+                wet,
+                ..Shot::flat(0.46)
+            },
+        ))
+    }
+}
+
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+fn field_sounds(
+    mix: Res<AudioMix>,
+    mut output: NonSendMut<Output>,
+    mut requests: MessageReader<FieldCue>,
+) {
+    // Skip intermediate frames if the player advances several titles at once.
+    let Some((sound, shot)) = requests.read().last().and_then(|cue| cue.scene()) else {
+        return;
+    };
+    if mix.enabled
+        && mix.master > 0.
+        && mix.world > 0.
+        && let Some(speaker) = output.speaker(&mix)
+    {
+        let _ = speaker.play(sound, Bus::World, shot);
+    }
+}
+
 pub struct AudioPlugin {
     pub seat: bool,
 }
@@ -245,6 +298,9 @@ impl Plugin for AudioPlugin {
         let enabled = std::env::var("THAW_AUDIO").is_ok_and(|v| v == "1");
         #[cfg(target_arch = "wasm32")]
         let enabled = false;
+        #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+        app.add_message::<FieldCue>()
+            .add_systems(PostUpdate, field_sounds);
         app.insert_resource(AudioMix {
             enabled,
             ..default()
@@ -997,6 +1053,8 @@ fn update(
 }
 
 fn ui_sounds(
+    time: Res<Time>,
+    mut next_hover: Local<f64>,
     mix: Res<AudioMix>,
     audio: Res<AudioState>,
     mut output: NonSendMut<Output>,
@@ -1007,7 +1065,14 @@ fn ui_sounds(
         requests.clear();
         return;
     };
+    // Sliding over a row of controls produces one detent. Suppress the
+    // hover a button emits when released immediately after a press.
+    let now = time.elapsed_secs_f64();
     for request in requests.read() {
+        if *request == UiSound::Hover && now < *next_hover {
+            continue;
+        }
+        *next_hover = now + 0.17;
         let _ = speaker.play(request.sound(), Bus::Ui, Shot::flat(request.gain()));
     }
     let duck = |bus| {
@@ -1420,6 +1485,19 @@ mod tests {
             cues(&old, &new, &Replay::default(), false, None),
             vec![Cue::Process, Cue::PowerDown, Cue::Leviathan]
         );
+    }
+
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    #[test]
+    fn chapter_accents_have_distinct_quiet_sources() {
+        let mut heard = Vec::new();
+        for chapter in 0..8 {
+            let (sound, shot) = FieldCue(chapter).scene().unwrap();
+            assert!(shot.shaped() && !shot.alert && shot.gain <= 0.5);
+            assert!(!heard.contains(&sound));
+            heard.push(sound);
+        }
+        assert!(FieldCue(8).scene().is_none());
     }
 
     #[test]

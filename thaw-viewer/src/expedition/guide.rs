@@ -412,6 +412,13 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
         }
         .into();
     }
+    if !exp.record.repelled
+        && let Some(id) = exp.record.signal_offer
+        && id != obs.agent.id
+    {
+        let name = crate::ui::words::scientist_name(id as usize);
+        return format!("Leviathan overhead. Use Tab to switch to {name}, then R to signal.");
+    }
     if matches!(kind, "conflicting_reports" | "station_receipts")
         && let Some(line) = radio(seat, exp, obs, ep)
     {

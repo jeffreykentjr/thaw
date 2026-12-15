@@ -143,7 +143,7 @@ pub struct Engine<B: Backend = kira::backend::DefaultBackend> {
     /// chimes, cues with no place), playing straight on the World bus.
     direct: Vec<(Sound, StaticSoundHandle)>,
     radio: Voice,
-    contact_index: usize,
+    take_index: [u8; Sound::ALL.len()],
     work: Voice,
     work_shot: Option<Shot>,
 }
@@ -261,10 +261,79 @@ impl<B: Backend> Engine<B> {
             voices,
             direct: Vec::new(),
             radio,
-            contact_index: 0,
+            take_index: [0; Sound::ALL.len()],
             work,
             work_shot: None,
         })
+    }
+
+    // Keep duplicate suppression and voice allocation on the logical sound.
+    // A dropped or repeated report must not consume a new recording.
+    fn play_take(&mut self, sound: Sound, bus: Bus, shot: Shot, data: StaticSoundData) -> bool {
+        let data = data
+            .volume(Decibels(db(shot.gain)))
+            .panning(Panning(shot.pan.clamp(-1.0, 1.0)))
+            .start_time(StartTime::Delayed(Duration::from_secs_f32(
+                shot.delay.max(0.0),
+            )));
+        let voice = match bus {
+            Bus::Radio => {
+                if self.radio.busy() {
+                    return false;
+                }
+                &mut self.radio
+            }
+            Bus::World => {
+                self.direct
+                    .retain(|(_, h)| h.state() != PlaybackState::Stopped);
+                let ringing = self
+                    .voices
+                    .iter()
+                    .filter_map(|v| v.playing.as_ref().filter(|_| v.busy()))
+                    .chain(self.direct.iter());
+                let mut again = ringing.filter(|(s, _)| *s == sound);
+                // A world sound does not restart on itself within REFRACTORY
+                // (a deposit reported on two frames in a row reads as a flam),
+                // and an alert still sounding is not stacked on itself (a
+                // low buffer repeats its alert).
+                if again.any(|(_, h)| shot.alert || h.position() < REFRACTORY) {
+                    return false;
+                }
+                if !shot.shaped() {
+                    return match self.buses[Bus::World as usize].play(data) {
+                        Ok(handle) => {
+                            self.direct.push((sound, handle));
+                            true
+                        }
+                        Err(_) => false,
+                    };
+                }
+                // An idle voice, alerts first on their own; with all of
+                // them ringing or fading, the cue is dropped rather than
+                // cut into a sound still heard.
+                let routine = WORLD_VOICES - ALERT_VOICES;
+                let mut order: Vec<usize> = (0..WORLD_VOICES).collect();
+                if shot.alert {
+                    order.rotate_left(routine);
+                } else {
+                    order.truncate(routine);
+                }
+                let Some(i) = order.into_iter().find(|&i| !self.voices[i].busy()) else {
+                    return false;
+                };
+                &mut self.voices[i]
+            }
+            _ => return self.buses[bus as usize].play(data).is_ok(),
+        };
+        let room = &self.rooms[if bus == Bus::Radio { 1 } else { 0 }];
+        voice.shape(room, shot.cutoff, shot.wet);
+        match voice.track.play(data) {
+            Ok(handle) => {
+                voice.playing = Some((sound, handle));
+                true
+            }
+            Err(_) => false,
+        }
     }
 
     pub(super) fn data(&self, sound: Sound) -> StaticSoundData {
@@ -502,82 +571,13 @@ impl<B: Backend> Speaker for Engine<B> {
         }
     }
     fn play(&mut self, sound: Sound, bus: Bus, shot: Shot) -> bool {
-        // Small changes to repeated contacts. Speech, warnings and the
-        // timing of the impact are independent of this sequence.
-        let speed = if sound.contact() && !super::bank::selected(sound) {
-            let rates = [1.0, 0.968, 1.027, 0.986, 1.044, 0.976, 1.013];
-            let rate = rates[self.contact_index];
-            self.contact_index = (self.contact_index + 1) % rates.len();
-            rate
-        } else {
-            1.0
-        };
-        let data = self
-            .data(sound)
-            .playback_rate(speed)
-            .volume(Decibels(db(shot.gain)))
-            .panning(Panning(shot.pan.clamp(-1.0, 1.0)))
-            .start_time(StartTime::Delayed(Duration::from_secs_f32(
-                shot.delay.max(0.0),
-            )));
-        let voice = match bus {
-            Bus::Radio => {
-                if self.radio.busy() {
-                    return false;
-                }
-                &mut self.radio
-            }
-            Bus::World => {
-                self.direct
-                    .retain(|(_, h)| h.state() != PlaybackState::Stopped);
-                let ringing = self
-                    .voices
-                    .iter()
-                    .filter_map(|v| v.playing.as_ref().filter(|_| v.busy()))
-                    .chain(self.direct.iter());
-                let mut again = ringing.filter(|(s, _)| *s == sound);
-                // A world sound does not restart on itself within REFRACTORY
-                // (a deposit reported on two frames in a row reads as a flam),
-                // and an alert still sounding is not stacked on itself (a
-                // low buffer repeats its alert).
-                if again.any(|(_, h)| shot.alert || h.position() < REFRACTORY) {
-                    return false;
-                }
-                if !shot.shaped() {
-                    return match self.buses[Bus::World as usize].play(data) {
-                        Ok(handle) => {
-                            self.direct.push((sound, handle));
-                            true
-                        }
-                        Err(_) => false,
-                    };
-                }
-                // An idle voice, alerts first on their own; with all of
-                // them ringing or fading, the cue is dropped rather than
-                // cut into a sound still heard.
-                let routine = WORLD_VOICES - ALERT_VOICES;
-                let mut order: Vec<usize> = (0..WORLD_VOICES).collect();
-                if shot.alert {
-                    order.rotate_left(routine);
-                } else {
-                    order.truncate(routine);
-                }
-                let Some(i) = order.into_iter().find(|&i| !self.voices[i].busy()) else {
-                    return false;
-                };
-                &mut self.voices[i]
-            }
-            _ => return self.buses[bus as usize].play(data).is_ok(),
-        };
-        let room = &self.rooms[if bus == Bus::Radio { 1 } else { 0 }];
-        voice.shape(room, shot.cutoff, shot.wet);
-        match voice.track.play(data) {
-            Ok(handle) => {
-                voice.playing = Some((sound, handle));
-                true
-            }
-            Err(_) => false,
+        let index = self.take_index[sound as usize];
+        let data = self.data(sound.take(index));
+        if !self.play_take(sound, bus, shot, data) {
+            return false;
         }
+        self.take_index[sound as usize] = (index + 1) % 3;
+        true
     }
 
     fn layer(&mut self, layer: Layer, gain: f32, pan: f32, cutoff: f32) {
@@ -648,7 +648,7 @@ impl<B: Backend> Speaker for Engine<B> {
     }
 
     fn stop(&mut self) {
-        self.contact_index = 0;
+        self.take_index.fill(0);
         self.radio.stop();
         self.work.stop();
         self.work_shot = None;
@@ -1102,6 +1102,23 @@ mod tests {
     }
 
     #[test]
+    fn takes_rotate_independently_across_actions_and_restart_on_seek() {
+        let (mut engine, _slot) = capture();
+        let action = Sound::GatherCrystal;
+        let shot = Shot::flat(0.5);
+        assert!(engine.play(action, Bus::World, shot));
+        assert!(!engine.play(action, Bus::World, shot));
+        for expected in [1, 2, 0] {
+            assert!(engine.play(Sound::UiClick, Bus::Ui, shot));
+            assert_eq!(engine.take_index[Sound::UiClick as usize], expected);
+        }
+        assert_eq!(engine.take_index[action as usize], 1);
+        engine.stop();
+        assert_eq!(engine.take_index[action as usize], 0);
+        assert_eq!(Sound::Critical.take(2), Sound::Critical);
+    }
+
+    #[test]
     fn ordinary_gathers_have_distinct_material_contacts() {
         let generic = load_sound(Sound::Gather, None).unwrap();
         let mut heard = vec![generic];
@@ -1110,10 +1127,13 @@ mod tests {
             Sound::GatherCrystal,
             Sound::GatherBiological,
         ] {
-            let data = load_sound(sound, super::super::bank::contact_bytes(sound)).unwrap();
-            assert!(!heard.contains(&data));
-            validate_contact(&data).unwrap();
-            heard.push(data);
+            for index in 0..3 {
+                let take = sound.take(index);
+                let data = load_sound(take, super::super::bank::contact_bytes(take)).unwrap();
+                assert!(!heard.contains(&data));
+                validate_contact(&data).unwrap();
+                heard.push(data);
+            }
         }
     }
 

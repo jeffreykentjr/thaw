@@ -45,8 +45,8 @@ control runs only when FFmpeg is installed:
 
 The recipes and generated candidates are original Thaw work under the
 repository license. They do not reuse the ElevenLabs radio cast or relabel
-the bundled CC0 sounds. The default game has separate material sounds made
-with `build_field_sounds.py` from the bundled CC0 cuts.
+the bundled recordings. The default game has three takes for each material
+made with `build_field_sounds.py` from CC0 props and public domain recordings.
 
 ## Hear candidates with an explicit pack
 

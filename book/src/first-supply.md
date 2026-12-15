@@ -4,7 +4,7 @@ Take Fourier’s place. Kepler is looking for power supplies. Margulis needs sam
 
 ## Start your shift
 
-In the [native preview](install.md#native-game-preview), choose **First supply**. Choose **Crew** with **C** and **Learning** with **P**. At this pace the shift lasts four minutes. **T** toggles the field guide. Press **Enter** or click **Start shift** when you’re ready. The clock starts once the field is ready. Continue to [Bring home heat](#bring-home-heat).
+In the [native preview](install.md#native-game-preview), choose **First supply**. Press **B** for shift setup. Leave **Crew** and **Learning** selected. If you need to change them, **C** switches who you control and **P** changes the pace. At this pace the shift lasts four minutes. **T** toggles the field guide. Press **Enter** or click **Start shift** when you’re ready. The clock starts once the field is ready. Continue to [Bring home heat](#bring-home-heat).
 
 ### Using the Python launcher instead
 
@@ -39,11 +39,13 @@ If the heat counter hasn’t moved, press **H** for the log. A queued command is
 
 ## Set the pace and save your shift
 
-In the native preview, hold **F** during play with the menus closed to advance time quickly. Release it to return to your chosen pace. Try it after all three deliveries. The station still uses supplies while time runs faster.
+In the native preview, hold **F** during play with the menus closed to advance time quickly. Release it to return to your chosen pace. Try it after all three deliveries. The station still uses supplies while time runs faster. In later missions, fast-forward stops when a scientist you control can repel a leviathan. After the threat passes, release **F** and press it again to speed up.
 
 Press **Esc** to pause a running shift. Choose **Save shift and return to menu** to stop here. There’s one local save slot. Saving again replaces the previous shift. At the expedition menu, press **L** or choose **Resume save** to continue. Finishing a resumed shift clears that save. Changing missions leaves it intact. A shift saved by the original desktop preview keeps its original crew behavior. If a newer build made the save or its mission is missing, the menu explains why it cannot open the file.
 
-The debrief shows elapsed times for completed tasks and marks a missed goal. For a missed delivery, check which supply trip would fill it. Press **R** to retry. Press **N** to return to the expedition menu. After a win the next mission is selected if one remains.
+After a win, see what Fourier found under the station floor. Press **Enter** to advance the scene or **Esc** to skip it. You can revisit it later with **J** at mission selection.
+
+On the result screen, press **B** to see the shipment times. If you missed a delivery, check which supply trip would fill it. Press **R** to retry or **N** to return to mission selection. After a win, **Changing habitat** will be ready to start.
 
 ## Direct the crew
 

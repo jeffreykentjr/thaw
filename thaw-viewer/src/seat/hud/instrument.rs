@@ -356,36 +356,18 @@ pub(super) fn spawn(commands: &mut Commands, kit: &UiKit) {
     commands
         .spawn((
             EndCard,
+            EndPanel,
             Visibility::Hidden,
             GlobalZIndex(20),
-            BackgroundColor(color::SCRIM),
             Node {
                 position_type: PositionType::Absolute,
                 width: Val::Percent(100.0),
                 height: Val::Percent(100.0),
-                justify_content: JustifyContent::Center,
-                align_items: AlignItems::Center,
                 ..default()
             },
         ))
         .with_children(|s| {
-            s.spawn((
-                EndPanel,
-                BackgroundColor(CASE),
-                Node {
-                    width: Val::Px(540.0),
-                    max_width: Val::Percent(92.0),
-                    flex_direction: FlexDirection::Column,
-                    row_gap: Val::Px(12.0),
-                    padding: UiRect::all(Val::Px(30.0)),
-                    ..default()
-                },
-            ))
-            .with_children(|d| {
-                d.spawn((kit.text("", Face::Display, 46., PAPER), Dial::Result));
-                d.spawn((kit.text("", Face::Body, 20., MUTED), Dial::Report));
-                crate::expedition::debrief_buttons(d, kit);
-            });
+            crate::expedition::debrief_buttons(s, kit, Dial::Result, Dial::Report);
         });
 }
 
