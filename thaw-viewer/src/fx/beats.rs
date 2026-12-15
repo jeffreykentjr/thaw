@@ -114,6 +114,22 @@ pub struct Beat {
 }
 
 impl Beat {
+    /// A scientist switch must not erase a visible pulse that this
+    /// controller has already seen start. Ordinary seat and fog limits
+    /// still apply to every other action.
+    fn visible_to(
+        &self,
+        seat: Option<usize>,
+        controlled: &[u32],
+        fog: &FogView,
+        point: Vec2,
+    ) -> bool {
+        let continuing = self.kind == BeatKind::Repel
+            && self.observed_from_frame
+            && controlled.contains(&(self.agent as u32));
+        agent_visible(self.agent, seat.filter(|_| !continuing), fog, Some(point))
+    }
+
     /// The first frame in which this beat's observed interval is available.
     pub(crate) fn observed_tick(&self) -> u64 {
         self.frame_tick
@@ -1237,16 +1253,29 @@ fn impact_point(
                         .total_cmp(&Vec2::new(b.x, b.y).distance_squared(p))
                 })?;
             let q = Vec2::new(target.x, target.y);
-            let (lift, body) = fauna_body(&target.kind);
-            let center = Vec3::new(q.x, visible_ground_height(q, known, replay) + lift, q.y);
-            // Land the hit on the body's near side, not inside the mesh.
-            Some(center + (at + Vec3::Y * 5.0 - center).normalize_or_zero() * body)
+            let ground = Vec3::new(q.x, visible_ground_height(q, known, replay), q.y);
+            Some(fauna_contact(&target.kind, ground, at + Vec3::Y * 5.0))
         }
     }
 }
 
-/// A creature's body center over the ground and its radius, world units,
-/// for landing a repel on its near side.
+/// A pulse meets the mantle. The larger clearance used by the camera
+/// includes the fins and would stop the pulse in open air. At the center
+/// of the rig the mantle is about 16 model units wide on each side and
+/// 10 below the origin. Allow two more units for the moving underside.
+pub fn fauna_contact(kind: &str, ground: Vec3, source: Vec3) -> Vec3 {
+    let (lift, radius) = fauna_body(kind);
+    let center = ground + Vec3::Y * lift;
+    let axes = if kind == "leviathan" {
+        Vec3::new(16.0, 12.0, 24.0) * crate::art::iso_world::LEVIATHAN_MODEL_SCALE
+    } else {
+        Vec3::splat(radius)
+    };
+    // Point on the ellipsoid whose outward normal faces the scientist.
+    center + axes * (axes * (source - center)).normalize_or_zero()
+}
+
+/// Center above ground and conservative clearance in world units.
 pub fn fauna_body(kind: &str) -> (f32, f32) {
     if kind == "leviathan" {
         (
@@ -1602,6 +1631,10 @@ pub(super) fn play_beats(
         return;
     };
     let player_hand = seat.as_ref().is_some_and(|seat| !seat.0.read_only);
+    let controlled = seat
+        .as_ref()
+        .and_then(|s| s.0.hello.as_ref()?.controller.as_ref())
+        .map_or(&[][..], |controller| controller.scientists.as_slice());
     let seat = seat.as_ref().and_then(|s| s.seat()).map(|s| s as usize);
     let known: Vec<Region> = regions::regions(&replay)
         .into_iter()
@@ -1638,7 +1671,7 @@ pub(super) fn play_beats(
             let (beat, u) = table.active(k, pb.tick)?;
             let p = replay.agent_position(k, pb.tick)?;
             let render = crate::agents::visual_position(&replay, &fog, k, pb.tick, p);
-            if !agent_visible(k, seat, &fog, Some(render)) {
+            if !beat.visible_to(seat, controlled, &fog, render) {
                 return None;
             }
             let foot = Vec3::new(
@@ -1806,6 +1839,38 @@ mod tests {
             }],
             ..default()
         }
+    }
+
+    #[test]
+    fn changing_scientists_keeps_only_owned_visible_pulses() {
+        let mut fog = FogView::default();
+        let mut table = BeatTable::default();
+        let mut first = frame(100, Some(100), "repel");
+        first.agents[0].action = "repel".into();
+        first.agents[0].own_action_observed = true;
+        first.agents[0].last_result = Some("pending".into());
+        table.push(&EpisodeInfo::default(), &MapData::default(), &first);
+        let (pulse, _) = table.active(0, 100.0).unwrap();
+        assert!(pulse.visible_to(Some(2), &[0, 2], &fog, Vec2::ZERO));
+        assert!(!pulse.visible_to(Some(2), &[2], &fog, Vec2::ZERO));
+        let mut unknown = pulse.clone();
+        unknown.observed_from_frame = false;
+        assert!(!unknown.visible_to(Some(2), &[0, 2], &fog, Vec2::ZERO));
+        fog.on = true;
+        fog.dimmed_agents.insert(0);
+        assert!(!pulse.visible_to(Some(2), &[0, 2], &fog, Vec2::ZERO));
+    }
+
+    #[test]
+    fn paired_signals_reach_distinct_points_on_the_mantle() {
+        let ground = Vec3::new(47.0, 4.5, 179.0);
+        let source = |side| ground + Vec3::new(side, 5.0, side);
+        let left = fauna_contact("leviathan", ground, source(-5.0));
+        let right = fauna_contact("leviathan", ground, source(5.0));
+        let depth = ground.y + crate::art::iso_world::LEVIATHAN_HOVER - left.y;
+        assert!((7.0..10.0).contains(&depth));
+        assert!(left.x < ground.x && right.x > ground.x);
+        assert!(left.distance(right) > 4.0);
     }
 
     #[test]

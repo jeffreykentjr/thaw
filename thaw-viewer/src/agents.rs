@@ -108,17 +108,20 @@ const SPREAD_EASE_SAMPLES: usize = 80;
 /// `positions` are every scientist's `fog.agent_alpha(k) > 0.2` and
 /// recorded position at `tick` (`Replay::memo_positions`).
 fn spread_offset(seen: &[bool], positions: &[Option<Vec2>], agent: usize, p: Vec2) -> Vec2 {
-    let together: Vec<_> = (0..positions.len())
-        .filter(|&other| seen[other] && positions[other].is_some_and(|q| q.distance(p) < 2.0))
-        .collect();
-    if together.len() <= 1 {
+    let mut count = 0;
+    let mut rank = 0;
+    for (other, position) in positions.iter().enumerate() {
+        if seen[other] && position.is_some_and(|q| q.distance(p) < 2.0) {
+            if other == agent {
+                rank = count;
+            }
+            count += 1;
+        }
+    }
+    if count <= 1 {
         return Vec2::ZERO;
     }
-    let rank = together
-        .iter()
-        .position(|&other| other == agent)
-        .unwrap_or(0);
-    let spread = (rank as f32 - (together.len() - 1) as f32 * 0.5) * COLLOCATED_SPREAD;
+    let spread = (rank as f32 - (count - 1) as f32 * 0.5) * COLLOCATED_SPREAD;
     Vec2::splat(std::f32::consts::FRAC_1_SQRT_2 * spread)
 }
 
@@ -161,7 +164,8 @@ pub(crate) fn placed_position(
     );
     // The common call, at the scientist's own recorded position, reads the
     // memo; a point carried with it (a footprint, a target) is placed fresh.
-    let unpushed = if replay.agent_position(agent, tick) == Some(p) {
+    let recorded = replay.agent_position(agent, tick);
+    let unpushed = if recorded == Some(p) {
         drawn_unpushed(replay, fog, agent, tick, ahead).unwrap_or(p)
     } else {
         unpushed_position(replay, fog, agent, tick, p, ahead)
@@ -176,18 +180,23 @@ pub(crate) fn placed_position(
     if !regions::region_known(fog, layout.zone) {
         return position;
     }
-    if layout.joint_work_stance() {
-        return joint_gap_position(replay, fog, &layout, agent, tick, ahead).map_or_else(
-            || layout.clear(position, 2.0),
-            |root| {
-                layout.clear(
-                    root + p - replay.agent_position(agent, tick).unwrap_or(p),
-                    2.0,
-                )
-            },
-        );
+    // The rig, camera and marks ask for the same final clearance against
+    // the loaded station. Its geometry invalidates the memo on change.
+    let resolve = || {
+        if layout.joint_work_stance()
+            && let Some(root) = joint_gap_position(replay, fog, &layout, agent, tick, ahead)
+        {
+            return layout.clear(root + p - recorded.unwrap_or(p), 2.0);
+        }
+        layout.clear(position, 2.0)
+    };
+    if recorded == Some(p) {
+        let mut final_key = key;
+        final_key.0 = MEMO_PLACED;
+        replay.memo_vec2(final_key, resolve)
+    } else {
+        resolve()
     }
-    layout.clear(position, 2.0)
 }
 
 /// Averaging a passing sidestep can leave its final roots closer than the
@@ -273,10 +282,12 @@ fn joint_gap_position(
 }
 
 /// What `Replay::memo_vec2` holds for the drawn scientists: the avoidance
-/// step, and the drawn position before it.
+/// step, body positions before and after it, and station path samples.
 const MEMO_PUSH: u8 = 1;
 const MEMO_UNPUSHED: u8 = 2;
 const MEMO_STATION_SAMPLE: u8 = 3;
+// The first-person tool heading uses key 4 in ego.rs.
+const MEMO_PLACED: u8 = 5;
 
 /// Scientist `agent`'s drawn position at `tick` before teammates step
 /// apart (`unpushed_position` at its own recorded position), remembered for
@@ -354,6 +365,23 @@ fn body_or_eye(
     base + body + eased_apron(replay, agent, tick, base, ahead)
 }
 
+/// Open the shared stance on approach, before the packs touch. A pair
+/// keeps the same sides when the recorded positions coincide. Each sample
+/// is already smoothed along the path by compound_position.
+fn field_spread(fog: &FogView, positions: &[Option<Vec2>], agent: usize, p: Vec2) -> Vec2 {
+    let mut spread = 0.0;
+    for (other, q) in positions.iter().enumerate() {
+        if other == agent || !crate::art::avoidance::takes_part(fog, other) {
+            continue;
+        }
+        let Some(q) = q else { continue };
+        let t = (1.0 - p.distance(*q) / 48.0).clamp(0.0, 1.0);
+        let share = t * t * (3.0 - 2.0 * t);
+        spread += if agent < other { -share } else { share };
+    }
+    Vec2::splat(std::f32::consts::FRAC_1_SQRT_2 * COLLOCATED_SPREAD * spread)
+}
+
 /// Loaded compounds can project an approach onto either side of a real
 /// module. Integrate held samples on an absolute presentation-time grid:
 /// a sample change enters with zero length at a cell boundary, so the
@@ -382,7 +410,8 @@ fn compound_position(
         .find(|z| z.is_outpost)
         .map(|z| Vec2::new(z.x, z.y))
         .unwrap();
-    let mut path: Vec<Vec2> = Vec::new();
+    let fog_key = crate::art::avoidance::fog_key(fog);
+    let mut path = Vec::with_capacity(samples.len());
     let mut distance = 0.0;
     let mut distance_sum = 0.0;
     let mut weight = 0.0;
@@ -391,18 +420,32 @@ fn compound_position(
             return layout.certified_hold(agent, path.last().copied());
         };
         let placed = replay.memo_vec2(
-            (
-                MEMO_STATION_SAMPLE,
-                agent,
-                at.to_bits(),
-                false,
-                crate::art::avoidance::fog_key(fog),
-            ),
+            (MEMO_STATION_SAMPLE, agent, at.to_bits(), false, fog_key),
             || {
-                // The four owned bays already provide camp separation.
-                let spread = eased_spread(replay, fog, agent, at, recorded)
-                    * (1.0 - apron_weight(recorded, center));
-                apron_position(replay, agent, recorded + spread)
+                // Inside the four assigned bays the spread is zero. Avoid
+                // sampling every teammate's history for each such point.
+                let spread_weight = 1.0 - apron_weight(recorded, center);
+                let point = if spread_weight == 0.0 {
+                    recorded
+                } else {
+                    // Away from the compound, leave room for both packs and
+                    // extended arms at a shared field site. Fade in past the
+                    // outer buildings to keep the calibrated approaches.
+                    let field = ((recorded.distance(center) - 120.0) / 60.0).clamp(0.0, 1.0);
+                    let near = || eased_spread(replay, fog, agent, at, recorded) * spread_weight;
+                    let offset = if field == 0.0 {
+                        near()
+                    } else {
+                        let far = field_spread(fog, &replay.memo_positions(at), agent, recorded);
+                        if field == 1.0 {
+                            far
+                        } else {
+                            near().lerp(far, field)
+                        }
+                    };
+                    recorded + offset
+                };
+                apron_position(replay, agent, point)
             },
         );
         if let Some(previous) = path.last().copied() {
@@ -498,12 +541,12 @@ fn eased_spread(replay: &Replay, fog: &FogView, agent: usize, tick: f32, p: Vec2
             break;
         }
         // The point this caller asked about, carried back with the agent.
-        let q = match (here, replay.agent_position(agent, t)) {
+        let positions = replay.memo_positions(t);
+        let q = match (here, positions.get(agent).copied().flatten()) {
             (Some(now), Some(then)) if k > 0 => p + (then - now),
             _ => p,
         };
         let w = (SPREAD_EASE_SAMPLES + 1 - k) as f32;
-        let positions = replay.memo_positions(t);
         sum += spread_offset(&seen, &positions, agent, q) * w;
         weight += w;
     }
@@ -1609,6 +1652,23 @@ mod tests {
             );
             last = now;
         }
+    }
+
+    #[test]
+    fn field_partners_make_room_before_their_centers_meet() {
+        let mut fog = FogView::default();
+        let end = Vec2::new(100.0, 300.0);
+        for distance in 0..=48 {
+            let start = end - Vec2::Y * distance as f32;
+            let positions = [Some(start), Some(end)];
+            let a = field_spread(&fog, &positions, 0, start);
+            let b = field_spread(&fog, &positions, 1, end);
+            assert_eq!(a, -b);
+            assert!((start + a).distance(end + b) >= 15.9);
+        }
+        fog.on = true;
+        fog.dimmed_agents.insert(1);
+        assert_eq!(field_spread(&fog, &[Some(end); 2], 0, end), Vec2::ZERO);
     }
 
     #[test]

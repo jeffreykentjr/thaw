@@ -234,8 +234,30 @@ fn keyboard_controls(
     }
 }
 
-pub fn advance(time: Res<Time>, replay: Res<ReplayRes>, mut pb: ResMut<Playback>) {
+/// Fraction of the next simulation tick already accrued by the offline host.
+/// Only local play has a clock in lockstep with the arriving observations.
+#[derive(Resource, Default)]
+pub(crate) struct LocalTickFraction(pub f32);
+
+pub fn advance(
+    time: Res<Time>,
+    replay: Res<ReplayRes>,
+    mut pb: ResMut<Playback>,
+    local: Option<Res<LocalTickFraction>>,
+) {
     if pb.following {
+        if let Some(phase) = local {
+            // Render one tick behind the continuous clock. Both endpoints
+            // are already observed, even when a slow frame bundled several
+            // ticks. A stopped clock holds its pose. Show the exact ending.
+            let last = replay.last_tick();
+            pb.tick = if replay.episode.outcome.is_some() {
+                last
+            } else {
+                (last - 1.0 + phase.0).clamp(replay.first_tick(), last)
+            };
+            return;
+        }
         let (target, rate) = follow_target(&replay);
         pb.tick = follow_step(pb.tick, target, rate, time.delta_secs());
         return;
@@ -444,6 +466,68 @@ mod tests {
             app.update();
             assert_eq!(app.world().resource::<Playback>().tick, 1.0);
         }
+    }
+
+    #[test]
+    fn local_motion_advances_between_views_and_keeps_up_with_fast_forward() {
+        let mut app = App::new();
+        app.insert_resource(Time::<()>::default())
+            .insert_resource(ReplayRes::default())
+            .init_resource::<LocalTickFraction>()
+            .insert_resource(Playback {
+                tick: 0.0,
+                playing: false,
+                speed_idx: DEFAULT_SPEED,
+                following: true,
+            })
+            .add_systems(Update, advance);
+        let mut clock = 40.0_f64;
+        // A resumed shift, learning and standard pace at 60 fps, fast
+        // forward at 30 fps, pause, then normal pace after a missed frame.
+        for (rate, frames, dt) in [
+            (0., 1, 0.),
+            (10., 60, 1. / 60.),
+            (30., 60, 1. / 60.),
+            (360., 30, 1. / 30.),
+            (0., 6, 1. / 60.),
+            (10., 1, 0.22),
+        ] {
+            for _ in 0..frames {
+                clock += rate * dt;
+                let tick = clock.floor() as u64;
+                let world = app.world_mut();
+                let mut replay = world.resource_mut::<ReplayRes>();
+                if replay.frames.is_empty() || replay.last_tick() < tick as f32 {
+                    replay.push_frame(Frame {
+                        tick,
+                        agents: vec![crate::replay::AgentFrame {
+                            x: Some(tick as f32),
+                            y: Some(0.0),
+                            ..default()
+                        }],
+                        ..default()
+                    });
+                }
+                world
+                    .resource_mut::<Time>()
+                    .advance_by(std::time::Duration::from_secs_f64(dt));
+                world.resource_mut::<LocalTickFraction>().0 = clock.fract() as f32;
+                app.update();
+                let drawn = app.world().resource::<Playback>().tick;
+                let xy = app
+                    .world()
+                    .resource::<ReplayRes>()
+                    .agent_position(0, drawn)
+                    .unwrap();
+                assert!((xy.x - (clock as f32 - 1.).max(40.)).abs() < 0.0001);
+                assert!(drawn <= tick as f32);
+            }
+        }
+        let mut replay = app.world_mut().resource_mut::<ReplayRes>();
+        replay.episode.outcome = Some("win".into());
+        let last = replay.last_tick();
+        app.update();
+        assert_eq!(app.world().resource::<Playback>().tick, last);
     }
 
     #[test]

@@ -61,7 +61,7 @@ impl Voice {
     fn new(parent: &mut TrackHandle, room: &SendTrackHandle) -> Result<Self, String> {
         // `shape` sets the send level per sound.
         let mut builder = TrackBuilder::new().with_send(room.id(), Decibels::SILENCE);
-        let filter = builder.add_effect(filter());
+        let filter = add_filter(&mut builder);
         let track = parent.add_sub_track(builder).map_err(|e| e.to_string())?;
         Ok(Voice {
             track,
@@ -91,12 +91,34 @@ impl Voice {
     }
 }
 
+// On some CPUs a decaying filter or reverb costs more to mix than the
+// original sound once its feedback falls into the subnormal range. Apply
+// a -480 dBFS bias before each, alternating polarity every mixer block.
+struct DenormalGuard(f32);
+
+fn denormal_guard() -> Box<dyn Effect> {
+    Box::new(DenormalGuard(1e-24))
+}
+
+impl Effect for DenormalGuard {
+    fn process(&mut self, input: &mut [Frame], _dt: f64, _info: &Info) {
+        self.0 = -self.0;
+        for frame in input {
+            frame.left += self.0;
+            frame.right += self.0;
+        }
+    }
+}
+
 /// A Butterworth low-pass, passed through dry until a cutoff is set.
-fn filter() -> FilterBuilder {
-    FilterBuilder::new()
-        .cutoff(OPEN as f64)
-        .resonance(0.3)
-        .mix(Mix::DRY)
+fn add_filter(builder: &mut TrackBuilder) -> FilterHandle {
+    builder.add_built_effect(denormal_guard());
+    builder.add_effect(
+        FilterBuilder::new()
+            .cutoff(OPEN as f64)
+            .resonance(0.3)
+            .mix(Mix::DRY),
+    )
 }
 
 /// Low-pass at `cutoff`; at `OPEN` or above, the filter is bypassed.
@@ -126,6 +148,42 @@ pub struct Engine<B: Backend = kira::backend::DefaultBackend> {
     work_shot: Option<Shot>,
 }
 
+// CPAL's ALSA default can negotiate a 512-frame period and then limit
+// the buffer to two periods. PipeWire can ask for 2048 frames at once.
+// Request enough for that graph cycle even when another app sets its size.
+// The 128-frame DSP blocks inside the mixer are independent of this buffer.
+#[cfg(target_os = "linux")]
+fn linux_output() -> Option<kira::backend::cpal::CpalBackendSettings> {
+    use kira::backend::cpal::{
+        CpalBackendSettings,
+        cpal::{
+            BufferSize, default_host,
+            traits::{DeviceTrait, HostTrait},
+        },
+    };
+    let device = default_host().default_output_device()?;
+    let mut config = device.default_output_config().ok()?.config();
+    config.buffer_size = BufferSize::Fixed(1024);
+    Some(CpalBackendSettings {
+        // Let Kira continue to follow changes in the default device.
+        device: None,
+        config: Some(config),
+    })
+}
+
+impl Engine {
+    pub(super) fn open() -> Result<Self, String> {
+        #[cfg(target_os = "linux")]
+        if let Some(settings) = linux_output() {
+            match Self::new(settings) {
+                Ok(engine) => return Ok(engine),
+                Err(_) => bevy::log::warn!("Retrying audio with the device's default buffer"),
+            }
+        }
+        Self::new(Default::default())
+    }
+}
+
 impl<B: Backend> Engine<B> {
     pub fn new(backend_settings: B::Settings) -> Result<Self, String> {
         let mut manager = AudioManager::<B>::new(AudioManagerSettings {
@@ -153,12 +211,14 @@ impl<B: Backend> Engine<B> {
         let mut room = || {
             manager
                 .add_send_track(
-                    SendTrackBuilder::new().with_effect(
-                        ReverbBuilder::new()
-                            .feedback(0.72)
-                            .damping(0.55)
-                            .mix(Mix::WET),
-                    ),
+                    SendTrackBuilder::new()
+                        .with_built_effect(denormal_guard())
+                        .with_effect(
+                            ReverbBuilder::new()
+                                .feedback(0.72)
+                                .damping(0.55)
+                                .mix(Mix::WET),
+                        ),
                 )
                 .map_err(|e| e.to_string())
         };
@@ -179,7 +239,7 @@ impl<B: Backend> Engine<B> {
         let mut layer_tracks = Vec::new();
         for _ in Layer::ALL {
             let mut builder = TrackBuilder::new();
-            let filter = builder.add_effect(filter());
+            let filter = add_filter(&mut builder);
             let track = buses[Bus::Ambience as usize]
                 .add_sub_track(builder)
                 .map_err(|e| e.to_string())?;
@@ -606,7 +666,8 @@ impl<B: Backend> Speaker for Engine<B> {
 /// about 80 ms. The output never exceeds `CEILING`.
 struct Limiter {
     delay: VecDeque<Frame>,
-    targets: VecDeque<f32>,
+    targets: VecDeque<(u64, f32)>,
+    cursor: u64,
     gain: f32,
     lookahead: usize,
     attack: f32,
@@ -616,6 +677,28 @@ struct Limiter {
 impl Limiter {
     /// Sample-peak ceiling, 10^(-1.5/20): true peaks land near -1 dBTP.
     const CEILING: f32 = 0.841;
+
+    // Only store peaks that can affect the lookahead minimum. A later,
+    // stronger peak stays in the window longer and supersedes weaker ones.
+    // Every peak enters and leaves at most once, with no callback allocation.
+    fn minimum(&mut self, target: f32) -> f32 {
+        if self
+            .targets
+            .front()
+            .is_some_and(|&(end, _)| end == self.cursor)
+        {
+            self.targets.pop_front();
+        }
+        if target < 1.0 {
+            while self.targets.back().is_some_and(|&(_, v)| v >= target) {
+                self.targets.pop_back();
+            }
+            self.targets
+                .push_back((self.cursor + self.lookahead as u64, target));
+        }
+        self.cursor += 1;
+        self.targets.front().map_or(1.0, |&(_, v)| v)
+    }
 }
 
 impl Default for Limiter {
@@ -623,6 +706,7 @@ impl Default for Limiter {
         let mut limiter = Limiter {
             delay: VecDeque::new(),
             targets: VecDeque::new(),
+            cursor: 0,
             gain: 1.0,
             lookahead: 0,
             attack: 0.0,
@@ -637,7 +721,8 @@ impl Effect for Limiter {
     fn init(&mut self, sample_rate: u32, _internal_buffer_size: usize) {
         self.lookahead = (sample_rate as usize / 500).max(1);
         self.delay = VecDeque::from(vec![Frame::ZERO; self.lookahead]);
-        self.targets = VecDeque::from(vec![1.0; self.lookahead]);
+        self.targets = VecDeque::with_capacity(self.lookahead);
+        self.cursor = 0;
         self.attack = 1.0 - (-4.0 / self.lookahead as f32).exp();
         self.release = 1.0 - (-1.0 / (0.08 * sample_rate as f32)).exp();
     }
@@ -654,11 +739,9 @@ impl Effect for Limiter {
             } else {
                 1.0
             };
-            self.delay.push_back(*frame);
-            self.targets.push_back(target);
             let out = self.delay.pop_front().unwrap_or(Frame::ZERO);
-            self.targets.pop_front();
-            let need = self.targets.iter().copied().fold(1.0, f32::min);
+            self.delay.push_back(*frame);
+            let need = self.minimum(target);
             let rate = if need < self.gain {
                 self.attack
             } else {
@@ -723,6 +806,52 @@ mod tests {
     use super::*;
 
     const RATE: u32 = 44_100;
+
+    // Exercise the actual Linux stream. A device-free mixdown cannot
+    // catch a buffer that is smaller than one desktop audio cycle.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "run in release mode on a private PipeWire sink with a 2048-frame quantum"]
+    fn desktop_audio_keeps_up_with_the_device() {
+        let mut engine = Engine::open().unwrap();
+        engine.buses(1., [0.6, 1., 0.35, 0.4, 0.8]);
+        engine.layer(Layer::Wind, 0.2, 0., OPEN);
+        assert!(engine.play(Sound::RadioKeplerPacked, Bus::Radio, Shot::flat(0.5)));
+        let backend = engine.manager.backend_mut();
+        // The stream manager forwards driver errors every half second.
+        for _ in 0..4 {
+            std::thread::sleep(Duration::from_millis(500));
+            assert!(backend.pop_cpu_usage().is_some(), "no audio callbacks");
+            while backend.pop_cpu_usage().is_some() {}
+            if let Some(error) = backend.pop_error() {
+                panic!("audio stream: {error}");
+            }
+        }
+        assert_eq!(backend.num_stream_errors_discarded(), Some(0));
+    }
+
+    #[test]
+    fn limiter_matches_the_full_lookahead_window_without_growing() {
+        let mut limiter = Limiter::default();
+        for rate in [44_100, 48_000, 96_000] {
+            limiter.on_change_sample_rate(rate);
+            let capacity = limiter.targets.capacity();
+            let mut window = VecDeque::from(vec![1.0_f32; limiter.lookahead]);
+            for i in 0..limiter.lookahead * 6 {
+                let target = match i / limiter.lookahead {
+                    0 => (i + 1) as f32 / (limiter.lookahead + 1) as f32,
+                    2 => ((i * 53) % 97) as f32 / 97.,
+                    4 => 0.4,
+                    _ => 1.0,
+                };
+                window.pop_front();
+                window.push_back(target);
+                let previous = window.iter().copied().fold(1.0, f32::min);
+                assert_eq!(limiter.minimum(target), previous);
+                assert_eq!(limiter.targets.capacity(), capacity);
+            }
+        }
+    }
 
     #[test]
     fn material_contact_decoding_retains_generic_for_missing_or_invalid_samples() {

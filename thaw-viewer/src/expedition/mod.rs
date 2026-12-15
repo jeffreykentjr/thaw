@@ -14,6 +14,7 @@ mod record;
 mod save;
 mod view;
 
+use crate::playback::LocalTickFraction;
 use crate::seat::link::{LinkEvent, LinkQueue, SeatLink};
 use crate::ui::screens::Screen;
 use bevy::prelude::*;
@@ -471,6 +472,7 @@ pub fn install(app: &mut App) -> SeatLink {
         record: default(),
     })
     .insert_resource(Screen::Title)
+    .init_resource::<LocalTickFraction>()
     .insert_non_send(None::<Host>)
     .add_systems(Last, run)
     .add_plugins(menu::Menu);
@@ -488,7 +490,7 @@ fn run(
         Res<crate::seat::controls::SeatDesk>,
     ),
     warmup: Option<Res<crate::seat::hud::ViewWarmup>>,
-    mut camera: ResMut<crate::camera::CameraRig>,
+    (mut camera, mut phase): (ResMut<crate::camera::CameraRig>, ResMut<LocalTickFraction>),
 ) {
     if expedition.saving {
         expedition.saving = false;
@@ -567,6 +569,7 @@ fn run(
                     h.hello();
                     h.publish();
                 }
+                phase.0 = 0.;
                 expedition.duration = h.episode.max_ticks.unwrap_or_default();
                 expedition.record = h.record.clone();
                 *host = Some(h);
@@ -625,6 +628,7 @@ fn run(
             dirty = true;
             h.due -= 1.;
         }
+        phase.0 = h.due as f32;
     }
     if dirty {
         h.publish();

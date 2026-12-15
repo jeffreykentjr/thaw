@@ -56,7 +56,7 @@ cargo run --release --manifest-path thaw-viewer/Cargo.toml --features expedition
 
 ### Your first shift
 
-1. Select **First supply** with the arrow keys. Keep **Crew**, **Learning**
+1. Press **1** or click tab **01** for **First supply**. Keep **Crew**, **Learning**
    and the field guide on. Press Enter to begin. Time starts once the field
    is ready. Press T on the briefing screen to toggle the guide.
 2. Click Basin Site 2 and press G when you arrive. Once you have the ore,

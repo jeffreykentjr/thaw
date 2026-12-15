@@ -1403,6 +1403,67 @@ fn smaa_preset(name: &str) -> SmaaPreset {
     }
 }
 
+/// Each camera system owns one sky texture for the current look. Keep the
+/// handle while the map is open, so returning to the helmet reuses the GPU
+/// texture. A desktop expedition can start the bake at the mission menu.
+#[derive(Default)]
+pub(crate) struct SkyCache {
+    ready: Option<Handle<Image>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pending: Option<bevy::tasks::Task<Image>>,
+}
+
+impl SkyCache {
+    pub(crate) fn prepare(
+        &mut self,
+        look: &Look,
+        changed: bool,
+        prewarm: bool,
+        bake: fn(&Look) -> Image,
+        images: &mut ResMut<Assets<Image>>,
+    ) {
+        if changed {
+            *self = Self::default();
+            #[cfg(not(target_arch = "wasm32"))]
+            if prewarm {
+                let settings = look.clone();
+                self.pending = Some(
+                    bevy::tasks::AsyncComputeTaskPool::get().spawn(async move { bake(&settings) }),
+                );
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = (look, prewarm, bake, images);
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.pending.as_ref().is_some_and(|task| task.is_finished()) {
+            self.image(look, bake, images);
+        }
+    }
+
+    pub(crate) fn image(
+        &mut self,
+        look: &Look,
+        bake: fn(&Look) -> Image,
+        images: &mut Assets<Image>,
+    ) -> Handle<Image> {
+        self.ready
+            .get_or_insert_with(|| {
+                // Immediate first-person captures must see the authored sky on
+                // frame one even when there was no time to warm it.
+                #[cfg(not(target_arch = "wasm32"))]
+                if let Some(task) = self.pending.take() {
+                    return images.add(bevy::tasks::block_on(task));
+                }
+                images.add(bake(look))
+            })
+            .clone()
+    }
+}
+
+fn helmet_sky(l: &Look) -> Image {
+    ego_sky_cubemap(l, &l.camera.ego(), EGO_SKY_SIZE)
+}
+
 /// Set the art camera's render stack from the look: on the first frame
 /// and whenever the look changes.
 #[allow(clippy::type_complexity)]
@@ -1416,8 +1477,17 @@ pub(crate) fn apply_camera_look(
     cameras: Query<Entity, With<IsoCamera>>,
     added: Query<(), Added<IsoCamera>>,
     mut msaa: Query<&mut Msaa, With<IsoCamera>>,
+    local: Option<Res<crate::playback::LocalTickFraction>>,
+    mut sky: Local<SkyCache>,
     mut was_ego: Local<Option<bool>>,
 ) {
+    sky.prepare(
+        &look.look,
+        look.is_changed(),
+        local.is_some(),
+        helmet_sky,
+        &mut images,
+    );
     let ego = rig.mode.is_ego() || dolly.is_some();
     if cameras.is_empty() || (!look.is_changed() && added.is_empty() && *was_ego == Some(ego)) {
         return;
@@ -1426,7 +1496,7 @@ pub(crate) fn apply_camera_look(
     let l = &look.look;
     // First person draws the sky; its cubemap is also the sky light's
     // specular map there, so reflections show the sky on screen.
-    let ego_sky = ego.then(|| images.add(ego_sky_cubemap(l, &l.camera.ego(), EGO_SKY_SIZE)));
+    let ego_sky = ego.then(|| sky.image(l, helmet_sky, &mut images));
     let q = &look.quality;
     // The art camera: 4x MSAA, or none with SMAA (WebGL2 cannot
     // multisample an HDR target everywhere, and SSAO needs MSAA off, so
