@@ -6,3 +6,7 @@ docs/reboot/art_shots/scientist_laminate_trial_2026_09_27/*.patch -whitespace
 docs/reboot/art_shots/terrain_attachment_trial_2026_09_27/*.patch -whitespace
 thaw-viewer/assets/LICENSES.md merge=union
 tools/viewer/spacious_station/candidate/assets/mesh/station-ice-six-console-aprons.glb filter=lfs diff=lfs merge=lfs -text
+thaw-viewer/assets/mesh/*.glb filter=lfs diff=lfs merge=lfs -text
+thaw-viewer/assets/ui/nansen.png filter=lfs diff=lfs merge=lfs -text
+thaw-viewer/assets/ui/rime.png filter=lfs diff=lfs merge=lfs -text
+thaw-viewer/src/expedition/scenes/*.webp filter=lfs diff=lfs merge=lfs -text
