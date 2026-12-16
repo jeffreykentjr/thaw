@@ -92,7 +92,20 @@ def bundle(stage: Path, binary: Path) -> Path:
     return executable
 
 
+def check_art() -> None:
+    # A pointer is valid input to include_bytes! and can silently ship in the app.
+    for folder, pattern in ((ASSETS / "mesh", "*.glb"), (ASSETS / "ui", "*.png"),
+                            (VIEWER / "src/expedition/scenes", "*.webp")):
+        for asset in folder.glob(pattern):
+            with asset.open("rb") as stream:
+                if stream.read(64).startswith(b"version https://git-lfs.github.com/spec/"):
+                    raise SystemExit(
+                        f"{asset.name} is a Git LFS pointer. Run git lfs pull and rebuild the viewer."
+                    )
+
+
 def main() -> None:
+    check_art()
     name = (platform.system(), platform.machine())
     prefix = {("Linux", "x86_64"): "Thaw-Linux-x86_64",
               ("Darwin", "arm64"): "Thaw-macOS-arm64"}.get(name)

@@ -17,6 +17,15 @@ The [Station Nansen player guide](../docs/play/player_guide.md) introduces
 the crew on Arrhenius b and a first supply mission. Crew names stay stable
 across human and AI controllers; suit roles remain separate.
 
+Source builds need Git LFS for the game models, menu backgrounds and
+chapter films. From the repository root, fetch just the viewer files before
+building. The desktop downloads already contain them.
+
+```sh
+git lfs install --local
+git lfs pull --include="thaw-viewer/assets/**,thaw-viewer/src/expedition/scenes/**" --exclude=""
+```
+
 From the repository root, run the complete quick start. It builds the sim,
 plays an example episode, records it, and prints commands for native and
 browser playback:
@@ -46,7 +55,7 @@ For a specific task, jump to [compare two views](#comparison-c),
 Open **Thaw** in the extracted preview. The desktop game includes the simulator,
 art, sounds, eight story missions and six challenge layouts. Play without a service, model API or account.
 On Ubuntu with X11 the game needs `libxkbcommon-x11-0` at runtime. To build
-from source, use the repository's Rust toolchain. On Ubuntu install
+from source, [fetch the art](#start-here) and use the repository's Rust toolchain. On Ubuntu install
 `pkg-config libudev-dev libwayland-dev libasound2-dev` first. Run from the
 repository root.
 

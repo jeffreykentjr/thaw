@@ -211,8 +211,8 @@ the crew's histories and relationships, the changing basin, and campaign frames.
 ### Play an offline expedition
 
 The Linux and Apple silicon Mac preview includes eight story missions and six challenge layouts.
-Build from the repository root with Rust and the
-[native dependencies](thaw-viewer/README.md#play-an-offline-expedition).
+Fetch the [game art with Git LFS](thaw-viewer/README.md#start-here), then build
+from the repository root with Rust and the [native dependencies](thaw-viewer/README.md#play-an-offline-expedition).
 
 ```sh
 cargo run --release --manifest-path thaw-viewer/Cargo.toml --features expedition -- --expedition
