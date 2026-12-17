@@ -32,13 +32,10 @@ def zone_names(config_name: str) -> dict[int, str]:
         import toml
     except ImportError:
         return {}
-    for path in (
-        ROOT / "episodes" / f"{config_name}.toml",
-        ROOT / "episodes" / "demand" / f"{config_name}.toml",
-    ):
-        if path.is_file():
-            zones = toml.load(path).get("map", {}).get("zones", [])
-            return {int(z["zone_id"]): z["name"] for z in zones if z.get("name")}
+    path = ROOT / "episodes" / f"{config_name}.toml"
+    if path.is_file():
+        zones = toml.load(path).get("map", {}).get("zones", [])
+        return {int(z["zone_id"]): z["name"] for z in zones if z.get("name")}
     return {}
 
 

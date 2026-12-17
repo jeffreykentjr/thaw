@@ -280,7 +280,6 @@ convert_to_xenoflora = true
 [map]
 [[map.zones]]
 zone_id = 0
-radius = 60.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -289,7 +288,6 @@ x = 0.0
 y = 0.0
 [[map.zones]]
 zone_id = 1
-radius = 40.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -298,7 +296,6 @@ x = 40.0
 y = 0.0
 [[map.zones]]
 zone_id = 2
-radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -307,7 +304,6 @@ x = -30.0
 y = 35.0
 [[map.zones]]
 zone_id = 3
-radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -316,7 +312,6 @@ x = 0.0
 y = -45.0
 [[map.zones]]
 zone_id = 4
-radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -325,7 +320,6 @@ x = -35.0
 y = -25.0
 [[map.zones]]
 zone_id = 5
-radius = 60.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -334,7 +328,6 @@ x = 0.0
 y = 100.0
 [[map.zones]]
 zone_id = 6
-radius = 40.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -343,7 +336,6 @@ x = 40.0
 y = 100.0
 [[map.zones]]
 zone_id = 7
-radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -352,7 +344,6 @@ x = -30.0
 y = 135.0
 [[map.zones]]
 zone_id = 8
-radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -361,7 +352,6 @@ x = 0.0
 y = 55.0
 [[map.zones]]
 zone_id = 9
-radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -370,7 +360,6 @@ x = -35.0
 y = 75.0
 [[map.zones]]
 zone_id = 10
-radius = 60.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -379,7 +368,6 @@ x = 100.0
 y = 0.0
 [[map.zones]]
 zone_id = 11
-radius = 40.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -388,7 +376,6 @@ x = 140.0
 y = 0.0
 [[map.zones]]
 zone_id = 12
-radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -397,7 +384,6 @@ x = 70.0
 y = 35.0
 [[map.zones]]
 zone_id = 13
-radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -406,7 +392,6 @@ x = 100.0
 y = -45.0
 [[map.zones]]
 zone_id = 14
-radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -415,7 +400,6 @@ x = 65.0
 y = -25.0
 [[map.zones]]
 zone_id = 15
-radius = 60.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -424,7 +408,6 @@ x = 100.0
 y = 100.0
 [[map.zones]]
 zone_id = 16
-radius = 40.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -433,7 +416,6 @@ x = 140.0
 y = 100.0
 [[map.zones]]
 zone_id = 17
-radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -442,7 +424,6 @@ x = 70.0
 y = 135.0
 [[map.zones]]
 zone_id = 18
-radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -451,7 +432,6 @@ x = 100.0
 y = 55.0
 [[map.zones]]
 zone_id = 19
-radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 

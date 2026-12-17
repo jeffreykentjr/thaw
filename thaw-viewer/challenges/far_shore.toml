@@ -188,7 +188,7 @@ max_entries = 8
 ttl_ticks = 600
 
 [scenario]
-description = "The far shore. Heat powers the vent pump. Fuel connects the ridge radio. Send two signals at Meltwater Basin and bring living samples home."
+# The far shore. Heat powers the vent pump. Fuel connects the ridge radio. Send two signals at Meltwater Basin and bring living samples home.
 end_on_success = true
 success_criteria = [
     { type = "deliver_item_quantity", item = "HeatCell", quantity = 1 },

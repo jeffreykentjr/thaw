@@ -13,6 +13,7 @@ pub struct Position2D {
 // -- Game mode config types (wire-visible) --
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ExtractionConfig {
     pub extraction_tick: u64,
     pub required_heat_cells: u32,
@@ -26,7 +27,7 @@ pub struct ExtractionConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "type")]
+#[serde(tag = "type", deny_unknown_fields)]
 pub enum ScenarioCriterion {
     #[serde(rename = "survive_ticks")]
     SurviveTicks { ticks: u64 },

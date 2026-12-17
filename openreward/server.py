@@ -183,12 +183,8 @@ def _generate_rulebook_text(config_name: str) -> str | None:
     route_phased snapshot in rulebook.txt. Returns None on any failure so the
     caller can fall back to the static file.
     """
-    candidates = [
-        _PROJECT_ROOT / "episodes" / f"{config_name}.toml",
-        _PROJECT_ROOT / "episodes" / "demand" / f"{config_name}.toml",
-    ]
-    config_path = next((p for p in candidates if p.is_file()), None)
-    if config_path is None:
+    config_path = _PROJECT_ROOT / "episodes" / f"{config_name}.toml"
+    if not config_path.is_file():
         return None
     try:
         import importlib.util

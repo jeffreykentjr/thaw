@@ -277,7 +277,7 @@ def test_shipped_recipe_demo_supports_research_and_blending_from_normal_start(mo
 def test_cryo_choice_can_restore_biofilter_when_xenoflora_is_unavailable(tmp_path):
     config = toml.load(Path(__file__).parents[1] / "episodes/level0_1x.toml")
     config["params"].update(gather_duration=2, process_duration=2,
-                            deposit_duration=2, geothermal_fuel_recipe=True)
+                            geothermal_fuel_recipe=True)
     config["max_ticks"] = 100
     config["outpost"]["biofilter"]["initial_buffer"] = 0.0
     for resource in config["resources"]:

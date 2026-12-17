@@ -1105,15 +1105,8 @@ def run(
             wall_timeout_seconds=wall_timeout_seconds,
         )
     # --- Phase 1: load episode and obtain schedule ---
-    episode_path = None
-    for candidate in [
-        Path(_PROJECT_ROOT) / "episodes" / f"{config}.toml",
-        Path(_PROJECT_ROOT) / "episodes" / "demand" / f"{config}.toml",
-    ]:
-        if candidate.exists():
-            episode_path = candidate
-            break
-    if episode_path is None:
+    episode_path = Path(_PROJECT_ROOT) / "episodes" / f"{config}.toml"
+    if not episode_path.exists():
         raise FileNotFoundError(f"Episode config '{config}' not found")
 
     print(f"Loading episode {episode_path}")

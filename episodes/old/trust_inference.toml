@@ -15,35 +15,30 @@ ticks = 6000
 [[map.zones]]
 zone_id = 0
 position = { x = 0.0, y = 0.0 }
-radius = 60.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
 [[map.zones]]
 zone_id = 1
 position = { x = 40.0, y = 0.0 }
-radius = 40.0
 initial_terrain = "thawing"
 initial_thaw_level = 0.5
 
 [[map.zones]]
 zone_id = 2
 position = { x = -30.0, y = 35.0 }
-radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
 [[map.zones]]
 zone_id = 3
 position = { x = 0.0, y = -45.0 }
-radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
 [[map.zones]]
 zone_id = 4
 position = { x = -35.0, y = -25.0 }
-radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 

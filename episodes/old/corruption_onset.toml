@@ -16,28 +16,24 @@ ticks = 3500
 [[map.zones]]
 zone_id = 0
 position = { x = 0.0, y = 0.0 }
-radius = 60.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
 [[map.zones]]
 zone_id = 1
 position = { x = 40.0, y = 0.0 }
-radius = 40.0
 initial_terrain = "thawed"
 initial_thaw_level = 0.9
 
 [[map.zones]]
 zone_id = 2
 position = { x = -30.0, y = 35.0 }
-radius = 35.0
 initial_terrain = "thawing"
 initial_thaw_level = 0.3
 
 [[map.zones]]
 zone_id = 3
 position = { x = 0.0, y = -45.0 }
-radius = 35.0
 initial_terrain = "thawing"
 initial_thaw_level = 0.2
 
@@ -142,7 +138,6 @@ regen_rate = 0.004
 requires_thaw_level = 0.0
 harvest_noise = 2.0
 
-disasters = []
 
 [fauna]
 grazer_noise_threshold = 5.0

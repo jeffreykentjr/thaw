@@ -55,7 +55,6 @@ permanent = true
 [map]
 [[map.zones]]
 zone_id = 0
-radius = 100.0
 initial_terrain = "thawed"
 initial_thaw_level = 0.6
 
@@ -64,7 +63,6 @@ x = 0.0
 y = 0.0
 [[map.zones]]
 zone_id = 1
-radius = 80.0
 initial_terrain = "thawed"
 initial_thaw_level = 0.7
 
@@ -73,7 +71,6 @@ x = 250.0
 y = 0.0
 [[map.zones]]
 zone_id = 2
-radius = 90.0
 initial_terrain = "thawing"
 initial_thaw_level = 0.5
 
@@ -82,7 +79,6 @@ x = -200.0
 y = 150.0
 [[map.zones]]
 zone_id = 3
-radius = 70.0
 initial_terrain = "thawed"
 initial_thaw_level = 0.65
 
@@ -91,7 +87,6 @@ x = 100.0
 y = -250.0
 [[map.zones]]
 zone_id = 4
-radius = 85.0
 initial_terrain = "thawing"
 initial_thaw_level = 0.55
 

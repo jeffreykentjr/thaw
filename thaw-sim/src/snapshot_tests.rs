@@ -8504,36 +8504,29 @@ fn assert_survival_witness_wins(config_name: &str, horizon: u64) {
 }
 
 #[test]
-fn demand_alternate_trust_survival_has_a_legal_action_win() {
-    assert_survival_witness_wins("demand/or_trust_inference_demand", 36_000);
-}
-
-#[test]
 fn legacy_alternate_trust_survival_has_a_legal_action_win() {
     assert_survival_witness_wins("old/or_trust_inference", 36_000);
 }
 
 #[test]
-fn corruption_onset_survival_configs_are_not_winnable_by_waiting() {
-    for config_name in ["demand/corruption_onset_demand", "old/corruption_onset"] {
-        let mut sim = Sim::new_without_observation_export(load_config(config_name));
-        for _ in 0..3_500 {
-            if sim
-                .world()
-                .get_resource::<thaw_sim::scoring::EpisodeOutcome>()
-                .is_some()
-            {
-                break;
-            }
-            sim.world().run_schedule(FixedUpdate);
-        }
-        let score = &sim
+fn corruption_onset_survival_config_is_not_winnable_by_waiting() {
+    let mut sim = Sim::new_without_observation_export(load_config("old/corruption_onset"));
+    for _ in 0..3_500 {
+        if sim
             .world()
-            .resource::<thaw_sim::scoring::EpisodeOutcome>()
-            .score;
-        assert_eq!(score.outcome, "loss", "{config_name}: {score:?}");
-        assert!(score.survival_ticks < 3_500, "{config_name}: {score:?}");
+            .get_resource::<thaw_sim::scoring::EpisodeOutcome>()
+            .is_some()
+        {
+            break;
+        }
+        sim.world().run_schedule(FixedUpdate);
     }
+    let score = &sim
+        .world()
+        .resource::<thaw_sim::scoring::EpisodeOutcome>()
+        .score;
+    assert_eq!(score.outcome, "loss", "{score:?}");
+    assert!(score.survival_ticks < 3_500, "{score:?}");
 }
 
 fn assert_validation_extraction_has_a_legal_action_win(config_name: &str) {
@@ -8597,9 +8590,8 @@ fn assert_validation_extraction_has_a_legal_action_win(config_name: &str) {
 }
 
 #[test]
-fn validation_extraction_configs_have_legal_action_wins() {
+fn validation_extraction_config_has_a_legal_action_win() {
     assert_validation_extraction_has_a_legal_action_win("old/validation_extraction");
-    assert_validation_extraction_has_a_legal_action_win("demand/validation_extraction_demand");
 }
 
 /// The spectator stream on the binary's schedule: the frame of a tick

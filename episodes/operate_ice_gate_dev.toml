@@ -143,7 +143,7 @@ mimic_ceiling = 0.0
 sabotage_ceiling = 0.0
 
 [scenario]
-description = "Open the gate, gather CryoCrystal, make a FuelRod, and deliver it."
+# Open the gate, gather CryoCrystal, make a FuelRod, and deliver it.
 
 [[scenario.success_criteria]]
 type = "deliver_item_quantity"

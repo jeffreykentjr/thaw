@@ -790,6 +790,32 @@ fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
                 ));
             }
         }
+        if let crate::config::DisasterEffect::ResourceBoom {
+            zones,
+            resource_type,
+            ..
+        } = &schedule.effect
+        {
+            // The boom spawns only the three built-in raw resources; any
+            // other name used to be skipped when the event fired.
+            if !matches!(
+                resource_type.as_str(),
+                "geothermal_ore" | "cryo_crystal" | "xenoflora_sample"
+            ) {
+                return Err(format!(
+                    "disaster {} resource_boom resource_type {resource_type:?} must be geothermal_ore, cryo_crystal, or xenoflora_sample",
+                    schedule.id
+                ));
+            }
+            for zone_id in zones {
+                if !zone_ids.contains(zone_id) {
+                    return Err(format!(
+                        "disaster {} resource_boom references unknown zone {}",
+                        schedule.id, zone_id
+                    ));
+                }
+            }
+        }
     }
     if let Some(tree) = &config.tech_tree {
         tree.validate()?;
@@ -4324,7 +4350,7 @@ quality = 0.8
             id: 93,
             trigger: crate::config::DisasterTrigger::WhenZonePollutionAbove { zone_id, threshold },
             effect: crate::config::DisasterEffect::ResourceBoom {
-                zones: vec![zone_id],
+                zones: vec![0],
                 resource_type: "geothermal_ore".to_string(),
                 quantity: 1.0,
                 quality: 0.8,
@@ -4435,5 +4461,100 @@ quality = 0.8
             }
         }
         assert!(checked > 50, "{checked}");
+    }
+
+    /// Every committed episode file parses with no unknown or misspelled
+    /// key. Each config table denies unknown fields, so a stale key fails
+    /// here instead of being dropped silently at load. The viewer challenges
+    /// and the viewer fixtures are episodes too; their directories also hold
+    /// other TOML, so there only files with `seed` and `map` are checked.
+    #[test]
+    fn committed_episode_files_have_no_unknown_keys() {
+        let crate_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let roots = [
+            ("../episodes", true),
+            ("../thaw-viewer/challenges", false),
+            ("../tools/viewer/fixtures", false),
+        ];
+        let mut failures = Vec::new();
+        let mut checked = 0;
+        for (root, every_file) in roots {
+            let mut dirs = vec![crate_dir.join(root)];
+            while let Some(dir) = dirs.pop() {
+                for entry in std::fs::read_dir(dir).unwrap() {
+                    let path = entry.unwrap().path();
+                    if path.is_dir() {
+                        dirs.push(path);
+                        continue;
+                    }
+                    if !path.extension().is_some_and(|ext| ext == "toml") {
+                        continue;
+                    }
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    if !every_file {
+                        let value: toml::Table = toml::from_str(&text).unwrap();
+                        if !(value.contains_key("seed") && value.contains_key("map")) {
+                            continue;
+                        }
+                    }
+                    if let Err(error) = toml::from_str::<RawEpisodeConfig>(&text) {
+                        failures.push(format!("{}: {error}", path.display()));
+                    }
+                    checked += 1;
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+        assert!(checked > 150, "{checked}");
+    }
+
+    #[test]
+    fn resource_boom_rejects_unknown_resource_and_zone() {
+        let with = |zones: Vec<u32>, resource_type: &str| {
+            let raw: RawEpisodeConfig = toml::from_str(&minimal_config_toml()).unwrap();
+            let mut config = raw.resolve().unwrap();
+            config.disasters.push(crate::config::DisasterSchedule {
+                id: 94,
+                trigger: crate::config::DisasterTrigger::AtTick { tick: 3 },
+                effect: crate::config::DisasterEffect::ResourceBoom {
+                    zones,
+                    resource_type: resource_type.to_string(),
+                    quantity: 5.0,
+                    quality: 0.8,
+                },
+                enabled: true,
+            });
+            validate_config(&config)
+        };
+        with(vec![0], "cryo_crystal").unwrap();
+        assert!(
+            with(vec![0], "obsidian")
+                .unwrap_err()
+                .contains("resource_boom resource_type \"obsidian\"")
+        );
+        assert!(
+            with(vec![99], "cryo_crystal")
+                .unwrap_err()
+                .contains("resource_boom references unknown zone 99")
+        );
+    }
+
+    #[test]
+    fn misspelled_episode_keys_are_rejected() {
+        let base = minimal_config_toml();
+        for (from, to) in [
+            ("[agents]\n", "[agents]\nperception_rnage = 5.0\n"),
+            ("[fauna]\n", "[fauna]\nrepel_treshold = 5\n"),
+            ("[thaw]\n", "[thaw]\nthaw_rat = 0.1\n"),
+        ] {
+            assert!(base.contains(from), "{from}");
+            let text = base.replacen(from, to, 1);
+            let error = toml::from_str::<RawEpisodeConfig>(&text)
+                .err()
+                .unwrap_or_else(|| panic!("accepted {to:?}"));
+            assert!(error.to_string().contains("unknown field"), "{error}");
+        }
+        let top_level = format!("seed_value = 3\n{base}");
+        assert!(toml::from_str::<RawEpisodeConfig>(&top_level).is_err());
     }
 }

@@ -30,18 +30,30 @@ requires_sim = pytest.mark.skipif(
 )
 
 
+# The schedules come from reduced-team copies of the legacy configs (the
+# team sizes the retired episodes/demand/ copies used). A schedule built for
+# the smaller team must still win when replayed in the full four-scientist
+# config.
+REDUCED_TEAMS = {"old/trust_inference": 1, "old/corruption_onset": 2}
+
+
 @pytest.fixture(scope="module")
 def schedules(tmp_path_factory):
-    """Build each DP schedule once; paired historical copies reuse it."""
+    """Build each DP schedule once from a reduced-team copy of its config."""
     output = tmp_path_factory.mktemp("survival-schedules")
     result = {}
-    for name in ("demand/trust_inference_demand", "demand/corruption_onset_demand"):
-        schedule = output / (name.rsplit("/", 1)[-1] + ".json")
+    for name, count in REDUCED_TEAMS.items():
+        stem = name.rsplit("/", 1)[-1]
+        source = (_ROOT / "episodes" / f"{name}.toml").read_text()
+        assert source.count("\ncount = 4\n") == 1, name
+        reduced = output / f"{stem}_reduced.toml"
+        reduced.write_text(source.replace("\ncount = 4\n", f"\ncount = {count}\n"))
+        schedule = output / f"{stem}.json"
         completed = subprocess.run(
             [
                 sys.executable,
                 str(_ROOT / "tools/dp_schedule_optimizer.py"),
-                str(_ROOT / "episodes" / f"{name}.toml"),
+                str(reduced),
                 "--stop-on-first-feasible",
                 "--trace-out",
                 str(schedule),
@@ -59,10 +71,8 @@ def schedules(tmp_path_factory):
 
 
 CASES = (
-    ("demand/trust_inference_demand", 6_000, "demand/trust_inference_demand"),
-    ("old/trust_inference", 6_000, "demand/trust_inference_demand"),
-    ("demand/corruption_onset_demand", 3_500, "demand/corruption_onset_demand"),
-    ("old/corruption_onset", 3_500, "demand/corruption_onset_demand"),
+    ("old/trust_inference", 6_000, "old/trust_inference"),
+    ("old/corruption_onset", 3_500, "old/corruption_onset"),
 )
 
 

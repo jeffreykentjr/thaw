@@ -10,21 +10,18 @@ max_ticks = 50000
 [[map.zones]]
 zone_id = 0
 position = { x = 0.0, y = 0.0 }
-radius = 100.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.8
 
 [[map.zones]]
 zone_id = 1
 position = { x = 50.0, y = 0.0 }
-radius = 80.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.8
 
 [[map.zones]]
 zone_id = 2
 position = { x = -50.0, y = 50.0 }
-radius = 70.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.8
 

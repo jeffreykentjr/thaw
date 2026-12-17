@@ -32,7 +32,7 @@ if str(_HERE.parent) not in sys.path:
 
 REPO_ROOT = _HERE.parents[1]
 EPISODES_DIR = REPO_ROOT / "episodes"
-CONFIG_SEARCH_DIRS = ("", "old", "demand")
+CONFIG_SEARCH_DIRS = ("", "old")
 
 LANES = ("thermal", "power", "biofilter")
 
@@ -203,7 +203,7 @@ def service_loop_ticks(geom: Geometry) -> dict[str, float | None]:
 
 
 def config_path(config_name: str | Path) -> Path:
-    """episodes/<name>.toml (also episodes/old, episodes/demand); an
+    """episodes/<name>.toml (also episodes/old); an
     existing path is returned as is."""
     p = Path(config_name)
     if p.suffix == ".toml" and p.is_file():

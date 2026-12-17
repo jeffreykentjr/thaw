@@ -94,7 +94,6 @@ quality = 0.9
 [map]
 [[map.zones]]
 zone_id = 0
-radius = 60.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.0
 
@@ -103,7 +102,6 @@ x = 0.0
 y = 0.0
 [[map.zones]]
 zone_id = 1
-radius = 40.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.12
 
@@ -112,7 +110,6 @@ x = 40.0
 y = 0.0
 [[map.zones]]
 zone_id = 2
-radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.14
 
@@ -121,7 +118,6 @@ x = -30.0
 y = 35.0
 [[map.zones]]
 zone_id = 3
-radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.18
 
@@ -130,7 +126,6 @@ x = 0.0
 y = -45.0
 [[map.zones]]
 zone_id = 4
-radius = 35.0
 initial_terrain = "frozen"
 initial_thaw_level = 0.16
 
