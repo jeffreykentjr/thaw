@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: >-
+  If you use Thaw, please cite the software as below. The paper describing
+  Thaw will be added here when its arXiv version is posted.
+title: "Thaw: A Continuous-Time World for Cooperative AI Research"
+type: software
+authors:
+  - given-names: Jeffrey
+    family-names: Kent
+  - given-names: Robert
+    family-names: Ronan
+  - given-names: Gerasimos
+    family-names: Lampouras
+repository-code: "https://github.com/jeffreykentjr/thaw"
+license: MIT
+date-released: "2026-12-17"
+keywords:
+  - multi-agent
+  - cooperation
+  - benchmark
+  - simulation
+  - real-time

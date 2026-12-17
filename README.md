@@ -181,8 +181,8 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   agent evaluation is a separate capability and is not provided by export.
 - **Play a local expedition.** Command the crew or one scientist in isometric
   and first-person views, with standing orders and delivered radio. Start with
-  [the player guide](docs/play/continuous_play.md), view
-  [the multi-world gallery and reel](docs/play/richer_worlds.md#recorded-demonstrations),
+  [the player guide](docs/play/continuous_play.md), see
+  [the multi-world gallery](docs/play/richer_worlds.md#recorded-demonstrations),
   or [author a level and appearance pack](tools/worlds/README.md).
 
 ### Planned
@@ -308,20 +308,38 @@ cargo test --workspace
   research and implementation records.
 - [Human and hosted play](docs/play/README.md): Thaw gameplay, Byplay 2.0, and
   hosting and LLM-player cost references.
-- [Contributor instructions](CONTRIBUTING.md) and [project overview](CONTRIBUTING.md).
+- [Contributing](CONTRIBUTING.md): build, layout, checks, determinism and releases.
 - `thaw-sim/` and `thaw-protocol/`: simulator and client types.
 - `openreward/`: local Python environments and agent adapters.
 - `thaw-viewer/` and `thaw-bridge/`: native and browser visualization.
 - `episodes/` and `tools/levels/`: example worlds and generators.
 - `docs/reboot/`: research program status, platform roadmap, and technical
   implementation records.
-- `paper/`: the ICLR 2027 paper.
+- `rebuttal/`: experiment run records and spend ledgers.
 
 ## Releases
 
 The release process for the simulator and protocol crate is documented in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Citing Thaw
+
+Thaw is described in a paper accepted at ICLR 2027. Its arXiv version will be
+linked here once it is posted. Until then, cite the software:
+
+```bibtex
+@software{kent2026thaw,
+  author  = {Kent, Jeffrey and Ronan, Robert and Lampouras, Gerasimos},
+  title   = {Thaw: A Continuous-Time World for Cooperative AI Research},
+  year    = {2026},
+  url     = {https://github.com/jeffreykentjr/thaw},
+  license = {MIT}
+}
+```
+
+`CITATION.cff` has the same entry.
+
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE). Third-party notices are in
+[THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
