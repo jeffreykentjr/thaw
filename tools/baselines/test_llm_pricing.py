@@ -37,9 +37,10 @@ class PricingTableTest(unittest.TestCase):
                 self.assertEqual(price.cache_read_per_mtok, 0.0)
                 self.assertEqual(price.cache_write_per_mtok, 0.0)
                 continue
-            if "opus-5-5" in name:
-                # Opus 5.5 comes from the AWS Pricing API: cache read is
-                # 0.05x input there, cache write still 1.25x.
+            if "opus-5-5" in name or "gpt-6.3-astra" in name:
+                # Opus 5.5 comes from the AWS Pricing API and GPT-6.3 Astra
+                # from OpenAI's list: cache read is 0.05x input for both,
+                # cache write still 1.25x.
                 self.assertAlmostEqual(price.cache_read_per_mtok, 0.05 * price.input_per_mtok)
                 self.assertAlmostEqual(price.cache_write_per_mtok, 1.25 * price.input_per_mtok)
                 continue
@@ -200,6 +201,20 @@ class PricingTableTest(unittest.TestCase):
                 price_for(f"luna6m" if tier == "luna" else "solm"),
                 price_for(f"openai.gpt-6-{tier}"),
             )
+
+    def test_gpt_6_3_astra_rows(self):
+        from llm_pricing import PRICE_SOURCES
+        glob = price_for("global.openai.gpt-6.3-astra")
+        self.assertEqual(
+            (glob.input_per_mtok, glob.output_per_mtok,
+             glob.cache_read_per_mtok, glob.cache_write_per_mtok),
+            (8.00, 40.00, 0.40, 10.00),
+        )
+        # The Mantle bare id is regional, priced as the us. profile.
+        self.assertEqual(price_for("openai.gpt-6.3-astra"),
+                         price_for("us.openai.gpt-6.3-astra"))
+        self.assertAlmostEqual(price_for("openai.gpt-6.3-astra").output_per_mtok, 44.00)
+        self.assertEqual(PRICE_SOURCES["openai.gpt-6.3-astra"], "published_regional")
 
     def test_roster_aliases(self):
         self.assertEqual(canonical_model_id("sol"), "global.openai.gpt-6-sol")
