@@ -2726,66 +2726,93 @@ fn load_config(name: &str) -> EpisodeConfig {
 }
 
 #[test]
-fn forager_config_without_reproduction_keeps_legacy_fingerprint() {
-    const LEGACY_FINGERPRINT: u64 = 0x609a_a41b_df6c_65fa;
-    let mut config = load_config("forager_population_dev");
-    config.fauna.forager.as_mut().unwrap().reproduction = None;
-    assert_eq!(
-        thaw_sim::snapshot::config_fingerprint(&config),
-        LEGACY_FINGERPRINT
-    );
-    let enabled = load_config("forager_population_dev");
-    assert_ne!(
-        thaw_sim::snapshot::config_fingerprint(&enabled),
-        LEGACY_FINGERPRINT
-    );
+fn config_fingerprint_is_stable_for_every_episode() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../episodes");
+    let mut dirs = vec![root];
+    let mut checked = 0;
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                dirs.push(path);
+                continue;
+            }
+            if path.extension().is_none_or(|ext| ext != "toml") {
+                continue;
+            }
+            let Ok(config) = load_episode_config(&path) else {
+                continue;
+            };
+            let again = load_episode_config(&path).unwrap();
+            let fingerprint = thaw_sim::snapshot::config_fingerprint(&config);
+            assert_eq!(
+                fingerprint,
+                thaw_sim::snapshot::config_fingerprint(&again),
+                "{}",
+                path.display()
+            );
+            assert_eq!(
+                fingerprint,
+                thaw_sim::snapshot::config_fingerprint(&config.clone()),
+                "{}",
+                path.display()
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked > 50, "only {checked} episode configs loaded");
 }
 
 #[test]
-fn disabled_vein_shedding_keeps_the_pre_extension_snapshot_fingerprint() {
-    // Captured from the simulator before ResourceSpawnConfig gained
-    // vein_shedding. Old snapshots must still load under the same episode.
-    const LEGACY_FINGERPRINT: u64 = 0x5bc4_65ac_39b4_31df;
-    let config = load_config("level0_1x");
-    assert!(config.weather.is_none());
-    assert!(
-        config
-            .resources
-            .iter()
-            .all(|node| node.vein_shedding.is_none())
-    );
-    assert_eq!(
-        thaw_sim::snapshot::config_fingerprint(&config),
-        LEGACY_FINGERPRINT
-    );
+fn config_fingerprint_changes_with_the_config() {
+    let fingerprint = thaw_sim::snapshot::config_fingerprint;
+    let base = load_config("level0_1x");
+    let original = fingerprint(&base);
 
-    let mut original = Sim::new(config.clone());
-    original.tick(&[]);
-    let saved = save_world(original.world()).unwrap();
-    assert_eq!(saved.config_fingerprint, LEGACY_FINGERPRINT);
-    let bytes = saved.to_bytes();
-    assert!(
-        !bytes
-            .windows(b"vein_shedding".len())
-            .any(|window| window == b"vein_shedding")
-    );
-    let old_wire_shape = WorldSnapshot::from_bytes(&bytes).unwrap();
-    assert_eq!(old_wire_shape.config_fingerprint, LEGACY_FINGERPRINT);
-    let expected = original.run(&Script::new(), 3);
+    let mut seed = base.clone();
+    seed.seed += 1;
+    assert_ne!(fingerprint(&seed), original);
 
-    let mut restored = Sim::new(config.clone());
-    load_world(restored.world(), &old_wire_shape).unwrap();
-    assert_eq!(restored.run(&Script::new(), 3), expected);
-
-    let mut enabled = config;
-    enabled.resources[0].vein_shedding = Some(thaw_sim::config::VeinShedding {
+    let mut shedding = base.clone();
+    shedding.resources[0].vein_shedding = Some(thaw_sim::config::VeinShedding {
         interval_ticks: 4,
         amount: 1.0,
     });
-    assert_ne!(
-        thaw_sim::snapshot::config_fingerprint(&enabled),
-        LEGACY_FINGERPRINT
-    );
+    assert_ne!(fingerprint(&shedding), original);
+
+    let mut bandwidth = base.clone();
+    bandwidth.agents.bandwidth.drop_chance = 0.25;
+    assert_ne!(fingerprint(&bandwidth), original);
+
+    let mut mode = base.clone();
+    mode.game_mode = thaw_sim::config::GameMode::Endurance;
+    let mut scenario = base.clone();
+    scenario.game_mode =
+        thaw_sim::config::GameMode::Scenario(thaw_sim::config::ScenarioConfig::default());
+    assert_ne!(fingerprint(&mode), fingerprint(&scenario));
+
+    let forager = load_config("forager_population_dev");
+    let mut without_reproduction = forager.clone();
+    without_reproduction
+        .fauna
+        .forager
+        .as_mut()
+        .unwrap()
+        .reproduction = None;
+    assert_ne!(fingerprint(&forager), fingerprint(&without_reproduction));
+
+    // A snapshot restores under its own config and is refused under another.
+    let mut source = Sim::new(base.clone());
+    source.tick(&[]);
+    let saved = save_world(source.world()).unwrap();
+    assert_eq!(saved.config_fingerprint, original);
+    let expected = source.run(&Script::new(), 3);
+    let mut restored = Sim::new(base);
+    load_world(restored.world(), &saved).unwrap();
+    assert_eq!(restored.run(&Script::new(), 3), expected);
+    let mut other = Sim::new(seed);
+    let error = load_world(other.world(), &saved).unwrap_err();
+    assert!(error.contains("another episode config"), "{error}");
 }
 
 #[test]

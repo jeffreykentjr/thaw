@@ -21,14 +21,15 @@ pub enum GameModeType {
     Scenario,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "mode", rename_all = "snake_case")]
 pub enum GameMode {
     Extraction(ExtractionConfig),
     Endurance,
     Scenario(ScenarioConfig),
 }
 
-#[derive(Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ScenarioConfig {
     pub success_criteria: Vec<ScenarioCriterion>,
     /// End the episode with a win at the first tick where every goal is
@@ -36,19 +37,6 @@ pub struct ScenarioConfig {
     /// then judged only at `max_ticks`, as they always were.
     #[serde(default, skip_serializing_if = "is_false")]
     pub end_on_success: bool,
-}
-
-/// The debug form feeds the snapshot config fingerprint, so the flag appears
-/// only when set and every config without it keeps its fingerprint.
-impl std::fmt::Debug for ScenarioConfig {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut debug = f.debug_struct("ScenarioConfig");
-        debug.field("success_criteria", &self.success_criteria);
-        if self.end_on_success {
-            debug.field("end_on_success", &true);
-        }
-        debug.finish()
-    }
 }
 
 /// Whether a goal that holds now is settled for the rest of the episode, so
@@ -399,7 +387,7 @@ pub struct OutpostConfig {
 
 // -- Agent config --
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BandwidthConfig {
     pub max: u32,
     pub refill_per_tick: u32,
@@ -446,33 +434,6 @@ impl BandwidthConfig {
         self.channels
             .as_ref()
             .is_none_or(|open| open.iter().any(|k| k == payload.kind()))
-    }
-}
-
-impl std::fmt::Debug for BandwidthConfig {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut debug = f.debug_struct("BandwidthConfig");
-        debug
-            .field("max", &self.max)
-            .field("refill_per_tick", &self.refill_per_tick)
-            .field("refill_every_ticks", &self.refill_every_ticks)
-            .field("delivery_delay_ticks", &self.delivery_delay_ticks);
-        if self.drop_chance != 0.0 {
-            debug.field("drop_chance", &self.drop_chance);
-        }
-        if let Some(limit) = self.range_limit {
-            debug.field("range_limit", &limit);
-        }
-        if self.payload_corruption_chance != 0.0 {
-            debug.field("payload_corruption_chance", &self.payload_corruption_chance);
-        }
-        if let Some(cost) = self.ping_cost {
-            debug.field("ping_cost", &cost);
-        }
-        if let Some(channels) = &self.channels {
-            debug.field("channels", channels);
-        }
-        debug.finish()
     }
 }
 
@@ -1068,28 +1029,14 @@ fn default_quarantine_duration_ticks() -> u64 {
 
 // -- Disaster config --
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DisasterSchedule {
     pub id: u32,
     pub trigger: DisasterTrigger,
     pub effect: DisasterEffect,
-    /// An absent flag retains the legacy schedule and config fingerprint.
+    /// An absent flag keeps the schedule of configs written before it.
     #[serde(default = "default_true", skip_serializing_if = "is_true")]
     pub enabled: bool,
-}
-
-impl std::fmt::Debug for DisasterSchedule {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut debug = f.debug_struct("DisasterSchedule");
-        debug
-            .field("id", &self.id)
-            .field("trigger", &self.trigger)
-            .field("effect", &self.effect);
-        if !self.enabled {
-            debug.field("enabled", &false);
-        }
-        debug.finish()
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1354,7 +1301,7 @@ pub struct SharedRouteConfig {
 }
 
 // Resolved config with game mode determined
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct EpisodeConfig {
     pub seed: u64,
     pub tick_rate: f32,
@@ -1448,7 +1395,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn plague_schedule_can_be_disabled_in_toml_without_changing_legacy_form() {
+    fn plague_schedule_can_be_disabled_in_toml_without_changing_its_file_form() {
         let legacy = r#"
 id = 0
 [trigger]
@@ -1463,18 +1410,15 @@ convert_to_xenoflora = false
         let enabled: DisasterSchedule = toml::from_str(legacy).unwrap();
         assert!(enabled.enabled);
         assert!(!toml::to_string(&enabled).unwrap().contains("enabled"));
-        assert_eq!(
-            format!("{enabled:?}"),
-            format!(
-                "DisasterSchedule {{ id: 0, trigger: {:?}, effect: {:?} }}",
-                enabled.trigger, enabled.effect
-            )
-        );
 
         let disabled_text = legacy.replacen("id = 0", "id = 0\nenabled = false", 1);
         let disabled: DisasterSchedule = toml::from_str(&disabled_text).unwrap();
         assert!(!disabled.enabled);
-        assert!(format!("{disabled:?}").contains("enabled: false"));
+        assert!(
+            toml::to_string(&disabled)
+                .unwrap()
+                .contains("enabled = false")
+        );
     }
 
     /// Every episode config under `episodes/` that parses, by path, with its

@@ -2757,10 +2757,8 @@ multiplier = 1.5
         let default =
             load_episode_config(&episodes.join("alternate_scenario_goals_dev.toml")).unwrap();
         assert!(!scenario(&default).end_on_success);
-        // The debug form is the snapshot fingerprint's input, and the wire
-        // and file forms are what older readers parse: none shows the flag
-        // while it is off.
-        assert!(!format!("{:?}", scenario(&default)).contains("end_on_success"));
+        // The wire and file forms are what older readers parse: neither
+        // shows the flag while it is off.
         assert!(
             !serde_json::to_string(&scenario(&default))
                 .unwrap()
@@ -2769,7 +2767,6 @@ multiplier = 1.5
 
         let enabled = load(on("alternate_scenario_goals_dev.toml")).unwrap();
         assert!(scenario(&enabled).end_on_success);
-        assert!(format!("{:?}", scenario(&enabled)).contains("end_on_success: true"));
         assert_ne!(
             crate::snapshot::config_fingerprint(&default),
             crate::snapshot::config_fingerprint(&enabled)

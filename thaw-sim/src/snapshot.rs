@@ -372,146 +372,24 @@ impl WorldSnapshot {
     }
 }
 
-/// 64-bit FNV-1a of the resolved episode config's debug form. Two configs
-/// with the same fingerprint spawn the same world and run the same rules.
+/// 64-bit FNV-1a of the resolved episode config's canonical JSON form. Two
+/// configs with the same fingerprint spawn the same world and run the same
+/// rules.
+///
+/// The config is serialized through `serde_json::Value`, whose objects keep
+/// their keys sorted, so the bytes depend only on the config's values and not
+/// on field declaration order or map iteration order. Optional fields that
+/// their serde attributes skip while absent or at their default leave the
+/// fingerprint of configs that do not set them unchanged.
+///
+/// Restore compares this value only against snapshots written by the same
+/// build: a fork-and-resume branch refuses a sim binary other than its
+/// source's, and no committed witness reference, fixture or record stores a
+/// fingerprint (the witness leaves it out of its canonical snapshot form).
 pub fn config_fingerprint(config: &EpisodeConfig) -> u64 {
-    let mut debug = format!("{config:?}");
-    if config.world_seasons.is_none() {
-        // Keep episodes without the opt-in calendar compatible with snapshots
-        // made before shared seasons were added.
-        debug = debug.replace(", world_seasons: None", "");
-    }
-    // Keep resource spread schedules without seasonal response compatible
-    // with snapshots made before colony timing could follow world seasons.
-    debug = debug.replace(", seasonal_multipliers: None", "");
-    for resource in &config.resources {
-        if let Some(season) = &resource.seasonal_regrowth
-            && season.calendar.is_none()
-            && let Some(period_ticks) = season.period_ticks
-        {
-            // Preserve the old local-cycle fingerprint while the config field
-            // now also supports the shared calendar form.
-            debug = debug.replace(
-                &format!("period_ticks: Some({period_ticks}), calendar: None"),
-                &format!("period_ticks: {period_ticks}"),
-            );
-        }
-    }
-    if config.map.interactions.is_empty() {
-        debug = debug.replace(", interactions: []", "");
-    }
-    debug = debug.replace(", interaction_gate: false", "");
-    if config
-        .fauna
-        .forager
-        .as_ref()
-        .is_some_and(|forager| forager.reproduction.is_none())
-    {
-        // Preserve snapshots made before optional forager reproduction was
-        // part of the configured fauna.
-        debug = debug.replace(", reproduction: None", "");
-    }
-    if config.fauna.seed_carrier.is_none() {
-        // Keep episodes without the opt-in species compatible with snapshots
-        // written before seed carriers were added.
-        debug = debug.replace(", seed_carrier: None", "");
-    }
-    if config.fauna.forager_species.is_empty() {
-        // Preserve episode snapshots from before authored foraging species.
-        debug = debug.replace(", forager_species: []", "");
-    }
-    // Existing schedules have no authored species ID.
-    debug = debug.replace(", species_id: None", "");
-    if config.outpost.raw_cache_spoilage_by_item.is_empty() {
-        // Preserve snapshots from before item-specific cache shelf lives.
-        debug = debug.replace(", raw_cache_spoilage_by_item: {}", "");
-    }
-    if config.params.processing_pollution_per_unit.is_none() {
-        debug = debug.replace(", processing_pollution_per_unit: None }", " }");
-    }
-    // Omitted ecology fields keep configs and snapshots written before
-    // configurable starting stock and colony spread compatible.
-    debug = debug.replace(", initial_quantity: None", "");
-    debug = debug.replace(", spread: None", "");
-    // Keep configs without the opt-in field compatible with snapshots made
-    // before vein shedding was added to ResourceSpawnConfig.
-    let absent_shedding = config
-        .resources
-        .iter()
-        .filter(|resource| resource.vein_shedding.is_none() && resource.spread.is_none())
-        .count();
-    let old_resource_end = ", vein_shedding: None }";
-    assert_eq!(debug.matches(old_resource_end).count(), absent_shedding);
-    debug = debug.replace(old_resource_end, " }");
-    let absent_cold_snap_multiplier = config
-        .resources
-        .iter()
-        .filter(|resource| resource.weather_regrowth_multiplier.is_none())
-        .count();
-    let old_cold_snap_multiplier = ", weather_regrowth_multiplier: None";
-    assert_eq!(
-        debug.matches(old_cold_snap_multiplier).count(),
-        absent_cold_snap_multiplier
-    );
-    debug = debug.replace(old_cold_snap_multiplier, "");
-    if config.params.pollution_signal_loss.is_none() {
-        debug = debug.replace(", pollution_signal_loss: None", "");
-    }
-    if config.params.extraction_pollution_spread_per_tick.is_none() {
-        debug = debug.replace(", extraction_pollution_spread_per_tick: None }", " }");
-    }
-    if config.params.extraction_pollution_decay_per_tick.is_none() {
-        debug = debug.replace(", extraction_pollution_decay_per_tick: None }", " }");
-    }
-    if config.params.xenoflora_pollution_loss_per_tick.is_none() {
-        debug = debug.replace(", xenoflora_pollution_loss_per_tick: None }", " }");
-    }
-    if config.params.xenoflora_pollution_regen_penalty.is_none() {
-        debug = debug.replace(", xenoflora_pollution_regen_penalty: None }", " }");
-    }
-    if config.params.extraction_pollution_per_gather.is_none() {
-        debug = debug.replace(", extraction_pollution_per_gather: None }", " }");
-    }
-    if config.map.route_storms.is_empty() {
-        // Keep the default map fingerprint stable for snapshots created
-        // before scheduled route slowdowns were added.
-        debug = debug.replace(", route_storms: []", "");
-    }
-    let weather_fingerprint = config.weather.as_ref().map(|weather| {
-        // Keep schedules that omit a zone identical to the original
-        // outpost-only weather config fingerprint.
-        format!("{weather:?}").replace("zone_id: None, ", "")
-    });
-    let weather_suffix = format!(", weather: {:?} }}", config.weather);
-    assert!(debug.ends_with(&weather_suffix));
-    debug.truncate(debug.len() - weather_suffix.len());
-    debug.push_str(" }");
-    if config.shared_routes.is_none() {
-        let ending = ", shared_routes: None }";
-        assert!(debug.ends_with(ending));
-        debug.truncate(debug.len() - ending.len());
-        debug.push_str(" }");
-    }
-    if config.shared_routes.is_none() && config.team_markers.is_none() {
-        let ending = ", team_markers: None }";
-        assert!(debug.ends_with(ending));
-        debug.truncate(debug.len() - ending.len());
-        debug.push_str(" }");
-    }
-    if config.shared_routes.is_none() && config.team_markers.is_none() && config.tech_tree.is_none()
-    {
-        // Preserve the fingerprint of every pre-E2 episode and snapshot.
-        let ending = ", tech_tree: None }";
-        assert!(debug.ends_with(ending));
-        debug.truncate(debug.len() - ending.len());
-        debug.push_str(" }");
-    }
-    if let Some(weather) = weather_fingerprint {
-        assert!(debug.ends_with(" }"));
-        debug.truncate(debug.len() - 2);
-        debug.push_str(&format!(", weather: {weather} }}"));
-    }
-    fnv1a_64(debug.as_bytes())
+    let value = serde_json::to_value(config).expect("an episode config serializes to JSON");
+    let bytes = serde_json::to_vec(&value).expect("a JSON value serializes");
+    fnv1a_64(&bytes)
 }
 
 // -- Shapes and bundles --
