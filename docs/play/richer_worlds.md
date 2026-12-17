@@ -94,11 +94,9 @@ review, and measured native cost.
 
 ![Seven worlds in overview, local isometric, and helmet views](shots/worlds.jpg)
 
-[Watch the 24-second motion reel](shots/richer-worlds.mp4). It shows gathering,
-feeding animals, expedition travel through successive terrain, emergency
-response, research, and the forty-site overview. Its voice plays at an actual matching
-delivered radio message. These are recorded scripted sessions, not human
-playtests. [Capture instructions](shots/README.md) reproduce the gallery and reel.
+These are recorded scripted sessions, not human playtests.
+[Capture instructions](shots/README.md) reproduce the gallery and a
+24-second motion reel (`tools/worlds/showcase.py`).
 
 Large local follow views keep nearby scientists readable independently of the
 map's full extent. Overview depth includes terrain beyond the original small

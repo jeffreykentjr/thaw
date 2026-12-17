@@ -129,7 +129,7 @@ class DivergenceGateTest(unittest.TestCase):
         self.assertIn("max 37 ticks", result["outcome_error"])
 
     def test_move_mismatches_do_not_gate(self):
-        # Documented decision (docs/plan_workstream_B3_handoff.md): the
+        # Documented decision (the B3 workstream handoff): the
         # within-round drift count is the known synchronized-round model
         # gap and must not trip the divergence gate.
         result, out = self.summary(move_mismatches=400)

@@ -210,18 +210,15 @@ The rest of `docs/reboot/` contains study specifications, implementation
 notes, screenshots, and run records. The [archive index](archive/README.md)
 links documentation from earlier project stages.
 
-## Paper record
+## Experiment records
 
-The following support the ICLR 2027 paper. Reboot work reads them but does not
-change them; [paper/CONTRIBUTING.md](../paper/CONTRIBUTING.md) governs edits.
-
-- [Submission handoff](ICLR_2027_HANDOFF.md)
-- [Plan of record](plan_of_record_iclr_2027.md)
-- [Retired claims](retired_claims.md)
-- `experiments/`, `../paper/`, `../paper/docs/`, `../tools/paper/`, and
-  `../rebuttal/`
+- [Experiment designs and readouts](experiments/): the phase designs, results
+  and runbooks behind the recorded studies.
+- Run records: batch directories, spend ledgers and
+  preregistrations.
 
 ## Contributor reference
 
-[CONTRIBUTING.md](../CONTRIBUTING.md) and [CONTRIBUTING.md](../CONTRIBUTING.md) describe repository
-workflows and contributor rules.
+[CONTRIBUTING.md](../CONTRIBUTING.md) describes the build, the checks and the
+contributor rules. The [gameplay authoring guide](gameplay_authoring.md) covers
+new episodes, events and mechanics.

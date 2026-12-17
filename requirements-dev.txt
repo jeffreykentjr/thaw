@@ -32,6 +32,3 @@ boto3
 # usage.input_tokens_details (cached_tokens, cache_write_tokens).
 openai>=3.6
 aws-bedrock-token-generator
-# The arXiv upload builder (paper/arxiv/tools/arxiv_package.py) strips
-# comments with it; pinned so the cleaned source stays the same.
-arxiv_latex_cleaner==1.4.4

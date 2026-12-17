@@ -1,11 +1,9 @@
 target/
 .git/
-.cargo-husky/
 .worktrees/
 __pycache__/
 *.pyc
 *.bin
-thaw-metrics.bin
 logs/
 openreward/test_local.py
 tools/

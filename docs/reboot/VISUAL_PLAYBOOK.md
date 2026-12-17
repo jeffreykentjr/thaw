@@ -190,7 +190,6 @@ git fetch origin
 git worktree add .worktrees/<track> -b wip/look-<track> origin/main
 cd .worktrees/<track>
 unset CARGO_TARGET_DIR
-git config core.hooksPath .cargo-husky/hooks
 ls tools/viewer/check_viewer.py tools/viewer/ab_merge.py
 ```
 

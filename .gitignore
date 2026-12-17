@@ -8,16 +8,10 @@ __pycache__/
 *.pyc
 .venv-or/
 .worktrees/
-.skills/*
-!tools/viewer/art_bible/
-.codex_tinker_main.py
-codex_tinker_main.py
 wandb/
-thaw-metrics.bin
 logs/
 results/
 tools/runs/
-# Thaw OpenReward Credentials Backup
 
 # Vendored 311MB r7 archive (see E1): kept local, not committed pending storage decision
 
@@ -78,16 +72,3 @@ rebuttal/analysis/behavior_v1/digests/**/*.digest.json
 
 # Decoded metrics-binary cache for the tolerance and behavior tools (large)
 .cache/
-
-# Adversarial multi-model read outputs (tools/paper/adversarial_read.py): raw
-# per-section run JSON; the paid spend is recorded in the ledger.
-paper/data/adversarial_reads/
-
-# git lfs install writes these four hooks into whatever core.hooksPath points
-# at, which here is the tracked .cargo-husky/hooks. Only commit-msg belongs in
-# that directory. Committing the LFS hooks would make git-lfs a hard dependency
-# of pushing for every clone, since each of them exits 2 when it is absent.
-.cargo-husky/hooks/post-checkout
-.cargo-husky/hooks/post-commit
-.cargo-husky/hooks/post-merge
-.cargo-husky/hooks/pre-push

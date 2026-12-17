@@ -81,12 +81,12 @@ class PricingTableTest(unittest.TestCase):
             call_cost_usd("openai.gpt-5.6-luna", 1_000_000, 0), 0.22
         )
 
-    def test_qwen_reader_has_a_bedrock_list_price(self):
+    def test_qwen_has_a_bedrock_list_price(self):
         model = "qwen.qwen3-235b-a22b-2507-v1:0"
         self.assertAlmostEqual(call_cost_usd(model, 1_000_000, 0), 0.2266)
         self.assertAlmostEqual(call_cost_usd(model, 0, 1_000_000), 0.9064)
 
-    def test_opus5_reader_has_a_bedrock_list_price(self):
+    def test_opus5_has_a_bedrock_list_price(self):
         # Opus 5 is priced for Converse calls.
         for model in ("us.anthropic.claude-opus-5", "global.anthropic.claude-opus-5"):
             self.assertIn(model, PRICES)

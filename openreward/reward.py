@@ -450,8 +450,8 @@ def compute_step_reward(
                            "kind": "gather"|"process"|"deposit"|"action_failure"|"interrupt",
                            "value": float}
                       The total return value equals sum(e["value"] for e in
-                      events_out). Used downstream by trainers (see
-                      tools/tinker/main.py) to re-route per-event credit to
+                      events_out). Used downstream by trainers (the
+                      retired Tinker trainer did) to re-route per-event credit to
                       the turn that dispatched the agent's action, rather
                       than the turn that happened to observe it -- a long-
                       running gather completes many tool calls after it was
@@ -621,7 +621,7 @@ def compute_terminal_reward(survival_ticks: int, max_ticks: int) -> float:
     When max_ticks is missing or non-positive we return 0.0 -- there is no
     survival_frac to anchor against, so neither the negative nor the positive
     branch is meaningful. Callers that want a hard "no information" floor can
-    apply tinker's min_reward env knob.
+    apply a trainer-side min_reward floor.
 
     This is the single canonical definition of the terminal reward; it is
     imported by the scripted-harness / trainer side by exactly this name and

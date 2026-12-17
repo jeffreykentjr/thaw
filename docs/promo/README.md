@@ -12,9 +12,7 @@ Everything here shows the shipped build, with no before-and-after.
   meshes on a studio backdrop, lit like the game (a warm key from the upper
   left, a cool fill).
 
-The images here are JPEG (quality 90). The full-resolution PNGs, the motion
-clips and the sizzle reel are not in git; they are backed up to S3 (see
-the run archive, label `promo-2026-10-01`).
+The images here are JPEG (quality 90). The full-resolution PNGs are not in git.
 
 ## Picks
 
@@ -93,6 +91,4 @@ NAME...` (Blender 5.2.1, Cycles, 128 samples, AgX). Each NAME is a spec in
 turned off for these renders because it washes out under studio light, as
 `tools/viewer/render_scientist_portraits.py` also does.
 
-The sizzle reel is cut by `tools/viewer/promo/build_reel.py PROMO_DIR` from
-twelve viewer clips and the stills, with the game's own ambient beds and
-cues as the soundtrack.
+

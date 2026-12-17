@@ -959,8 +959,7 @@ DEFAULT_PRICE_OUT_PER_MTOK = LEGACY_FLAT.output_per_mtok
 # these values and run() refuses to launch paid cells when the code diverges
 # from the preregistration (--allow-prereg-divergence for probes). The fake
 # provider runs the whole loop (real sim, trace, summary, ledger) for USD 0.
-# "local" is the Phase A provider (docs/experiments/campaign_plan_of_record.md
-# section 3): the same MantleProvider and the same stateless instrument, sent to
+# "local" is the Phase A provider: the same MantleProvider and the same stateless instrument, sent to
 # an OpenAI-compatible Responses server (LM Studio) at --llm-base-url with a
 # static key. No AWS, zero-cost pricing, the prereg gate records divergences
 # but does not refuse the launch, and the spend cap is not consulted.

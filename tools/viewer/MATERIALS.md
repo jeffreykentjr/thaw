@@ -74,8 +74,6 @@ are separate, single-scene meshes.
 The ice recipe prints triangle centers for `art/work_surface.rs`. The last
 point is the crown used when the working face is buried. Check both the
 contacts and tangent frames with `tools/viewer/test_procedural_surfaces.py`.
-Use `tools/viewer/promo/field.py --help` to reproduce the silent field clips
-from recorded controller seats.
 
 ## Build the airborne leviathan
 
@@ -376,8 +374,8 @@ tip of the glove. A native test checks the pad vertices in this pose.
 During a gather the viewer sweeps the probe shoes, neck and housing against
 visible fungal surfaces and retracts the wrist to the first contact.
 This affects only the rendered pose.
-The thumbnail in the scene is too small to check that fit. Review the
-[helmet take](promo/NANSEN.md) and run the tool grip and recorded gather tests.
+The thumbnail in the scene is too small to check that fit. Run the tool grip
+and recorded gather tests.
 
 ### Earlier equipment prototype
 
