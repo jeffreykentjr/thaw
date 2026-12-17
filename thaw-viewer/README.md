@@ -1079,7 +1079,7 @@ resident memory, then exits.
 
 ## Bevy 0.20 compatibility
 
-The viewer now pins Bevy 0.20.0 and requires Rust 1.97.1 or newer. The
+The viewer now pins Bevy 0.20.1 and requires Rust 1.97.1 or newer. The
 simulator remains independently versioned. This port follows the official
 [0.19 to 0.20 migration guide](https://bevy.org/learn/migration-guides/0-19-to-0-20/)
 and [release source](https://github.com/bevyengine/bevy/blob/v0.20.0/Cargo.toml).
@@ -1088,7 +1088,7 @@ The ground, terrain material and HUD shape shaders use `.wesl` files. Older
 art records name their former `.wgsl` paths. Native development hot reload
 reads WESL into the same fixed shader handles as the embedded build.
 `dev-brp` uses `bevy_brp_extras` 0.23.0-rc.1, whose dependency range admits
-stable Bevy 0.20.0. The browser audio cursor patch and Kira version are kept.
+stable Bevy 0.20.1. The browser audio cursor patch and Kira version are kept.
 
 The HUD uses Bevy's headless buttons and flat pointer events. Its shared
 control state derives from `Hovered` and `Pressed` and preserves the existing

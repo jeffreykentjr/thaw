@@ -4,7 +4,7 @@ on:
   push:
     tags:
       - "sim-*"
-  # A manual run builds both binaries and uploads them as artifacts; only a
+  # A manual run builds both archives and uploads them as artifacts; only a
   # sim-* tag publishes a release.
   workflow_dispatch:
 
@@ -61,14 +61,20 @@ jobs:
             aarch64-linux-gnu-strip "$BIN"
           fi
 
-      - name: Rename binary
-        run: cp target/${{ matrix.target }}/release/thaw-sim ${{ matrix.asset_name }}
+      # Each release asset is a tarball holding the binary and the notices
+      # for the C code it links (libzmq), which must travel with it.
+      - name: Package archive
+        run: |
+          mkdir ${{ matrix.asset_name }}
+          cp target/${{ matrix.target }}/release/thaw-sim ${{ matrix.asset_name }}/
+          cp THIRD_PARTY_NOTICES ${{ matrix.asset_name }}/
+          tar -czf ${{ matrix.asset_name }}.tar.gz ${{ matrix.asset_name }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset_name }}
-          path: ${{ matrix.asset_name }}
+          path: ${{ matrix.asset_name }}.tar.gz
 
   release:
     name: Create release
@@ -84,8 +90,8 @@ jobs:
       - name: Collect binaries
         run: |
           mkdir release
-          cp artifacts/thaw-sim-linux-x86_64/thaw-sim-linux-x86_64 release/
-          cp artifacts/thaw-sim-linux-aarch64/thaw-sim-linux-aarch64 release/
+          cp artifacts/thaw-sim-linux-x86_64/thaw-sim-linux-x86_64.tar.gz release/
+          cp artifacts/thaw-sim-linux-aarch64/thaw-sim-linux-aarch64.tar.gz release/
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2

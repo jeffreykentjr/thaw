@@ -16,10 +16,10 @@ required-features = ["native-net"]
 thaw-protocol = { path = "../thaw-protocol" }
 
 # ECS and app framework (headless -- no rendering, no windowing)
-bevy_app = "=0.20.0"
-bevy_ecs = "=0.20.0"
-bevy_time = "=0.20.0"
-bevy_log = "=0.20.0"
+bevy_app = "=0.20.1"
+bevy_ecs = "=0.20.1"
+bevy_time = "=0.20.1"
+bevy_log = "=0.20.1"
 
 # ZeroMQ (C bindings, will vendor libzmq via cmake)
 zmq = { version = "0.10", optional = true }
@@ -39,6 +39,6 @@ clap = { version = "4", features = ["derive"], optional = true }
 
 [dev-dependencies]
 # System names in the schedule-order tests.
-bevy_ecs = { version = "=0.20.0", features = ["debug"] }
+bevy_ecs = { version = "=0.20.1", features = ["debug"] }
 tempfile = "3"
 cargo-husky = { version = "1", default-features = false, features = ["user-hooks"] }
