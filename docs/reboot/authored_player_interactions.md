@@ -131,11 +131,7 @@ unavailable. Resource changes continue through their existing snapshotted
 state. Replaying the same actions after a restore must reproduce the same
 costs, effects, offers and seat observations.
 
-The mechanic declaration names the action, interaction state, route or
-resource state written, observations affected, snapshot version and
-certification hook, as required by the
-[mechanic authoring template](../../templates/mechanic/README.md). The action
-draws no randomness. Every committed determinism reference must continue to
+The action draws no randomness. Every committed determinism reference must continue to
 pass. This playable slice does not by itself certify a benchmark mechanic.
 
 ## Runnable mission and legal-action proof

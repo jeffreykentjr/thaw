@@ -531,13 +531,6 @@ pub struct ResourceRecoveryPulse {
     pub amount: f32,
 }
 
-/// A fixed amount lost from a node on global tick multiples.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub struct VeinShedding {
-    pub interval_ticks: u64,
-    pub amount: f32,
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SeasonalRegrowth {
     /// Each season lasts this many global simulation ticks for a local cycle.
@@ -616,9 +609,6 @@ pub struct ResourceSpawnConfig {
     /// in this node's zone. Omitted nodes keep their existing recovery rate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weather_regrowth_multiplier: Option<f32>,
-    /// Optional deterministic loss of exposed material.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub vein_shedding: Option<VeinShedding>,
     /// Periodically seeds the same resource in connected configured zones.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spread: Option<ResourceSpreadConfig>,

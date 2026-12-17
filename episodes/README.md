@@ -272,7 +272,7 @@ how to compose existing event conditions.
 
 Episode TOML can combine the world settings supported by the simulator. Data
 registries validate content that uses existing compiled handlers. To add a
-new built-in behavior, follow the [mechanic authoring template](../templates/mechanic/README.md).
+new built-in behavior, see [adding a compiled mechanic](../docs/reboot/engine.md#9-adding-a-compiled-mechanic).
 World changes during play compose an event from a trigger (a tick, a research
 choice, a used control, a zone arrival, a built structure) and an existing
 effect such as a thaw surge, a resource boom, a route opening or a pollution

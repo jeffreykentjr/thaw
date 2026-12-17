@@ -1,9 +1,7 @@
 # A2 contributor registry, first slice
 
-Status: development path, 2026-09-27. This adds a reviewable scenario
-submission path using the K1 certification card and K4 scenario resolver.
-It does not admit a new benchmark condition or complete A2 for mechanics and
-generators.
+Status: removed on 2026-12-17. Nothing used it, so the code this page
+describes is gone; the page is kept as the record of what was tried.
 
 ## Submit a scenario
 

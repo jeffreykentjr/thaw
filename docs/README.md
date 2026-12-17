@@ -170,9 +170,8 @@ outside the supported pieces still requires simulator code.
 - [Content registry](reboot/platform_k3_slice.md), [scenario manifests](reboot/platform_k4_slice.md),
   and [condition modifiers](reboot/platform_k5_slice.md): configuration
   building blocks and their current boundaries.
-- [Mechanic authoring template](../templates/mechanic/README.md) and [first
-  authoring walkthrough](reboot/platform_a1_slice.md): describe and validate
-  supported content.
+- [Adding a compiled mechanic](reboot/engine.md#9-adding-a-compiled-mechanic):
+  where new simulation behavior goes and what it must keep passing.
 - [Gameplay authoring skill](../docs/gameplay_authoring.md): a short
   agent workflow for finding examples, choosing an extension point, and
   documenting a playable change.

@@ -114,7 +114,7 @@ def test_invalid_manifest_and_registry_references_fail(tmp_path):
         scenario.resolve(outside, root=mini, allow_unadmitted_dev=True)
     config = tomllib.loads((ROOT / "episodes/deplete_1x.toml").read_text())
     config["disasters"][0]["effect"]["resource_type"] = "unknown"
-    with pytest.raises(scenario.ScenarioError, match="registry"):
+    with pytest.raises(scenario.ScenarioError, match="plague target"):
         scenario._validate_registered_plague(config, ROOT)
 
 

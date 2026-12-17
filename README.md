@@ -173,9 +173,9 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   or the [scheduled cleanup event](episodes/pollution_cleanup_event_dev.toml).
 - **Schedule a thaw front.** The [thaw-front task](episodes/race_the_thaw_dev.toml)
   opens its two crossings on ticks 10 and 20 with `at_tick` and
-  `set_route_open` events, then asks for a FuelRod before extraction. Use the
-  [mechanic authoring template](templates/mechanic/README.md) when adding a
-  supported built-in mechanic.
+  `set_route_open` events, then asks for a FuelRod before extraction. See
+  [adding a compiled mechanic](docs/reboot/engine.md#9-adding-a-compiled-mechanic)
+  for a new built-in mechanic.
 - **Use recorded pixels as research data.** Per-scientist replay views and
   LeRobot export are available for controlled offline experiments. Pixel-based
   agent evaluation is a separate capability and is not provided by export.
@@ -286,8 +286,8 @@ see the [creator extension guide](docs/README.md#customize-or-extend-an-experime
 for practical paths using episode settings, events, and recipes between
 existing goods. The [thaw-front task](episodes/race_the_thaw_dev.toml)
 shows how scheduled route access and a delivery goal make one playable
-scenario. For a new built-in mechanic, action, or resource type, use the
-[mechanic authoring template](templates/mechanic/README.md).
+scenario. For a new built-in mechanic, action, or resource type, see
+[adding a compiled mechanic](docs/reboot/engine.md#9-adding-a-compiled-mechanic).
 
 ## Build and test
 

@@ -310,10 +310,6 @@ fn main() {
             .and_then(|text| thaw_sim::content_registry::ContentRegistry::parse(&text));
         match checked {
             Ok(registry) => {
-                if let Err(error) = thaw_sim::mechanics::validate_builtin_access() {
-                    eprintln!("thaw: {error}");
-                    std::process::exit(1);
-                }
                 println!("{}", registry.summary());
                 return;
             }
@@ -778,7 +774,6 @@ mod tests {
         "apply_interactions",
         "tick_resources",
         "tick_recovery",
-        "tick_shedding",
         "clamp_resource_quantities",
         "decay_harvest_noise",
         "update_routes",
@@ -842,8 +837,7 @@ mod tests {
         ("decay_harvest_noise", &["consume_actions"]),
         ("tick_resources", &["consume_actions"]),
         ("tick_recovery", &["tick_resources"]),
-        ("tick_shedding", &["tick_recovery"]),
-        ("clamp_resource_quantities", &["tick_shedding"]),
+        ("clamp_resource_quantities", &["tick_recovery"]),
         ("tick_disasters", &["advance_thaw", "consume_actions"]),
         ("revert_temporary_disasters", &["tick_disasters"]),
         ("tick_corruption", &["advance_thaw", "consume_actions"]),

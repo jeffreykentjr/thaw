@@ -61,7 +61,7 @@ pub const ALL_ACTIONS: [&str; 19] = [
 /// Every key `mechanics` can carry, each with prose in the rules file
 /// (`fauna` and the two corruption machines take theirs from the file's
 /// `fauna` and `corruption` sections).
-pub const ALL_MECHANICS: [&str; 29] = [
+pub const ALL_MECHANICS: [&str; 28] = [
     "custom_content",
     "raw_cache",
     "outpost_maintenance",
@@ -85,7 +85,6 @@ pub const ALL_MECHANICS: [&str; 29] = [
     "restricted_perception",
     "resource_spread",
     "resource_recovery_pulse",
-    "vein_shedding",
     "weather_sensitive_regrowth",
     "route_gates",
     "fauna",
@@ -483,7 +482,7 @@ fn enabled_mechanics(config: &EpisodeConfig, info: &Value) -> Vec<(&'static str,
             }),
         ));
     }
-    let per_type: [(&'static str, Map<String, Value>); 4] = [
+    let per_type: [(&'static str, Map<String, Value>); 3] = [
         (
             "resource_spread",
             by_resource_type(config, |resource| {
@@ -502,14 +501,6 @@ fn enabled_mechanics(config: &EpisodeConfig, info: &Value) -> Vec<(&'static str,
             by_resource_type(config, |resource| {
                 resource.recovery_pulse.map(
                     |pulse| json!({ "interval_ticks": pulse.interval_ticks, "amount": pulse.amount }),
-                )
-            }),
-        ),
-        (
-            "vein_shedding",
-            by_resource_type(config, |resource| {
-                resource.vein_shedding.map(
-                    |shed| json!({ "interval_ticks": shed.interval_ticks, "amount": shed.amount }),
                 )
             }),
         ),
@@ -1018,26 +1009,19 @@ mod tests {
             interval_ticks: 4,
             amount: 5.0,
         });
-        config.resources[1].vein_shedding = Some(crate::config::VeinShedding {
-            interval_ticks: 6,
-            amount: 2.0,
-        });
         config.resources[1].weather_regrowth_multiplier = Some(0.5);
         config.map.routes[0].interaction_gate = true;
         let rules = build_rules(&config, &prose()).unwrap();
         let mechanics = &rules["mechanics"];
         let pulse_type = &config.resources[0].resource_type;
-        let shed_type = &config.resources[1].resource_type;
+        let regrowth_type = &config.resources[1].resource_type;
         assert_eq!(
             mechanics["resource_recovery_pulse"]["parameters"]["by_resource_type"][pulse_type],
             json!([{ "interval_ticks": 4, "amount": 5.0 }])
         );
         assert_eq!(
-            mechanics["vein_shedding"]["parameters"]["by_resource_type"][shed_type],
-            json!([{ "interval_ticks": 6, "amount": 2.0 }])
-        );
-        assert_eq!(
-            mechanics["weather_sensitive_regrowth"]["parameters"]["by_resource_type"][shed_type],
+            mechanics["weather_sensitive_regrowth"]["parameters"]["by_resource_type"]
+                [regrowth_type],
             json!([0.5])
         );
         assert_eq!(

@@ -320,18 +320,6 @@ fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
                 "resources[{index}].weather_regrowth_multiplier requires positive continuous regen_rate"
             ));
         }
-        if let Some(shedding) = resource.vein_shedding {
-            if shedding.interval_ticks == 0 {
-                return Err(format!(
-                    "resources[{index}].vein_shedding.interval_ticks must be positive"
-                ));
-            }
-            if !shedding.amount.is_finite() || shedding.amount <= 0.0 {
-                return Err(format!(
-                    "resources[{index}].vein_shedding.amount must be finite and positive"
-                ));
-            }
-        }
         if let Some(season) = &resource.seasonal_regrowth {
             match (season.calendar.as_deref(), season.period_ticks) {
                 (None, Some(period_ticks)) if period_ticks > 0 => {}
@@ -1952,7 +1940,6 @@ sabotage_ceiling = 0.8
             recovery_pulse: None,
             weather_regrowth_multiplier: None,
             seasonal_regrowth: None,
-            vein_shedding: None,
             spread: Some(crate::config::ResourceSpreadConfig {
                 interval_ticks: 2,
                 source_threshold: 5.0,
@@ -2078,7 +2065,6 @@ sabotage_ceiling = 0.8
             recovery_pulse: None,
             weather_regrowth_multiplier: None,
             seasonal_regrowth: None,
-            vein_shedding: None,
             spread: None,
         });
         assert!(
@@ -3458,28 +3444,6 @@ multiplier = 1.5
             "regen_rate = 0.003\nrecovery_pulse = { interval_ticks = 4, amount = 5.0 }\n",
             "regen_rate = 0.0\nrecovery_pulse = { interval_ticks = 0, amount = 5.0 }\n",
             "regen_rate = 0.0\nrecovery_pulse = { interval_ticks = 4, amount = 0.0 }\n",
-        ] {
-            assert!(load(line).is_err(), "accepted {line}");
-        }
-    }
-
-    #[test]
-    fn vein_shedding_requires_positive_interval_and_amount() {
-        let path =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../episodes/level0_1x.toml");
-        let source = std::fs::read_to_string(path).unwrap();
-        let load = |line: &str| {
-            let mut file = NamedTempFile::new().unwrap();
-            write!(file, "{}", source.replacen("regen_rate = 0.003\n", line, 1)).unwrap();
-            load_episode_config(file.path())
-        };
-        let valid =
-            load("regen_rate = 0.003\nvein_shedding = { interval_ticks = 4, amount = 5.0 }\n")
-                .unwrap();
-        assert_eq!(valid.resources[0].vein_shedding.unwrap().amount, 5.0);
-        for line in [
-            "regen_rate = 0.003\nvein_shedding = { interval_ticks = 0, amount = 5.0 }\n",
-            "regen_rate = 0.003\nvein_shedding = { interval_ticks = 4, amount = 0.0 }\n",
         ] {
             assert!(load(line).is_err(), "accepted {line}");
         }

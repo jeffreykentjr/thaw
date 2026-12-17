@@ -332,7 +332,7 @@ the item. Update this table when the paper changes.
 |---|---|---|
 | K2 Plugin contract | A mechanic declares state read and written, random streams, observations, actions, events and snapshot version; access is checked at startup; every mechanic can be disabled from configuration | All mechanics moving to the plugin interface |
 | K1 Certification library | Validation evidence kept in a machine-readable record that can be rechecked automatically | Not named (the uncertified-scenario loader is not mentioned) |
-| K3 Data registries | Content registry of events, conditions, items, recipes, building costs and scoring thresholds as validated data | Not named |
+| K3 Data registries | Content registry of items, recipes and building costs as validated data | Not named |
 | K4 Scenario DSL | Declarative scenario files with inheritance, ordered overrides and a content hash | Not named |
 | K5 Composable modifiers | Limited sight, message budget, disabled channel and decision delay modifiers; a matched control differs by one modifier | Not named |
 | K6 Mod sandbox | One sandboxed run-time hook: a WebAssembly module that adjusts one outpost buffer, deterministic, saved in snapshots and refused on restore if it differs | Admitting contributed run-time scripts with the same evidence as plugins |

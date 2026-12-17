@@ -60,7 +60,6 @@ def flags(stdout):
 @pytest.mark.parametrize('path,enabled', [
     ('docs/rulebook.md', ('code',)),
     ('docs/api.md', ('code',)),
-    ('docs/reboot/community_registry_v1.json', ('code',)),
     ('docs/reboot/certification/card.json', ('code',)),
     ('rebuttal/runs/batch/summary.json', ()),
     ('tools/paper/x.py', ()),

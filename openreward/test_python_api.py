@@ -582,44 +582,6 @@ def test_field_station_content_slots_control_two_scientists_and_restore(tmp_path
     assert run(candidate) == (2, "started")
 
 
-@requires_sim
-def test_scoring_registry_variant_changes_live_extraction_outcome(tmp_path, monkeypatch):
-    root = Path(__file__).resolve().parents[1]
-    config = toml.load(root / "episodes/old/validation_extraction.toml")
-    config["extraction"]["extraction_tick"] = 3
-    config["max_ticks"] = 4
-    episode_path = tmp_path / "short_extraction.toml"
-    episode_path.write_text(toml.dumps(config))
-
-    registry_path = root / "thaw-sim/content/registry_v1.toml"
-    candidate = tmp_path / "scoring.toml"
-    candidate.write_text(registry_path.read_text().replace(
-        "extraction_partial_threshold = 0.0",
-        "extraction_partial_threshold = 0.25"))
-
-    def run(registry=None):
-        if registry is None:
-            monkeypatch.delenv("THAW_SIM_EXTRA_ARGS", raising=False)
-        else:
-            monkeypatch.setenv(
-                "THAW_SIM_EXTRA_ARGS", f"--content-registry {shlex.quote(str(registry))}")
-        with ThawMultiSeat() as env:
-            state = env.reset(str(episode_path), seed=7)
-            while not state.terminated:
-                state = env.step({seat: "Noop" for seat in env.agent_ids})
-            return state.result, state.observations
-
-    default, default_views = run()
-    candidate_score, candidate_views = run(candidate)
-    assert default_views == candidate_views
-    assert default["survival_ticks"] == candidate_score["survival_ticks"] == 3
-    assert default["extraction_completion"] == candidate_score["extraction_completion"] == 0.0
-    assert default["outcome"] == "partial"
-    assert candidate_score["outcome"] == "loss"
-    assert {key: value for key, value in default.items() if key != "outcome"} == {
-        key: value for key, value in candidate_score.items() if key != "outcome"}
-
-
 def _world_after(ticks_per_step: int, schedule, *, ticks: int):
     """Run schedule, a list of (tick, commands), for ticks ticks after reset.
 

@@ -426,3 +426,22 @@ server-authoritative replication in the browser over WebTransport, with interest
 management that sends each client only what it may see. That enforces fog on the
 wire. The work is not needed until P5. Until then the WebSocket bridge with a
 per-seat observation filter serves the same purpose for a small number of players.
+
+## 9. Adding a compiled mechanic
+
+A new action, built-in resource type, event effect, scenario goal or other
+simulation behavior is ordinary Rust in `thaw-sim`. There is no plug-in
+interface or declaration to fill in.
+
+1. Put a self-contained effect in `thaw-sim/src/mechanics/` (the plague,
+   recovery pulse and structure damage live there) or next to the system it
+   extends in `thaw-sim/src/systems/`.
+2. Give it an opt-in episode setting, so configs without the setting keep
+   their world state, observations and snapshot fingerprint.
+3. Schedule a new system in `add_sim_systems` (`thaw-sim/src/engine.rs`)
+   where its inputs are ready, and add it to the order tests in
+   `thaw-sim/src/main.rs`.
+4. A random mechanic gets its own named stream (section 2).
+5. Save any new world state in the snapshot (section 3).
+6. Keep every witness reference passing (section 1.1), and add a runnable
+   episode to `episodes/README.md`.
