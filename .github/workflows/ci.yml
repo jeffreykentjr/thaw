@@ -211,7 +211,7 @@ jobs:
       - name: Fetch viewer art and chapter films
         if: matrix.target == 'native'
         working-directory: .
-        run: git lfs pull --include="tools/viewer/spacious_station/candidate/assets/mesh/station-ice-six-console-aprons.glb,thaw-viewer/assets/**,thaw-viewer/src/expedition/scenes/**" --exclude=""
+        run: git lfs pull --include="tools/viewer/spacious_station/candidate/assets/mesh/station-ice-six-console-aprons.glb,thaw-viewer/assets/**" --exclude=""
 
       - name: Install Linux build dependencies
         run: python3 ../tools/ci/install_packages.py pkg-config libudev-dev libwayland-dev libasound2-dev
