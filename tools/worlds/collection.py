@@ -24,7 +24,7 @@ MISSIONS = {
 
 
 def mission_config(name):
-    title, count, layout, seed, briefing = MISSIONS[name]
+    _, count, layout, seed, _ = MISSIONS[name]
     config = generate(seed, zones=count, layout=layout,
                       zone_ids=[100 + i * 7 for i in range(count)])
     config["max_ticks"] = 2400
@@ -34,7 +34,6 @@ def mission_config(name):
                             base_process_cost=.2, movement_speed=3.)
     config["agents"].update(initial_energy=200., max_energy=200., energy_regen_rate=.5)
     config["outpost"]["processing_slots"] = 4
-    config["scenario"]["description"] = title + ": " + briefing
     if name == "living_colony":
         ore, grove = [z["zone_id"] for z in config["map"]["zones"][1:3]]
         for zone, title in zip(config["map"]["zones"][1:3], ("Mineral ledge", "Trellis grove")):
@@ -171,8 +170,10 @@ def write_collection():
     directory = ROOT / "episodes/play"
     directory.mkdir(exist_ok=True)
     for name in MISSIONS:
+        title, _, _, _, briefing = MISSIONS[name]
         (directory / f"{name}.toml").write_text(
-            "# Curated creator config. Admission is a separate simulator playthrough.\n" + toml.dumps(mission_config(name)))
+            "# Curated creator config. Admission is a separate simulator playthrough.\n"
+            f"# {title}: {briefing}\n" + toml.dumps(mission_config(name)))
 
 
 if __name__ == "__main__":

@@ -289,12 +289,12 @@ def test_live_cache_unit_limit_masks_store_until_teammate_takes(tmp_path):
 
 @requires_sim
 def test_live_distinct_recipe_and_deposit_choices(tmp_path):
-    config = toml.load("episodes/demand/validation_extraction_demand.toml")
+    config = toml.load("episodes/old/validation_extraction.toml")
     config["max_ticks"] = 80
     config["extraction"]["extraction_tick"] = 70
     config["agents"]["count"] = 2
     config["params"].update(
-        gather_duration=2, process_duration=2, deposit_duration=2,
+        gather_duration=2, process_duration=2,
         geothermal_fuel_recipe=True,
     )
     path = tmp_path / "catalog_parallel_extraction.toml"

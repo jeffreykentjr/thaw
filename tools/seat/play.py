@@ -724,9 +724,7 @@ class Session:
         if (self.args.teammate_provider == "mantle" and
                 self.args.paid_cap_usd <= PAID_STOP_RESERVE_USD * (self.agent_count - 1)):
             raise SystemExit("play: paid cap is too small for the model teammate count")
-        source = next(p for p in (ROOT / "episodes" / f"{self.args.config}.toml",
-                                  ROOT / "episodes" / "demand" / f"{self.args.config}.toml")
-                      if p.is_file())
+        source = ROOT / "episodes" / f"{self.args.config}.toml"
         self.config_source = source
         self.path("episode.toml").write_bytes(source.read_bytes())
 

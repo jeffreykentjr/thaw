@@ -87,10 +87,9 @@ def config_path(config: str) -> Path:
     candidate = Path(config)
     if candidate.suffix == ".toml" and candidate.is_file():
         return candidate
-    for base in (_ROOT / "episodes", _ROOT / "episodes" / "demand"):
-        path = base / f"{config}.toml"
-        if path.is_file():
-            return path
+    path = _ROOT / "episodes" / f"{config}.toml"
+    if path.is_file():
+        return path
     raise FileNotFoundError(f"episode config not found: {config}")
 
 

@@ -30,6 +30,7 @@ pub enum GameMode {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ScenarioConfig {
     pub success_criteria: Vec<ScenarioCriterion>,
     /// End the episode with a win at the first tick where every goal is
@@ -63,6 +64,7 @@ pub fn goal_decides_when_met(criterion: &ScenarioCriterion) -> bool {
 // -- Map config --
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ZoneConfig {
     pub zone_id: u32,
     pub position: Position2D,
@@ -75,6 +77,7 @@ pub struct ZoneConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RouteConfig {
     pub route_id: u32,
     pub zone_a: u32,
@@ -92,6 +95,7 @@ pub struct RouteConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct MapConfig {
     pub zones: Vec<ZoneConfig>,
     pub routes: Vec<RouteConfig>,
@@ -122,7 +126,7 @@ pub struct InteractionConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum InteractionEffect {
     ReleaseRouteGate { route_id: u32 },
     DepositResource { resource_type: String, amount: f32 },
@@ -338,12 +342,14 @@ impl MapConfig {
 // -- Thaw config --
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ThawCenter {
     pub position: Position2D,
     pub intensity: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ThawConfig {
     pub thaw_rate: f32,
     pub thaw_centers: Vec<ThawCenter>,
@@ -353,6 +359,7 @@ pub struct ThawConfig {
 // -- Outpost config --
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SubsystemConfig {
     pub initial_buffer: f32,
     pub buffer_max: f32,
@@ -360,6 +367,7 @@ pub struct SubsystemConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct OutpostConfig {
     pub zone_id: u32,
     pub position: Position2D,
@@ -388,6 +396,7 @@ pub struct OutpostConfig {
 // -- Agent config --
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BandwidthConfig {
     pub max: u32,
     pub refill_per_tick: u32,
@@ -450,6 +459,7 @@ fn default_refill_every_ticks() -> u32 {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AgentConfig {
     pub count: u32,
     /// Optional movement-speed multipliers in agent ID order. An empty list
@@ -526,12 +536,14 @@ impl AgentConfig {
 // -- Resource spawn config --
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ResourceRecoveryPulse {
     pub interval_ticks: u64,
     pub amount: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SeasonalRegrowth {
     /// Each season lasts this many global simulation ticks for a local cycle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -587,6 +599,7 @@ impl WorldSeasonCalendar {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ResourceSpawnConfig {
     pub zone_id: u32,
     pub resource_type: String, // "geothermal_ore", "cryo_crystal", "xenoflora_sample"
@@ -616,6 +629,7 @@ pub struct ResourceSpawnConfig {
 
 /// A deterministic pulse of colonization from a stocked resource site.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ResourceSpreadConfig {
     pub interval_ticks: u64,
     /// The source site must hold at least this much material to spread.
@@ -630,6 +644,7 @@ pub struct ResourceSpreadConfig {
 // -- Fauna config --
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FaunaConfig {
     pub grazer_noise_threshold: f32,
     pub grazer_pack_size_min: u32,
@@ -696,6 +711,7 @@ pub struct FaunaConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ForagerConfig {
     /// Xenoflora units eaten each tick while beside a node.
     pub consumption_per_tick: f32,
@@ -710,6 +726,7 @@ pub struct ForagerConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ForagerReproduction {
     /// Number of consecutive feeding ticks before a new forager is born.
     pub fed_ticks: u32,
@@ -721,6 +738,7 @@ pub struct ForagerReproduction {
 /// One episode-defined species that uses the shared foraging behavior.
 /// Species IDs are visible in observations and scheduled-spawn records.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ForagerSpeciesConfig {
     pub id: String,
     /// Built-in raw resource the species eats: geothermal_ore, cryo_crystal,
@@ -735,6 +753,7 @@ pub struct ForagerSpeciesConfig {
 
 /// Settings for the distinct seed-carrier denizen.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SeedCarrierConfig {
     /// Xenoflora units eaten per tick while feeding.
     pub consumption_per_tick: f32,
@@ -756,6 +775,7 @@ pub struct SeedCarrierConfig {
 
 /// One fixed spawn: `kind` in `zone` on tick `at_tick`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FaunaScheduleEntry {
     pub kind: FaunaKind,
     pub zone: u32,
@@ -773,6 +793,7 @@ pub struct FaunaScheduleEntry {
 /// in `[first_tick, last_tick]` with `min_gap` ticks between one nominal
 /// departure and the next arrival, each in a zone drawn from `zones`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FaunaScheduleDraw {
     pub kind: FaunaKind,
     pub zones: Vec<u32>,
@@ -843,6 +864,7 @@ fn default_territory_radius() -> f32 {
 /// any of the program run. Every new field serializes away when absent, so
 /// existing configs keep their bytes.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CorruptionConfig {
     pub exposure_threshold: f32,
     pub base_rate: f32,
@@ -892,6 +914,7 @@ impl CorruptionConfig {
 
 /// One fixed onset: scientist `agent` becomes corrupted on tick `tick`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CorruptionScheduleEntry {
     pub agent: u32,
     pub tick: u64,
@@ -900,6 +923,7 @@ pub struct CorruptionScheduleEntry {
 /// `count` onsets (0 or 1): the victim drawn uniformly from `agents`, then
 /// the tick uniformly from `window = [first, last]`, both inclusive.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CorruptionScheduleDraw {
     pub count: u32,
     pub agents: Vec<u32>,
@@ -1020,6 +1044,7 @@ fn default_quarantine_duration_ticks() -> u64 {
 // -- Disaster config --
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DisasterSchedule {
     pub id: u32,
     pub trigger: DisasterTrigger,
@@ -1030,7 +1055,7 @@ pub struct DisasterSchedule {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "type")]
+#[serde(tag = "type", deny_unknown_fields)]
 pub enum DisasterTrigger {
     #[serde(rename = "at_tick")]
     AtTick { tick: u64 },
@@ -1075,7 +1100,7 @@ pub enum DisasterTrigger {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "type")]
+#[serde(tag = "type", deny_unknown_fields)]
 pub enum DisasterEffect {
     #[serde(rename = "plague")]
     Plague {
@@ -1132,6 +1157,7 @@ fn default_tick_compression() -> f32 {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GameParams {
     pub gather_range: f32,
     pub interact_range: f32,
@@ -1237,6 +1263,7 @@ impl Default for GameParams {
 
 // Raw config as deserialized from TOML
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RawEpisodeConfig {
     pub seed: u64,
     /// Sim clock rate in ticks per real-time second. Float to allow sub-Hz
@@ -1491,7 +1518,7 @@ convert_to_xenoflora = false
             );
             checked += 1;
         }
-        assert!(checked >= 111, "only {checked} configs in the fixture");
+        assert!(checked >= 83, "only {checked} configs in the fixture");
     }
 
     /// D12: the served rules (`thaw-rules.json`) state the fauna and repel

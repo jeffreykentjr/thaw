@@ -38,8 +38,7 @@ def episode_config_candidates(config_name, project_root=PROJECT_ROOT):
     name = os.fspath(config_name)
     if os.path.isabs(name):
         return [name] if name.endswith(".toml") else []
-    return [os.path.join(project_root, "episodes", f"{name}.toml"),
-            os.path.join(project_root, "episodes", "demand", f"{name}.toml")]
+    return [os.path.join(project_root, "episodes", f"{name}.toml")]
 
 
 def select_thaw_sim_binary(project_root: str = PROJECT_ROOT) -> tuple[str, str]:
@@ -326,8 +325,8 @@ class SimManager:
         self.spectate_endpoint = None
 
         project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        # A materialized scenario has an absolute path. Existing named
-        # configs still search episodes/ then episodes/demand/ as before.
+        # A materialized scenario has an absolute path; a named config is
+        # episodes/<name>.toml.
         candidate_paths = episode_config_candidates(config_name, project_root)
         base_path = next((p for p in candidate_paths if os.path.isfile(p)), None)
         if base_path is None:

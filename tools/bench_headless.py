@@ -35,10 +35,9 @@ def _source_config(config: str) -> Path:
     candidate = Path(config)
     if candidate.is_absolute() and candidate.is_file():
         return candidate
-    for path in (ROOT / "episodes" / f"{config}.toml",
-                 ROOT / "episodes/demand" / f"{config}.toml"):
-        if path.is_file():
-            return path
+    path = ROOT / "episodes" / f"{config}.toml"
+    if path.is_file():
+        return path
     raise FileNotFoundError(f"episode config not found: {config}")
 
 

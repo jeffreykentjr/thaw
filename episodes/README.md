@@ -10,6 +10,9 @@ many parts of the world, including resource supply, changing conditions,
 scientist count, environmental threats, and what the team must accomplish.
 Episodes can add a small set of bounded world controls, such as a one-use
 button that releases a route gate. They do not define arbitrary new game rules.
+The loader rejects a key it does not know, so a misspelled or stale setting
+stops the load with its line number instead of being ignored. Put notes in TOML
+comments.
 
 Pass a config file to the simulator, or use its name with the Python runners:
 
@@ -28,7 +31,7 @@ cargo run --bin thaw-sim -- --config episodes/route_phased.toml
 | `level0_1x`, `level1_1x` | Two baseline resource and demand settings. |
 | `econ_m*_1x` | A range of resource and outpost-demand pressures. |
 | `latshort_1x`, `latstress_1x` | Short and demanding runs for testing fast control loops. |
-| `old/validation_extraction.toml`, `demand/validation_extraction_demand.toml` | Compare one- and two-scientist teams racing to deliver three HeatCells, three FuelRods, and three FilterCompounds before tick 500. |
+| `old/validation_extraction.toml` | Two scientists race to deliver three HeatCells, three FuelRods, and three FilterCompounds before tick 500. |
 | `flood_econ133_1x`, `thaw_econ133_1x` | Routes changing under floods and resource availability changing with thaw. |
 | `flood_route_supply_dev.toml` | A flood closes the preferred vent route while an alternate source remains open. See the [flood calibration](../docs/reboot/flood_route_calibration.md). |
 | `flood_recovery_supply_dev.toml`, `flood_recovery_supply_control_dev.toml` | A flood isolates a planned waypoint; recover through another route to the same supply vent. See the [recovery calibration](../docs/reboot/flood_recovery_calibration.md). |

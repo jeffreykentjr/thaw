@@ -408,8 +408,8 @@ describes the **scheduled program**, which runs only in an episode with a
 corruption schedule. The **exposure machine**, described after it, runs only
 where `base_rate` is above 0. `xenoflora_colonies_dev`, `seasonal_colonies_dev`
 and `research_colony_spread_dev` set a nonzero `base_rate` with
-`onset_threshold` 10.0, and so do the legacy configs under `episodes/old/` and
-`episodes/demand/` with their own thresholds. Every other config in
+`onset_threshold` 10.0, and so do the legacy configs under `episodes/old/`
+with their own thresholds. Every other config in
 `episodes/` and `episodes/play/` sets `base_rate = 0`.
 
 ### The scheduled program

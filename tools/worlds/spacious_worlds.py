@@ -13,7 +13,7 @@ import toml
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from tools.worlds.collection import mission_config  # noqa: E402
+from tools.worlds.collection import MISSIONS, mission_config  # noqa: E402
 
 # Existing behavior remains in the source mission. These prototypes change
 # public geometry, initial terrain and observed discovery distance only.
@@ -56,6 +56,19 @@ COMPOSITIONS = {
 }
 
 
+# The living basin keeps the colony's two diets and finite shared living
+# stock, so its briefing differs from the source mission's.
+BRIEFINGS = {
+    "living_basin": "Cross the open basin and bring heat and living samples home.",
+}
+
+
+def briefing(name: str) -> str:
+    """The one-line briefing written as a comment at the top of the file."""
+    text = BRIEFINGS.get(name, MISSIONS[PROTOTYPES[name][0]][4])
+    return name.replace("_", " ").capitalize() + ": " + text
+
+
 def author(name: str, *, distinct_routes: bool = False) -> dict:
     source, spacing, terrain, thaw = PROTOTYPES[name]
     config = mission_config(source)
@@ -80,12 +93,6 @@ def author(name: str, *, distinct_routes: bool = False) -> dict:
         for zone, title in zip(zones[1:],
                                ("Ice cutting", "Shelter ridge", "Melt pocket", "Outer shelf")):
             zone["name"] = title
-    if name == "living_basin":
-        # The colony already has two diets and finite shared living stock.
-        # Retain those consumers rather than inventing new animal behavior.
-        config["scenario"]["description"] = (
-            "Cross the open basin and bring heat and living samples home."
-        )
     config["agents"]["perception_range"] = 450.0
     if distinct_routes:
         positions, edges, names = COMPOSITIONS[name]
@@ -100,10 +107,6 @@ def author(name: str, *, distinct_routes: bool = False) -> dict:
              "base_traversal_cost": 1.0}
             for index, (a, b) in enumerate(edges)
         ]
-    config["scenario"]["description"] = (
-        name.replace("_", " ").capitalize() + ": "
-        + config["scenario"]["description"]
-    )
     # This is a geometric authoring guard, not evidence of a winning mission.
     assert min(math.hypot(z["position"]["x"], z["position"]["y"])
                for z in zones if z["zone_id"] != home) > 175.0
@@ -121,6 +124,7 @@ def main() -> None:
     for name in PROTOTYPES:
         path = args.out_dir / f"{name}.toml"
         path.write_text("# Optional prototype. Legal play and installed visual acceptance are separate.\n"
+                        f"# {briefing(name)}\n"
                         + toml.dumps(author(name, distinct_routes=args.distinct_routes)))
         print(path)
 

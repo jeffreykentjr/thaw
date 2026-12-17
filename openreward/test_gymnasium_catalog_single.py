@@ -45,11 +45,12 @@ def _until(env, view, kind):
 
 @requires_sim
 def test_live_recipe_and_deposit_choices_execute_distinct_targets(tmp_path):
-    config = toml.load("episodes/demand/validation_extraction_demand.toml")
+    config = toml.load("episodes/old/validation_extraction.toml")
+    config["agents"]["count"] = 1
     config["max_ticks"] = 80
     config["extraction"]["extraction_tick"] = 70
     config["params"].update(
-        gather_duration=2, process_duration=2, deposit_duration=2,
+        gather_duration=2, process_duration=2,
         geothermal_fuel_recipe=True,
     )
     path = tmp_path / "catalog_extraction.toml"

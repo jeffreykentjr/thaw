@@ -3102,9 +3102,9 @@ def test_dropped_sub_terminal_message_label_unchanged_live():
     server_mod.ZmqBridge = _SubTerminalDropBridge
     env = None
     try:
-        # validation_extraction_demand is the shortest episode (600 ticks).
+        # validation_extraction is the shortest episode (600 ticks).
         env = ThawEnvironment(task_spec={
-            "config": "validation_extraction_demand",
+            "config": "old/validation_extraction",
             "tick_rate": 60,
             "realtime": False,
             "seed": 42,
