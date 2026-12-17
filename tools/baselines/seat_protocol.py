@@ -101,7 +101,6 @@ EPISODE = {
         "maintain_structure_health": {"type": LEAF, "structure": LEAF, "zone_id": LEAF, "min_health_fraction": LEAF},
         "survive_ticks": {"type": LEAF, "ticks": LEAF},
         "repel_leviathan": {"type": LEAF, "max_ticks": LEAF},
-        "detect_corruption": {"type": LEAF, "max_latency_ticks": LEAF},
     })]}],
 }
 

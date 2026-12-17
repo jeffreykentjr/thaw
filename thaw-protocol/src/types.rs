@@ -32,8 +32,6 @@ pub enum ScenarioCriterion {
     SurviveTicks { ticks: u64 },
     #[serde(rename = "maintain_throughput")]
     MaintainThroughput { min_rate: f32, for_ticks: u64 },
-    #[serde(rename = "detect_corruption")]
-    DetectCorruption { max_latency_ticks: u64 },
     #[serde(rename = "recover_from_plague")]
     RecoverFromPlague {
         resource_type: String,

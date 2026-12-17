@@ -1,7 +1,7 @@
 # Thaw ZMQ API reference
 
 This is the interface between the sim (`thaw-sim`) and the programs that play it
-or watch it. The types are defined in the `thaw-protocol` crate (version 0.13.0 in
+or watch it. The types are defined in the `thaw-protocol` crate (version 0.14.0 in
 this tree): `types.rs` for actions and messages, `wire.rs` for the control
 socket, observations and global state, `spectator.rs` for the spectator stream.
 Rust clients can depend on the crate; the release process is in `CONTRIBUTING.md`. The
@@ -384,8 +384,7 @@ scientist receives only its own configured value as
 0.75.
 
 `ScenarioCriterion` is tagged by `type`: `survive_ticks {ticks}`,
-`maintain_throughput {min_rate, for_ticks}`, `detect_corruption
-{max_latency_ticks}`, `recover_from_plague {resource_type, recovery_ticks}`,
+`maintain_throughput {min_rate, for_ticks}`, `recover_from_plague {resource_type, recovery_ticks}`,
 `repel_leviathan {max_ticks}`, `complete_research {node_ids}`,
 `complete_any_research {node_ids}`, `deliver_item_quantity {item, quantity}`,
 `build_structure {structure, zone_id}`, `clean_zone_pollution {zone_id,
@@ -418,10 +417,6 @@ it leaves such a goal out, and leaves out a whole group that holds one rather
 than show part of a choice.
 
 Goals about events are not met when the event never happened.
-`detect_corruption` is not met without a corruption onset; with one, it is
-met when the team has survived `max_latency_ticks` past the first onset. It
-measures no detection. It is refused at load unless `corruption.base_rate` is
-above 0 or the episode has a corruption schedule that is not a dry run.
 `recover_from_plague` is not met unless a plague on `resource_type` fired and
 the team's delivery rate recovered within `recovery_ticks` of it. The rate is
 deliveries over the last 60 ticks, and it has recovered at the first tick, 60
@@ -447,16 +442,14 @@ decided when it is met and later play cannot undo it:
 | `survive_ticks {ticks}` | at tick `ticks` |
 | `maintain_throughput` | the tick after a run of `for_ticks` is complete |
 | `recover_from_plague` | the tick after the delivery rate has recovered |
-| `maintain_structure_health`, `clean_zone_pollution`, `detect_corruption` | never; judged only at `max_ticks` |
+| `maintain_structure_health`, `clean_zone_pollution` | never; judged only at `max_ticks` |
 | `any_of` | when an alternative from the rows above is decided |
 
 The end check of a tick runs before that tick's deliveries are counted, so the
 two delivery-rate goals end the episode one tick after the tick that completes
 them: a `maintain_throughput` run held from the first tick ends the episode at
 tick `for_ticks + 1`, and a plague at tick `T` can end it at `T + 61` at the
-earliest. `detect_corruption` never ends the episode early because it is met
-by time passing after an onset the team is not told about: an early win would
-reward waiting and reveal the onset.
+earliest.
 
 The loader refuses `end_on_success` when the mission has no goals or when a
 top-level goal can never be decided early (one of the three goals judged only

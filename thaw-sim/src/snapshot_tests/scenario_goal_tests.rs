@@ -4,8 +4,7 @@
 use super::*;
 use thaw_sim::config::StructureType;
 use thaw_sim::ecs::resources::{
-    CorruptionOnset, CorruptionTracker, LeviathanRepel, LeviathanRepelTracker, MinRateRun,
-    ThroughputTracker,
+    LeviathanRepel, LeviathanRepelTracker, MinRateRun, ThroughputTracker,
 };
 
 /// The alternate-goals episode with `criteria` as its goals.
@@ -176,53 +175,15 @@ fn any_of_evaluates_every_goal_kind() {
 
 #[test]
 fn a_goal_about_an_event_that_never_happened_is_not_met() {
-    let goals = vec![
-        ScenarioCriterion::DetectCorruption {
-            max_latency_ticks: 2,
-        },
-        ScenarioCriterion::RecoverFromPlague {
-            resource_type: "cryo_crystal".to_string(),
-            recovery_ticks: 10,
-        },
-    ];
-    let mut quiet = Sim::new(scenario(goals.clone(), 4, false));
+    let goals = vec![ScenarioCriterion::RecoverFromPlague {
+        resource_type: "cryo_crystal".to_string(),
+        recovery_ticks: 10,
+    }];
+    let mut quiet = Sim::new(scenario(goals, 4, false));
     quiet.run(&Script::new(), 4);
     assert_eq!(
         outcome(&mut quiet),
-        Some(("partial".to_string(), 4, vec![false, false]))
-    );
-
-    // With an onset the corruption goal is met once the latency budget has
-    // passed, and not before.
-    let with_onset = |max_ticks, end_on_success| {
-        let mut sim = Sim::new(scenario(goals[..1].to_vec(), max_ticks, end_on_success));
-        sim.world()
-            .resource_mut::<CorruptionTracker>()
-            .onsets
-            .push(CorruptionOnset {
-                agent_id: 0,
-                onset_tick: 1,
-                detection_tick: None,
-            });
-        sim
-    };
-    let mut short = with_onset(2, false);
-    short.run(&Script::new(), 2);
-    assert_eq!(
-        outcome(&mut short),
-        Some(("partial".to_string(), 2, vec![false]))
-    );
-
-    // The goal measures no detection, only time since a hidden onset, so it
-    // never ends the episode early: an idle team would win and learn of the
-    // onset. It is judged at the deadline.
-    let mut onset = with_onset(6, true);
-    onset.run(&Script::new(), 5);
-    assert_eq!(outcome(&mut onset), None);
-    onset.run(&Script::new(), 6);
-    assert_eq!(
-        outcome(&mut onset),
-        Some(("win".to_string(), 6, vec![true]))
+        Some(("partial".to_string(), 4, vec![false]))
     );
 }
 

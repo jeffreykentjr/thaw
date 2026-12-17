@@ -1160,18 +1160,6 @@ fn validate_scenario_goal(
                 return Err("clean_zone_pollution max_level must be in [0, 1]".to_string());
             }
         }
-        ScenarioCriterion::DetectCorruption { .. } => {
-            // An onset comes from exposure (base_rate above 0) or from a
-            // corruption schedule that is not a dry run.
-            let corruption = &config.corruption;
-            let scheduled = corruption.has_schedule() && !corruption.dry_run();
-            if corruption.base_rate <= 0.0 && !scheduled {
-                return Err(
-                    "detect_corruption requires corruption that can occur: set corruption.base_rate above 0 or add a corruption schedule"
-                        .to_string(),
-                );
-            }
-        }
         ScenarioCriterion::RecoverFromPlague {
             resource_type,
             recovery_ticks,
@@ -2708,7 +2696,6 @@ multiplier = 1.5
             load_episode_config(file.path())
         };
         let goal = |body: &str| format!("\n[[scenario.success_criteria]]\n{body}\n");
-        let detect = goal("type = \"detect_corruption\"\nmax_latency_ticks = 60");
         let recover = goal(
             "type = \"recover_from_plague\"\nresource_type = \"cryo_crystal\"\nrecovery_ticks = 60",
         );
@@ -2718,16 +2705,12 @@ multiplier = 1.5
             )
         };
 
-        // The example episode has corruption switched off and no disasters.
-        let error = load(format!("{base}{detect}")).unwrap_err();
-        assert!(
-            error.contains("detect_corruption requires corruption"),
-            "{error}"
-        );
-        let with_corruption = base.replacen("base_rate = 0.0", "base_rate = 0.01", 1);
-        assert_ne!(with_corruption, base);
-        load(format!("{with_corruption}{detect}")).unwrap();
+        // The retired detect_corruption goal measured no detection and is
+        // refused like any unknown goal type.
+        let retired = goal("type = \"detect_corruption\"\nmax_latency_ticks = 60");
+        assert!(load(format!("{base}{retired}")).is_err());
 
+        // The example episode has no disasters.
         let error = load(format!("{base}{recover}")).unwrap_err();
         assert!(
             error.contains(
@@ -2748,19 +2731,6 @@ multiplier = 1.5
         let error = load(format!("{base}{hasty}{}", plague(true))).unwrap_err();
         assert!(
             error.contains("recover_from_plague recovery_ticks must be at least 60"),
-            "{error}"
-        );
-
-        // Waiting out the latency budget must not end the episode as a win.
-        let early = format!("{with_corruption}{detect}").replacen(
-            "[scenario]\n",
-            "[scenario]\nend_on_success = true\n",
-            1,
-        );
-        let error = load(early).unwrap_err();
-        assert!(
-            error.contains("end_on_success cannot take effect")
-                && error.contains("DetectCorruption"),
             "{error}"
         );
     }
