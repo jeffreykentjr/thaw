@@ -645,16 +645,20 @@ pub fn spawn_map(
                     Transform::from_xyz(0.0, 0.0, 0.0).with_scale(Vec3::splat(ZONE_RADIUS * 2.1)),
                 ));
             }
-            p.spawn((
-                ZoneFill {
-                    zone: zone.id,
-                    material: fill.clone(),
-                    is_outpost: zone.is_outpost,
-                },
-                Mesh2d(disc.clone()),
-                MeshMaterial2d(fill),
-                Transform::from_xyz(0.0, 0.0, 0.1).with_scale(Vec3::splat(ZONE_RADIUS)),
-            ));
+            // The mesh world draws its own ground, so the flat disc exists
+            // only in the classic and flat-art views.
+            if !palette::isometric() {
+                p.spawn((
+                    ZoneFill {
+                        zone: zone.id,
+                        material: fill.clone(),
+                        is_outpost: zone.is_outpost,
+                    },
+                    Mesh2d(disc.clone()),
+                    MeshMaterial2d(fill),
+                    Transform::from_xyz(0.0, 0.0, 0.1).with_scale(Vec3::splat(ZONE_RADIUS)),
+                ));
+            }
             p.spawn((
                 AnalysisOnly,
                 ZoneRing {

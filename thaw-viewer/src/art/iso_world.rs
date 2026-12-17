@@ -56,38 +56,6 @@ pub(crate) const SCIENTIST_SHELL_SCALE: f32 = 1.4;
 pub(crate) const SCIENTIST_ROOT_SCALE: f32 = 7.3;
 const SCIENTIST_HELMET_HEIGHT: f32 = 1.82;
 
-/// The old 2D world remains available with `--flat-art`; the mesh mode
-/// keeps only its analysis marks and state computation.
-#[allow(clippy::type_complexity)]
-pub fn hide_flat_art(
-    mut fills: Query<&mut Visibility, With<crate::map::ZoneFill>>,
-    mut small: Query<
-        &mut Visibility,
-        (
-            With<super::beasts::SmallSlot>,
-            Without<crate::map::ZoneFill>,
-        ),
-    >,
-    mut large: Query<
-        &mut Visibility,
-        (
-            With<super::beasts::LeviathanSlot>,
-            Without<crate::map::ZoneFill>,
-            Without<super::beasts::SmallSlot>,
-        ),
-    >,
-) {
-    for mut vis in &mut fills {
-        *vis = Visibility::Hidden;
-    }
-    for mut vis in &mut small {
-        *vis = Visibility::Hidden;
-    }
-    for mut vis in &mut large {
-        *vis = Visibility::Hidden;
-    }
-}
-
 #[derive(Component)]
 pub(crate) struct IsoRegion(u32);
 

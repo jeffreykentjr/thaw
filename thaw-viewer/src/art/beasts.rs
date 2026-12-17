@@ -319,40 +319,50 @@ pub fn spawn_beasts(
     let fill = materials.add(violet);
     let first = registry.sprite("fauna/grazer/patrolling", GRAZER_SCALE, Color::WHITE);
     let glyph = registry.sprite("icon/alert", 0.3, palette::fauna_color("stalker"));
+    // The mesh world draws fauna as models (`iso_world::sync_fauna_models`)
+    // and has no repel beam, so the flat sprites and beams are spawned only
+    // for the flat views. Hunt lines, effects and schedule plates are shared.
+    let flat = !palette::isometric();
     for slot in 0..SMALL_POOL {
-        commands
-            .spawn((
-                scope.clone(),
-                SmallSlot(slot),
-                Transform::from_xyz(0.0, 0.0, 15.5),
-                Visibility::Hidden,
-                ScreenScaled,
-                Grows,
-            ))
-            .with_children(|p| {
-                if let Some(sp) = first.clone() {
-                    p.spawn((BeastPart::Body, sp, Transform::from_xyz(0.0, 8.0, 0.1)));
-                }
-                if let Some(sp) = glyph.clone() {
-                    p.spawn((
-                        BeastPart::Glyph,
-                        sp,
-                        Transform::from_xyz(0.0, 30.0, 0.3),
-                        Visibility::Hidden,
-                    ));
-                }
-                for k in 0..COOLDOWN_DOTS {
-                    let a = k as f32 / COOLDOWN_DOTS as f32 * std::f32::consts::TAU;
-                    p.spawn((
-                        BeastPart::CooldownDot,
-                        Mesh2d(disc.clone()),
-                        MeshMaterial2d(mats.cool[0].clone()),
-                        Transform::from_xyz(a.cos() * COOLDOWN_R, a.sin() * COOLDOWN_R * 0.5, 0.0)
+        if flat {
+            commands
+                .spawn((
+                    scope.clone(),
+                    SmallSlot(slot),
+                    Transform::from_xyz(0.0, 0.0, 15.5),
+                    Visibility::Hidden,
+                    ScreenScaled,
+                    Grows,
+                ))
+                .with_children(|p| {
+                    if let Some(sp) = first.clone() {
+                        p.spawn((BeastPart::Body, sp, Transform::from_xyz(0.0, 8.0, 0.1)));
+                    }
+                    if let Some(sp) = glyph.clone() {
+                        p.spawn((
+                            BeastPart::Glyph,
+                            sp,
+                            Transform::from_xyz(0.0, 30.0, 0.3),
+                            Visibility::Hidden,
+                        ));
+                    }
+                    for k in 0..COOLDOWN_DOTS {
+                        let a = k as f32 / COOLDOWN_DOTS as f32 * std::f32::consts::TAU;
+                        p.spawn((
+                            BeastPart::CooldownDot,
+                            Mesh2d(disc.clone()),
+                            MeshMaterial2d(mats.cool[0].clone()),
+                            Transform::from_xyz(
+                                a.cos() * COOLDOWN_R,
+                                a.sin() * COOLDOWN_R * 0.5,
+                                0.0,
+                            )
                             .with_scale(Vec3::splat(1.6)),
-                        Visibility::Hidden,
-                    ));
-                }
-            });
+                            Visibility::Hidden,
+                        ));
+                    }
+                });
+        }
         commands.spawn((
             scope.clone(),
             HuntLine(slot),
@@ -369,7 +379,7 @@ pub fn spawn_beasts(
         ));
     }
     let lev = registry.sprite("fauna/leviathan/patrolling", LEVIATHAN_SCALE, Color::WHITE);
-    for slot in 0..LEVIATHAN_POOL {
+    for slot in (0..LEVIATHAN_POOL).filter(|_| flat) {
         commands
             .spawn((
                 scope.clone(),
@@ -427,7 +437,7 @@ pub fn spawn_beasts(
                 ));
             });
     }
-    for agent in 0..replay.episode.agent_count {
+    for agent in (0..replay.episode.agent_count).filter(|_| flat) {
         commands.spawn((
             scope.clone(),
             RepelBeam(agent),
@@ -785,10 +795,6 @@ pub fn update_beasts(
     }
 
     for (beam, mut seg, mut vis) in &mut beams {
-        if palette::isometric() {
-            set_vis(&mut vis, false);
-            continue;
-        }
         let agent = frame.agents.get(beam.0);
         let target = agent
             .filter(|a| verb(a.display_action(tick)) == "repel")

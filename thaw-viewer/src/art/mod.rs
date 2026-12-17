@@ -296,7 +296,6 @@ impl Plugin for ArtPlugin {
                     iso_geothermal_site::update_sites.after(FogCompute),
                     iso_surface::update_surfaces.after(FogCompute),
                     iso_station_life::update_station_life.after(FogCompute),
-                    iso_world::hide_flat_art.after(beasts::update_beasts),
                     iso_eye_ground::show_eye_ground,
                     crate::ego::hide_own_body
                         .after(iso_world::update_world)
