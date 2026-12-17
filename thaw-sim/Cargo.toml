@@ -2,6 +2,7 @@
 name = "thaw-sim"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 
 [features]
 default = ["native-net"]
@@ -41,4 +42,3 @@ clap = { version = "4", features = ["derive"], optional = true }
 # System names in the schedule-order tests.
 bevy_ecs = { version = "=0.20.1", features = ["debug"] }
 tempfile = "3"
-cargo-husky = { version = "1", default-features = false, features = ["user-hooks"] }

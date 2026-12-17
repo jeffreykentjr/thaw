@@ -1,0 +1,847 @@
+name: CI
+
+# Hosted CI runs once per merge-ready head. A draft pull request runs nothing,
+# and `CI complete` fails until it is marked ready for review. Branch
+# protection on main is strict and enforced for admins, and pull requests
+# squash, so a commit on main is a tree its pull request already passed. A push
+# to main therefore runs only the Changes job (which records the commit as a
+# green comparison base) unless it changes the Rust cache inputs or this
+# workflow; then the selected tiers run and refresh the caches pull requests
+# restore.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+# A newer push to the same ref cancels the run in progress.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Keep the validated Linux ABI fixed. October Ubuntu 26.04 runs failed with
+# simulator-startup and bridge-test SIGSEGVs after ubuntu-latest migrated.
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  merge-ready:
+    name: CI complete
+    if: always()
+    needs: [changes, check, viewer, datasets, python-fast, python-sim]
+    # On the runner switch with the heavy jobs, so it bills no hosted minute.
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-24.04"') }}
+    steps:
+      - name: Require a ready pull request
+        if: github.event.pull_request.draft
+        run: |
+          echo "::error::Draft pull requests do not run CI; mark it ready for review to run the checks."
+          exit 1
+      - name: Require all applicable jobs to pass
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -e '
+            .changes.outputs as $scope |
+            .changes.result == "success" and
+            ([$scope.code, $scope.sim, $scope.pixel, $scope.rust, $scope.viewer]
+              | all(. == "true" or . == "false")) and
+            ($scope.code != "true" or
+              .["python-fast"].result == "success") and
+            ($scope.sim != "true" or .["python-sim"].result == "success") and
+            ($scope.pixel != "true" or
+              .datasets.result == "success") and
+            ($scope.rust != "true" or .check.result == "success") and
+            ($scope.viewer != "true" or .viewer.result == "success") and
+            all(.[]; .result == "success" or .result == "skipped")
+          ' <<< "$RESULTS"
+  # Python changes use their regression tiers. Rust and viewer builds run only when
+  # their own inputs changed; see tools/ci/changes.py.
+  #
+  # The comparison base is the head commit of the newest successful CI run on
+  # this branch that is an ancestor of the commit under test, not the previous
+  # commit of the push (github.event.before). On other refs, a code push can
+  # have its run cancelled by a docs-only push right after it;
+  # diffing against github.event.before would then skip the tests for code
+  # that never had a green run, and a failed code push followed by a docs push
+  # would show green. Diffing against the last green commit covers both. When
+  # no such run exists (a new branch, a force push that dropped it, an API
+  # error), try a green ancestor from main. With no trustworthy ancestor,
+  # everything runs.
+  #
+  # A job skipped through its `if:` reports as skipped, which GitHub counts as
+  # passing for pull request checks and branch protection.
+  changes:
+    name: Changes
+    if: ${{ !github.event.pull_request.draft }}
+    # On the runner switch with the heavy jobs, so it bills no hosted minute.
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-24.04"') }}
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      code: ${{ steps.classify.outputs.code }}
+      sim: ${{ steps.classify.outputs.sim }}
+      pixel: ${{ steps.classify.outputs.pixel }}
+      rust: ${{ steps.classify.outputs.rust }}
+      viewer: ${{ steps.classify.outputs.viewer }}
+    steps:
+      # Full history without blobs: enough for merge-base and diff --name-only.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Classify the changed files
+        id: classify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          base=""
+          # New branches can reuse a green ancestor from main. Never use an
+          # unvalidated PR base or a failed/cancelled commit as the comparison.
+          for scope in "$BRANCH" main; do
+            shas="$(gh api -X GET "repos/$REPO/actions/workflows/ci.yml/runs" \
+              -f branch="$scope" -f status=success -f per_page=50 \
+              --jq '.workflow_runs[].head_sha' || true)"
+            for sha in $shas; do
+              if [ "$sha" != "$HEAD_SHA" ] && git merge-base --is-ancestor "$sha" "$HEAD_SHA" 2>/dev/null; then
+                base="$sha"
+                break
+              fi
+            done
+            if [ -n "$base" ]; then break; fi
+          done
+          echo "Head: $HEAD_SHA"
+          echo "Base (green ancestor on $BRANCH or main): ${base:-none}"
+          # A push to main re-runs tiers only for the Rust cache inputs or this
+          # workflow (see the top of this file).
+          if [ "$EVENT" = push ] && [ "$BRANCH" = main ] && [ -n "$base" ] \
+             && git cat-file -e "$base^{commit}" 2>/dev/null \
+             && ! git diff --name-only "$base" "$HEAD_SHA" | grep -qE '^(Cargo\.lock|Cargo\.toml|rust-toolchain.*|\.cargo/.*|\.github/workflows/ci\.yml)$'; then
+            echo "Push to main without Rust cache or workflow changes: its pull request already ran the tiers."
+            {
+              echo code=false; echo sim=false; echo pixel=false; echo rust=false; echo viewer=false
+            } | tee -a "$GITHUB_OUTPUT"
+          else
+            python3 tools/ci/changes.py "$base" "$HEAD_SHA"
+          fi
+
+  check:
+    name: Check, lint, test
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-24.04"') }}
+    # Shared compiler cache, active only when vars.CI_SCCACHE_BUCKET is set.
+    env:
+      RUSTC_WRAPPER: ${{ vars.CI_SCCACHE_BUCKET && 'sccache' || '' }}
+      SCCACHE_BUCKET: ${{ vars.CI_SCCACHE_BUCKET }}
+      SCCACHE_REGION: us-east-2
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cmake
+        run: python3 tools/ci/install_packages.py cmake
+
+      # rust-toolchain.toml names the channel, components and targets.
+      - name: Install Rust toolchain
+        run: |
+          export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+          echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
+          rustup toolchain install --no-self-update
+          rustc --version
+
+      - name: Find sccache
+        id: sccache
+        if: vars.CI_SCCACHE_BUCKET != ''
+        run: |
+          if command -v sccache >/dev/null; then
+            echo 'found=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'found=false' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install sccache
+        if: steps.sccache.outputs.found == 'false'
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run tests
+        # Each snapshot world binds several sockets. Keep parallel tests under
+        # the open file limit on the larger private build nodes.
+        env:
+          RUST_TEST_THREADS: 4
+        run: cargo test --workspace
+
+  # thaw-viewer is its own Cargo workspace (the root workspace excludes it),
+  # so the check job above never builds it. Its Linux build needs libudev
+  # (gilrs, gamepad input), libwayland-client (winit) and libasound (cpal,
+  # the audio output), all found through pkg-config; X11 and xkbcommon are loaded at run time and need nothing
+  # here.
+  viewer:
+    name: Viewer (${{ matrix.target }})
+    needs: changes
+    if: needs.changes.outputs.viewer == 'true'
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-24.04"') }}
+    # Shared compiler cache, active only when vars.CI_SCCACHE_BUCKET is set.
+    env:
+      RUSTC_WRAPPER: ${{ vars.CI_SCCACHE_BUCKET && 'sccache' || '' }}
+      SCCACHE_BUCKET: ${{ vars.CI_SCCACHE_BUCKET }}
+      SCCACHE_REGION: us-east-2
+    strategy:
+      matrix:
+        target: [native, wasm]
+    defaults:
+      run:
+        working-directory: thaw-viewer
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch viewer art and chapter films
+        if: matrix.target == 'native'
+        working-directory: .
+        run: git lfs pull --include="tools/viewer/spacious_station/candidate/assets/mesh/station-ice-six-console-aprons.glb,thaw-viewer/assets/**,thaw-viewer/src/expedition/scenes/**" --exclude=""
+
+      - name: Install Linux build dependencies
+        run: python3 ../tools/ci/install_packages.py pkg-config libudev-dev libwayland-dev libasound2-dev
+
+      # rust-toolchain.toml names the channel, components and targets.
+      - name: Install Rust toolchain
+        run: |
+          export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+          echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
+          rustup toolchain install --no-self-update
+          rustc --version
+
+      - name: Find sccache
+        id: sccache
+        if: vars.CI_SCCACHE_BUCKET != ''
+        run: |
+          if command -v sccache >/dev/null; then
+            echo 'found=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'found=false' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install sccache
+        if: steps.sccache.outputs.found == 'false'
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: thaw-viewer -> target
+          # The old viewer target cache expands beyond the hosted runner's
+          # available disk before any checks start. Reuse downloaded crates,
+          # but compile target artifacts in a fresh directory.
+          prefix-key: v1-viewer-registry
+          key: registry-only
+          cache-targets: false
+
+      - name: Check formatting
+        if: matrix.target == 'native'
+        run: cargo fmt --check
+
+      - name: Clippy
+        if: matrix.target == 'native'
+        run: cargo clippy --features expedition -- -D warnings
+
+      - name: Run tests
+        if: matrix.target == 'native'
+        run: cargo test --features expedition
+
+      - name: Check the wasm build
+        if: matrix.target == 'wasm'
+        run: cargo check --target wasm32-unknown-unknown
+
+  # The Python tests run in two tiers, as two jobs in parallel. Each runs every
+  # file in its own pytest process (several suites have import side effects:
+  # they mutate sys.path or reuse top-level module names such as `reward`, so
+  # a combined process produces cross-file import pollution), as many files
+  # at a time as the runner has cores (four on a public GitHub-hosted runner),
+  # through tools/ci/run_pytest_files.py. That
+  # script prints each file's output as one group and fails when any file
+  # fails.
+  #
+  #   fast tier  every file that finishes in well under 30 s on the runner,
+  #              including the short sim-backed ones. Runs whenever code
+  #              changed.
+  #   sim tier   the heavy sim-backed behavior suites (any file over about
+  #              30 s), the validation suite and the determinism witness.
+  #              Runs when sim, runner or controller code changed (the `sim`
+  #              output of tools/ci/changes.py), on pull requests and main.
+  #
+  # A new test file goes in the fast tier if it takes under 30 s on the debug
+  # binary, else in the sim tier (CONTRIBUTING.md, "Test tiers"). The sim-backed
+  # files launch each sim on ports the OS assigns (openreward/sim_manager.py)
+  # and write their episode configs under unique names, so running them
+  # concurrently is safe.
+  # The official dataset loaders, in one job with a virtual environment each
+  # (their torch and TensorFlow stacks conflict).
+  datasets:
+    name: Dataset loaders (official LeRobot and TFDS)
+    needs: changes
+    if: needs.changes.outputs.pixel == 'true'
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-24.04"') }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements-pixel.txt
+            requirements-rlds.txt
+
+      - name: Install pixel dataset dependencies
+        run: |
+          python -m venv .venv-pixel
+          .venv-pixel/bin/python -m pip install 'torch==2.8.0+cpu' 'torchvision==0.23.0+cpu' \
+            --index-url https://download.pytorch.org/whl/cpu
+          .venv-pixel/bin/python -m pip install -r requirements-pixel.txt pytest
+
+      - name: Check official writer and loader round trip
+        run: .venv-pixel/bin/python -m pytest -q tools/pixel/test_lerobot_schema.py
+
+      - name: Check verified artifact producer through published loader
+        run: .venv-pixel/bin/python -m pytest -q tools/pixel/test_producer_e2e.py
+
+      - name: Check null pair through published loader
+        run: .venv-pixel/bin/python -m pytest -q tools/pixel/test_null_pair_export.py
+
+      - name: Check Hugging Face trajectory through official loader
+        run: .venv-pixel/bin/python -m pytest -q tools/pixel/test_hf_trajectory.py
+
+      - name: Install RLDS dataset dependencies
+        if: ${{ !cancelled() }}
+        run: |
+          python -m venv .venv-rlds
+          .venv-rlds/bin/python -m pip install -r requirements-rlds.txt pytest
+
+      - name: Check RLDS episodes through official TFDS loader
+        if: ${{ !cancelled() }}
+        env:
+          NO_GCE_CHECK: "true"
+          TF_CPP_MIN_LOG_LEVEL: "3"
+        run: .venv-rlds/bin/python -m pytest -q tools/pixel/test_rlds_export.py
+
+  python-fast:
+    name: Python tests (fast tier)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-24.04"') }}
+    # Shared compiler cache, active only when vars.CI_SCCACHE_BUCKET is set.
+    env:
+      RUSTC_WRAPPER: ${{ vars.CI_SCCACHE_BUCKET && 'sccache' || '' }}
+      SCCACHE_BUCKET: ${{ vars.CI_SCCACHE_BUCKET }}
+      SCCACHE_REGION: us-east-2
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch viewer art for the recording tests
+        run: git lfs pull --include="tools/viewer/spacious_station/candidate/assets/mesh/station-ice-six-console-aprons.glb,thaw-viewer/assets/**" --exclude=""
+
+      - name: Install build and recording dependencies
+        run: python3 tools/ci/install_packages.py cmake ffmpeg
+
+      # rust-toolchain.toml names the channel, components and targets.
+      - name: Install Rust toolchain
+        run: |
+          export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+          echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
+          rustup toolchain install --no-self-update
+          rustc --version
+
+      - name: Find sccache
+        id: sccache
+        if: vars.CI_SCCACHE_BUCKET != ''
+        run: |
+          if command -v sccache >/dev/null; then
+            echo 'found=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'found=false' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install sccache
+        if: steps.sccache.outputs.found == 'false'
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build thaw-sim and thaw-bridge
+        run: cargo build --bin thaw-sim && cargo build -p thaw-bridge
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install Python dev dependencies
+        run: python -m pip install -r requirements-dev.txt mcp==2.2.0 inspect-ai==0.3.271 "agent-client-protocol<1"
+
+      # Notes on individual suites:
+      #   openreward/test_sim_manager_unit.py, openreward/test_dispatch_batch.py
+      #     rely on openreward/conftest.py to put openreward/ on sys.path.
+      #   tools/rebuttal/test_guided_runner.py -- reaches the frozen-schedule
+      #     SHA-256 guard in run_guided_matrix.py; the schedule JSON is tracked
+      #     in-repo, so the guard is deterministic in a clean checkout.
+      #   tools/rebuttal/test_frontier_runner.py -- the process-reaping and
+      #     durable-release tests scan /proc and carry skipUnless(linux)
+      #     markers; they run here and skip on darwin.
+      #   tools/baselines/test_llm_agent_integrity.py -- llm_agent guards its
+      #     openai import, so the suite runs without the openai package.
+      #   tools/baselines/test_llm_agent_fake_loop.py -- drives the real sim
+      #     through llm_agent with the in-process fake provider (USD 0); skips
+      #     when the thaw-sim binary is unavailable.
+      #   tools/baselines/test_llm_agent_per_agent_robustness.py -- per-agent
+      #     env failures, error flags and the --max-steps scope; its sim cases
+      #     skip when the thaw-sim binary is unavailable.
+      #   tools/baselines/test_prompt_identity_p3.py -- P3 D10: every P1 and P2
+      #     prompt (system prompt, tool schema, observation) pinned by hash
+      #     with the fake provider (USD 0); skips without the thaw-sim binary.
+      #   tools/baselines/test_llm_corruption_sim.py -- P4 WP4 against the real
+      #     sim with the fake provider (USD 0): the member and null twin
+      #     prompts, the quarantine tool and the victim seat. It writes
+      #     temporary episodes/zz_test_p4_<uuid>.toml configs and removes
+      #     them; it skips without the thaw-sim binary.
+      #   tools/seat/test_bridge_seat_route.py -- HS-3: the seat bot through a
+      #     thaw-bridge process over WebSocket reproduces the direct-socket
+      #     trace; handshake refusals, spectator gating, detach and resume
+      #     (fake provider, USD 0); skips without the sim or bridge binary.
+      #   tools/seat/test_play.py -- HS-5: the launcher headless, the seat bot
+      #     through a thaw-bridge process in place of a person (fake provider,
+      #     USD 0); the session record must be complete and the replay check
+      #     must pass. Skips without the sim or bridge binary.
+      #   tools/experiments/test_legibility_probe.py -- the P1 and P2
+      #     legibility checkers with the offline fake provider (USD 0).
+      #   tools/engine/test_snapshot_replay.py -- snapshots latstress_1x at
+      #     tick 1500 under dp_replay and restores it into a fresh sim process
+      #     (about 20 s on the debug binary). Its 18000-tick case runs only
+      #     with THAW_SLOW_TESTS=1, so it is skipped here.
+      #   tools/engine/test_scenario_end_on_success.py -- plays the delivery
+      #     example to an early win with scenario.end_on_success and again to
+      #     max_ticks without it (about 2 s). Skips without the sim binary.
+      #
+      # Excluded, with reason:
+      #   tools/viewer/test_seat_input_e2e.py -- compiles and runs the viewer's
+      #     own tests against a live sim, which needs the viewer toolchain and
+      #     several minutes; run it by hand (thaw-viewer/README.md).
+      #   rebuttal/runs/arxiv_supplementary_20260928/test_analyze_supplementary.py
+      #     -- part of a frozen run record.
+      - name: Run Python tests, fast tier
+        run: |
+          python tools/ci/run_pytest_files.py \
+            tools/test_dp_replay.py \
+            tools/test_certify.py \
+            tools/test_scenario_manifest.py \
+            tools/test_scenario_modifiers.py \
+            tools/test_team_markers.py \
+            tools/test_s1_conditions.py \
+            tools/test_measure_ladder.py \
+            tools/test_evaluate_protocol.py \
+            tools/test_map_hazard_generator.py \
+            tools/test_r8_partition.py \
+            tools/test_g3_verify_survival.py \
+            tools/test_g3_verify_supply.py \
+            tools/test_g3_two_stage_recipe.py \
+            tools/test_generated_research_choice.py \
+            tools/test_ecology_research_choice.py \
+            tools/test_generated_research_policy.py \
+            tools/test_generated_research_heldout.py \
+            tools/test_g3_catalog_two_stage.py \
+            tools/test_research_supply_onramp.py \
+            tools/test_ladder_research_supply.py \
+            tools/test_research_supply_task_env.py \
+            tools/test_research_supply_parallel_env.py \
+            tools/test_e1_shared_cache_handoff.py \
+            tools/test_e1_catalog_cache_policy.py \
+            tools/test_role_supply_challenge.py \
+            tools/test_g3_sample_supply.py \
+            tools/test_g3_catalog_supply.py \
+            tools/test_environment_design.py \
+            tools/test_r7_reference.py \
+            tools/test_run_manifest.py \
+            tools/test_run_bundle.py \
+            tools/baselines/test_prompt_identity_p3.py \
+            tools/seat/test_bridge_seat_route.py \
+            tools/engine/test_snapshot_replay.py \
+            tools/engine/test_scenario_end_on_success.py \
+            tools/pixel/test_assemble_lerobot.py \
+            tools/pixel/test_coverage_report.py \
+            tools/baselines/test_llm_agent_fake_loop.py \
+            tools/baselines/test_model_infrastructure_tools.py \
+            tools/baselines/test_model_economy_tools.py \
+            tools/baselines/test_llm_handoff_route_tools.py \
+            tools/test_dev_mechanic_episodes.py \
+            tools/seat/test_play.py \
+            tools/baselines/test_llm_agent_per_agent_robustness.py \
+            tools/levels/test_level_schedules.py \
+            tools/test_config_feasibility.py \
+            tools/experiments/test_legibility_probe.py \
+            tools/experiments/test_compare_instruments.py \
+            tools/experiments/test_run_level_matrix.py \
+            tools/baselines/test_llm_corruption_sim.py \
+            tools/experiments/test_analyzer_dry_run.py \
+            tools/viewer/test_receipt_demo.py \
+            tools/viewer/test_selfplay.py \
+            tools/viewer/test_cdp.py \
+            tools/viewer/test_crowd_bench.py \
+            tools/viewer/test_presentation_input.py \
+            tools/viewer/test_probe_tool_grip.py \
+            tools/viewer/test_rig_quadruped.py \
+            tools/viewer/test_grazer_surfaces.py \
+            tools/viewer/test_procedural_surfaces.py \
+            tools/viewer/test_colony_support.py \
+            tools/viewer/test_scientist_equipment.py \
+            tools/viewer/test_motion_metrics.py \
+            tools/viewer/test_capture_pixels.py \
+            tools/viewer/test_review_bundle.py \
+            tools/viewer/test_contact_audio.py \
+            tools/viewer/test_shot_list_ports.py \
+            tools/viewer/test_figure_composite.py \
+            tools/test_tool_ports.py \
+            tools/viewer/test_render_check_ports.py \
+            tools/viewer/test_shotset_ports.py \
+            tools/viewer/test_record_art_fixtures_port.py \
+            tools/ci/test_install_packages.py \
+            tools/ci/test_pytest_scope.py \
+            tools/ci/test_changes.py \
+            tools/ci/test_ci_script_contracts.py \
+            tools/seat/test_continuous.py \
+            tools/seat/test_scripted_crew.py \
+            tools/baselines/test_dp_replay_move_arrival.py \
+            tools/levels/test_fog_configs.py \
+            tools/levels/test_p2_axis_configs.py \
+            tools/experiments/test_legibility_p4.py \
+            scripts/test_play_port.py \
+            tools/test_combo_trips.py \
+            tools/test_feasibility_functions.py \
+            tools/test_latency_gate.py \
+            tools/test_route_refactor_analyzer.py \
+            tools/events/test_event_log.py \
+            tools/events/test_diff_streams.py \
+            tools/baselines/test_latency_gate.py \
+            tools/baselines/test_episode_log.py \
+            openreward/test_sim_manager_unit.py \
+            openreward/test_headless_batch.py \
+            openreward/test_python_api.py \
+            openreward/test_observation_action_offers.py \
+            openreward/test_macro_actions.py \
+            openreward/test_live_session.py \
+            tools/worlds/test_generate.py \
+            tools/worlds/test_showcase.py \
+            openreward/test_hybrid_team.py \
+            openreward/test_e1_recipe_choice.py \
+            openreward/test_e1_recipe_tool.py \
+            openreward/test_episode_rules.py \
+            openreward/test_pettingzoo_parallel.py \
+            openreward/test_gymnasium_team.py \
+            openreward/test_numeric_role_features.py \
+            openreward/test_gymnasium_discrete_single.py \
+            openreward/test_gymnasium_catalog_single.py \
+            openreward/test_gymnasium_catalog_vector.py \
+            openreward/test_gymnasium_catalog_team.py \
+            openreward/test_pettingzoo_catalog_parallel.py \
+            openreward/test_catalog_research.py \
+            openreward/test_pettingzoo_catalog_aec.py \
+            openreward/test_catalog_task_board.py \
+            openreward/test_catalog_task_note_templates.py \
+            openreward/test_catalog_message_actions.py \
+            openreward/test_forager_denizen.py \
+            openreward/test_seat_sensing_range.py \
+            openreward/test_catalog_field_actions.py \
+            openreward/test_catalog_build_actions.py \
+            openreward/test_pettingzoo_discrete_parallel.py \
+            openreward/test_discrete_seat_batch.py \
+            openreward/test_discrete_parallel_batch.py \
+            openreward/test_catalog_parallel_batch.py \
+            openreward/test_mcp_server.py \
+            openreward/test_inspect_team.py \
+            openreward/test_bridge_wait.py \
+            openreward/test_dispatch_batch.py \
+            tools/baselines/test_llm_providers.py \
+            tools/baselines/test_jev_provider.py \
+            tools/baselines/test_planner_guidance.py \
+            tools/rebuttal/test_delta_report.py \
+            tools/rebuttal/test_audit_trajectories.py \
+            tools/rebuttal/test_factorial_configs.py \
+            tools/rebuttal/test_factorial_runner.py \
+            tools/rebuttal/test_frontier_band.py \
+            tools/rebuttal/test_guided_runner.py \
+            tools/rebuttal/test_frontier_runner.py \
+            tools/rebuttal/test_common.py \
+            tools/baselines/test_llm_agent_integrity.py \
+            tools/test_plot_latency_sweep.py \
+            tools/levels/test_level_configs.py \
+            tools/experiments/test_runner_parallel.py \
+            tools/experiments/test_analyze_level_matrix.py \
+            tools/baselines/test_baseline_scaling.py \
+            tools/experiments/test_normalize_level_matrix_summary.py \
+            tools/baselines/test_llm_pricing.py \
+            tools/baselines/test_request_allowance.py \
+            tools/experiments/test_clock_source_probe.py \
+            tools/baselines/test_fake_responses_client.py \
+            tools/baselines/test_agent_scheduler.py \
+            tools/baselines/test_decision_timing.py \
+            tools/baselines/test_fork_resume.py \
+            tools/experiments/test_fork_probe.py \
+            tools/baselines/test_llm_fauna_surface.py \
+            tools/baselines/test_llm_corruption_surface.py \
+            tools/baselines/test_p4_seat.py \
+            tools/test_processing_yield_docs.py \
+            tools/experiments/test_reconcile_spend.py \
+            tools/experiments/test_episode_metrics.py \
+            tools/experiments/test_behavioral_readouts.py \
+            tools/experiments/test_fog_readouts.py \
+            tools/experiments/test_p2_readouts.py \
+            tools/experiments/test_p3_readouts.py \
+            tools/experiments/test_ping_metrics.py \
+            tools/experiments/test_p4_readouts.py \
+            tools/test_message_cost_mirror.py \
+            tools/baselines/test_seat_protocol.py \
+            tools/baselines/test_human_seat_actions.py \
+            tools/levels/test_p3_fauna_configs.py \
+            tools/levels/test_p4_corruption_configs.py \
+            tools/experiments/test_prereg.py \
+            tools/experiments/test_preflight_check.py \
+            tools/experiments/test_build_injected_latency.py \
+            tools/experiments/test_headless_clock.py \
+            tools/experiments/test_weather_supply.py \
+            tools/experiments/test_headless_calibration.py \
+            tools/experiments/test_observation_identifiability.py \
+            tools/experiments/test_forager_carrier_screen.py \
+            tools/experiments/test_flood_navigation.py \
+            tools/experiments/test_flood_recovery.py \
+            tools/experiments/test_flood_recovery_screen.py \
+            tools/experiments/test_flood_route_screen.py \
+            tools/experiments/test_build_arxiv_run_inventory.py \
+            tools/experiments/test_check_local_parity.py \
+            tools/experiments/test_probe_local_responses.py \
+            tools/experiments/test_compaction_readout.py \
+            tools/viewer/test_export_replay.py \
+            tools/engine/test_witness.py \
+            tools/viewer/test_record_spectator.py \
+            tools/viewer/test_fog_parity_memory.py \
+            tools/viewer/test_build_sidecar.py \
+            tools/viewer/test_bake_landform_patch.py \
+            tools/viewer/test_trim_recording.py \
+            tools/baselines/test_heuristic_common.py \
+            tools/experiments/test_behavior_corpus.py \
+            tools/experiments/test_behavior_digest.py \
+            tools/experiments/test_behavior_geometry.py \
+            tools/experiments/test_behavior_metrics.py \
+            tools/experiments/test_behavior_scripted_ref.py \
+            tools/experiments/test_probe_effort.py \
+            tools/experiments/test_s3_archive.py \
+            tools/levels/test_phase3_axis_configs.py \
+            openreward/test_observation_currency.py \
+            openreward/test_seat_projections.py \
+            openreward/test_server_rejections.py \
+            openreward/test_zmq_bridge_actions.py \
+            openreward/test_sdk_import.py
+
+      - name: Run verifiers v1 adapter test
+        run: |
+          python -m venv .venv-verifiers
+          .venv-verifiers/bin/python -m pip install -r requirements-verifiers.txt
+          .venv-verifiers/bin/python -m pytest -q openreward/test_verifiers_team.py
+
+      # The baseline ZMQ smoke test (CONTRIBUTING.md, "Smoke test"). It
+      # runs last, in this job, to reuse its toolchain, cache and Python setup;
+      # the default-member build below is the one the test itself runs.
+      - name: Build default members for the smoke test
+        run: cargo build
+
+      - name: Smoke test
+        run: python tools/smoke_test.py
+
+  # The sim tier runs in one job. It used to be two parallel shards, each
+  # paying its own checkout, toolchain, build and dependency setup (about
+  # 3.5 runner minutes of an 8-minute job); one job runs the same files, as many
+  # at a time as the runner has cores (run_pytest_files.py
+  # defaults to the core count), then the validation suite and the witness.
+  # Files are listed slowest first so they start first.
+  python-sim:
+    name: Python tests (sim tier)
+    needs: changes
+    if: needs.changes.outputs.sim == 'true'
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-24.04"') }}
+    # Shared compiler cache, active only when vars.CI_SCCACHE_BUCKET is set.
+    env:
+      RUSTC_WRAPPER: ${{ vars.CI_SCCACHE_BUCKET && 'sccache' || '' }}
+      SCCACHE_BUCKET: ${{ vars.CI_SCCACHE_BUCKET }}
+      SCCACHE_REGION: us-east-2
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cmake
+        run: python3 tools/ci/install_packages.py cmake
+
+      # rust-toolchain.toml names the channel, components and targets.
+      - name: Install Rust toolchain
+        run: |
+          export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+          echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
+          rustup toolchain install --no-self-update
+          rustc --version
+
+      - name: Find sccache
+        id: sccache
+        if: vars.CI_SCCACHE_BUCKET != ''
+        run: |
+          if command -v sccache >/dev/null; then
+            echo 'found=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'found=false' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install sccache
+        if: steps.sccache.outputs.found == 'false'
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build thaw-sim and thaw-bridge
+        run: cargo build --bin thaw-sim && cargo build -p thaw-bridge
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install Python dev dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      # The heavy sim-backed suites, slowest first so they
+      # start first. All
+      # use the fake provider (USD 0) and skip their sim cases without the
+      # thaw-sim binary.
+      #   tools/baselines/test_llm_agent_messaging.py -- the P1 messaging
+      #     surface, fog views and the leak test with its negative control;
+      #     the fog cases also skip when episodes/fog_*.toml are absent.
+      #   tools/baselines/test_corruption_policy.py -- the P4 scripted
+      #     corruption controllers on hand-built observations and on short
+      #     sim episodes. Writes episodes/zz_test_p4wp3_<uuid>.toml.
+      #   tools/baselines/test_llm_agent_per_agent.py -- the per-agent
+      #     architecture against the real sim, including the heuristic-policy
+      #     survival check on latstress_1x.
+      #   tools/baselines/test_human_seat.py -- the human seat (HS-2): a seat
+      #     bot over the seat protocol, equivalence with --scripted-seat,
+      #     pacing, clocks and the seat leak test.
+      #   tools/baselines/test_fog_memory.py, test_fauna_policy.py,
+      #     test_llm_fauna_sim.py -- the P1 fog memory, the P3 fauna
+      #     controllers and the P3 fauna surface against the sim. The fauna
+      #     files write episodes/zz_test_p3*_<uuid>.toml.
+      #   tools/seat/test_replay_session.py -- HS-6: the replay check on a
+      #     seat-bot session, model runs and negative controls; its paid-trace
+      #     case skips without recorded traces.
+      #   tools/baselines/test_p4_leak.py -- the P4 leak test with its
+      #     negative controls. Writes episodes/zz_test_p4_<uuid>.toml.
+      #   tools/baselines/test_corruption_seats.py -- the P4 scripted
+      #     controllers as llm_agent fake-policy seats beside the scripted
+      #     victim.
+      #   openreward/test_local.py -- includes live-sim tests that launch the
+      #     built thaw-sim binary and relies on openreward/conftest.py to put
+      #     openreward/ on sys.path.
+      #
+      # Local wall time per file on the debug binary, each file run alone
+      # (2026-09-25): messaging 80 s, corruption_policy 89,
+      # per_agent 74, fog_memory 61, human_seat 58, replay_session 44,
+      # fauna_policy 41, llm_fauna_sim 38, p4_leak 30, test_local 22,
+      # corruption_seats 21. These historical timings included full research
+      # proofs that are now local_validation and excluded from automatic CI.
+      # The remaining checks exercise bounded interface and event behavior:
+      #   messaging's mistaken-seat test (about 30 s) is bound by the sim's
+      #     manual-step frame; halving its steps saved 4 s and left the turn
+      #     schedule three mistakes, so it keeps 240 steps.
+      # On the paused clock the sim runs at most one tick per millisecond
+      # (its manual-step frame loop, thaw-sim/src/main.rs), which is now the
+      # floor for the heuristic_agent suites.
+      - name: Run Python tests, sim tier
+        run: |
+          echo "cores: $(nproc)"
+          python tools/ci/run_pytest_files.py \
+            tools/baselines/test_corruption_policy.py \
+            tools/baselines/test_llm_agent_messaging.py \
+            tools/baselines/test_llm_agent_per_agent.py \
+            tools/baselines/test_fog_memory.py \
+            tools/baselines/test_human_seat.py \
+            tools/seat/test_replay_session.py \
+            tools/baselines/test_fauna_policy.py \
+            tools/baselines/test_llm_fauna_sim.py \
+            tools/baselines/test_p4_leak.py \
+            openreward/test_local.py \
+            tools/baselines/test_corruption_seats.py \
+            tools/test_seeded_world_playability.py \
+            tools/test_ecology_research_effect.py \
+            tools/test_zone_arrival_events.py \
+            tools/test_custom_material_missions.py \
+            tools/worlds/test_fauna_mission.py \
+            tools/test_generate_tech_graph.py \
+            tools/test_verify_generated_research.py
+
+      # End-to-end protocol and rules checks against the debug binary built
+      # above: registration and GlobalState fields, action outcomes, the start
+      # barrier, terminal outcomes, exhaustion and inventory. About 30 s.
+      - name: Validation suite
+        run: python tools/validation_suite.py
+
+      # Determinism witness on the two short conditions: replay their
+      # exhaustive schedules against the debug binary built above and compare
+      # the world-state hashes with the Bevy 0.18 baseline. The hashes do not
+      # depend on the build profile (all 16 conditions were checked against a
+      # debug build when the baseline was recorded). See tools/engine/witness.py.
+      - name: Determinism witness (latstress_1x, latshort_1x)
+        run: >-
+          python tools/engine/witness.py
+          --check docs/reboot/witness/baseline_bevy018.json
+          --conditions latstress_1x,latshort_1x
+          --sim-binary target/debug/thaw-sim
+          --workers 2
+
+      # The same two conditions against the full reference, which adds the
+      # final EpisodeScore hash and canonical world-snapshot hashes at the
+      # mid-episode tick and the last tick before the terminal one. Those
+      # fields also match between debug and release builds.
+      - name: Determinism witness, score and snapshots (latstress_1x, latshort_1x)
+        run: >-
+          python tools/engine/witness.py
+          --check docs/reboot/witness/bevy019_full.json
+          --conditions latstress_1x,latshort_1x
+          --sim-binary target/debug/thaw-sim
+          --workers 2
+
+      # Two stalkers and the first round of the historical schedule, bounded
+      # to 657 ticks. The complete p3_fauna reference stays a local check.
+      - name: Determinism witness, fauna snapshots (short)
+        run: >-
+          python tools/engine/witness.py
+          --check docs/reboot/witness/fauna_short.json
+          --conditions stkm2_witness_1x_dev
+          --sim-binary target/debug/thaw-sim
+          --workers 1
+
+      # The ping path (docs/play/pings.md): latshort_1x's schedule with
+      # scripted pings, against its own reference. About 60 s on debug.
+      - name: Determinism witness, pings (ping_latshort_1x)
+        run: >-
+          python tools/engine/witness.py
+          --check docs/reboot/witness/pings.json
+          --conditions ping_latshort_1x
+          --sim-binary target/debug/thaw-sim
+          --workers 1

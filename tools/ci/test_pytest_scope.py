@@ -181,8 +181,8 @@ def test_every_test_file_is_listed_in_ci_or_says_why_not():
     """A test file no job names never runs, and nothing reports that.
 
     Each tracked test file must be named in ci.yml (in a job's list, or in an
-    exclusion note with its reason), sit under a directory the paper job runs
-    whole, or be a whole-file local proof in LOCAL_PROOFS.
+    exclusion note with its reason), or be a whole-file local proof in
+    LOCAL_PROOFS.
     """
     listed = subprocess.run(['git', 'ls-files', '*test_*.py'], cwd=ROOT,
                             capture_output=True, text=True)
@@ -193,7 +193,6 @@ def test_every_test_file_is_listed_in_ci_or_says_why_not():
     missing = [
         name for name in listed.stdout.split()
         if Path(name).name.startswith('test_')
-        and not name.startswith(('tools/paper/', 'paper/'))
         and name not in local_only
         and name not in workflow
     ]

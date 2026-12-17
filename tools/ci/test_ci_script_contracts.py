@@ -62,7 +62,6 @@ def flags(stdout):
     ('docs/api.md', ('code',)),
     ('docs/reboot/certification/card.json', ('code',)),
     ('rebuttal/runs/batch/summary.json', ()),
-    ('tools/paper/x.py', ()),
     ('nested/notes.md', ()),
     ('requirements-pixel.txt', ('code', 'pixel')),
     ('requirements-rlds.txt', ('code', 'pixel')),
