@@ -1075,8 +1075,8 @@ mod tests {
             if path.extension().is_none_or(|ext| ext != "toml") {
                 continue;
             }
-            // Episodes that need a content registry or Lua rules do not
-            // load without them; the rest must all produce rules.
+            // Episodes that need a content registry do not
+            // load without one; the rest must all produce rules.
             let Ok(config) = loader::load_episode_config(&path) else {
                 continue;
             };

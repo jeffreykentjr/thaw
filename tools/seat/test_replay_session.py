@@ -1205,6 +1205,8 @@ def test_realtime_runs_and_changed_configs_are_not_replayable():
         rs.check_replayable({"config": "fog_r60_1x", "clock_mode": "realtime"})
     with pytest.raises(rs.NotReplayable, match="changed"):
         rs.check_replayable({"config": "fog_r60_1x", "config_sha256": "0" * 64})
+    with pytest.raises(rs.NotReplayable, match="Lua world-rule mod"):
+        rs.check_replayable({"config": "fog_r60_1x", "lua_mod": "function tick() end"})
     rs.check_replayable({"config": "fog_r60_1x",
                          "config_sha256": rs._config_sha256("fog_r60_1x")})
 

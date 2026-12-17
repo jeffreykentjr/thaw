@@ -4097,7 +4097,7 @@ def test_creator_host_stages_original_seed_and_clears_inherited_modifiers(tmp_pa
     from tools.viewer import selfplay
     source = selfplay.ROOT / f'episodes/play/{mission}.toml'
     expected = source.read_bytes()
-    monkeypatch.setenv('THAW_SIM_EXTRA_ARGS', '--lua-mod unrelated.lua --seed 999')
+    monkeypatch.setenv('THAW_SIM_EXTRA_ARGS', '--wasm-mod unrelated.wat --seed 999')
     spawned = []
     original = OSError('host spawn failure after input staging')
     def spawn(argv, **options):
@@ -4177,7 +4177,7 @@ def test_creator_capture_binds_actual_host_inputs(tmp_path, monkeypatch, mutatio
     elif mutation == 'seed_type': header['seed'] = 227.0
     elif mutation == 'simulator': header['sim_sha256'] = 'another build'
     elif mutation == 'modifiers': header['extra_args'] = ['--seed', '42']
-    elif mutation == 'external': header['external_sha256'] = {'unrelated.lua': 'another input'}
+    elif mutation == 'external': header['external_sha256'] = {'unrelated.wat': 'another input'}
     (out/'session/actions.jsonl').write_text(json.dumps(header) + '\n')
     if mutation is None:
         producer.validate(tmp_path, record)

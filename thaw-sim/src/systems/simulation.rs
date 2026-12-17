@@ -528,7 +528,6 @@ pub fn apply_movement(
     config: Option<Res<EpisodeConfigRes>>,
     tech_state: Option<Res<crate::tech_tree::TechState>>,
     interaction_state: Option<Res<InteractionState>>,
-    lua_mod: Option<Res<crate::lua_mod::LuaModRuntime>>,
     mut counters: ResMut<LifetimeCounters>,
     zones: Query<(&ZoneId, &Position, &ZoneBounds, &Terrain), (With<ZoneBounds>, Without<AgentId>)>,
     routes: Query<
@@ -591,9 +590,7 @@ pub fn apply_movement(
                     .map(|(speed_multiplier, _)| speed_multiplier)
             })
             .unwrap_or(1.0);
-        let ordinary_open = lua_mod
-            .as_ref()
-            .map_or(trav.0, |runtime| runtime.route_traversable(rid.0, trav.0));
+        let ordinary_open = trav.0;
         let traversable = config.as_ref().map_or(ordinary_open, |config| {
             crate::systems::interactions::route_is_open(
                 rid.0,

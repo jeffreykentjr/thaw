@@ -200,100 +200,6 @@ class CustomResearchMissionPolicy:
         return PolicyResult(output=[function_call_item(f'custom-research-{self.calls}', name, args)])
 
 
-class LuaCustomMissionPolicy:
-    """Operate the visible control and use only offered material actions."""
-    def __init__(self):
-        self.calls = 0
-
-    def __call__(self, kwargs, call_index):
-        if is_summary_request(kwargs):
-            return summary_result()
-        tools = {t['name']: t for t in kwargs['tools']}
-        obs = last_function_call_output(kwargs)
-        name, args = 'observe', {}
-        if isinstance(obs, dict) and isinstance(obs.get('agent'), dict):
-            agent, offers = obs['agent'], obs['available_actions']
-            inventory = agent['inventory']
-            pending = (agent.get('last_action_outcome') or {}).get('result') in ('started', 'pending')
-            done = any(r['delivered'] >= r['required'] for r in obs.get('scenario_item_progress', []))
-            if pending or done:
-                name, args = 'advance_ticks', {'ticks': 1}
-            else:
-                control = next((r for r in offers.get('can_interact', []) if r['available']), None)
-                node = next((r for r in offers.get('can_gather', [])
-                             if r['resource_type'].lower() == 'obsidian'), None)
-                raw = any(str(r.get('item')).lower() == 'obsidian' for r in inventory)
-                ceramic = next((r for r in inventory if str(r.get('item')).lower() == 'ceramic'), None)
-                if ceramic:
-                    offer = next((r for r in offers.get('can_deposit', [])
-                                  if ceramic['slot'] in r['depositable_inventory_slots']), None)
-                    if offer:
-                        name, args = 'deposit', {'target': offer['target_id'], 'slot': ceramic['slot']}
-                elif raw:
-                    for station in offers.get('can_process', []):
-                        recipe = next((r for r in station.get('recipes', [])
-                                       if r['output_item'].lower() == 'ceramic'), None)
-                        if recipe:
-                            name, args = 'process', {'station': station['station_id'],
-                                'input_slot': recipe['input_slot'], 'recipe_id': recipe['recipe_id']}
-                            break
-                elif node:
-                    name, args = 'gather', {'resource_node': node['node_id']}
-                elif control:
-                    name, args = 'interact', {'interaction_id': control['interaction_id']}
-                else:
-                    name, args = 'advance_ticks', {'ticks': 1}
-        if 'agent_id' in tools[name]['parameters']['properties']:
-            args['agent_id'] = 0
-        self.calls += 1
-        return PolicyResult(output=[function_call_item(f'lua-custom-{self.calls}', name, args)])
-
-
-@pytest.mark.parametrize('architecture', ['centralized', 'per-agent'])
-def test_model_tools_complete_lua_custom_material_mission(tmp_path, architecture, monkeypatch):
-    try:
-        binary = sim_manager._find_thaw_sim_binary()
-    except FileNotFoundError:
-        pytest.skip('build a matching simulator first')
-    registry = ROOT / 'thaw-sim/content/registry_custom_materials.toml'
-    lua = ROOT / 'thaw-sim/content/lua_custom_raw_deposit.lua'
-    monkeypatch.setenv('THAW_SIM_EXTRA_ARGS', f'--content-registry {shlex.quote(str(registry))} '
-                       f'--lua-mod {shlex.quote(str(lua))}')
-    trace, metrics, log = [tmp_path / n for n in ('trace.jsonl', 'metrics.bin', 'runner.log')]
-    base = llm_agent.FakeResponsesClient
-
-    class Client(base):
-        def __init__(self, policy, *args, **kwargs):
-            super().__init__(LuaCustomMissionPolicy(), *args, **kwargs)
-
-    argv = ['llm_agent.py', '--provider', 'fake', '--model', 'openai.gpt-5.6-fake',
-        '--config', 'lua_custom_material_delivery_dev', '--seed', '43', '--architecture', architecture,
-        '--synchronous', '--no-realtime', '--sync-tool-mode', 'nonblocking', '--economy-tools',
-        '--world-details', '--assigned-latency-ticks', '0', '--max-steps', '60',
-        '--max-steps-scope', 'team', '--final-snapshot', 'on', '--step-log', str(trace)]
-    output = io.StringIO()
-    with mock.patch.object(llm_agent, 'FakeResponsesClient', Client), \
-            mock.patch.object(sys, 'argv', argv), \
-            mock.patch.dict(os.environ, THAW_METRICS_PATH=str(metrics)), \
-            contextlib.redirect_stdout(output):
-        llm_agent.main()
-    log.write_text(output.getvalue())
-    rows = [json.loads(line) for line in trace.read_text().splitlines()]
-    assert replay_session.read_result(log)['outcome'] == 'win'
-    commands = [r for r in rows if r.get('dispatched') and r.get('action_name')
-                in ('interact', 'gather', 'process', 'deposit')]
-    assert [r['action_name'] for r in commands] == ['interact', 'gather', 'process', 'deposit']
-    assert json.loads(commands[2]['tool_args_json'])['recipe_id'] == 'obsidian_to_ceramic'
-    views = [json.loads(r['tool_result_content']) for r in rows if r.get('tool_result_content')]
-    def has_obsidian(view):
-        return any(r['resource_type'].lower() == 'obsidian'
-                   for r in view.get('available_actions', {}).get('can_gather', []))
-    assert not has_obsidian(views[0]) and any(has_obsidian(view) for view in views[1:])
-    session = replay_session.load_session(trace, result=log, metrics=metrics)
-    report = replay_session.replay_session(session, sim_binary=binary)
-    assert report['passed'] and {'score', 'metrics'} <= set(report['references']), report
-
-
 @pytest.mark.parametrize('architecture', ['centralized', 'per-agent'])
 def test_model_tools_complete_custom_research_mission(tmp_path, architecture, monkeypatch):
     try:
@@ -361,8 +267,8 @@ def test_model_tools_complete_custom_research_mission(tmp_path, architecture, mo
 
 
 @pytest.mark.parametrize('architecture', ['centralized', 'per-agent'])
-@pytest.mark.parametrize('with_lua', [False, True])
-def test_custom_recipe_recording_replays_without_original_registry(tmp_path, architecture, with_lua, monkeypatch):
+@pytest.mark.parametrize('sop_prompt', [False, True])
+def test_custom_recipe_recording_replays_without_original_registry(tmp_path, architecture, sop_prompt, monkeypatch):
     try:
         binary = sim_manager._find_thaw_sim_binary()
     except FileNotFoundError:
@@ -373,10 +279,6 @@ def test_custom_recipe_recording_replays_without_original_registry(tmp_path, arc
     registry.write_text(text)
     flag = (f'--content-registry={shlex.quote(str(registry))}' if architecture == 'per-agent'
             else f'--content-registry {shlex.quote(str(registry))}')
-    lua = tmp_path / 'local mechanic.lua'
-    if with_lua:
-        lua.write_text('function tick(tick, nodes, state) return {}, state or {} end\n')
-        flag += f' --lua-mod {shlex.quote(str(lua))}'
     monkeypatch.setenv('THAW_SIM_EXTRA_ARGS', flag)
     pool = tmp_path / 'pool.json'
     values = [125.0]
@@ -397,7 +299,7 @@ def test_custom_recipe_recording_replays_without_original_registry(tmp_path, arc
         '--economy-tools', '--world-details', '--latency-replay-rate', '8',
         '--injected-latency-file', str(pool), '--max-steps', '6' if architecture == 'centralized' else '12',
         '--max-steps-scope', 'team', '--final-snapshot', 'on', '--step-log', str(trace)]
-    if with_lua:
+    if sop_prompt:
         argv += ['--prompt-variant', 'sop']
     if architecture == 'per-agent':
         argv += ['--no-mechanics-in-system-prompt']
@@ -415,7 +317,7 @@ def test_custom_recipe_recording_replays_without_original_registry(tmp_path, arc
     assert 'each deposited good unit adds one point' not in prompt
     assert 'Each deposited good adds one buffer point' not in prompt
     assert 'deposit_buffer_units_per_item' not in prompt
-    if with_lua:
+    if sop_prompt:
         assert 'SOP RULEBOOK' in prompt and 'Configured recipes may differ' in prompt
         assert '- GeothermalOre -> HeatCell: 0.8' not in prompt
     deposit = next(t['function'] for t in rows[0]['tool_schema']
@@ -430,18 +332,13 @@ def test_custom_recipe_recording_replays_without_original_registry(tmp_path, arc
     assert any(effect['item'] == 'ceramic' and effect['buffer'] == 'thermal'
                and effect['buffer_per_unit'] == 10.0 for view in views
                for effect in view.get('custom_deposit_effects', []))
-    assert ('lua_mod' in rows[0]) is with_lua
     assert replay_session.read_result(log)['outcome'] == 'max_steps_reached'
     assert any(slot['item'] == 'ceramic' and slot['quantity'] == 4
                for row in rows if row.get('tool_result_content')
                for slot in json.loads(row['tool_result_content']).get('agent', {}).get('inventory', []))
     assert all(row['action_valid'] for row in rows if row.get('dispatched'))
     registry.unlink()
-    if with_lua:
-        assert rows[0]['lua_mod'] == lua.read_text()
-        lua.unlink()
-    monkeypatch.setenv('THAW_SIM_EXTRA_ARGS',
-                      '--content-registry=/does/not/exist.toml --lua-mod=/also/missing.lua')
+    monkeypatch.setenv('THAW_SIM_EXTRA_ARGS', '--content-registry=/does/not/exist.toml')
     report = replay_session.replay_session(
         replay_session.load_session(trace, result=log, metrics=metrics), sim_binary=binary)
     assert report['passed'], report

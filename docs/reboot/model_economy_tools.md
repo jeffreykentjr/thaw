@@ -53,8 +53,8 @@ decision cap stops the fixture; its recorded commands, metrics and explicitly
 captured final snapshot replay exactly. The tests require both references.
 There is no terminal score comparison for these capped fixtures. This is not a completed
 survival study, measured inference or a full-horizon scientific validation.
-Four additional short checks use a custom recipe and retain its registry and
-optional Lua source. Replay succeeds after both original files are removed,
+Four additional short checks use a custom recipe and retain its registry,
+two of them with the SOP prompt. Replay succeeds after the original file is removed,
 overrides different files in the caller's environment, and rejects changed
 recipe yields. Two further bounded checks complete the unmodified
 `custom_material_research_dev` mission through fake-provider tool requests,
@@ -63,10 +63,7 @@ uses visible Gather, Process and Deposit offers to make and deliver Ceramic,
 then makes and delivers Glass after its research unlock. Glass is not offered
 before the unlock. Both terminal scores and metrics replay exactly. These
 use a paused clock with zero assigned latency and demonstrate interface and
-mission behavior, not a model or timing comparison. The same controller setups
-also complete the unmodified single-scientist Lua custom-material mission: a
-visible control creates a resource, which is gathered, processed and delivered. Its terminal
-score and metrics replay with the recorded registry and Lua source. No hosted
+mission behavior, not a model or timing comparison. No hosted
 requests or model spending occurs.
 
 The [initial independent review](model_economy_tools_review_initial.md) rejected

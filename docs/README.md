@@ -72,13 +72,9 @@ changes from supported game pieces. Each example below is runnable.
   [exploration-trigger guide](reboot/exploration_triggered_events.md).
 - **Make research reshape the world.** Branching choices can unlock structures
   and recipes, change travel speed or production and gathering yield, extend
-  team radio, add resource deposits, improve ecosystem recovery, or thaw a
-  resource zone with an authored Lua rule. Try the
+  team radio, add resource deposits, or improve ecosystem recovery. Try the
   [`research_radio_range_dev.toml`](../episodes/research_radio_range_dev.toml)
-  episode and its [radio guide](reboot/research_communication_range.md). Start
-  with
-  the [research-driven thaw example](../thaw-sim/content/lua_research_thaw.lua)
-  and its [guide](reboot/lua_research_world_rules.md), or use
+  episode and its [radio guide](reboot/research_communication_range.md), or use
   [`research_structure_unlock_dev.toml`](../episodes/research_structure_unlock_dev.toml)
   and the [research tree walkthrough](reboot/platform_e2_slice.md), which also
   shows two research branches that improve different raw-resource hauls.
@@ -165,21 +161,12 @@ outside the supported pieces still requires simulator code.
 
 ## Authoring tools and further reading
 
-- [Lua resource rules](reboot/platform_k6_slice.md): change recovery or
-  quantity for existing nodes, add built-in resources to existing zones, change
-  pollution or local thaw, respond to player-used controls, and compose route
-  gates with other supported effects.
-  See runnable examples for
-  [regrowth](../thaw-sim/content/lua_xenoflora_regrowth.lua),
-  [depletion](../thaw-sim/content/lua_xenoflora_depletion.lua),
-  [research-driven deposits](reboot/lua_research_world_rules.md), and the
-  [scripted thaw front](../episodes/race_the_thaw_dev.toml) and
-  [research-driven local thaw](../thaw-sim/content/lua_research_thaw.lua). A
-  [control-triggered thaw rule](../thaw-sim/content/lua_control_thaw.lua) works
-  with the [ice-gate episode](../episodes/operate_ice_gate_dev.toml).
-  The [custom-material mission](../episodes/lua_custom_material_delivery_dev.toml)
-  combines a Lua trigger with a player control to reveal a registered resource
-  during play.
+- [Event composition](reboot/event_condition_composition.md): combine
+  triggers (a tick, a research choice, a used control, a zone arrival) with
+  existing effects such as a thaw surge, a resource boom, a route opening or a
+  pollution cleanup. The [scheduled thaw front](../episodes/race_the_thaw_dev.toml)
+  and the [ice-gate episode](../episodes/operate_ice_gate_dev.toml) are short
+  runnable examples.
 - [Content registry](reboot/platform_k3_slice.md), [scenario manifests](reboot/platform_k4_slice.md),
   and [condition modifiers](reboot/platform_k5_slice.md): configuration
   building blocks and their current boundaries.

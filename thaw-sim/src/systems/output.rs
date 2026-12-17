@@ -68,7 +68,6 @@ fn forager_birth_is_visible(event: &serde_json::Value, visible_fauna: &[VisibleF
 #[allow(clippy::type_complexity)]
 pub fn snapshot_routes(
     mut cache: ResMut<RouteSnapshotCache>,
-    lua_mod: Option<Res<crate::lua_mod::LuaModRuntime>>,
     interaction_state: Option<Res<InteractionState>>,
     config: Option<Res<EpisodeConfigRes>>,
     clock: Option<Res<SimClock>>,
@@ -101,23 +100,14 @@ pub fn snapshot_routes(
                 route_id: rid.0,
                 zone_a: endpoints.0.0,
                 zone_b: endpoints.1.0,
-                traversable: config.as_ref().map_or_else(
-                    || {
-                        lua_mod
-                            .as_ref()
-                            .map_or(trav.0, |runtime| runtime.route_traversable(rid.0, trav.0))
-                    },
-                    |config| {
-                        crate::systems::interactions::route_is_open(
-                            rid.0,
-                            lua_mod
-                                .as_ref()
-                                .map_or(trav.0, |runtime| runtime.route_traversable(rid.0, trav.0)),
-                            &config.0,
-                            interaction_state.as_deref(),
-                        )
-                    },
-                ),
+                traversable: config.as_ref().map_or(trav.0, |config| {
+                    crate::systems::interactions::route_is_open(
+                        rid.0,
+                        trav.0,
+                        &config.0,
+                        interaction_state.as_deref(),
+                    )
+                }),
                 terrain: terrain.as_str().to_string(),
                 thaw_level: rthaw.level,
                 movement_speed_multiplier: config
@@ -2278,14 +2268,7 @@ pub fn record_metrics(
     zones: Query<&ThawState, With<ZoneId>>,
     fauna_query: Query<&FaunaId>,
     resource_nodes: Query<&Accessible, With<ResourceNodeId>>,
-    lua_mod: Option<Res<crate::lua_mod::LuaModRuntime>>,
-    routes: Query<
-        (
-            &crate::ecs::components::RouteId,
-            &crate::ecs::components::Traversable,
-        ),
-        With<crate::ecs::components::RouteId>,
-    >,
+    routes: Query<&crate::ecs::components::Traversable, With<crate::ecs::components::RouteId>>,
 ) {
     use crate::scoring::{AgentMetrics, TickMetrics};
 
@@ -2373,14 +2356,7 @@ pub fn record_metrics(
         thaw_progress,
         fauna_count: fauna_query.iter().count() as u32,
         accessible_resource_nodes: resource_nodes.iter().filter(|a| a.0).count() as u32,
-        traversable_routes: routes
-            .iter()
-            .filter(|(id, traversable)| {
-                lua_mod.as_ref().map_or(traversable.0, |runtime| {
-                    runtime.route_traversable(id.0, traversable.0)
-                })
-            })
-            .count() as u32,
+        traversable_routes: routes.iter().filter(|traversable| traversable.0).count() as u32,
         goods_delivered_this_tick,
         decision_latency_us,
         active_disasters,

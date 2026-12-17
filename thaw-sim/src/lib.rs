@@ -7,7 +7,6 @@ pub mod engine;
 pub mod fauna_log;
 pub mod fauna_schedule;
 pub mod local;
-pub mod lua_mod;
 pub mod mechanics;
 pub mod net;
 pub mod scoring;

@@ -37,7 +37,7 @@ work durations, buffer drains, weather, pollution, fauna, controls, and goals.
 Use the existing guides for [ecology](../../docs/reboot/ecology_research_choice.md),
 [recipes](../../docs/reboot/registry_processing_recipes.md),
 [quake damage](../../docs/reboot/quake_structure_damage.md), and
-[Lua rules](../../docs/reboot/platform_k6_slice.md).
+[events](../../docs/reboot/event_condition_composition.md).
 Custom resource and recipe semantics belong in the content registry; new action
 semantics require a compiled mechanic or engine change. Presentation never
 changes a resource's yield, behavior, recipe, or scoring.

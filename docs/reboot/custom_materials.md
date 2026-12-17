@@ -9,8 +9,8 @@ Custom registries support metrics, wildlife and corruption logs, and spectator
 output. For model controllers, pass the registry through `THAW_SIM_EXTRA_ARGS`
 and enable `--economy-tools` to select its recipes. Add `--world-details` for
 mission and research progress, and `--infrastructure-tools` for construction.
-The runner saves the loaded registry and Lua script text in its trace. Command
-replay uses those saved rules even if the original files change or disappear.
+The runner saves the loaded registry text in its trace. Command
+replay uses that saved registry even if the original files change or disappear.
 
 Run the short Obsidian-to-Ceramic example from the repository root:
 
@@ -64,13 +64,6 @@ processed item. Its yield is between zero and one. To place the raw item in an
 episode, use its ID as `resource_type` in a `[[resources]]` entry. Pass the
 registry with `--content-registry` when launching the simulator.
 
-A Lua rule can instead add a registered raw item after a player uses an
-episode control. The [scripted delivery example](../../episodes/lua_custom_material_delivery_dev.toml)
-starts without Obsidian in its resource list; scanning the outpost berm
-triggers its placement, then the team can make and deliver Ceramic. See the
-[Lua deposit guide](lua_dynamic_deposits.md) and
-[control authoring guide](authored_player_interactions_guide.md).
-
 ## Make a new resource and win a mission
 
 `moon_ice` in the custom materials registry is an independent example of a
@@ -89,7 +82,7 @@ deadline. Use the offered Gather action, choose the offered Frostglass recipe
 for the carried raw slot, then use the offered Deposit action. A live simulator
 test performs this sequence from the unchanged episode file and checks that
 the delivery wins. The same live test also wins the processed Ceramic example
-and checks the Lua-added Obsidian route in its unchanged episode. See the
+from its unchanged episode. See the
 [custom mission win checks](../../tools/test_custom_material_missions.py).
 The custom ID is the stable value used in TOML and actions;
 the display name appears in recipe choices. No Rust item variant or dedicated
@@ -222,8 +215,7 @@ terminal score and metrics.
 
 ## Current boundary
 
-Custom raw goods can be listed in the episode or added later by a Lua rule,
-then gathered, carried, and processed with declared recipes.
+Custom raw goods are listed in the episode's resources, then gathered, carried, and processed with declared recipes.
 Their IDs survive observations and simulator snapshots, and a snapshot cannot
 be restored under a different custom item or recipe registry. A custom
 processed good can be a mission delivery item, pay for a research choice tied

@@ -15,10 +15,9 @@ An **outpost** sits in one zone. It has three subsystems (thermal, power, biofil
 Episodes can opt into extraction pollution. A separate spread setting moves it
 to neighboring zones; a xenoflora penalty can slow recovery there, and another
 setting can reduce team radio reach. A further setting can erode the Xenoflora
-stock in a polluted zone. These effects are off unless configured. Lua rules
-can also clean pollution from existing zones. See the
-[pollution guide](reboot/platform_e4_extraction_pollution.md) and
-[Lua cleanup example](../thaw-sim/content/lua_pollution_cleanup.lua).
+stock in a polluted zone. These effects are off unless configured. A scheduled
+`pollution_cleanup` event can also clean pollution from chosen zones. See the
+[pollution guide](reboot/platform_e4_extraction_pollution.md).
 
 Scheduled weather can also add or remove a bounded amount of pollution from a
 selected zone each active tick. This lets rain clean a site gradually while a
@@ -146,7 +145,7 @@ Use a one-time control configured by the episode author. The action is
   tick, the lower scientist ID gets first use; a losing or stale action pays
   nothing.
 
-Gate release does not bypass ordinary closures such as floods or a Lua rule.
+Gate release does not bypass ordinary closures such as floods or a route-closing event.
 The gate opens only while its ordinary route remains traversable. See the
 [interaction authoring guide](reboot/authored_player_interactions_guide.md).
 

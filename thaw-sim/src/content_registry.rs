@@ -1822,7 +1822,6 @@ mod tests {
                                 || name == "custom_material_buffer_dev.toml"
                                 || name == "custom_material_repair_dev.toml"
                                 || name == "custom_raw_delivery_dev.toml"
-                                || name == "lua_custom_material_delivery_dev.toml"
                         }) {
                             &custom_registry
                         } else {

@@ -140,7 +140,7 @@ The current close-view beat queue covers only gather, process, deposit, and repe
 | Research completion | Progress/goals and resulting route/resource/world changes | Visible experiment, commitment, completion and consequence; no universal research work animation |
 | Route opens, closes or becomes hazardous | Known route state and map presentation | A readable physical crossing, obstruction or hazard at eye level |
 | Corruption or misleading reports | Restricted telemetry, actual radio text and status; an unrestricted replay marks the corruption stage with a quiet ring and motes and a quarantine with an amber cordon, and no seat or focused view draws either | Evidence-based visual discrepancies; never reveal hidden corruption with a special glow or pose |
-| Custom goods, species, structures and Lua effects | Presentation pack or generic fallback, actual known state | A documented creator contract for animation/contact/effect cues beyond static appearances |
+| Custom goods, species, structures and event effects | Presentation pack or generic fallback, actual known state | A documented creator contract for animation/contact/effect cues beyond static appearances |
 | Large teams | Scientists, work captions and crew cards are drawn; a 48-scientist fixture exercises the scene | Overlapping commander captions and crew cards extending below the viewport; performance improvement does not establish readable large-team play |
 | Exhaustion, injury and recovery | Scientist pose, energy/status and some strike cues | Live feedback at the affected body and clear recovery transition |
 | Win or loss | Settled mission debrief and result | In-world end beat and continuity into the next session |

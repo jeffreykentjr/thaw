@@ -183,7 +183,6 @@ pub fn add_sim_systems(app: &mut App) {
                     advance_sim_clock,
                     simulation::reset_per_tick_counters,
                     corruption::advance_corruption_program,
-                    crate::lua_mod::tick_lua_mod,
                 )
                     .chain_ignore_deferred(),
                 simulation::tick_resources,
@@ -261,7 +260,7 @@ pub fn add_sim_systems(app: &mut App) {
     app.add_systems(
         FixedUpdate,
         input::consume_actions
-            .after(crate::lua_mod::tick_lua_mod)
+            .after(corruption::advance_corruption_program)
             .before(simulation::tick_resources)
             .run_if(can_run_sim_tick),
     );
@@ -272,20 +271,4 @@ pub fn add_sim_systems(app: &mut App) {
             .before(simulation::tick_resources)
             .run_if(can_run_sim_tick),
     );
-}
-
-pub fn validate_lua_trigger_controls(
-    config: &crate::config::EpisodeConfig,
-    has_lua_mod: bool,
-) -> Result<(), &'static str> {
-    if !has_lua_mod
-        && config
-            .map
-            .interactions
-            .iter()
-            .any(|control| matches!(control.effect, crate::config::InteractionEffect::LuaTrigger))
-    {
-        return Err("episodes with lua_trigger controls require --lua-mod");
-    }
-    Ok(())
 }

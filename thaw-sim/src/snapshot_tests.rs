@@ -16,18 +16,13 @@ use thaw_sim::config::{
 };
 use thaw_sim::ecs::components::*;
 use thaw_sim::ecs::resources::{DisasterTracker, ExtractionPollution};
-use thaw_sim::lua_mod::LuaModRuntime;
 use thaw_sim::net::ZmqSockets;
 use thaw_sim::net::protocol::Observation;
 use thaw_sim::snapshot::{Shape, WorldSnapshot, load_world, save_world};
 use thaw_sim::tech_tree::{TechEffect, TechNode, TechState, TechTrigger};
 use thaw_sim::wasm_mod::{WasmModLane, WasmModRuntime};
 
-mod authored_control_lua_tests;
 mod combined_event_trigger_tests;
-mod lua_dynamic_deposit_tests;
-mod lua_research_aware_rules_tests;
-mod lua_research_thaw_tests;
 mod pollution_threshold_event_tests;
 mod research_event_tests;
 mod scenario_goal_tests;
@@ -128,7 +123,7 @@ fn authored_gate_interaction_is_offered_applied_and_restored() {
     let mut sim = Sim::new(config.clone());
     let initial = sim.tick(&[]);
     let observation: Observation = rmp_serde::from_slice(&initial[0][12..]).unwrap();
-    assert_eq!(observation.available_actions.can_interact.len(), 2);
+    assert_eq!(observation.available_actions.can_interact.len(), 1);
     let offer = &observation.available_actions.can_interact[0];
     assert!(
         offer.available,
@@ -420,39 +415,11 @@ fn ice_gate_episode_wins_from_its_start_using_offered_actions() {
         .position;
     let base = config.outpost.position;
     let mut sim = Sim::new(config);
-    sim.world().insert_resource(
-        LuaModRuntime::new(include_str!("../content/lua_control_thaw.lua")).unwrap(),
-    );
 
     let first = observe(&mut sim, &[]);
-    assert_eq!(first.available_actions.can_interact.len(), 2);
+    assert_eq!(first.available_actions.can_interact.len(), 1);
     assert!(first.available_actions.can_gather.is_empty());
     assert!(!first.visible_routes[0].traversable);
-
-    let lua_control = first
-        .available_actions
-        .can_interact
-        .iter()
-        .find(|offer| offer.interaction_id == 2)
-        .expect("episode offers its Lua-only thaw control");
-    assert!(lua_control.available);
-    let trigger = observe(&mut sim, &[(0, Action::Interact { interaction_id: 2 })]);
-    assert_eq!(
-        trigger.last_action_outcome.as_ref().unwrap().result,
-        "success"
-    );
-    let after_trigger = observe(&mut sim, &[]);
-    assert!(!after_trigger.visible_routes[0].traversable);
-    let world = sim.world();
-    let mut zones = world.query::<(&ZoneId, &ThawState)>();
-    assert!(
-        zones
-            .iter(world)
-            .find_map(|(zone_id, thaw)| (zone_id.0 == 1).then_some(thaw.level))
-            .unwrap()
-            > 0.24,
-        "the Lua-only control warms the shelf without opening the route"
-    );
 
     // A route target remains unreachable until its interaction gate opens.
     observe(&mut sim, &[(0, Action::Move { target: site })]);
@@ -560,16 +527,6 @@ fn ice_gate_episode_wins_from_its_start_using_offered_actions() {
             .score
             .outcome,
         "win"
-    );
-    let world = sim.world();
-    let mut zones = world.query::<(&ZoneId, &ThawState)>();
-    assert!(
-        zones
-            .iter(world)
-            .find_map(|(zone_id, thaw)| (zone_id.0 == 1).then_some(thaw.level))
-            .unwrap()
-            > 0.24,
-        "the Lua consequence is part of the playable control example"
     );
 }
 
@@ -720,7 +677,7 @@ fn simultaneous_interactions_resolve_by_scientist_id_not_message_order() {
 }
 
 #[test]
-fn released_interaction_gate_still_obeys_flood_and_lua_route_closures() {
+fn released_interaction_gate_still_obeys_flood_and_event_route_closures() {
     let config = load_config("operate_ice_gate_dev");
     let mut state = thaw_sim::ecs::resources::InteractionState::default();
     assert!(!thaw_sim::systems::interactions::route_is_open(
@@ -736,7 +693,7 @@ fn released_interaction_gate_still_obeys_flood_and_lua_route_closures() {
         &config,
         Some(&state),
     ));
-    // Flood state and Lua set_route_open(false) both close ordinary route
+    // Flood state and a set_route_open(false) event both close ordinary route
     // traversal. Releasing the separate authored gate cannot clear that state.
     assert!(!thaw_sim::systems::interactions::route_is_open(
         0,
@@ -2597,245 +2554,6 @@ fn wasm_mod_changes_live_outpost_and_restores_exact_continuation() {
 }
 
 #[test]
-fn lua_mechanic_changes_node_regrowth_and_restores_exact_continuation() {
-    let config = load_config("route_phased");
-    let code = include_str!("../content/lua_xenoflora_regrowth.lua");
-    let mut vanilla = Sim::new(config.clone());
-    vanilla.tick(&[]);
-    let vanilla_rates: Vec<f32> = {
-        let world = vanilla.world();
-        let mut query = world.query::<(&ResourceNodeType, &ResourceQuantity)>();
-        query
-            .iter(world)
-            .filter(|(kind, _)| kind.0 == thaw_protocol::ResourceType::XenofloraSample)
-            .map(|(_, quantity)| quantity.regen_rate)
-            .collect()
-    };
-    assert!(!vanilla_rates.is_empty());
-    assert!(vanilla_rates.iter().all(|rate| *rate != 2.0));
-
-    let mut original = Sim::new(config.clone());
-    original
-        .world()
-        .insert_resource(LuaModRuntime::new(code).unwrap());
-    original.tick(&[]);
-    original.tick(&[]);
-    let saved = save_world(original.world()).unwrap();
-    assert_eq!(
-        saved.resources.lua_mod.as_ref().unwrap().continuation["ticks"],
-        2
-    );
-    let node_rates: Vec<f32> = {
-        let world = original.world();
-        let mut query = world.query::<(&ResourceNodeType, &ResourceQuantity)>();
-        query
-            .iter(world)
-            .filter(|(kind, _)| kind.0 == thaw_protocol::ResourceType::XenofloraSample)
-            .map(|(_, quantity)| quantity.regen_rate)
-            .collect()
-    };
-    assert!(!node_rates.is_empty());
-    assert!(node_rates.iter().all(|rate| *rate == 2.0));
-    let expected = original.run(&Script::new(), 4);
-
-    let mut restored = Sim::new(config);
-    restored
-        .world()
-        .insert_resource(LuaModRuntime::new(code).unwrap());
-    load_world(restored.world(), &saved).unwrap();
-    assert_eq!(restored.run(&Script::new(), 4), expected);
-}
-
-#[test]
-fn lua_pollution_cleanup_restores_xenoflora_recovery_and_snapshot_continuation() {
-    let config = load_config("ecology_research_regrowth_dev");
-    let code = include_str!("../content/lua_pollution_cleanup.lua");
-    let mut original = Sim::new(config.clone());
-    original
-        .world()
-        .insert_resource(LuaModRuntime::new(code).unwrap());
-    let mut control = Sim::new(config.clone());
-    for sim in [&mut original, &mut control] {
-        sim.world()
-            .resource_mut::<ExtractionPollution>()
-            .change(1, 1.0);
-        let world = sim.world();
-        let mut nodes = world.query::<(&CurrentZone, &ResourceNodeType, &mut ResourceQuantity)>();
-        for (zone, kind, mut quantity) in nodes.iter_mut(world) {
-            if zone.0.0 == 1 && kind.0 == thaw_protocol::ResourceType::XenofloraSample {
-                quantity.current = 0.0;
-            }
-        }
-    }
-
-    original.tick(&[]);
-    control.tick(&[]);
-    let cleaned_level = original.world().resource::<ExtractionPollution>().level(1);
-    assert_eq!(cleaned_level, 0.75);
-    assert_eq!(
-        control.world().resource::<ExtractionPollution>().level(1),
-        1.0
-    );
-    let xenoflora = |sim: &mut Sim| {
-        let world = sim.world();
-        let mut nodes = world.query::<(&CurrentZone, &ResourceNodeType, &ResourceQuantity)>();
-        nodes
-            .iter(world)
-            .find(|(zone, kind, _)| {
-                zone.0.0 == 1 && kind.0 == thaw_protocol::ResourceType::XenofloraSample
-            })
-            .map(|(_, _, quantity)| (quantity.current, quantity.regen_rate))
-            .unwrap()
-    };
-    let cleaned_growth = xenoflora(&mut original);
-    let control_growth = xenoflora(&mut control);
-    assert!(cleaned_growth.0 > control_growth.0);
-
-    original.run(&Script::new(), 3);
-    let saved = save_world(original.world()).unwrap();
-    assert_eq!(
-        saved.resources.lua_mod.as_ref().unwrap().continuation["ticks"],
-        3
-    );
-    assert_eq!(
-        saved
-            .resources
-            .extraction_pollution
-            .as_ref()
-            .unwrap()
-            .by_zone[&1],
-        0.25
-    );
-    let expected = original.run(&Script::new(), 4);
-
-    let mut restored = Sim::new(config);
-    restored
-        .world()
-        .insert_resource(LuaModRuntime::new(code).unwrap());
-    load_world(restored.world(), &saved).unwrap();
-    assert_eq!(restored.run(&Script::new(), 4), expected);
-}
-
-#[test]
-fn lua_mechanic_changes_node_quantity_and_restores_exact_continuation() {
-    let config = load_config("route_phased");
-    let code = include_str!("../content/lua_xenoflora_depletion.lua");
-    let mut original = Sim::new(config.clone());
-    let (node_id, initial_quantity) = {
-        let world = original.world();
-        let mut query = world.query::<(&ResourceNodeId, &ResourceNodeType, &ResourceQuantity)>();
-        query
-            .iter(world)
-            .filter(|(_, kind, _)| kind.0 == thaw_protocol::ResourceType::XenofloraSample)
-            .map(|(id, _, quantity)| (id.0, quantity.current))
-            .min_by_key(|(id, _)| *id)
-            .unwrap()
-    };
-    original
-        .world()
-        .insert_resource(LuaModRuntime::new(code).unwrap());
-    original.tick(&[]);
-    original.tick(&[]);
-
-    let saved = save_world(original.world()).unwrap();
-    let saved_mod = saved.resources.lua_mod.as_ref().unwrap();
-    assert_eq!(saved_mod.continuation["ticks"], 2);
-    assert_eq!(saved_mod.continuation["node_id"], node_id);
-    let current_at_save = {
-        let world = original.world();
-        let mut query = world.query::<(&ResourceNodeId, &ResourceQuantity)>();
-        query
-            .iter(world)
-            .find(|(id, _)| id.0 == node_id)
-            .unwrap()
-            .1
-            .current
-    };
-    assert!(current_at_save < initial_quantity);
-
-    let expected = original.run(&Script::new(), 4);
-    let expected_mod = original
-        .world()
-        .resource::<LuaModRuntime>()
-        .state
-        .continuation
-        .clone();
-    let mut restored = Sim::new(config);
-    restored
-        .world()
-        .insert_resource(LuaModRuntime::new(code).unwrap());
-    load_world(restored.world(), &saved).unwrap();
-    assert_eq!(restored.run(&Script::new(), 4), expected);
-    assert_eq!(
-        restored
-            .world()
-            .resource::<LuaModRuntime>()
-            .state
-            .continuation,
-        expected_mod
-    );
-}
-
-#[test]
-fn lua_route_gate_changes_route_choice_and_restores_exactly() {
-    let mut config = load_config("route_phased");
-    config.params.movement_speed = 1_000.0;
-    // Shared-route observations use named MessagePack, which keeps this
-    // assertion independent of the legacy positional observation layout.
-    config.shared_routes = Some(thaw_sim::config::SharedRouteConfig {
-        ttl_ticks: 4,
-        max_entries: 1,
-    });
-    let code = include_str!("../content/lua_route_gate.lua");
-    let mut original = Sim::new(config.clone());
-    original
-        .world()
-        .insert_resource(LuaModRuntime::new(code).unwrap());
-
-    let observations = original.tick(&[(
-        0,
-        Action::Move {
-            target: thaw_protocol::Position2D { x: -120.0, y: 60.0 },
-        },
-    )]);
-    let observation: Observation = rmp_serde::from_slice(&observations[0][12..]).unwrap();
-    assert!(
-        observation
-            .visible_routes
-            .iter()
-            .any(|route| route.route_id == 0 && !route.traversable)
-    );
-    let location = {
-        let world = original.world();
-        let mut agents = world.query::<(&AgentId, &AgentLocation)>();
-        agents.iter(world).find(|(id, _)| id.0 == 0).unwrap().1
-    };
-    assert!(
-        matches!(location, AgentLocation::InZone(ZoneId(2))),
-        "the agent should take the open detour through zone 2: {location:?}"
-    );
-
-    let saved = save_world(original.world()).unwrap();
-    assert_eq!(
-        saved
-            .resources
-            .lua_mod
-            .as_ref()
-            .unwrap()
-            .route_gates
-            .get(&0),
-        Some(&false)
-    );
-    let expected = original.run(&Script::new(), 5);
-    let mut restored = Sim::new(config);
-    restored
-        .world()
-        .insert_resource(LuaModRuntime::new(code).unwrap());
-    load_world(restored.world(), &saved).unwrap();
-    assert_eq!(restored.run(&Script::new(), 5), expected);
-}
-
-#[test]
 fn route_storm_slowdown_is_visible_and_restores_mid_crossing() {
     let mut config = load_config("route_storm_dev");
     config.params.movement_speed = 40.0;
@@ -2932,104 +2650,26 @@ fn route_storm_slowdown_is_visible_and_restores_mid_crossing() {
 }
 
 #[test]
-fn lua_race_the_thaw_opens_routes_boosts_recovery_and_restores_exactly() {
-    let config = load_config("race_the_thaw_dev");
-    let code = include_str!("../content/lua_race_the_thaw.lua");
-    let mut original = Sim::new(config.clone());
-    original
-        .world()
-        .insert_resource(LuaModRuntime::new(code).unwrap());
-    let mut control = Sim::new(config.clone());
-
-    for sim in [&mut original, &mut control] {
+fn thaw_front_extraction_has_a_legal_win_witness() {
+    fn open_routes(sim: &mut Sim) -> Vec<u32> {
         let world = sim.world();
-        let mut nodes = world.query::<(&CurrentZone, &ResourceNodeType, &mut ResourceQuantity)>();
-        for (_, kind, mut quantity) in nodes.iter_mut(world) {
-            if kind.0 == thaw_protocol::ResourceType::XenofloraSample {
-                quantity.current = 0.0;
-            }
-        }
+        let mut routes = world.query::<(&RouteId, &Traversable)>();
+        let mut open: Vec<u32> = routes
+            .iter(world)
+            .filter(|(_, traversable)| traversable.0)
+            .map(|(id, _)| id.0)
+            .collect();
+        open.sort_unstable();
+        open
     }
 
-    let initial_route_states = {
-        let world = original.world();
-        let mut routes = world.query::<(&RouteId, &Traversable)>();
-        routes
-            .iter(world)
-            .map(|(id, open)| (id.0, open.0))
-            .collect::<BTreeMap<_, _>>()
-    };
-    assert_eq!(initial_route_states.get(&0), Some(&true));
-    assert_eq!(initial_route_states.get(&1), Some(&true));
-
-    original.run(&Script::new(), 5);
-    control.run(&Script::new(), 5);
-
-    let route_states = |sim: &mut Sim| {
-        sim.world()
-            .resource::<LuaModRuntime>()
-            .state
-            .route_gates
-            .clone()
-    };
-    assert_eq!(route_states(&mut original).get(&0), Some(&false));
-    assert_eq!(route_states(&mut original).get(&1), Some(&false));
-
-    original.run(&Script::new(), 10);
-    control.run(&Script::new(), 10);
-    assert_eq!(
-        route_states(&mut original).get(&0),
-        Some(&true),
-        "front state: {:?}",
-        original
-            .world()
-            .resource::<LuaModRuntime>()
-            .state
-            .continuation
-    );
-    assert_eq!(route_states(&mut original).get(&1), Some(&false));
-
-    original.run(&Script::new(), 20);
-    control.run(&Script::new(), 20);
-    assert_eq!(route_states(&mut original).get(&0), Some(&true));
-    assert_eq!(route_states(&mut original).get(&1), Some(&true));
-
-    let zone_quantities = |sim: &mut Sim| {
-        let world = sim.world();
-        let mut nodes = world.query::<(&CurrentZone, &ResourceNodeType, &ResourceQuantity)>();
-        nodes
-            .iter(world)
-            .filter(|(_, kind, _)| kind.0 == thaw_protocol::ResourceType::XenofloraSample)
-            .map(|(zone, _, quantity)| (zone.0.0, (quantity.current, quantity.regen_rate)))
-            .collect::<BTreeMap<_, _>>()
-    };
-    let warmed = zone_quantities(&mut original);
-    let baseline = zone_quantities(&mut control);
-    assert_eq!(warmed[&1].1, 0.5);
-    assert_eq!(warmed[&2].1, 0.5);
-    assert!(warmed[&1].0 > baseline[&1].0);
-    assert!(warmed[&2].0 > baseline[&2].0);
-
-    let saved = save_world(original.world()).unwrap();
-    assert_eq!(
-        saved.resources.lua_mod.as_ref().unwrap().continuation["front_stage"],
-        2
-    );
-    let expected = original.run(&Script::new(), 4);
-    let mut restored = Sim::new(config);
-    restored
-        .world()
-        .insert_resource(LuaModRuntime::new(code).unwrap());
-    load_world(restored.world(), &saved).unwrap();
-    assert_eq!(restored.run(&Script::new(), 4), expected);
-}
-
-#[test]
-fn thaw_front_extraction_has_a_legal_win_witness() {
     let mut sim = Sim::new(load_config("race_the_thaw_dev"));
-    sim.world().insert_resource(
-        LuaModRuntime::new(include_str!("../content/lua_race_the_thaw.lua")).unwrap(),
-    );
+    // The scheduled front opens the basin crossing on tick 10 and the ridge
+    // crossing on tick 20.
+    sim.run(&Script::new(), 9);
+    assert!(open_routes(&mut sim).is_empty());
+    sim.run(&Script::new(), 10);
+    assert_eq!(open_routes(&mut sim), vec![0]);
     let cryo = {
         let world = sim.world();
         let mut nodes = world.query::<(&ResourceNodeId, &ResourceNodeType, &CurrentZone)>();
@@ -3101,6 +2741,9 @@ fn thaw_front_extraction_has_a_legal_win_witness() {
     ]);
     for action_tick in [12, 22, 24, 28, 32, 36, 40] {
         sim.run(&script, action_tick);
+        if action_tick == 22 {
+            assert_eq!(open_routes(&mut sim), vec![0, 1]);
+        }
         let world = sim.world();
         let mut agents = world.query::<(&AgentId, &ActionOutcome)>();
         let outcome = agents
@@ -3124,57 +2767,6 @@ fn thaw_front_extraction_has_a_legal_win_witness() {
         .resource::<thaw_sim::scoring::EpisodeOutcome>()
         .score;
     assert_eq!(score.outcome, "win");
-}
-
-#[test]
-fn lua_mechanic_changes_node_quality_and_restores_exact_continuation() {
-    let config = load_config("route_phased");
-    let code = include_str!("../content/lua_high_grade_cryo.lua");
-    let mut original = Sim::new(config.clone());
-    original
-        .world()
-        .insert_resource(LuaModRuntime::new(code).unwrap());
-    original.tick(&[]);
-    original.tick(&[]);
-
-    let saved = save_world(original.world()).unwrap();
-    assert_eq!(
-        saved.resources.lua_mod.as_ref().unwrap().continuation["ticks"],
-        2
-    );
-    let cryo_grades: Vec<f32> = {
-        let world = original.world();
-        let mut query = world.query::<(&ResourceNodeType, &ResourceQuality)>();
-        query
-            .iter(world)
-            .filter(|(kind, _)| kind.0 == thaw_protocol::ResourceType::CryoCrystal)
-            .map(|(_, quality)| quality.0)
-            .collect()
-    };
-    assert!(!cryo_grades.is_empty());
-    assert!(cryo_grades.iter().all(|quality| *quality == 1.0));
-
-    let expected = original.run(&Script::new(), 4);
-    let expected_mod = original
-        .world()
-        .resource::<LuaModRuntime>()
-        .state
-        .continuation
-        .clone();
-    let mut restored = Sim::new(config);
-    restored
-        .world()
-        .insert_resource(LuaModRuntime::new(code).unwrap());
-    load_world(restored.world(), &saved).unwrap();
-    assert_eq!(restored.run(&Script::new(), 4), expected);
-    assert_eq!(
-        restored
-            .world()
-            .resource::<LuaModRuntime>()
-            .state
-            .continuation,
-        expected_mod
-    );
 }
 
 #[test]

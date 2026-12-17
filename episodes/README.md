@@ -55,7 +55,6 @@ cargo run --bin thaw-sim -- --config episodes/route_phased.toml
 | `custom_material_economy_dev.toml` with `registry_custom_materials.toml` | Gather creator-defined Obsidian and process it into Ceramic without a per-material Rust variant. This free-play demo has no mission objective; see the [custom materials guide](../docs/reboot/custom_materials.md) for its current limits. |
 | `custom_material_research_dev.toml` with `registry_custom_materials.toml` | Make Ceramic, deliver it to pay for a research choice, then use the unlocked Silica-to-Glass recipe and deliver Glass to win. See the [custom materials guide](../docs/reboot/custom_materials.md#unlock-a-custom-recipe-with-research). |
 | `custom_material_delivery_dev.toml` with `registry_custom_materials.toml` | Gather Obsidian, process it into Ceramic, and deliver Ceramic to win; this registry also refills the thermal buffer with the deposited Ceramic. See the [custom materials guide](../docs/reboot/custom_materials.md). |
-| `lua_custom_material_delivery_dev.toml` with `registry_custom_materials.toml` and `lua_custom_raw_deposit.lua` | Use the scan control to trigger Lua creation of registered Obsidian; gather it, make Ceramic, and deliver Ceramic to win. See the [Lua deposit guide](../docs/reboot/lua_dynamic_deposits.md). |
 | `custom_raw_delivery_dev.toml` with `registry_custom_materials.toml` | Gather creator-named Blue Moon Ice, make Frostglass with a creator-defined recipe, and deliver it to win. The mission uses the episode as written and the normal Gather, Process, and Deposit actions. See the [custom materials guide](../docs/reboot/custom_materials.md#make-a-new-resource-and-win-a-mission). |
 | `custom_material_relay_dev.toml` with `registry_custom_materials.toml` | Make Ceramic from Obsidian and use it to build a CommRelay in the basin. The relay's construction cost comes from the registry; see the [custom materials guide](../docs/reboot/custom_materials.md#build-with-a-custom-good). |
 | `custom_material_repair_dev.toml` with `registry_custom_materials.toml` | Build a CommRelay with Ceramic, let a scheduled quake damage it, then repair it with Glass. The registry configures a separate repair material; see the [custom materials guide](../docs/reboot/custom_materials.md#repair-with-a-custom-good). |
@@ -78,7 +77,6 @@ cargo run --bin thaw-sim -- --config episodes/route_phased.toml
 | `research_travel_speed_dev.toml` | Experimental research unlocks a 50% travel-speed increase. See the [travel research guide](../docs/reboot/research_travel_speed.md). |
 | `fog_sighting_zone1_dev.toml`, `fog_sighting_zone2_dev.toml` | Experimental twin missions hide one geothermal site in one of two locations. A scout can report what it sees to a teammate. These are development candidates, not calibrated benchmark tasks. |
 | `research_radio_range_dev.toml` | A HeatCell research choice extends team radio and travel speed; a FuelRod choice lowers power drain. Either choice wins. See the [radio research guide](../docs/reboot/research_communication_range.md). |
-| `tech_choice_dev.toml` with `lua_research_thaw.lua` | A committed research branch gradually thaws its matching zone and opens existing resource sites. This mechanic demo has no mission objective; see the [Lua research guide](../docs/reboot/lua_research_world_rules.md). |
 | `research_structure_unlock_dev.toml` | A HeatCell research choice unlocks CommRelay construction, while a FuelRod choice unlocks FieldStation construction. See the [structure unlock guide](../docs/reboot/research_structure_unlock.md). |
 | `research_route_unlock_dev.toml` | Completing thermal research opens an existing route to a CryoCrystal site. See the [route event guide](../docs/reboot/research_route_events.md). |
 | `exploration_reveals_crystal_dev.toml` | Reaching Relay Ridge triggers a thaw surge that opens access to a frozen CryoCrystal site; gather it, make a FuelRod, and deliver it to win. See the [exploration and thaw guide](../docs/reboot/exploration_triggered_events.md). |
@@ -88,7 +86,6 @@ cargo run --bin thaw-sim -- --config episodes/route_phased.toml
 | `deliver_goods_dev.toml` | A short scenario goal that asks the team to deliver one processed FuelRod into the outpost's power buffer. The human-seat viewer shows live delivery progress; see the [mission progress guide](../docs/reboot/scenario_progress_viewer.md). |
 | `repel_coordination_{1,3}_dev.toml` | Matched development missions for one or three scientists repelling a leviathan. See the [coordination candidate](../docs/reboot/repel_coordination_candidate.md); this is not a calibrated benchmark. |
 | `operate_ice_gate_dev.toml` | Use a visible one-use control to release a route gate and start a resource event, then gather CryoCrystal and deliver a FuelRod. See the [interaction guide](../docs/reboot/authored_player_interactions_guide.md) and [event guide](../docs/reboot/event_condition_composition.md). |
-| `operate_ice_gate_dev.toml` with `lua_control_thaw.lua` | Use the second, Lua-only control to start a thaw pulse on the Cryo Shelf. See the [Lua guide](../docs/reboot/platform_k6_slice.md#react-to-a-player-used-control). |
 | `cache_shelf_life_dev.toml` | A runnable storage example where CryoCrystal and GeothermalOre spoil at different rates. See the [cache shelf-life guide](../docs/reboot/cache_shelf_life.md). |
 | `cache_handoff_spoilage_off_dev.toml`, `cache_handoff_spoilage_on_dev.toml` | Matched two-scientist delivery candidates for studying when shared raw stock spoils. They are not yet calibrated benchmarks; see the handoff design. |
 | `build_relay_dev.toml` | A short construction scenario that asks the team to build a CommRelay in the Meltwater Basin. The human-seat viewer shows whether the relay is built; see the [mission progress guide](../docs/reboot/scenario_progress_viewer.md). |
@@ -172,13 +169,6 @@ deposit-triggered research choices that change how quickly Xenoflora spreads
 through connected sites. It combines research with the shared season calendar;
 the episode demonstrates mechanics and has no mission victory objective. See
 the [research and colony guide](../docs/reboot/resource_colony_spread.md#let-a-research-choice-change-dispersal).
-
-The optional [`lua_research_thaw.lua`](../thaw-sim/content/lua_research_thaw.lua)
-rule makes either research choice change its matching frozen resource zone.
-This demonstrates a creator-authored climate rule using existing zones and
-resource sites; it does not add new climate systems or resource types. Run the
-[research and thaw walkthrough](../docs/reboot/lua_research_world_rules.md)
-from the repository root.
 
 [`research_structure_unlock_dev.toml`](research_structure_unlock_dev.toml)
 uses a two-branch choice to unlock a CommRelay or FieldStation. The filtered
@@ -278,45 +268,15 @@ does its event open the crossing. The
 [combined event guide](../docs/reboot/event_condition_composition.md) explains
 how to compose existing event conditions.
 
-The experimental
-[pollution cleanup rule](../thaw-sim/content/lua_pollution_cleanup.lua)
-reduces pollution in existing zones, which can restore local xenoflora recovery
-and, when configured, radio reach. See the
-[Lua guide](../docs/reboot/platform_k6_slice.md#adjust-pollution-in-existing-zones).
-
 ## Authoring and extending
 
 Episode TOML can combine the world settings supported by the simulator. Data
 registries validate content that uses existing compiled handlers. To add a
 new built-in behavior, follow the [mechanic authoring template](../templates/mechanic/README.md).
-For experiments, limited Lua rules can change resource nodes, routes, local
-thaw and pollution, and research-driven resource placement. The runnable
-[thaw-front task](../docs/reboot/platform_k6_slice.md#composing-route-gates-and-recovery-race-the-thaw)
-combines route gates and local recovery. These effects build on existing game
-content; they do not create new action types or arbitrary simulation systems.
-
-The node rule can adjust the regrowth, current quantity, or quality of existing
-resources. From the repository root, try the regrowth example:
-
-```sh
-cargo run --bin thaw-sim -- --config episodes/route_phased.toml \
-  --lua-mod thaw-sim/content/lua_xenoflora_regrowth.lua
-```
-
-Replace the script path with
-[`lua_xenoflora_depletion.lua`](../thaw-sim/content/lua_xenoflora_depletion.lua)
-to try the quantity example, or with
-[`lua_high_grade_cryo.lua`](../thaw-sim/content/lua_high_grade_cryo.lua) to
-raise the quality of existing cryo crystal nodes. These node scripts see a read-only
-resource-node list and can change only the recovery rate, current quantity, or
-quality of existing nodes. These node scripts are separate from route rules,
-which can gate existing paths, and research-responsive rules, which can
-add a bounded deposit of an existing resource to an existing zone. See the
-[Lua rule guide](../docs/reboot/platform_k6_slice.md#lua-resource-regrowth-rule),
-[route gates](../docs/reboot/platform_k6_slice.md#lua-route-gates), and
-[research-driven deposits](../docs/reboot/lua_research_world_rules.md).
-Lua remains experimental and cannot add custom action types, event types, or
-resource types.
+World changes during play compose an event from a trigger (a tick, a research
+choice, a used control, a zone arrival, a built structure) and an existing
+effect such as a thaw surge, a resource boom, a route opening or a pollution
+cleanup. See the [event guide](../docs/reboot/event_condition_composition.md).
 
 ## Reproduction configs
 
@@ -331,21 +291,16 @@ in the [simulator guide](../docs/reboot/engine.md).
 
 ## Experimental environment example
 
-[`race_the_thaw_dev.toml`](race_the_thaw_dev.toml) pairs with the
-[`race the thaw Lua rule`](../thaw-sim/content/lua_race_the_thaw.lua) for a
-short three-zone demonstration. The thaw front opens the next route and
-increases xenoflora recovery in the zone it reaches. Its task is to process
-CryoCrystal from the outer ridge and deliver one FuelRod to the extraction
-depot by tick 80. This composes existing experimental effects; it does not
-define new terrain or resource types. Run it from the repository root with:
+[`race_the_thaw_dev.toml`](race_the_thaw_dev.toml) is a short three-zone
+demonstration of a scheduled thaw front. Two `at_tick` events with a
+`set_route_open` effect open the basin crossing on tick 10 and the outer ridge
+crossing on tick 20. Its task is to process CryoCrystal from the outer ridge
+and deliver one FuelRod to the extraction depot by tick 80. Run it from the
+repository root with:
 
 ```sh
-cargo run --bin thaw-sim -- --config episodes/race_the_thaw_dev.toml \
-  --lua-mod thaw-sim/content/lua_race_the_thaw.lua
+cargo run --bin thaw-sim -- --config episodes/race_the_thaw_dev.toml
 ```
-
-See the [Lua mechanic guide](../docs/reboot/platform_k6_slice.md#composing-route-gates-and-recovery-race-the-thaw)
-for what the script changes and its limits.
 
 An episode with an accessible `xenoflora_sample` node in zone 1 can opt into a
 scheduled forager with this `[fauna]` extension:

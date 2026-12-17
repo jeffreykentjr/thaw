@@ -1312,7 +1312,6 @@ fn validate_interactions(config: &EpisodeConfig) -> Result<(), String> {
                     );
                 }
             }
-            InteractionEffect::LuaTrigger => {}
         }
     }
     for route in &config.map.routes {
@@ -4489,7 +4488,6 @@ quality = 0.8
                         || name == "custom_material_buffer_dev.toml"
                         || name == "custom_material_repair_dev.toml"
                         || name == "custom_raw_delivery_dev.toml"
-                        || name == "lua_custom_material_delivery_dev.toml"
                 }) {
                     // These examples deliberately need their adjacent custom
                     // content registry, which the built-in-only loader lacks.

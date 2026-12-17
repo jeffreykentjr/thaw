@@ -1,4 +1,5 @@
-# Short three-zone extraction task for the experimental Lua thaw-front rule.
+# Short three-zone extraction task with a scheduled thaw front: the basin
+# crossing opens on tick 10 and the outer ridge crossing on tick 20.
 seed = 42
 tick_rate = 60
 realtime_lock = false
@@ -38,15 +39,35 @@ initial_thaw_level = 0.0
 route_id = 0
 zone_a = 0
 zone_b = 1
-initial_traversable = true
+initial_traversable = false
 base_traversal_cost = 1.0
 
 [[map.routes]]
 route_id = 1
 zone_a = 1
 zone_b = 2
-initial_traversable = true
+initial_traversable = false
 base_traversal_cost = 1.0
+
+[[disasters]]
+id = 1
+[disasters.trigger]
+type = "at_tick"
+tick = 10
+[disasters.effect]
+type = "set_route_open"
+route_id = 0
+open = true
+
+[[disasters]]
+id = 2
+[disasters.trigger]
+type = "at_tick"
+tick = 20
+[disasters.effect]
+type = "set_route_open"
+route_id = 1
+open = true
 
 [thaw]
 thaw_rate = 0.0001

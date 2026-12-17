@@ -17,4 +17,4 @@ Find the geothermal ore in the TOML file. Move it to a more distant site by chan
 
 A connected map can still be impossible to win. Test from the original start using only available actions. Keep the config, simulator build, seed and timed commands so you can repeat a successful attempt. The packaged mission verifier only covers the scenarios in its collection.
 
-In the checkout, start with `tools/worlds/README.md` for the generator and `episodes/README.md` for runnable examples. The rulebook in `docs/rulebook.md` explains the simulation. For custom events and the limits of Lua rules, see `docs/reboot/platform_k6_slice.md`.
+In the checkout, start with `tools/worlds/README.md` for the generator and `episodes/README.md` for runnable examples. The rulebook in `docs/rulebook.md` explains the simulation. For custom events, see `docs/reboot/event_condition_composition.md`.

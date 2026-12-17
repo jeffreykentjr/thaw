@@ -288,9 +288,6 @@ pub struct SnapshotResources {
     /// Development-only WASM guest continuation and code identity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wasm_mod: Option<crate::wasm_mod::WasmModState>,
-    /// Development-only Lua mechanic code identity and continuation.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub lua_mod: Option<crate::lua_mod::LuaModState>,
     /// Accepted messages still in transport. Omitted from legacy snapshots.
     #[serde(default, skip_serializing_if = "DelayedMessages::is_empty")]
     pub delayed_messages: DelayedMessages,
@@ -826,9 +823,6 @@ pub fn save_world(world: &mut World) -> Result<WorldSnapshot, String> {
         wasm_mod: world
             .get_resource::<crate::wasm_mod::WasmModRuntime>()
             .map(|runtime| runtime.state.clone()),
-        lua_mod: world
-            .get_resource::<crate::lua_mod::LuaModRuntime>()
-            .map(|runtime| runtime.state.clone()),
         delayed_messages: world.resource::<DelayedMessages>().clone(),
     };
     Ok(WorldSnapshot {
@@ -876,14 +870,6 @@ pub fn load_world(world: &mut World, snapshot: &WorldSnapshot) -> Result<(), Str
                 && saved.lane == runtime.state.lane => {}
         (None, None) => {}
         _ => return Err("snapshot WASM mod differs from the running episode".to_string()),
-    }
-    match (
-        &snapshot.resources.lua_mod,
-        world.get_resource::<crate::lua_mod::LuaModRuntime>(),
-    ) {
-        (Some(saved), Some(runtime)) if saved.script_sha256 == runtime.state.script_sha256 => {}
-        (None, None) => {}
-        _ => return Err("snapshot Lua mod differs from the running episode".to_string()),
     }
     let rngs = SimRngs::from_state(&snapshot.resources.rngs)?;
 
@@ -1060,9 +1046,6 @@ pub fn load_world(world: &mut World, snapshot: &WorldSnapshot) -> Result<(), Str
         world
             .resource_mut::<crate::wasm_mod::WasmModRuntime>()
             .state = state;
-    }
-    if let Some(state) = saved.lua_mod {
-        world.resource_mut::<crate::lua_mod::LuaModRuntime>().state = state;
     }
     world.insert_resource(saved.delayed_messages);
     if let Some(mut cache) = world.get_resource_mut::<crate::systems::output::RouteSnapshotCache>()
