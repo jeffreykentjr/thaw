@@ -217,6 +217,32 @@ PRICES: dict[str, Price] = {
         cache_read_per_mtok=1.10,
         cache_write_per_mtok=13.75,
     ),
+    # GPT-6.3 Astra, the arXiv reader model. OpenAI's published list price
+    # (developers.openai.com/api/docs/pricing, checked 2026-12-17): 8.00 input,
+    # 0.40 cached input, 40.00 output per Mtok at the standard tier, for
+    # requests up to 272K input tokens. Bedrock lists openai.gpt-6.3-astra
+    # with global. and us. inference profiles in us-east-1 and us-east-2
+    # (list-foundation-models, 2026-12-17). The bare id is the Mantle
+    # gateway's in us-east-1, as for GPT-6.1 Sol, so it takes the regional
+    # rate. Cache writes follow the 1.25x-input pattern above.
+    "global.openai.gpt-6.3-astra": Price(  # published: OpenAI list
+        input_per_mtok=8.00,
+        output_per_mtok=40.00,
+        cache_read_per_mtok=0.40,
+        cache_write_per_mtok=10.00,
+    ),
+    "us.openai.gpt-6.3-astra": Price(  # published list x 1.1 regional uplift
+        input_per_mtok=8.80,
+        output_per_mtok=44.00,
+        cache_read_per_mtok=0.44,
+        cache_write_per_mtok=11.00,
+    ),
+    "openai.gpt-6.3-astra": Price(  # published list x 1.1 regional uplift
+        input_per_mtok=8.80,
+        output_per_mtok=44.00,
+        cache_read_per_mtok=0.44,
+        cache_write_per_mtok=11.00,
+    ),
     # jev-latest is the TypeSafe "System One" typed-judgment model driven as a
     # controller by JevProvider. It is NOT a Bedrock model; the rate was
     # confirmed by the owner on 2026-09-19: 0.042 USD per Mtok input, output
@@ -277,6 +303,9 @@ PRICE_SOURCES = {
     "openai.gpt-6-luna": "published_regional",
     "global.openai.gpt-6-astra": "published",
     "us.openai.gpt-6-astra": "published_regional",
+    "global.openai.gpt-6.3-astra": "published",
+    "us.openai.gpt-6.3-astra": "published_regional",
+    "openai.gpt-6.3-astra": "published_regional",
 }
 
 

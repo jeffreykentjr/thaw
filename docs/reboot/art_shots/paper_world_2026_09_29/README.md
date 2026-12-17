@@ -22,5 +22,6 @@ thaw-viewer --frames thaw-viewer/tests/art_fixtures/art_fauna.thawrec \
 
 The PNG SHA-256 is
 `aaf0eb0e8730512055ab8f201dfcabc8adcaf7ad2c19e2d1b4dbe8b65c148ed7`.
-It is byte-identical to `paper/arxiv/figures/full_world_scripted.png`; the
-paper reproduction gate checks that identity and the fixture hash.
+On 2026-09-29 it was byte-identical to the arXiv paper's
+`full_world_scripted.png`. The paper now uses the December capture in
+`../paper_figures_2026_12_7de22455/`.
