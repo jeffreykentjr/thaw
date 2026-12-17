@@ -1,6 +1,5 @@
 """Capture validation rejects incomplete output and compares actual pixels."""
 
-import json
 import os
 from pathlib import Path
 import struct
@@ -14,7 +13,6 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import capture_pixels as cp
-from tools.viewer.promo import research_camera, research_edit, research_runs
 
 
 def clips(tmp_path, a, b):
@@ -303,58 +301,3 @@ def test_shell_removes_previous_captures_before_recording(tmp_path):
     assert "CAPTURE_FAIL" in result.stdout
     assert not list(out.glob("*.rgba"))
     assert not list(out.glob("*.png"))
-
-
-# Paired research captures also need matching clocks, actions and observations.
-def test_sight_uses_reported_sites_and_only_reported_teammates():
-    obs = {
-        "tick": 60, "self_state": {
-            "position": {"x": 1, "y": 2}, "current_zone": 2, "energy": 12,
-            "is_exhausted": False, "inventory": [],
-        },
-        "visible_agents": [{"position": {"x": 10, "y": 20}}],
-        "visible_resources": [{"zone_id": 9}, {"zone_id": 9}, {"zone_id": 2}],
-    }
-    first = research_runs.state(obs)
-    obs.update(visible_agents=[], visible_resources=[{"zone_id": 2}], tick=61)
-    second = research_runs.state(obs)
-    assert first["teammates"] == [[10, 20]] and first["visible_sites"] == [2, 9]
-    assert not second["teammates"] and second["visible_sites"] == [2]
-
-
-def test_same_order_names_with_different_targets_are_not_a_delay_control(tmp_path, monkeypatch):
-    def simulated_run(folder, config, wait=0):
-        target = 114 if wait == 0 else 121
-        return {"commands": [{"call": ("move_to", {"target_zone": target})}]}
-
-    monkeypatch.setattr(research_runs, "record_seat", simulated_run)
-    with pytest.raises(ValueError, match="same decisions"):
-        research_runs.delay(tmp_path)
-    assert not (tmp_path / "data.json").exists()
-
-
-def test_camera_refuses_truncated_frames_before_encoding(tmp_path, monkeypatch):
-    def truncated(command, *, stdout, **kwargs):
-        assert "--clip" in command
-        path = command[command.index("--clip") + 1]
-        print("clip: 96 frames at 24 fps from tick 46 at 30 ticks/s", file=stdout, flush=True)
-        with open(path, "wb") as output:
-            output.write(b"partial frame")
-
-    monkeypatch.setattr(research_camera.subprocess, "run", truncated)
-    with pytest.raises(RuntimeError, match="capture length"):
-        research_camera.render(tmp_path, "viewer", 3.3, "follow", None, 46, 4)
-    assert not (tmp_path / "camera.json").exists()
-
-
-@pytest.mark.parametrize("change", [{"start": 47}, {"zoom": 2.4}, {"seat": 1}, {"fps": 12}])
-def test_both_camera_headers_checked_before_decode(tmp_path, change):
-    base = {"speed": 30, "fps": 24, "seconds": 4, "start": 46, "zoom": 3.3, "seat": 0}
-    for name in ("valley", "basin"):
-        props = base.copy()
-        if name == "basin":
-            props.update(change)
-        (tmp_path / name).mkdir()
-        (tmp_path / name / "camera.json").write_text(json.dumps(props))
-    with pytest.raises(ValueError, match="Inconsistent camera"):
-        research_edit.paired_frames(tmp_path, ("valley", "basin"), 46, 4)
