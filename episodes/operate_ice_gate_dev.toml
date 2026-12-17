@@ -41,17 +41,6 @@ interaction_range = 10.0
 type = "release_route_gate"
 route_id = 0
 
-[[interactions]]
-id = 2
-name = "Pulse the thaw sensor"
-description = "Send a one-time thaw pulse to the Cryo Shelf."
-zone_id = 0
-position = { x = -4.0, y = 0.0 }
-interaction_range = 10.0
-
-[interactions.effect]
-type = "lua_trigger"
-
 [[disasters]]
 id = 1
 [disasters.trigger]

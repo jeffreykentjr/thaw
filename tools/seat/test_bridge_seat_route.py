@@ -336,7 +336,6 @@ def test_interact_message_and_quarantine_cross_the_live_bridge(tmp_path):
 
     config = toml.load(_ROOT / "episodes" / "operate_ice_gate_dev.toml")
     config["agents"]["count"] = 2
-    config["interactions"] = config["interactions"][:1]
     config["max_ticks"] = 120
     config["mode"] = "endurance"
     config.pop("scenario", None)

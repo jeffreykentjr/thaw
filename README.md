@@ -43,9 +43,6 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   then make a FuelRod. The [interaction guide](docs/reboot/authored_player_interactions_guide.md)
   explains control setup and limits; the [event guide](docs/reboot/event_condition_composition.md)
   shows how a used control can start a world event.
-  A second, Lua-only control can change local thaw; run the same episode with
-  [`lua_control_thaw.lua`](thaw-sim/content/lua_control_thaw.lua)
-  and read the [Lua guide](docs/reboot/platform_k6_slice.md#react-to-a-player-used-control).
   A control can also require committed research, so a new branch of the tech
   tree can unlock a route switch or another authored world intervention.
 - **Open frozen resource sites as the world warms.** In the [Relay Ridge
@@ -67,9 +64,6 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   construction cost.
   The [buffer example](episodes/custom_material_buffer_dev.toml) shows Ceramic
   refilling the outpost's thermal buffer through the regular deposit action.
-  In the [scripted Ceramic mission](episodes/lua_custom_material_delivery_dev.toml),
-  a player scan triggers Lua to reveal registered Obsidian that is not listed
-  in the episode resources. The team can then make and deliver Ceramic.
 
 ### Experimental
 
@@ -177,12 +171,9 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   [research, relay, and thaw route](episodes/research_build_thaw_unlock_dev.toml),
   the [pollution-threshold event](episodes/pollution_threshold_event_dev.toml),
   or the [scheduled cleanup event](episodes/pollution_cleanup_event_dev.toml).
-- **Script changes to existing world pieces.** Lua rules can alter resource
-  nodes, adjust pollution and local thaw, react to research, add registered raw
-  deposits, gate routes, and respond to player-used controls. See the
-  [Lua guide](docs/reboot/platform_k6_slice.md), its
-  [research-driven deposit and thaw examples](docs/reboot/lua_research_world_rules.md),
-  and the [scripted thaw front](episodes/race_the_thaw_dev.toml). Use the
+- **Schedule a thaw front.** The [thaw-front task](episodes/race_the_thaw_dev.toml)
+  opens its two crossings on ticks 10 and 20 with `at_tick` and
+  `set_route_open` events, then asks for a FuelRod before extraction. Use the
   [mechanic authoring template](templates/mechanic/README.md) when adding a
   supported built-in mechanic.
 - **Use recorded pixels as research data.** Per-scientist replay views and
@@ -263,7 +254,7 @@ For model controllers, `tools/baselines/llm_agent.py` supports centralized or
 separate scientist control. Enable `--world-details` for mission goals, weather,
 structures and research feedback; add `--economy-tools` for shared storage and
 recipe choices, or `--infrastructure-tools` for construction and repair.
-Custom registries and Lua rules passed through `THAW_SIM_EXTRA_ARGS` are saved
+A custom registry passed through `THAW_SIM_EXTRA_ARGS` is saved
 with the trace and restored by command replay. Start with the
 [storage and recipe guide](docs/reboot/model_economy_tools.md),
 [construction guide](docs/reboot/model_infrastructure_tools.md), and
@@ -292,9 +283,9 @@ Start with the [episode config guide](episodes/README.md). It summarizes the
 available world settings and points to example configs. The [rulebook](docs/rulebook.md)
 describes what scientists can do and how the world responds. For a new mechanic,
 see the [creator extension guide](docs/README.md#customize-or-extend-an-experiment)
-for practical paths using episode settings, recipes between existing goods,
-and limited Lua rules. The [thaw-front walkthrough](docs/reboot/platform_k6_slice.md#composing-route-gates-and-recovery-race-the-thaw)
-shows how route access, local recovery, and a delivery goal make one playable
+for practical paths using episode settings, events, and recipes between
+existing goods. The [thaw-front task](episodes/race_the_thaw_dev.toml)
+shows how scheduled route access and a delivery goal make one playable
 scenario. For a new built-in mechanic, action, or resource type, use the
 [mechanic authoring template](templates/mechanic/README.md).
 

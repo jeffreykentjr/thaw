@@ -8,7 +8,7 @@ use thaw_protocol::{Action, EpisodeInfo, Observation};
 
 use crate::content_registry::{ContentRegistry, bundled_registry, with_registry};
 use crate::ecs::resources::SimClock;
-use crate::engine::{add_sim_systems, insert_sim_resources, validate_lua_trigger_controls};
+use crate::engine::{add_sim_systems, insert_sim_resources};
 use crate::net::protocol::scientist_registration_response_from_config;
 use crate::scoring::{EpisodeOutcome, EpisodeScore};
 
@@ -33,7 +33,6 @@ impl LocalGame {
         let mut game = with_registry(registry, || -> Result<Self, String> {
             let raw = toml::from_str(config_toml).map_err(|err| err.to_string())?;
             let mut config = crate::config::loader::resolve_episode_config(raw)?;
-            validate_lua_trigger_controls(&config, false)?;
             if registry_toml.is_some() {
                 registry.apply_building_durations(&mut config);
             }
@@ -121,6 +120,7 @@ mod tests {
     const SUPPLY: &str = include_str!("../../episodes/play/first_supply.toml");
     const RECONNECT: &str = include_str!("../../episodes/play/reconnect_expedition.toml");
     const MATERIALS: &str = include_str!("../content/registry_custom_materials.toml");
+    const ICE_GATE: &str = include_str!("../../episodes/operate_ice_gate_dev.toml");
 
     #[test]
     fn local_batches_are_atomic_and_omitted_scientists_keep_moving() {
@@ -168,6 +168,26 @@ mod tests {
             standard.step(vec![]).unwrap();
         }
         assert!(LocalGame::new(RECONNECT, None).is_err());
+    }
+
+    #[test]
+    fn ice_gate_control_opens_its_route_in_local_play() {
+        let mut game = LocalGame::new(ICE_GATE, None).unwrap();
+        let offers = &game.observations()[0].available_actions.can_interact;
+        assert_eq!(offers.len(), 1);
+        assert!(!game.observations()[0].visible_routes[0].traversable);
+        let interaction_id = offers[0].interaction_id;
+        game.step(vec![(0, Action::Interact { interaction_id })])
+            .unwrap();
+        assert!(game.observations()[0].visible_routes[0].traversable);
+
+        // The removed Lua trigger is now an unknown control effect.
+        let stale = ICE_GATE.replace(
+            "type = \"release_route_gate\"\nroute_id = 0",
+            "type = \"lua_trigger\"",
+        );
+        assert_ne!(stale, ICE_GATE);
+        assert!(LocalGame::new(&stale, None).is_err());
     }
 
     #[test]

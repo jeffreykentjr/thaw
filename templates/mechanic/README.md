@@ -4,9 +4,8 @@ This template shows how to describe and validate a mechanic supported by the
 simulator, using the built-in `resource_plague` and opt-in `vein_shedding`
 examples. It is an authoring aid, not a general plug-in loader. New built-in
 mechanics, actions, events, and resource types need compiled Rust support.
-The experimental Lua hook currently allows bounded changes to existing
-resource nodes, route gates, pollution, and local thaw. The WASM hook has one
-selected outpost-buffer effect. Neither is a general plugin API. The current
+The WASM hook has one selected outpost-buffer effect and is not a general
+plugin API. The current
 access check validates direct Bevy system parameters. Declarations also list
 caller-prepared values and deferred writes, and startup checks those entries
 against known simulator types. It does not inspect Rust function bodies, so

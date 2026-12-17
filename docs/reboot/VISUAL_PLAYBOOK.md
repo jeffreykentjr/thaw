@@ -461,7 +461,7 @@ current parser decide which fields work; planned extensions do not.
 
 ### Separate behavior from appearance
 
-An episode and its registry or Lua rules define resources, recipes, species,
+An episode and its registry define resources, recipes, species,
 controls and goals. A presentation pack maps observed resource, fauna and
 structure names to GLB appearances. A model does not create a new action,
 recipe, animal behavior or scoring rule. Use the runnable episode examples

@@ -85,11 +85,10 @@ pub fn consume_actions(
         Option<Res<CorruptionProgram>>,
         Option<ResMut<crate::corruption_log::CorruptionLog>>,
         ResMut<EventLog>,
-        Option<Res<crate::lua_mod::LuaModRuntime>>,
         Option<Res<InteractionState>>,
     ),
 ) {
-    let (program, mut corruption_log, mut event_log, lua_mod, interaction_state) = corruption;
+    let (program, mut corruption_log, mut event_log, interaction_state) = corruption;
     let program_cfg = config.0.corruption.program_or_default();
     let blocks_work = config.0.corruption.quarantine_or_default().blocks_work;
     let quarantine_on = program.as_ref().is_some_and(|p| p.configured);
@@ -241,9 +240,7 @@ pub fn consume_actions(
                                     zone_b: endpoints.1.0,
                                     traversable: crate::systems::interactions::route_is_open(
                                         route_id,
-                                        lua_mod.as_ref().map_or(traversable.0, |runtime| {
-                                            runtime.route_traversable(route_id, traversable.0)
-                                        }),
+                                        traversable.0,
                                         &config.0,
                                         interaction_state.as_deref(),
                                     ),

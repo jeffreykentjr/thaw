@@ -83,7 +83,6 @@ Strengths that matter more for a benchmark than any engine feature:
 - deterministic replay that is honest to each seat;
 - self-play through the real input path on native, WebGPU and WebGL2;
 - generated worlds of 3 to 128 zones;
-- Lua rules;
 - pixel dataset export;
 - the capture and judging tools.
 

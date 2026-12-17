@@ -72,7 +72,7 @@ credentials. Both resolve to the same authorization checks.
 Model rooms as waiting, starting, running, and ended, with service failures
 visible in the final state. The owner chooses curated presets and control
 roles while waiting. Freeze configuration at launch. Do not expose arbitrary
-episode files, Lua uploads, research settings, or provider model IDs from an
+episode files, mod uploads, research settings, or provider model IDs from an
 unrestricted client field.
 
 A commander can own several scientists; other room members can claim available

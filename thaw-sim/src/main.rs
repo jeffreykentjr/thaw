@@ -18,7 +18,7 @@ use thaw_sim::systems::{communication, output, simulation, spectator};
 use bevy_app::Startup;
 #[cfg(test)]
 use thaw_sim::engine::ObservationExportSet;
-use thaw_sim::engine::{can_run_sim_tick, insert_sim_resources, validate_lua_trigger_controls};
+use thaw_sim::engine::{can_run_sim_tick, insert_sim_resources};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -36,7 +36,7 @@ struct Cli {
     config: PathBuf,
 
     /// Validate a content registry TOML file, print its IDs as JSON, and exit
-    #[arg(long, value_name = "PATH", conflicts_with = "lua_mod")]
+    #[arg(long, value_name = "PATH")]
     check_content_registry: Option<PathBuf>,
 
     /// Run an episode with a validated content registry file
@@ -47,13 +47,9 @@ struct Cli {
     #[arg(
         long,
         value_name = "PATH",
-        conflicts_with_all = ["lua_mod", "metrics_path", "zmq_spectate", "fauna_log", "corruption_log"]
+        conflicts_with_all = ["metrics_path", "zmq_spectate", "fauna_log", "corruption_log"]
     )]
     wasm_mod: Option<PathBuf>,
-
-    /// Run a local Lua mechanic with bounded resource-node and route effects
-    #[arg(long, value_name = "PATH", conflicts_with = "wasm_mod")]
-    lua_mod: Option<PathBuf>,
 
     /// Outpost buffer visible and writable by the WASM mod (default: biofilter)
     #[arg(long, value_parser = ["thermal", "power", "biofilter"], requires = "wasm_mod")]
@@ -392,20 +388,6 @@ fn main() {
                 std::process::exit(1);
             })
     });
-    let lua_mod = cli.lua_mod.as_ref().map(|path| {
-        std::fs::read_to_string(path)
-            .map_err(|error| format!("failed to read Lua mod {}: {error}", path.display()))
-            .and_then(|source| thaw_sim::lua_mod::LuaModRuntime::new(&source))
-            .unwrap_or_else(|error| {
-                eprintln!("thaw: {error}");
-                std::process::exit(1);
-            })
-    });
-    if let Err(error) = validate_lua_trigger_controls(&config, lua_mod.is_some()) {
-        eprintln!("thaw: {error}");
-        std::process::exit(1);
-    }
-
     if cli.print_fauna_schedule {
         println!(
             "{}",
@@ -548,9 +530,6 @@ fn main() {
 
     insert_sim_resources(&mut app, config, realtime, cli.manual_step);
     if let Some(runtime) = wasm_mod {
-        app.insert_resource(runtime);
-    }
-    if let Some(runtime) = lua_mod {
         app.insert_resource(runtime);
     }
     app.insert_resource(sockets);
@@ -738,48 +717,6 @@ mod tests {
         assert_eq!(cli.wasm_mod_lane.as_deref(), Some("power"));
     }
 
-    #[test]
-    fn lua_mod_accepts_a_user_script_and_cannot_run_with_the_wasm_mod() {
-        let cli = Cli::try_parse_from(["thaw", "--lua-mod", "my_mechanic.lua"]).unwrap();
-        assert_eq!(
-            cli.lua_mod.as_deref(),
-            Some(std::path::Path::new("my_mechanic.lua"))
-        );
-        assert!(
-            Cli::try_parse_from([
-                "thaw",
-                "--lua-mod",
-                "my_mechanic.lua",
-                "--metrics-path",
-                "metrics.bin"
-            ])
-            .is_ok()
-        );
-        assert!(
-            Cli::try_parse_from([
-                "thaw",
-                "--lua-mod",
-                "my_mechanic.lua",
-                "--wasm-mod",
-                "other.wat"
-            ])
-            .is_err()
-        );
-    }
-
-    #[test]
-    fn lua_trigger_controls_require_a_lua_mod() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../episodes/operate_ice_gate_dev.toml");
-        let mut config = load_episode_config(&path).unwrap();
-        config.map.interactions[0].effect = thaw_sim::config::InteractionEffect::LuaTrigger;
-        assert_eq!(
-            validate_lua_trigger_controls(&config, false),
-            Err("episodes with lua_trigger controls require --lua-mod")
-        );
-        assert_eq!(validate_lua_trigger_controls(&config, true), Ok(()));
-    }
-
     /// The cap must be >= tick_duration across every tick rate we expect to
     /// support, including the sub-Hz regime that prompted this fix and an
     /// extra-low rate to future-proof. If any of these regress to truncation
@@ -889,8 +826,6 @@ mod tests {
         "advance_sim_clock",
         "reset_per_tick_counters",
         "advance_corruption_program",
-        "tick_lua_mod",
-        "apply_deferred",
         "consume_actions",
         "apply_interactions",
         "tick_resources",
@@ -950,19 +885,15 @@ mod tests {
         // P4: the program starts each tick before commands are read, and a
         // quarantine is filed where process is, before deposits.
         ("advance_corruption_program", &["advance_sim_clock"]),
-        ("tick_lua_mod", &["advance_corruption_program"]),
         ("consume_actions", &["advance_corruption_program"]),
         ("apply_interactions", &["consume_actions"]),
         ("apply_quarantine", &["consume_actions", "apply_process"]),
         ("apply_deposit", &["apply_quarantine"]),
         ("reset_per_tick_counters", &["advance_sim_clock"]),
-        (
-            "advance_thaw",
-            &["consume_actions", "tick_lua_mod", "tick_resources"],
-        ),
+        ("advance_thaw", &["consume_actions", "tick_resources"]),
         ("update_routes", &["consume_actions"]),
         ("decay_harvest_noise", &["consume_actions"]),
-        ("tick_resources", &["consume_actions", "tick_lua_mod"]),
+        ("tick_resources", &["consume_actions"]),
         ("tick_recovery", &["tick_resources"]),
         ("tick_shedding", &["tick_recovery"]),
         ("clamp_resource_quantities", &["tick_shedding"]),

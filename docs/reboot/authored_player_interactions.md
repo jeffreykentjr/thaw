@@ -77,10 +77,10 @@ Route release is a separate gate state layered under ordinary route traversal.
 `interaction_gate = true` marks a route as starting behind a closed gate. The
 effective route is open only when the gate has been released and ordinary route
 traversal is open. Releasing the gate does not change ordinary route state. A
-flood, Lua `set_route_open(false)`, or other world closure still makes the
+flood, a `set_route_open(false)` event, or other world closure still makes the
 route impassable. An ordinary `set_route_open(true)` cannot release a closed
 interaction gate. When an ordinary closure clears, the released gate stays
-open. This avoids letting an interaction undo a hazard or script rule.
+open. This avoids letting an interaction undo a hazard or scheduled closure.
 
 ## Action, seat view, and clients
 

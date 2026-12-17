@@ -13,7 +13,6 @@ from openreward.python_api import ThawMultiSeat
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = ROOT / "thaw-sim/content/registry_custom_materials.toml"
-LUA_DEPOSIT = ROOT / "thaw-sim/content/lua_custom_raw_deposit.lua"
 
 
 def _available_sim() -> None:
@@ -82,24 +81,16 @@ def _is_running_action(observation: dict) -> bool:
 
 
 @pytest.mark.parametrize(
-    ("episode_name", "uses_lua"),
-    [
-        ("custom_material_delivery_dev.toml", False),
-        ("custom_raw_delivery_dev.toml", False),
-        ("lua_custom_material_delivery_dev.toml", True),
-    ],
+    "episode_name",
+    ["custom_material_delivery_dev.toml", "custom_raw_delivery_dev.toml"],
 )
 def test_custom_delivery_missions_win_from_their_original_setup(
     episode_name: str,
-    uses_lua: bool,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _available_sim()
 
-    args = ["--content-registry", str(REGISTRY)]
-    if uses_lua:
-        args.extend(["--lua-mod", str(LUA_DEPOSIT)])
-    monkeypatch.setenv("THAW_SIM_EXTRA_ARGS", " ".join(args))
+    monkeypatch.setenv("THAW_SIM_EXTRA_ARGS", f"--content-registry {REGISTRY}")
 
     episode = ROOT / "episodes" / episode_name
     episode_config = tomllib.loads(episode.read_text())
@@ -110,14 +101,6 @@ def test_custom_delivery_missions_win_from_their_original_setup(
         assert len(goals) == 1
         target_item = goals[0]["item"].casefold()
         actions_used: list[str] = []
-        interaction_sent = False
-
-        if uses_lua:
-            assert not any(
-                resource["resource_type"] == "obsidian"
-                for resource in initial["visible_resources"]
-            )
-            assert initial["available_actions"]["can_interact"]
 
         for _ in range(24):
             if state.terminated:
@@ -194,13 +177,6 @@ def test_custom_delivery_missions_win_from_their_original_setup(
                 node = offers["can_gather"][0]
                 actions_used.append("Gather")
                 state = env.step({0: {"Gather": {"resource_node": node["node_id"]}}})
-            elif uses_lua and not interaction_sent and offers["can_interact"]:
-                control = offers["can_interact"][0]
-                actions_used.append("Interact")
-                interaction_sent = True
-                state = env.step({0: {"Interact": {
-                    "interaction_id": control["interaction_id"],
-                }}})
             else:
                 state = env.step()
 
@@ -208,8 +184,6 @@ def test_custom_delivery_missions_win_from_their_original_setup(
         assert state.result["outcome"] == "win", state.result["scenario_results"]
         assert all(result["met"] for result in state.result["scenario_results"])
         assert {"Gather", "Process", "Deposit"} <= set(actions_used)
-        if uses_lua:
-            assert actions_used[0] == "Interact"
 
 
 def test_custom_relay_mission_wins_with_the_registered_build_material(

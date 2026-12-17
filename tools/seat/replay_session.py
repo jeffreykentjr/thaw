@@ -243,6 +243,8 @@ def _config_sha256(config):
 def check_replayable(header):
     if header.get("realtime") or header.get("clock_mode") == "realtime":
         raise NotReplayable("a realtime run: its landing ticks are not the runner's")
+    if "lua_mod" in header:
+        raise NotReplayable("the run used a Lua world-rule mod, which the sim no longer supports")
     config = header.get("config")
     if not config:
         raise NotReplayable("the header names no config")
@@ -707,24 +709,21 @@ def replay_session(session, *, sim_binary=None, log=print, on_tick=None,
         env_vars["THAW_SIM_BINARY"] = str(sim_binary)
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="thaw_replay_content_") as content_dir:
-        if "content_registry" in header or "lua_mod" in header:
-            # Recorded rules take precedence over the caller's current files.
+        if "content_registry" in header:
+            # The recorded registry takes precedence over the caller's current file.
             extra = iter(shlex.split(os.environ.get("THAW_SIM_EXTRA_ARGS", "")))
             kept = []
             for arg in extra:
-                if arg in ("--content-registry", "--lua-mod"):
+                if arg == "--content-registry":
                     next(extra, None)
-                elif not arg.startswith(("--content-registry=", "--lua-mod=")):
+                elif not arg.startswith("--content-registry="):
                     kept.append(arg)
-            for key, filename in (("content_registry", "registry.toml"), ("lua_mod", "mechanic.lua")):
-                if key not in header:
-                    continue
-                text = header[key]
-                if not isinstance(text, str) or not text.strip():
-                    raise NotReplayable(f"the recorded {key} is empty or invalid")
-                path = Path(content_dir) / filename
-                path.write_text(text, encoding="utf-8")
-                kept.extend(["--" + key.replace("_", "-"), str(path)])
+            text = header["content_registry"]
+            if not isinstance(text, str) or not text.strip():
+                raise NotReplayable("the recorded content_registry is empty or invalid")
+            path = Path(content_dir) / "registry.toml"
+            path.write_text(text, encoding="utf-8")
+            kept.extend(["--content-registry", str(path)])
             env_vars["THAW_SIM_EXTRA_ARGS"] = shlex.join(kept)
         with _env_vars(**env_vars):
             replayer = Replayer(header, on_tick=on_tick)
