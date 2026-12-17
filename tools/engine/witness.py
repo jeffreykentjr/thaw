@@ -145,8 +145,8 @@ SCORE_EXCLUDED_FIELDS = (
 # Snapshot header fields left out of the canonical form: they describe the
 # build that wrote it, not the world. protocol_version changes with every
 # thaw-protocol release, format_version with the snapshot layout, and
-# config_fingerprint hashes the Rust debug form of the resolved config, which
-# changes when a config field is added even though the world does not.
+# config_fingerprint hashes the canonical JSON form of the resolved config,
+# which changes when a config field is added even though the world does not.
 SNAPSHOT_EXCLUDED_FIELDS = ("format_version", "protocol_version",
                             "config_fingerprint")
 # Shape order of WorldSnapshot::canonical_bytes (Shape::ALL), by list name.
