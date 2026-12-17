@@ -431,8 +431,7 @@ class ConfigFeasibilityTest(unittest.TestCase):
         # - test_*.toml: horizon-ladder clones of or_standard with shortened
         #   max_ticks for cross-horizon seeding. Short horizons don't deplete
         #   initial buffers, so demand really is zero.
-        # - route_minimal.toml: 2-zone smoke-test config used by
-        #   smoke_test_route_refactor.py. Buffers/drain are tuned for "the
+        # - route_minimal.toml: a 2-zone smoke-test config, tuned for "the
         #   sim runs end-to-end without crashing", not for non-trivial
         #   resource demand.
         zero_demand_exempt = {"route_minimal"}

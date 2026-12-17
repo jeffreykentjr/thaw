@@ -570,7 +570,7 @@ fourteen selfplay unit checks pass; strict native and WASM viewer checks pass
 
 ## Capture determinism validation
 
-`tools/viewer/determinism_check.sh` now requires exactly 450 frames for the
+`tools/viewer/determinism_check.py` now requires exactly 450 frames for the
 15-second isometric clip and 300 for each 10-second first-person clip, at
 1280 by 720 RGBA. Every still must be a single 1920 by 1080 PNG. The checker
 decodes PNG filters before comparing pixels and removes each previous output

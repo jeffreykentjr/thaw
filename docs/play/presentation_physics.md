@@ -68,7 +68,7 @@ Measured on October 5, 2026:
   every transform (and the rubble's dust) bit for bit with a fresh view. The
   sway test also checks that a carrier standing still after a swing has its
   cargo back at rest.
-- **Determinism check.** `tools/viewer/determinism_check.sh` passes with
+- **Determinism check.** `tools/viewer/determinism_check.py` passes with
   `CAMERA=all`.
 
 The triggers read only what the view saw:

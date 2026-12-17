@@ -60,7 +60,7 @@ squared in 1920x1080 viewport pixels; it includes the walk bob):
 | scientist 0 | 3.44 | 7.00 | 1.33 | 3.96 |
 | scientist 1 | 5.60 | 18.89 | 2.18 | 4.63 |
 
-With the motion metrics (`tools/viewer/motion_check.sh` from the motion
+With the motion metrics (`tools/viewer/motion_check.py` from the motion
 metrics work, run on main merged with each side; suit meters):
 
 | clip | number | main | new |
@@ -151,7 +151,7 @@ cycled 5.0 times per simulated second; the run's 27.8-unit stride cycles 3.2
 times, so legs no longer blur. Gathering lowers the pelvis to about half its
 standing height instead of bending the torso over straight legs.
 
-The motion check (`tools/viewer/motion_check.sh`, metrics branch at
+The motion check (`tools/viewer/motion_check.py`, metrics branch at
 d69332285) was run once on the motion layer alone and once on the motion
 layer with these clips, both merged with the metrics branch. Foot speed
 while planted, p95 in cm/s: follow 3348 to 700, pacing work 495 to 236,
@@ -267,7 +267,7 @@ other (left); now they walk a suit apart (right).
 
 ![Scientists walking together, before and after](shots/avoid_pass.jpg)
 
-Metric (`tools/viewer/motion_check.sh`, gated against main's baseline):
+Metric (`tools/viewer/motion_check.py`, gated against main's baseline):
 
 | clip | number | main | new |
 |---|---|---|---|

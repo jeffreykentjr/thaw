@@ -1402,7 +1402,7 @@ numbered 16; the merge renumbers one of them.)
   scripted steps (key letters, `enter`, `zone=N`, `text=...`, `shift+`),
   one a frame, through the same intents keys and clicks produce.
 
-Screenshots (`tools/viewer/seat_input_shots.sh`, the session fixture at
+Screenshots (`tools/viewer/seat_input_shots.py`, the session fixture at
 turn 135 with the controls on): `docs/reboot/art_shots/seat_input_action_bar_3273.png`,
 `seat_input_move_target_3273.png` (move mode with a typed zone: rings on
 the zones, the way and the call over the target), `seat_input_move_staged_3273.png`,
@@ -1713,7 +1713,7 @@ document. `desk.rs` has no staged state left. `state.rs` gained
 draws the flash, the queue rows and markers and the call log, and maps
 left and right clicks.
 
-Screenshots (`tools/viewer/seat_input_shots.sh`, turn 135 of the session
+Screenshots (`tools/viewer/seat_input_shots.py`, turn 135 of the session
 fixture): `docs/reboot/art_shots/seat_input_action_bar_3273.png`,
 `seat_input_hover_move_3273.png` (what a click would send),
 `seat_input_sent_3273.png` (the call just sent), `seat_input_context_3273.png`

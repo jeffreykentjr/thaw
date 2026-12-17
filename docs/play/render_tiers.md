@@ -75,10 +75,10 @@ gets the full tier's contact shadows and atmosphere.
   61.21 to 61.69 over the whole frame, sky included.
 - Horizon seam, eye lifted 1200 units looking level away from the sun: sky
   at the horizon `rgb(157,172,187)`, fogged ground `rgb(154,167,179)`.
-- Determinism (`CAMERA=all determinism_check.sh`): every still byte
+- Determinism (`CAMERA=all determinism_check.py`): every still byte
   identical over three runs, every clip frame byte-equal or within the
   bloom tolerance.
-- Void check (`ego_void_check.sh`, both worlds, 13 eyes, 8 headings):
+- Void check (`ego_void_check.py`, both worlds, 13 eyes, 8 headings):
   `EGO_VOID_OK`. The probe removes the atmosphere: it would draw over the
   probe's magenta and green alike, and it draws no geometry, so what the
   world covers is the same without it.
@@ -86,7 +86,7 @@ gets the full tier's contact shadows and atmosphere.
   load with no failed requests, exceptions or panics. The page opens on
   the title screen, so the check does not reach first person in the
   browser; the WebGPU atmosphere was not seen rendered there.
-- Art-bible A/B (`ab_merge.sh`, main 67852d1bf against this branch): 46
+- Art-bible A/B (`ab_merge.py`, main 67852d1bf against this branch): 46
   of 48 on both sides (full 12, follow 12, seat 3244 10, seat 1040 12).
   Every world frame (full, follow, both seats and the mirrored seat 3244)
   is byte identical; the seat 3244 frame with the HUD differs in 1 pixel.
@@ -107,7 +107,7 @@ gets the full tier's contact shadows and atmosphere.
   the scientist scale (18.6 units), so it shows only near the eye.
 - **SSAO on WebGPU.** Bevy does not run it there.
 - **TAA.** Tried in first person in place of MSAA and SMAA. It smoothed the
-  contact shadow dither and edges, but `CAMERA=ego determinism_check.sh`
+  contact shadow dither and edges, but `CAMERA=ego determinism_check.py`
   failed: the fauna still differed in one run of three (8050 pixels,
   21388 bytes), where the same build without TAA was byte identical. TAA
   also blends the CPU particles (snow, steam), which write no motion

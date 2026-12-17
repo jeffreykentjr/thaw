@@ -33,14 +33,13 @@ COPY thaw-rules.json /app/thaw-rules.json
 COPY openreward/requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy our server code as thaw_or package to avoid shadowing the
-# installed openreward SDK. The server.py imports from openreward.environments
-# (the SDK) and from .sim_manager etc. (relative imports within thaw_or).
-COPY openreward/ /app/thaw_or/
+# The package shares the SDK's name; openreward/_sdk.py adds the
+# installed SDK to its path, so openreward.environments is the SDK.
+COPY openreward/ /app/openreward/
 
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')" || exit 1
 
-CMD ["python", "-m", "thaw_or.server"]
+CMD ["python", "-m", "openreward.server"]

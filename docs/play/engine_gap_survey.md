@@ -377,7 +377,7 @@ Upgrade once the crates above have ported.
 
 ## Checks for any follow-up
 
-- `tools/viewer/check_viewer.sh` passes.
+- `tools/viewer/check_viewer.py` passes.
 - Self-play through real input wins on native, WebGPU and WebGL2.
 - The seat-honesty and determinism tests for captures pass.
 - The new motion metrics pass.

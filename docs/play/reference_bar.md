@@ -226,7 +226,7 @@ second squared; the eased version stays within its 2160 limit and retains
 the beam timing test.
 
 The five committed clips, captured at 1280x720 and 30 fps with
-`tools/viewer/motion_check.sh BIN OUTDIR`, passed both the original motion
+`tools/viewer/motion_check.py BIN OUTDIR`, passed both the original motion
 gate and its coverage and contact additions on 2026-10-05:
 
 | Quantity | Integrated main | Camera fix | Existing reference |

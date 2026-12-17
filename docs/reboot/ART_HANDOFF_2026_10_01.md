@@ -34,7 +34,7 @@ The scores are the art bible's pass band: 12 measured checks per review
 camera, on world-only frames, against the approved targets in
 `docs/reboot/art_shots/game_look_targets/`. The bible is the project skill
 `tools/viewer/art_bible/` (`SKILL.md` and `measure_targets.py`).
-Captures repeat run to run (`tools/viewer/determinism_check.sh`: stills within
+Captures repeat run to run (`tools/viewer/determinism_check.py`: stills within
 its 16-byte allowance, clips within the documented bloom tolerance),
 and both web bundles (WebGPU and WebGL2) load with no failed requests,
 exceptions or panics (`tools/viewer/web_check.py`).
@@ -72,12 +72,12 @@ are in the [visual work playbook](VISUAL_PLAYBOOK.md). In short:
 
 1. One worktree and `CARGO_TARGET_DIR` per change; base on the integration
    tip.
-2. Capture and score with `tools/viewer/shotset.sh BIN OUT --no-clip --no-hud`;
-   A/B a candidate branch with `tools/viewer/ab_merge.sh BRANCH LABEL`. No
+2. Capture and score with `tools/viewer/shotset.py BIN OUT --no-clip --no-hud`;
+   A/B a candidate branch with `tools/viewer/ab_merge.py BRANCH LABEL`. No
    camera may lose a check without a logged reason.
 3. After merging a batch, measure the combined tip: changes that pass alone
    can stack across a band edge (it happened several times this sprint).
-4. Gate every merge with `tools/viewer/check_viewer.sh` (rustfmt, native and
+4. Gate every merge with `tools/viewer/check_viewer.py` (rustfmt, native and
    wasm32 clippy, tests), and run `web_check.py` when the app schedule or
    `main.rs` changes.
 5. Judge with fresh-context reviewers against the targets and the bible's
@@ -89,7 +89,7 @@ are in the [visual work playbook](VISUAL_PLAYBOOK.md). In short:
   states about 1 time in 15, moving a few hundred bright pixels by 1 to 4
   levels. Effect and simulation state hash identical; stills repeat within the
   check's 16-byte allowance.
-  `determinism_check.sh` tolerates it for clips.
+  `determinism_check.py` tolerates it for clips.
 - The vent-pass seat's snow and midtones are brighter than its target
   (`frame.L_p95` and `L_p50`). Both seats share one scene camera, and their
   targets pull opposite ways on several checks.
@@ -143,7 +143,7 @@ are in the [visual work playbook](VISUAL_PLAYBOOK.md). In short:
 
 - Art bible and pass band: `tools/viewer/art_bible/`.
 - Targets: `docs/reboot/art_shots/game_look_targets/`.
-- Tooling: `tools/viewer/shotset.sh`, `determinism_check.sh`,
+- Tooling: `tools/viewer/shotset.py`, `determinism_check.py`,
   `web_check.py`, `clip_metrics.py`, `blender_path.py`.
 - Look file (live-reloaded in dev builds): `thaw-viewer/assets/look.ron`.
 - arXiv figures: refreshed from each checkpoint build with no text change;
