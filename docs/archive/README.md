@@ -38,11 +38,6 @@ current docs are indexed in `docs/README.md`.
 - `frontier_band_paused_v1_results.md`, `frontier_latency_injection_v1_results.md`:
   frontier band tables from the rescue.
 
-### `2026-08-reset/`
-
-- `soundness_batch_spec.md`: the soundness batch that preceded the Level 0
-  campaign.
-
 ### `2026-09-pre-reboot/`
 
 - `root_readme.md`: the root README at the ICLR freeze, with the OpenReward

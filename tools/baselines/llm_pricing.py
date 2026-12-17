@@ -217,7 +217,7 @@ PRICES: dict[str, Price] = {
         cache_read_per_mtok=1.10,
         cache_write_per_mtok=13.75,
     ),
-    # GPT-6.3 Astra, the arXiv reader model. OpenAI's published list price
+    # GPT-6.3 Astra. OpenAI's published list price
     # (developers.openai.com/api/docs/pricing, checked 2026-12-17): 8.00 input,
     # 0.40 cached input, 40.00 output per Mtok at the standard tier, for
     # requests up to 272K input tokens. Bedrock lists openai.gpt-6.3-astra

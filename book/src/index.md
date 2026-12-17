@@ -2,7 +2,7 @@
 
 Thaw is a continuous-time simulator for measuring how agents cooperate. Each scientist can be a trained policy, a language model, a script or a person. The team supplies Station Nansen while the reserves of heat, power and filtration run down.
 
-The full manuscript for arXiv describes experiments with six language models. It asks how much decision time costs and when a team can survive without working together. The repository includes the manuscript source under `paper/arxiv/`.
+The paper, accepted at ICLR 2027, describes experiments with six language models in its arXiv version, which is coming soon. It asks how much decision time costs and when a team can survive without working together.
 
 ## Start an experiment
 

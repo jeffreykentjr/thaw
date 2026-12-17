@@ -75,8 +75,7 @@ experimental pairs with matching inputs, tick, camera and Look, including the
 four official full/follow/seat vent/seat camp views, vent mirror, HUD and
 equipment. Existing `tools/worlds/showcase.py`, `tools/viewer/capture_pixels.py`
 and `tools/viewer/commercial_review.py` provide capture and image checks. The
-older showcase and `tools/viewer/promo/build_reel.py` use scripted material and
-edited audio. Their results are not new actual-input or live-sound evidence.
+older showcase uses scripted material and edited audio. Their results are not new actual-input or live-sound evidence.
 
 Each item may include a plain `command` shown as a reproduction reference and
 `external: [{"title": "Complete audit archive", "url": "https://example.org/audit.zip"}]`.

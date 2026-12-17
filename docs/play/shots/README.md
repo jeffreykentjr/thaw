@@ -7,7 +7,7 @@ tick 2100; helmet views select visible work: supply and habitat at tick 50,
 colony at 250, relay at 310, emergency at 475, research at 540, and reports at 50. Captions and layout
 are added after capture; the worlds are not painted or staged afterward.
 
-The [24-second reel](richer-worlds.mp4) has six chronological excerpts from
+The 24-second reel `tools/worlds/showcase.py` writes (`richer-worlds.mp4`, not committed) has six chronological excerpts from
 separate missions: changing habitat, the living colony, reconnecting the
 expedition, field emergency, research expedition, and conflicting reports. It retains recorded HUD state at its
 playhead and uses 30 simulation ticks per second. Audio accompanies only an

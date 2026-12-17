@@ -258,8 +258,7 @@ Everything needed is in git or in the S3 run archive; nothing lives only on
 one machine.
 
 ```
-git clone git@github.com:jeffreykentjr/thaw.git && cd thaw
-git config core.hooksPath .cargo-husky/hooks
+git clone https://github.com/jeffreykentjr/thaw.git && cd thaw
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 cargo build --release --workspace
 (cd thaw-viewer && cargo build --release)          # for the viewer and play

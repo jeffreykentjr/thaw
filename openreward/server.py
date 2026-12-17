@@ -2206,8 +2206,7 @@ class ThawEnvironment(Environment):
             # Per-event reward breakdown -- lets trainers re-route credit
             # to the dispatching agent's last turn instead of the unrelated
             # tool call that happened to observe the completion. See
-            # openreward/reward.py compute_step_reward and
-            # tools/tinker/main.py complete_rollout.
+            # openreward/reward.py compute_step_reward.
             "acting_agent_id": int(agent_id),
             "reward_breakdown": reward_events,
         }

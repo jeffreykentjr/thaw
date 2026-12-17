@@ -13,7 +13,7 @@ change.
 | Scientist 1 follow, authored walk stage, tick 220, zoom 4 | [before](before_follow.webp) | [after](after_follow.webp) | Formed torso, pack and limbs read more clearly; rose distinguishes the engineer from the yellow surveyor. |
 | Restricted Scientist 0 seat, free scripted fixture `session_fog_r60.jsonl`, tick 1872 | [before](before_seat.webp) | [after](after_seat.webp) | Scientist 1 is a visible teammate at Zone 3. The improvement is small because that seat camera renders the teammate at roughly 24 pixels tall. This is not proof of an S1-owned seat at that scale. |
 
-The [normal-speed 120-tick/s walk sample](engineer_walk_120tps.mp4) uses the
+The normal-speed 120-tick/s walk sample (a video, not committed) used the
 same 900 by 740 follow camera, ticks 100 to 220 of the authored stage, and 15
 captured frames per second. It is a visual motion sample, not a historical
 episode or an animation-quality benchmark. The source [tick 100](walk_100.webp),

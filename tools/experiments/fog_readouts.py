@@ -1256,8 +1256,7 @@ def bootstrap_mean_ci(values, resamples=BOOTSTRAP_RESAMPLES, seed=BOOTSTRAP_SEED
 
 
 def d8v3_tolerance(points) -> dict:
-    """The D8-v3 walk (docs/experiments/scripted_tolerance_reference.md, the
-    rule's points 1 to 5) over (requested_k, command_gap, median_survival)
+    """The D8-v3 scripted-tolerance walk (the rule's points 1 to 5) over (requested_k, command_gap, median_survival)
     points: requested gap 1 is struck; the crossing is the last point at or
     above 0.9, after the curve reached 0.9, followed by the first point below
     it; the tolerance is the linear interpolation in command gap at 0.9. No

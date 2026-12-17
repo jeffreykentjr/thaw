@@ -24,7 +24,7 @@ Two sources:
                         carries the outcome
 
 The map is read through tools/config_feasibility.load_episode, the same
-parser tools/paper/plot_map.py uses, and the metrics log through
+parser the map figures use, and the metrics log through
 tools/decode_metrics.read_records.
 
 Usage:
