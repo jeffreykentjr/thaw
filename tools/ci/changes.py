@@ -8,9 +8,8 @@ Used by the `changes` job in .github/workflows/ci.yml; runs locally too:
 Prints code, sim, pixel, rust and viewer booleans, and appends the same lines
 to $GITHUB_OUTPUT when that is set.
 
-  code   a changed file needs the fast Python tier. Paper code and artifacts
-         use the always-on paper job. Rust and viewer builds have their own
-         input gates below.
+  code   a changed file needs the fast Python tier. Rust and viewer builds
+         have their own input gates below.
   sim    some changed file is sim, runner or controller code. Gates the sim
          Python tier (the heavy sim-backed suites, the validation suite and
          the determinism witness).
@@ -43,7 +42,7 @@ DOCS: Rules = (
     (('docs/reboot/witness/*',), False),  # witness references
     (('docs/rulebook.md',), False),       # tools/test_processing_yield_docs.py
     (('docs/api.md',), False),            # tools/test_message_cost_mirror.py
-    (('*.md', 'docs/*', 'rebuttal/runs/*', 'paper/*', 'tools/paper/*', 'output/pdf/*'), True),
+    (('*.md', 'docs/*', 'rebuttal/runs/*'), True),
 )
 
 # Code the heavy sim-backed suites exercise, plus the build and CI inputs

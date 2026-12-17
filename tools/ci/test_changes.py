@@ -24,10 +24,7 @@ def repository(tmp_path):
 
 
 @pytest.mark.parametrize('path,enabled', [
-    ('docs/guide.md', ()), ('paper/arxiv/build_table.py', ()),
-    ('paper/arxiv/data/table.csv', ()), ('paper/arxiv/appendix/table.tex', ()),
-    ('paper/iclr/main.tex', ()), ('tools/paper/check_numbers.py', ()),
-    ('output/pdf/thaw-arxiv-draft.pdf', ()),
+    ('docs/guide.md', ()), ('rebuttal/runs/batch/README.md', ()),
     ('tools/baselines/llm_agent.py', ('code', 'sim')),
     ('openreward/observation.py', ('code', 'sim')),
     ('episodes/task.toml', ('code', 'sim', 'rust')),
@@ -75,17 +72,15 @@ def _aggregate(results, **env):
     import json
     command = next(step['run'] for step in _merge_steps()
                    if step.get('name') == 'Require all applicable jobs to pass')
-    base_env = {key: value for key, value in os.environ.items() if key != 'PAPER_OPTIONAL'}
     return subprocess.run(['bash', '-e', '-c', command],
-                          env=dict(base_env, RESULTS=json.dumps(results), **env),
+                          env=dict(os.environ, RESULTS=json.dumps(results), **env),
                           capture_output=True, text=True)
 
 
 def _results(enabled=()):
-    jobs = ('changes', 'check', 'viewer', 'paper-gates', 'datasets', 'python-fast', 'python-sim')
+    jobs = ('changes', 'check', 'viewer', 'datasets', 'python-fast', 'python-sim')
     result = {job: dict(result='skipped') for job in jobs}
-    for job in ('changes', 'paper-gates'):
-        result[job]['result'] = 'success'
+    result['changes']['result'] = 'success'
     result['changes']['outputs'] = {flag: str(flag in enabled).lower() for flag in FLAGS}
     selected = dict(code=('python-fast',), sim=('python-sim',),
                     pixel=('datasets',), rust=('check',), viewer=('viewer',))
@@ -105,7 +100,7 @@ def test_merge_gate_rejects_a_silently_skipped_required_job(flag, job):
     assert _aggregate(results).returncode != 0
 
 
-def test_paper_only_merge_gate_accepts_unrelated_skips():
+def test_docs_only_merge_gate_accepts_unrelated_skips():
     assert _aggregate(_results()).returncode == 0
 
 
@@ -116,16 +111,6 @@ def test_merge_gate_rejects_missing_flags_or_unsuccessful_jobs(change):
     elif change == 'invalid':results['changes']['outputs']['sim'] = 'unknown'
     else:results['python-fast']['result'] = change
     assert _aggregate(results).returncode != 0
-
-
-def test_merge_gate_allows_skipped_paper_gates_only_on_a_main_push():
-    results = _results()
-    results['paper-gates']['result'] = 'skipped'
-    assert _aggregate(results).returncode != 0
-    assert _aggregate(results, PAPER_OPTIONAL='false').returncode != 0
-    assert _aggregate(results, PAPER_OPTIONAL='true').returncode == 0
-    results['paper-gates']['result'] = 'failure'
-    assert _aggregate(results, PAPER_OPTIONAL='true').returncode != 0
 
 
 def test_merge_gate_fails_a_draft_pull_request_first():
