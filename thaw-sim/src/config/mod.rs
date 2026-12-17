@@ -54,13 +54,10 @@ impl std::fmt::Debug for ScenarioConfig {
 /// Whether a goal that holds now is settled for the rest of the episode, so
 /// that `scenario.end_on_success` may count it before `max_ticks`.
 ///
-/// Every goal kind does, except three. `maintain_structure_health` and
+/// Every goal kind does, except two. `maintain_structure_health` and
 /// `clean_zone_pollution` describe the state of the world at the deadline
-/// and can be lost again after they first hold. `detect_corruption` is met
-/// by the passing of time after an onset the team is not told about, so
-/// ending on it would hand out a win for waiting and reveal the onset. An
-/// `any_of` group is settled through one of its alternatives, never by
-/// itself.
+/// and can be lost again after they first hold. An `any_of` group is settled
+/// through one of its alternatives, never by itself.
 ///
 /// The goals that wait for something are settled only once the wait is over:
 /// `survive_ticks` at its tick, `maintain_throughput` when a full window of
@@ -71,7 +68,6 @@ pub fn goal_decides_when_met(criterion: &ScenarioCriterion) -> bool {
         criterion,
         ScenarioCriterion::MaintainStructureHealth { .. }
             | ScenarioCriterion::CleanZonePollution { .. }
-            | ScenarioCriterion::DetectCorruption { .. }
             | ScenarioCriterion::AnyOf { .. }
     )
 }

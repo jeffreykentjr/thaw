@@ -2022,10 +2022,6 @@ fn scenario_progress_words(
                         "Repel the leviathan within {} ticks; use observed strike windows",
                         max_ticks
                     )),
-                    SeatScenarioGoal::DetectCorruption { max_latency_ticks } => Some(format!(
-                        "Survive exposure for {} ticks; this legacy goal does not score detection",
-                        max_latency_ticks
-                    )),
                     SeatScenarioGoal::MaintainThroughput {
                         min_rate,
                         for_ticks,

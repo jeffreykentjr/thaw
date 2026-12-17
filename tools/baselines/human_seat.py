@@ -163,7 +163,6 @@ def build_seat_episode(episode_info, *, own_perception_range=None,
             "clean_zone_pollution": ("zone_id", "max_level"),
             "maintain_structure_health": ("structure", "zone_id", "min_health_fraction"),
             "survive_ticks": ("ticks",), "repel_leviathan": ("max_ticks",),
-            "detect_corruption": ("max_latency_ticks",),
             "maintain_throughput": ("min_rate", "for_ticks"),
             "recover_from_plague": ("resource_type", "recovery_ticks"),
         }.get(kind)

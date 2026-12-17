@@ -1264,30 +1264,6 @@ pub fn check_episode_end(
                             ),
                         )
                     }
-                    config::ScenarioCriterion::DetectCorruption { max_latency_ticks } => {
-                        // A survival check, kept for the old scenario configs
-                        // (C4, p4_design.md section 2.8): it measures no
-                        // detection. P4's detection readouts come from the
-                        // corruption log and the score's detection_tick.
-                        // Met when corruption occurred and the team survived at
-                        // least max_latency_ticks after the first onset (the
-                        // budget within which detection should happen). With no
-                        // onset there was nothing to detect, and the goal is
-                        // not met.
-                        match corruption_tracker.onsets.iter().map(|o| o.onset_tick).min() {
-                            None => (false, "no corruption onset occurred".to_string()),
-                            Some(earliest_onset) => {
-                                let ticks_since = clock.tick.saturating_sub(earliest_onset);
-                                (
-                                    ticks_since >= *max_latency_ticks,
-                                    format!(
-                                        "onset at tick {}, survived {} ticks after, budget={}",
-                                        earliest_onset, ticks_since, max_latency_ticks
-                                    ),
-                                )
-                            }
-                        }
-                    }
                     config::ScenarioCriterion::RecoverFromPlague {
                         resource_type,
                         recovery_ticks,

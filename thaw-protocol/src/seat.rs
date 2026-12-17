@@ -211,9 +211,6 @@ pub enum SeatScenarioGoal {
     RepelLeviathan {
         max_ticks: u64,
     },
-    DetectCorruption {
-        max_latency_ticks: u64,
-    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
