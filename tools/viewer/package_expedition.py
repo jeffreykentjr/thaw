@@ -94,8 +94,7 @@ def bundle(stage: Path, binary: Path) -> Path:
 
 def check_art() -> None:
     # A pointer is valid input to include_bytes! and can silently ship in the app.
-    for folder, pattern in ((ASSETS / "mesh", "*.glb"), (ASSETS / "ui", "*.png"),
-                            (VIEWER / "src/expedition/scenes", "*.webp")):
+    for folder, pattern in ((ASSETS / "mesh", "*.glb"), (ASSETS / "ui", "*.png")):
         for asset in folder.glob(pattern):
             with asset.open("rb") as stream:
                 if stream.read(64).startswith(b"version https://git-lfs.github.com/spec/"):

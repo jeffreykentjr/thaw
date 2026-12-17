@@ -17,13 +17,12 @@ The [Station Nansen player guide](../docs/play/player_guide.md) introduces
 the crew on Arrhenius b and a first supply mission. Crew names stay stable
 across human and AI controllers; suit roles remain separate.
 
-Source builds need Git LFS for the game models, menu backgrounds and
-chapter films. From the repository root, fetch just the viewer files before
+Source builds need Git LFS for the game models and menu backgrounds. From the repository root, fetch just the viewer files before
 building. The desktop downloads already contain them.
 
 ```sh
 git lfs install --local
-git lfs pull --include="thaw-viewer/assets/**,thaw-viewer/src/expedition/scenes/**" --exclude=""
+git lfs pull --include="thaw-viewer/assets/**" --exclude=""
 ```
 
 From the repository root, run the complete quick start. It builds the sim,
