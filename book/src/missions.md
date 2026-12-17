@@ -2,7 +2,7 @@
 
 An orbiter found a patch of ice that stayed warm through an eclipse. Nansen’s crew came to learn what lay beneath it. The thaw is spreading, and the station now depends on the living samples the crew came to study.
 
-In the [native preview](install.md#native-game-preview), start with **First supply**. Press **B** for the crew’s note and shift settings. The left and right arrows browse the eight story chapters. **X** opens six [challenge cases](#try-a-challenge). You can start anywhere.
+In the [human-playable game](install.md#human-playable-game), start with **First supply**. Press **B** for the crew’s note and shift settings. The left and right arrows browse the eight story chapters. **X** opens six [challenge cases](#try-a-challenge). You can start anywhere.
 
 Win a chapter to add a scene to the **Field log**. Press **Enter** to advance the conversation or **Esc** to leave. On the result screen, **B** opens the shift report, **R** retries the mission and **N** takes you to the next briefing after a win. At mission selection, press **J** to revisit a scene and use the arrows to turn the pages.
 

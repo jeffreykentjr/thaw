@@ -2,7 +2,7 @@
 
 Start in a Thaw checkout. These instructions use Linux, a C++ build toolchain, CMake, rustup with the project’s pinned Rust toolchain, and Python 3.12 with venv support. Keep the simulator, bridge and viewer on the same revision.
 
-## Native game preview
+## Human-playable game
 
 For the expedition menu under development, use the graphics dependencies listed [below](#add-the-player-view), then run this command from the checkout.
 
