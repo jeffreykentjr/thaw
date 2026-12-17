@@ -1,5 +1,7 @@
 //! The crew's field recordings play between a win and the shift report.
-//! The photographs come from authored runs. The response comes from this run.
+//! The response comes from this run. This tree ships without the recorded
+//! films, so each chapter shows its captions alone; a 960x540 animated WebP
+//! per chapter in `FILMS` brings the picture back.
 use super::{
     Expedition,
     campaign::{CHAPTERS, Campaign},
@@ -22,16 +24,7 @@ use std::{
 const WHITE: Color = Color::srgb(1., 0.977, 0.914);
 const ICE: Color = Color::srgb(0.70, 0.875, 0.94);
 const AMBER: Color = Color::srgb(1., 0.73, 0.33);
-const FILMS: [&[u8]; 8] = [
-    include_bytes!("scenes/outpost.webp"),
-    include_bytes!("scenes/glass.webp"),
-    include_bytes!("scenes/herd.webp"),
-    include_bytes!("scenes/arc.webp"),
-    include_bytes!("scenes/gate-run.webp"),
-    include_bytes!("scenes/restore.webp"),
-    include_bytes!("scenes/visor.webp"),
-    include_bytes!("scenes/sundown.webp"),
-];
+const FILMS: [&[u8]; 8] = [&[]; 8];
 
 #[derive(Resource, Default)]
 pub(super) struct Cinema {
@@ -197,11 +190,13 @@ struct Reel {
 impl Reel {
     fn new(chapter: usize, images: &mut Assets<Image>) -> Self {
         let (tx, rx) = mpsc::sync_channel(3);
-        std::thread::spawn(move || {
-            if let Err(e) = decode(FILMS[chapter], tx) {
-                warn!("Could not play field recording: {e}");
-            }
-        });
+        if !FILMS[chapter].is_empty() {
+            std::thread::spawn(move || {
+                if let Err(e) = decode(FILMS[chapter], tx) {
+                    warn!("Could not play field recording: {e}");
+                }
+            });
+        }
         let texture = images.add(Image::new(
             Extent3d {
                 width: 960,
@@ -319,6 +314,9 @@ fn draw(commands: &mut Commands, kit: &UiKit, cinema: &Cinema, scene: &Scene, re
                 ..default()
             })
             .with_children(|frame| {
+                if FILMS[reel.chapter].is_empty() {
+                    return;
+                }
                 frame.spawn((
                     Picture,
                     ImageNode {
@@ -422,7 +420,12 @@ fn project(
             // Keep the current picture until the decoder supplies the first
             // frame. If it fails, the captions and controls still work.
             Err(mpsc::TryRecvError::Empty) if opening => return,
-            Err(_) => film.started = true,
+            Err(_) => {
+                if opening && FILMS[i].is_empty() {
+                    cues.write(crate::audio::FieldCue(i));
+                }
+                film.started = true;
+            }
         }
     }
 
@@ -462,9 +465,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn each_story_has_a_decodable_motion_picture() {
+    fn each_shipped_film_is_a_decodable_motion_picture() {
         assert_eq!(FILMS.len(), CHAPTERS.len());
-        for film in FILMS {
+        for film in FILMS.into_iter().filter(|f| !f.is_empty()) {
             let (tx, rx) = mpsc::sync_channel(1);
             let job = std::thread::spawn(move || decode(film, tx));
             let first = rx.recv().unwrap();
