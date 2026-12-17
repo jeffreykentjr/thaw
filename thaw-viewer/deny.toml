@@ -1,0 +1,11 @@
+# cargo-deny settings for the viewer workspace: `cargo deny --all-features check advisories`.
+
+[advisories]
+ignore = [
+    # ttf-parser is unmaintained and has no successor release. It reaches the
+    # viewer only through winit's Wayland client-side decorations
+    # (sctk-adwaita and ab_glyph, enabled by Bevy's "wayland" feature), where
+    # it draws the window title with a bundled font. Dropping it would drop
+    # window decorations on Wayland. Revisit when winit or Bevy moves off it.
+    { id = "RUSTSEC-2026-0192", reason = "unmaintained, no fix; Wayland title bar font only" },
+]

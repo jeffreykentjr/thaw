@@ -56,7 +56,7 @@ unused `bevy_state`. The only source change was deriving `Resource` on
 
 ### Bevy 0.20 simulator compatibility
 
-The headless workspace uses exactly Bevy 0.20.0 for its four direct crates
+The headless workspace uses exactly Bevy 0.20.1 for its four direct crates
 and the ECS debug feature used by schedule tests. The access validator
 converts `SystemAccess` to a filtered access set and uses the component IDs
 returned alongside component metadata. Snapshot coverage tests use the new
