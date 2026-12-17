@@ -70,7 +70,7 @@ the conditional form rather than promising permanent loss everywhere.
 The principal implementation inspected was
 [simulation.rs](../../thaw-sim/src/systems/simulation.rs), including
 resource access, degradation, and regeneration. Current capability limits
-are described in the [local rule slice](../reboot/platform_k6_slice.md).
+are described in the [platform roadmap](../reboot/platform_roadmap.md).
 The [viewer word mapping](../../thaw-viewer/src/ui/words.rs) establishes
 the mission surnames and ordinary display vocabulary. These implementation references ground the fiction in existing mechanics;
 they do not make the illustrative scenes playable episodes.

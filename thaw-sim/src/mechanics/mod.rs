@@ -42,7 +42,6 @@ pub const DECLARATIONS: &[MechanicDeclaration] = &[
     shedding::DECLARATION,
     structure_damage::DECLARATION,
     interactions::DECLARATION,
-    crate::wasm_mod::DECLARATION,
 ];
 
 /// Pair a Rust type identity with its stable short name. Bevy's component
@@ -147,10 +146,6 @@ pub fn validate_builtin_access() -> Result<(), String> {
         &structure_damage::DECLARATION,
         &structure_damage::access_types(),
     )?;
-    validate_declared_external_access(
-        &crate::wasm_mod::DECLARATION,
-        &crate::wasm_mod::access_types(),
-    )?;
     validate_system_access(
         IntoSystem::into_system(plague::access_probe),
         &plague::DECLARATION,
@@ -180,11 +175,6 @@ pub fn validate_builtin_access() -> Result<(), String> {
         IntoSystem::into_system(interactions::access_probe),
         &interactions::DECLARATION,
         &interactions::access_types(),
-    )?;
-    validate_system_access(
-        IntoSystem::into_system(crate::wasm_mod::tick_wasm_mod),
-        &crate::wasm_mod::DECLARATION,
-        &crate::wasm_mod::access_types(),
     )
 }
 

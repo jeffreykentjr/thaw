@@ -20,7 +20,6 @@ use thaw_sim::net::ZmqSockets;
 use thaw_sim::net::protocol::Observation;
 use thaw_sim::snapshot::{Shape, WorldSnapshot, load_world, save_world};
 use thaw_sim::tech_tree::{TechEffect, TechNode, TechState, TechTrigger};
-use thaw_sim::wasm_mod::{WasmModLane, WasmModRuntime};
 
 mod combined_event_trigger_tests;
 mod pollution_threshold_event_tests;
@@ -2493,67 +2492,6 @@ fn pollution_erodes_habitat_and_legal_cleanup_wins_from_episode_start() {
 }
 
 #[test]
-fn wasm_mod_changes_live_outpost_and_restores_exact_continuation() {
-    let config = load_config("route_phased");
-    let code = include_bytes!("../content/biofilter_pulse.wat");
-    let mut original = Sim::new(config.clone());
-    original
-        .world()
-        .insert_resource(WasmModRuntime::new(code).unwrap());
-    original.tick(&[]);
-    original.tick(&[]);
-    let snapshot = save_world(original.world()).unwrap();
-    assert_eq!(
-        snapshot.resources.wasm_mod.as_ref().unwrap().continuation,
-        2
-    );
-    let expected = original.run(&Script::new(), 4);
-
-    let mut restored = Sim::new(config.clone());
-    restored
-        .world()
-        .insert_resource(WasmModRuntime::new(code).unwrap());
-    load_world(restored.world(), &snapshot).unwrap();
-    assert_eq!(restored.run(&Script::new(), 4), expected);
-
-    let other_code =
-        br#"(module (func (export "tick") (param i64 i32 i32) (result i64) (i64.const 0)))"#;
-    let mut changed = Sim::new(config.clone());
-    changed
-        .world()
-        .insert_resource(WasmModRuntime::new(other_code).unwrap());
-    let before = save_world(changed.world()).unwrap().canonical_bytes();
-    assert!(
-        load_world(changed.world(), &snapshot)
-            .unwrap_err()
-            .contains("WASM mod differs")
-    );
-    assert_eq!(
-        save_world(changed.world()).unwrap().canonical_bytes(),
-        before
-    );
-
-    let mut vanilla = Sim::new(config);
-    assert!(
-        load_world(vanilla.world(), &snapshot)
-            .unwrap_err()
-            .contains("WASM mod differs")
-    );
-    vanilla.run(&Script::new(), 4);
-    let mod_buffer = {
-        let world = original.world();
-        let mut query = world.query::<&Biofilter>();
-        query.single(world).unwrap().buffer
-    };
-    let vanilla_buffer = {
-        let world = vanilla.world();
-        let mut query = world.query::<&Biofilter>();
-        query.single(world).unwrap().buffer
-    };
-    assert!(mod_buffer < vanilla_buffer - 2.0);
-}
-
-#[test]
 fn route_storm_slowdown_is_visible_and_restores_mid_crossing() {
     let mut config = load_config("route_storm_dev");
     config.params.movement_speed = 40.0;
@@ -2767,78 +2705,6 @@ fn thaw_front_extraction_has_a_legal_win_witness() {
         .resource::<thaw_sim::scoring::EpisodeOutcome>()
         .score;
     assert_eq!(score.outcome, "win");
-}
-
-#[test]
-fn external_thermal_mod_changes_only_its_lane_and_rejects_wrong_lane_restore() {
-    let config = load_config("route_phased");
-    let code = include_bytes!("../content/thermal_pulse.wat");
-    let mut modded = Sim::new(config.clone());
-    modded
-        .world()
-        .insert_resource(WasmModRuntime::for_lane(code, WasmModLane::Thermal).unwrap());
-    modded.tick(&[]);
-    modded.tick(&[]);
-    let snapshot = save_world(modded.world()).unwrap();
-    assert_eq!(
-        snapshot.resources.wasm_mod.as_ref().unwrap().lane,
-        WasmModLane::Thermal
-    );
-    assert_eq!(
-        snapshot.resources.wasm_mod.as_ref().unwrap().continuation,
-        2
-    );
-
-    let mut control = Sim::new(config.clone());
-    control.tick(&[]);
-    control.tick(&[]);
-    let buffers = |sim: &mut Sim| {
-        let world = sim.world();
-        let mut query = world.query::<(&ThermalRegulator, &PowerGenerator, &Biofilter)>();
-        let (thermal, power, biofilter) = query.single(world).unwrap();
-        (thermal.buffer, power.buffer, biofilter.buffer)
-    };
-    let with_mod = buffers(&mut modded);
-    let without_mod = buffers(&mut control);
-    assert!(with_mod.0 > without_mod.0 + 1.9);
-    assert_eq!(with_mod.1, without_mod.1);
-    assert_eq!(with_mod.2, without_mod.2);
-
-    let expected = modded.run(&Script::new(), 4);
-    let mut restored = Sim::new(config.clone());
-    restored
-        .world()
-        .insert_resource(WasmModRuntime::for_lane(code, WasmModLane::Thermal).unwrap());
-    load_world(restored.world(), &snapshot).unwrap();
-    assert_eq!(restored.run(&Script::new(), 4), expected);
-
-    let mut wrong_lane = Sim::new(config);
-    wrong_lane
-        .world()
-        .insert_resource(WasmModRuntime::for_lane(code, WasmModLane::Power).unwrap());
-    let before = save_world(wrong_lane.world()).unwrap().canonical_bytes();
-    assert!(
-        load_world(wrong_lane.world(), &snapshot)
-            .unwrap_err()
-            .contains("WASM mod differs")
-    );
-    assert_eq!(
-        save_world(wrong_lane.world()).unwrap().canonical_bytes(),
-        before
-    );
-
-    let mut power_mod = Sim::new(load_config("route_phased"));
-    power_mod
-        .world()
-        .insert_resource(WasmModRuntime::for_lane(code, WasmModLane::Power).unwrap());
-    power_mod.tick(&[]);
-    let mut power_control = Sim::new(load_config("route_phased"));
-    power_control.tick(&[]);
-    let selected = buffers(&mut power_mod);
-    let plain = buffers(&mut power_control);
-    assert_eq!(selected.0, plain.0);
-    assert!(selected.1 > plain.1 + 0.9);
-    assert_eq!(selected.2, plain.2);
 }
 
 struct Sim {

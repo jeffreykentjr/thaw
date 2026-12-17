@@ -13,4 +13,3 @@ pub mod scoring;
 pub mod snapshot;
 pub mod systems;
 pub mod tech_tree;
-pub mod wasm_mod;
