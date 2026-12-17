@@ -8,7 +8,8 @@ instead of standing beside it as a separate mesh.
 
 The path for a new region:
 
-1. Export the public ground and the exact game camera from a real capture:
+1. Export the public ground and the exact game camera from a real capture,
+   with a viewer built with ``--features dev-landform-export``:
 
        THAW_LANDFORM_EXPORT=OUT THAW_LANDFORM_EXPORT_BOUNDS=x0,y0,x1,y1,0.5 \
            thaw-viewer --seat-capture FIXTURE --at-seq N --screenshot shot.png
