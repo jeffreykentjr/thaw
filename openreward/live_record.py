@@ -19,7 +19,7 @@ def inputs(config, seed):
     args = shlex.split(os.environ.get("THAW_SIM_EXTRA_ARGS", ""))
     external = {}
     for index, arg in enumerate(args):
-        if arg in ("--content-registry", "--mechanic-mod", "--wasm-mod"):
+        if arg in ("--content-registry", "--mechanic-mod"):
             path = Path(args[index + 1]).resolve()
             external[str(path)] = hashlib.sha256(path.read_bytes()).hexdigest()
     binary = Path(_find_thaw_sim_binary())

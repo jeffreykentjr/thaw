@@ -43,18 +43,6 @@ struct Cli {
     #[arg(long, value_name = "PATH", conflicts_with = "check_content_registry")]
     content_registry: Option<PathBuf>,
 
-    /// Run a local, unrecorded WASM mod with one outpost-buffer tick capability
-    #[arg(
-        long,
-        value_name = "PATH",
-        conflicts_with_all = ["metrics_path", "zmq_spectate", "fauna_log", "corruption_log"]
-    )]
-    wasm_mod: Option<PathBuf>,
-
-    /// Outpost buffer visible and writable by the WASM mod (default: biofilter)
-    #[arg(long, value_parser = ["thermal", "power", "biofilter"], requires = "wasm_mod")]
-    wasm_mod_lane: Option<String>,
-
     /// Lock simulation to real-time (default: run as fast as possible)
     #[arg(long)]
     realtime: bool,
@@ -375,19 +363,6 @@ fn main() {
             .expect("validated content registry")
             .apply_building_durations(&mut config);
     }
-    let wasm_mod = cli.wasm_mod.as_ref().map(|path| {
-        std::fs::read(path)
-            .map_err(|error| format!("failed to read WASM mod {}: {error}", path.display()))
-            .and_then(|bytes| {
-                let lane = cli.wasm_mod_lane.as_deref().unwrap_or("biofilter");
-                let lane = thaw_sim::wasm_mod::WasmModLane::parse(lane)?;
-                thaw_sim::wasm_mod::WasmModRuntime::for_lane(&bytes, lane)
-            })
-            .unwrap_or_else(|error| {
-                eprintln!("thaw: {error}");
-                std::process::exit(1);
-            })
-    });
     if cli.print_fauna_schedule {
         println!(
             "{}",
@@ -529,9 +504,6 @@ fn main() {
     };
 
     insert_sim_resources(&mut app, config, realtime, cli.manual_step);
-    if let Some(runtime) = wasm_mod {
-        app.insert_resource(runtime);
-    }
     app.insert_resource(sockets);
     app.insert_resource(agent_registry);
     app.insert_resource(endpoints);
@@ -693,30 +665,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn wasm_mod_lane_requires_a_module_and_accepts_only_known_lanes() {
-        assert!(Cli::try_parse_from(["thaw", "--wasm-mod-lane", "thermal"]).is_err());
-        assert!(
-            Cli::try_parse_from([
-                "thaw",
-                "--wasm-mod",
-                "sample.wat",
-                "--wasm-mod-lane",
-                "weather"
-            ])
-            .is_err()
-        );
-        let cli = Cli::try_parse_from([
-            "thaw",
-            "--wasm-mod",
-            "sample.wat",
-            "--wasm-mod-lane",
-            "power",
-        ])
-        .unwrap();
-        assert_eq!(cli.wasm_mod_lane.as_deref(), Some("power"));
-    }
-
     /// The cap must be >= tick_duration across every tick rate we expect to
     /// support, including the sub-Hz regime that prompted this fix and an
     /// extra-low rate to future-proof. If any of these regress to truncation
@@ -857,7 +805,6 @@ mod tests {
         "apply_raw_cache",
         "apply_direct_raw_handoff",
         "tick_base",
-        "tick_wasm_mod",
         "tick_energy",
         "refill_bandwidth",
         "consume_messages",
@@ -924,8 +871,7 @@ mod tests {
         ("apply_maintenance", &["apply_repair"]),
         ("apply_repel", &["consume_actions", "tick_fauna"]),
         ("tick_base", &["advance_thaw", "apply_deposit"]),
-        ("tick_wasm_mod", &["tick_base"]),
-        ("check_episode_end", &["tick_wasm_mod"]),
+        ("check_episode_end", &["tick_base"]),
         ("update_stationarity", &["apply_movement"]),
         (
             "tick_energy",
@@ -940,7 +886,6 @@ mod tests {
                 "apply_repel",
                 "tick_fauna",
                 "tick_base",
-                "tick_wasm_mod",
             ],
         ),
         (

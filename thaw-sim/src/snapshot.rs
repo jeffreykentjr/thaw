@@ -285,9 +285,6 @@ pub struct SnapshotResources {
     /// Opt-in zone pollution; absent from old snapshot bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extraction_pollution: Option<ExtractionPollution>,
-    /// Development-only WASM guest continuation and code identity.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub wasm_mod: Option<crate::wasm_mod::WasmModState>,
     /// Accepted messages still in transport. Omitted from legacy snapshots.
     #[serde(default, skip_serializing_if = "DelayedMessages::is_empty")]
     pub delayed_messages: DelayedMessages,
@@ -820,9 +817,6 @@ pub fn save_world(world: &mut World) -> Result<WorldSnapshot, String> {
             .get_resource::<crate::ecs::resources::RawCache>()
             .cloned(),
         extraction_pollution: world.get_resource::<ExtractionPollution>().cloned(),
-        wasm_mod: world
-            .get_resource::<crate::wasm_mod::WasmModRuntime>()
-            .map(|runtime| runtime.state.clone()),
         delayed_messages: world.resource::<DelayedMessages>().clone(),
     };
     Ok(WorldSnapshot {
@@ -860,16 +854,6 @@ pub fn load_world(world: &mut World, snapshot: &WorldSnapshot) -> Result<(), Str
     let content_fingerprint = crate::content_registry::active_custom_content_fingerprint();
     if snapshot.custom_content_fingerprint != content_fingerprint {
         return Err("snapshot gameplay rules differ from the active content registry".to_string());
-    }
-    match (
-        &snapshot.resources.wasm_mod,
-        world.get_resource::<crate::wasm_mod::WasmModRuntime>(),
-    ) {
-        (Some(saved), Some(runtime))
-            if saved.module_sha256 == runtime.state.module_sha256
-                && saved.lane == runtime.state.lane => {}
-        (None, None) => {}
-        _ => return Err("snapshot WASM mod differs from the running episode".to_string()),
     }
     let rngs = SimRngs::from_state(&snapshot.resources.rngs)?;
 
@@ -1041,11 +1025,6 @@ pub fn load_world(world: &mut World, snapshot: &WorldSnapshot) -> Result<(), Str
         None => {
             world.remove_resource::<ExtractionPollution>();
         }
-    }
-    if let Some(state) = saved.wasm_mod {
-        world
-            .resource_mut::<crate::wasm_mod::WasmModRuntime>()
-            .state = state;
     }
     world.insert_resource(saved.delayed_messages);
     if let Some(mut cache) = world.get_resource_mut::<crate::systems::output::RouteSnapshotCache>()

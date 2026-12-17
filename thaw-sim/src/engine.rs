@@ -225,7 +225,6 @@ pub fn add_sim_systems(app: &mut App) {
                 simulation::apply_raw_cache,
                 simulation::apply_direct_raw_handoff,
                 simulation::tick_base,
-                crate::wasm_mod::tick_wasm_mod,
                 simulation::tick_energy,
                 communication::refill_bandwidth,
                 communication::consume_messages,
