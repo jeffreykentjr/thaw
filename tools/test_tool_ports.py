@@ -8,6 +8,7 @@ environment that matters. Nothing here builds, renders or touches the network.
 from __future__ import annotations
 
 import gzip
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -222,6 +223,33 @@ def test_trunk_hook_strips_the_injected_start_and_nests_the_webgpu_build(
         assert trunk[0]['cwd'] == str(script.parent)
     else:
         assert trunk == []
+
+
+def test_trunk_hook_drops_blender_sources_and_expedition_art_from_the_bundle(sandbox):
+    tmp_path, bindir, log, env = sandbox
+    script = place(tmp_path / 'tree', 'trunk_hook')['trunk_hook']
+    staging = tmp_path / 'staging'
+    kept = ['mesh/thaw_station.glb', 'ui/frost.png', 'materials/rock.png', 'LICENSES.md']
+    dropped = ['mesh/thaw_scientist_engineer_organic.blend', 'mesh/old.blend1',
+               'ui/nansen.png', 'ui/rime.png', 'ui/thaw.png']
+    for name in kept + dropped:
+        (staging / 'assets' / name).parent.mkdir(parents=True, exist_ok=True)
+        (staging / 'assets' / name).write_bytes(b'x')
+    (staging / 'index.html').write_text(INDEX)
+    env = dict(env, TRUNK_STAGING_DIR=str(staging), TRUNK_PROFILE='debug')
+    result = run('trunk_hook', script, env=env, cwd=script.parent)
+    assert result.returncode == 0, result.stderr
+    left = sorted(p.relative_to(staging / 'assets').as_posix()
+                  for p in (staging / 'assets').rglob('*') if p.is_file())
+    assert left == sorted(kept)
+
+
+def test_trunk_hook_names_expedition_art_that_exists():
+    spec = importlib.util.spec_from_file_location('trunk_hook', ROOT / TOOLS['trunk_hook'][0])
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    assets = ROOT / 'thaw-viewer' / 'assets'
+    assert [name for name in hook.EXPEDITION_ONLY if not (assets / name).is_file()] == []
 
 
 def test_trunk_hook_fails_without_a_staged_index(sandbox):

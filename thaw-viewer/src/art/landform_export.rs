@@ -1,4 +1,5 @@
-//! Dev export for authoring landform patches (native only).
+//! Dev export for authoring landform patches (native only, built with
+//! `--features dev-landform-export`).
 //!
 //! With `THAW_LANDFORM_EXPORT=DIR` the viewer writes, every 20 frames:
 //! - `DIR/camera.json`: the iso camera's world transform, orthographic area

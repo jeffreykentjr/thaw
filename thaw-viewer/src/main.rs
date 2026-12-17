@@ -479,9 +479,54 @@ fn parse_web_args(mut query: impl FnMut(&str) -> Option<String>) -> Args {
     args
 }
 
+/// The presentation pack from `--presentation-pack` (a JSON file) or, on
+/// the web, from `?pack=` (the JSON itself), with the directory its `root`
+/// resolves against.
+fn read_presentation_pack(source: &str) -> Result<(art::presentation::Pack, String), String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    let (text, parent) = {
+        let path = std::path::Path::new(source);
+        let text =
+            std::fs::read_to_string(path).map_err(|e| format!("cannot read {source}: {e}"))?;
+        let parent = path
+            .canonicalize()
+            .map_err(|e| format!("cannot locate {source}: {e}"))?
+            .parent()
+            .unwrap_or(std::path::Path::new("."))
+            .to_path_buf();
+        (text, parent)
+    };
+    #[cfg(target_arch = "wasm32")]
+    let (text, parent) = (source.to_owned(), std::path::PathBuf::new());
+    presentation_pack_from_text(&text, &parent)
+}
+
+fn presentation_pack_from_text(
+    text: &str,
+    parent: &std::path::Path,
+) -> Result<(art::presentation::Pack, String), String> {
+    let pack = art::presentation::parse(text)?;
+    let root = parent.join(&pack.root).to_string_lossy().into_owned();
+    Ok((pack, root))
+}
+
 #[cfg(test)]
 mod web_args_tests {
     use super::*;
+
+    #[test]
+    fn a_malformed_pack_is_an_error_not_a_panic() {
+        let parent = std::path::Path::new("/packs");
+        for text in ["", "{", "{\"structure\":{}}", "{\"version\":2}"] {
+            assert!(
+                presentation_pack_from_text(text, parent).is_err(),
+                "{text:?}"
+            );
+        }
+        let bundled = include_str!("../assets/presentation/default.json");
+        let (pack, root) = presentation_pack_from_text(bundled, parent).unwrap();
+        assert_eq!(root, parent.join(&pack.root).to_string_lossy());
+    }
 
     fn query(values: &[(&str, &str)]) -> Args {
         parse_web_args(|name| {
@@ -969,34 +1014,43 @@ fn main() {
             .add_systems(First, capture::keep_resolution);
     }
     // Named sources must exist before AssetPlugin builds the AssetServer.
-    if args.presentation_pack.is_none() {
-        art::presentation::install(
+    // A pack that cannot be read stops a native run. On the web, where it
+    // comes from the `?pack=` parameter, the page logs it and falls back to
+    // the bundled pack.
+    let pack = match args
+        .presentation_pack
+        .as_deref()
+        .map(read_presentation_pack)
+    {
+        Some(Ok(pack)) => Some(pack),
+        None => None,
+        Some(Err(error)) => {
+            let message = format!("invalid presentation pack: {error}");
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                eprintln!("{message}");
+                std::process::exit(2);
+            }
+            #[cfg(target_arch = "wasm32")]
+            {
+                web_sys::console::error_1(&message.into());
+                None
+            }
+        }
+    };
+    match pack {
+        Some((pack, root)) => {
+            app.register_asset_source(
+                "pack",
+                bevy::asset::io::AssetSourceBuilder::platform_default(&root, None),
+            );
+            art::presentation::install(pack);
+            audio::configure_contact_samples(&root);
+        }
+        None => art::presentation::install(
             art::presentation::parse(include_str!("../assets/presentation/default.json"))
                 .expect("bundled presentation pack"),
-        );
-    }
-    if let Some(source) = &args.presentation_pack {
-        #[cfg(not(target_arch = "wasm32"))]
-        let (text, parent) = (
-            std::fs::read_to_string(source).expect("read presentation pack"),
-            std::path::Path::new(source)
-                .canonicalize()
-                .expect("locate presentation pack")
-                .parent()
-                .unwrap_or(std::path::Path::new("."))
-                .to_path_buf(),
-        );
-        #[cfg(target_arch = "wasm32")]
-        let (text, parent) = (source.clone(), std::path::PathBuf::new());
-        let pack = art::presentation::parse(&text)
-            .unwrap_or_else(|error| panic!("invalid presentation pack: {error}"));
-        let root = parent.join(&pack.root).to_string_lossy().into_owned();
-        app.register_asset_source(
-            "pack",
-            bevy::asset::io::AssetSourceBuilder::platform_default(&root, None),
-        );
-        art::presentation::install(pack);
-        audio::configure_contact_samples(&root);
+        ),
     }
     let mut camera_rig = camera::CameraRig::new(
         args.camera,

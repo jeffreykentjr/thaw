@@ -31,6 +31,9 @@ dev-assets = ["dep:bevy_asset"]
 # (screenshots, input, live component edits through bevy_brp_mcp), on port
 # 15702 or BRP_EXTRAS_PORT.
 dev-brp = ["dep:bevy_brp_extras"]
+# Native authoring only: THAW_LANDFORM_EXPORT writes the camera and ground
+# grids for landform patches (src/art/landform_export.rs).
+dev-landform-export = []
 
 [dependencies]
 # Only the parts the viewer uses. The "2d" and "ui" collections also pull

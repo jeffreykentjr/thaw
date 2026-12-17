@@ -57,7 +57,7 @@ pub mod iso_thermal_material;
 pub mod iso_thermal_mesh;
 pub mod iso_transect;
 pub mod iso_world;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "dev-landform-export", not(target_arch = "wasm32")))]
 pub mod landform_export;
 pub mod landform_patch;
 mod locomotion;
@@ -356,7 +356,7 @@ impl Plugin for ArtPlugin {
                     .before(bevy::camera::visibility::VisibilitySystems::CheckVisibility)
                     .run_if(in_state(ViewState::Ready)),
             );
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(feature = "dev-landform-export", not(target_arch = "wasm32")))]
             if landform_export::export_dir().is_some() {
                 app.add_systems(
                     Last,
