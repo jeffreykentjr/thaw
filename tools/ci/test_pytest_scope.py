@@ -92,7 +92,8 @@ def test_default_pytest_selection_excludes_local_proofs(tmp_path):
     assert '1 deselected' in result.stdout
 
 
-@pytest.mark.parametrize('relative,function', [
+# Full-horizon proofs; a None function marks the whole file local-only.
+LOCAL_PROOFS = [
     ('openreward/test_python_api.py', 'test_few_line_episode_reaches_authoritative_terminal'),
     ('openreward/test_python_api.py', 'test_two_granted_scientists_win_the_custom_research_mission_deterministically'),
     ('openreward/test_python_api.py', 'test_multi_tick_step_stops_at_the_terminal_tick'),
@@ -159,7 +160,10 @@ def test_default_pytest_selection_excludes_local_proofs(tmp_path):
     ('tools/baselines/test_corruption_policy.py', 'test_d2_files_on_the_quiet_member_and_never_on_its_null_twin'),
     ('tools/baselines/test_corruption_policy.py', 'test_the_sweep_files_after_teammate_deposits_inside_its_span_only'),
     ('tools/baselines/test_corruption_policy.py', 'test_a_false_accuser_files_once_on_a_clean_teammate'),
-])
+]
+
+
+@pytest.mark.parametrize('relative,function', LOCAL_PROOFS)
 def test_full_horizon_proof_keeps_its_local_only_marker(relative, function):
     path = ROOT / relative
     if not path.exists():
@@ -171,3 +175,26 @@ def test_full_horizon_proof_keeps_its_local_only_marker(relative, function):
     target = getattr(module, function) if function else module
     assert any(mark.name == 'local_validation' for mark in target.pytestmark), (
         'Full-horizon proofs must remain local-only')
+
+
+def test_every_test_file_is_listed_in_ci_or_says_why_not():
+    """A test file no job names never runs, and nothing reports that.
+
+    Each tracked test file must be named in ci.yml (in a job's list, or in an
+    exclusion note with its reason), sit under a directory the paper job runs
+    whole, or be a whole-file local proof in LOCAL_PROOFS.
+    """
+    listed = subprocess.run(['git', 'ls-files', '*test_*.py'], cwd=ROOT,
+                            capture_output=True, text=True)
+    if listed.returncode != 0:
+        pytest.skip('not a git checkout')
+    workflow = (ROOT / '.github' / 'workflows' / 'ci.yml').read_text()
+    local_only = {relative for relative, function in LOCAL_PROOFS if function is None}
+    missing = [
+        name for name in listed.stdout.split()
+        if Path(name).name.startswith('test_')
+        and not name.startswith(('tools/paper/', 'paper/'))
+        and name not in local_only
+        and name not in workflow
+    ]
+    assert missing == [], 'add these to a ci.yml tier, or say there why not: ' + ', '.join(missing)

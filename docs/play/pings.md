@@ -302,7 +302,7 @@ channels, current bandwidth, points no longer visible, cancellation and a
 second Enter, public metadata defaults, receipt matching, and receipt-only
 outgoing arcs and rings. The local engineering checks passed:
 
-- `tools/viewer/check_viewer.sh`: native and web compilation and lint, 574
+- `tools/viewer/check_viewer.py`: native and web compilation and lint, 574
   tests passed and four existing tests ignored.
 - `cargo fmt --check`, workspace clippy and workspace tests, then a matching
   workspace build for the seat runner.

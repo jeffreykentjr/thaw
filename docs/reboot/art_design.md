@@ -593,7 +593,7 @@ small. Screenshot ticks are fixed in `tools/viewer/art_shots.py`.
 |---|---|---|---|
 | ART-0 theme plumbing: `Theme` resource (classic or art), `--art` / `?art=1`, the tokens and contrast test, the text plates, the ArtMode hooks in `map.rs`, `fauna.rs`, `agents.rs` (small, reviewed), the new `AGENTS` colors | `src/art/mod.rs`, `src/art/tokens.rs`, `palette.rs`, `main.rs` flag | nothing | now |
 | ART-1 ground and thaw front: the shader, thaw centers kept by the adapter, the fog and analysis dim, flood and overgrowth discs, the edge vignette, the HUD front line | `src/art/ground.rs`, `ground.wgsl`, one field in `adapter.rs` and `replay.rs` | ART-0 | now |
-| ART-2 asset pipeline: `art-src/`, `build_atlas.py` (resvg), `atlas.ron`, the registry with fallbacks, the LICENSES tests, `wasm_size.sh`, the fixture recordings and `art_shots.sh` | `tools/viewer/`, `assets/art/`, `src/art/mod.rs` registry | ART-0 | now |
+| ART-2 asset pipeline: `art-src/`, `build_atlas.py` (resvg), `atlas.ron`, the registry with fallbacks, the LICENSES tests, `wasm_size.py`, the fixture recordings and `art_shots.py` | `tools/viewer/`, `assets/art/`, `src/art/mod.rs` registry | ART-0 | now |
 | ART-3 station, routes and nodes: the station sprite with module lights, power-down light, slot pips, integrity cracks; trails; node props in every state including gated, unlock, plague and depletion | `src/art/props.rs`, atlas regions | ART-2 | now (P2 fixed every state) |
 | ART-4 scientists: silhouettes, pack shapes, carried pips, action icons, walk, idle, gather, process, deposit, exhausted, facing, antenna blink | `src/art/actors.rs`, atlas regions | ART-2 | now; the repel pose is drawn but wired in ART-5 |
 | ART-5 fauna and joint repel: kinds, states, glyphs, the leviathan hold, the repel beams and window bar | `src/art/actors.rs` (fauna part), `fauna.rs` hook | P3 design sprint (section 8.1) | after P3's spec |
@@ -909,7 +909,7 @@ RGBA8.
 
 **R14. The atlas budget is real bytes.** Atlases are PNG, which gzip does
 not shrink further, so the 0.6 MB atlas line in section 3.5 is paid in full.
-Disposition: accepted; `tools/viewer/wasm_size.sh` measures the gzipped
+Disposition: accepted; `tools/viewer/wasm_size.py` measures the gzipped
 wasm against the budget.
 
 ### Sequencing against P3 and P4
@@ -1060,7 +1060,7 @@ the classic shots byte for byte (`art_shots.py --compare`).
 - `assets/LICENSES.md` is one table with a row per file; a test fails on a
   file without a row or a row without a file, and a second test shows both
   directions fail.
-- Fixtures, `art_shots.sh` and `wasm_size.sh` landed with ART-0 and ART-1.
+- Fixtures, `art_shots.py` and `wasm_size.py` landed with ART-0 and ART-1.
 - Checks: viewer fmt, clippy and tests (118) pass; `build_atlas.py --check`
   passes; all 18 shots (both themes) byte-identical to ART-1, since nothing
   draws from the registry yet.
@@ -1183,9 +1183,9 @@ theme only.
   label returns with the layer. This takes D8 one step further: the owner's
   feedback put the action text in the analysis layer.
 - Checks: viewer fmt, clippy and tests (126) pass. All 9 classic shots are
-  byte-identical to `5ee09488` (`art_shots.sh --compare`), and
+  byte-identical to `5ee09488` (`art_shots.py --compare`), and
   `build_atlas.py --check` passes (one 1024 by 512 atlas, 60 kB). Wasm
-  (`wasm_size.sh`): 17.49 MB raw, 5.35 MB gzipped, against the 6.1 MB
+  (`wasm_size.py`): 17.49 MB raw, 5.35 MB gzipped, against the 6.1 MB
   budget. Frame time on the stride-1 18000-tick fog recording at 480 ticks
   a second (release, native, offscreen): art with fog and messages on, p99
   18.5 ms and main-world work mean 1.8 ms, p99 7.8 ms; art with no layers,
@@ -1271,7 +1271,7 @@ It follows `p3_design.md` section 12 where it differs from section 1.8
   text, faint states, the history's repelled-or-departed split on
   synthetic frames and on the fixture). Classic: 13 shots byte-identical
   to `5ee09488`, the 9 before plus 4 new ones of `art_repel`
-  (`art_shots.sh` gains `repel_110`, `repel_140`, `repel_500` and
+  (`art_shots.py` gains `repel_110`, `repel_140`, `repel_500` and
   `repel_1310`). The atlas is 1024 by 512 and 92 kB. Wasm: 17.61 MB raw,
   5.41 MB gzipped (budget 6.1 MB). Frame time on the 18000-tick fog
   recording at 480 ticks a second, art with fog and messages on: p99 17.6
@@ -1430,7 +1430,7 @@ map staying the default view. Section 12 is the build.
 ## 12. Art v2 build log
 
 Built on `wip/art-v2` (2026-09-24). Every step kept the classic theme byte
-for byte (`art_shots.sh --compare` against `06d1e4a6`, all 13 classic
+for byte (`art_shots.py --compare` against `06d1e4a6`, all 13 classic
 shots) and passed the viewer's fmt, clippy and tests.
 
 **Memory on long replays.** Resident memory had been reported at up to
@@ -1527,7 +1527,7 @@ snow streaks over frozen ground that die away as it thaws. All run on the
 playhead and hold still above 480 ticks a second.
 
 **Checks at the head of the branch.**
-- Wasm (`wasm_size.sh`): 17.88 MB raw, 5.60 MB gzipped against the 6.1 MB
+- Wasm (`wasm_size.py`): 17.88 MB raw, 5.60 MB gzipped against the 6.1 MB
   budget (5.41 before v2; the 2x atlas and the kit add about 0.19 MB).
 - Frame time, stride-1 18000-tick fog recording, fog and messages on, 480
   ticks a second, release, native: frame mean 16.7 ms (display-paced), p99

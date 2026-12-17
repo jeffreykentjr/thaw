@@ -21,12 +21,17 @@ from typing import Optional
 
 from pydantic import BaseModel, Field, model_validator
 
-# These imports work when the installed openreward package is available.
-# During local development without the package, tests can mock these.
+# The OpenReward SDK shares this package's name; _sdk adds the installed SDK
+# to the package path so these imports reach it. Without the SDK (CI installs
+# only requirements-dev.txt) the tools run on the stubs below, and run_server
+# refuses to start.
+from . import _sdk  # noqa: F401
+
 try:
     from openreward.environments import Environment, tool, ToolOutput, TextBlock, Split
+    SDK_AVAILABLE = True
 except ImportError:
-    # Stub for local development / import checking
+    SDK_AVAILABLE = False
     from abc import ABC, abstractmethod
 
     class Environment(ABC):  # type: ignore[no-redef]
@@ -3378,22 +3383,15 @@ class ThawEnvironment(Environment):
 
 def run_server(host="0.0.0.0", port=8080):
     """Start the OpenReward server hosting the Thaw environment."""
-    try:
-        _install_streaming_progress_support()
-        from openreward.environments import Server
-        server = Server([ThawEnvironment])
-        server.run(host=host, port=port)
-    except ImportError:
-        # Fallback for local testing without the full openreward package
-        import uvicorn
-        from fastapi import FastAPI
-        app = FastAPI(title="Thaw OpenReward Environment")
-
-        @app.get("/health")
-        def health():
-            return {"status": "ok"}
-
-        uvicorn.run(app, host=host, port=port)
+    if not SDK_AVAILABLE:
+        raise SystemExit(
+            "The OpenReward SDK is not installed; "
+            "install openreward/requirements.txt to serve the environment."
+        )
+    _install_streaming_progress_support()
+    from openreward.environments import Server
+    server = Server([ThawEnvironment])
+    server.run(host=host, port=port)
 
 
 if __name__ == "__main__":

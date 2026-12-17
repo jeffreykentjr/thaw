@@ -70,7 +70,7 @@ recording's eventual result, not the state at tick 2000.
 | [Flat art control](art_shots/flat_model_follow.png) | The same model replay, tick, follow camera, and zoom with `--flat-art`. |
 | [Station composition](art_shots/iso_station_follow.png) and [frontier composition](art_shots/iso_frontier_follow.png) | Bundled `art_fauna.thawrec` fixture, tick 2000. These are visual design checks and must not be cited as model-run evidence. |
 | [Fauna encounter](art_shots/iso_fauna_repel_follow.png) | Bundled `art_repel.thawrec` fixture, tick 900, scientist 1 follow camera, 2.0 zoom. This is a real deterministic sim recording driven by `tools/viewer/fauna_fixture_driver.py`, not a model run. |
-| [Web seat](art_shots/iso_live_seat.png) | A live `scripts/play.sh` FP1 paused-clock session in Chromium WebGL2, before the player's first command. Fog and known routes come from seat messages; this is not a spectator capture. |
+| [Web seat](art_shots/iso_live_seat.png) | A live `scripts/play.py` FP1 paused-clock session in Chromium WebGL2, before the player's first command. Fog and known routes come from seat messages; this is not a spectator capture. |
 | [Touch-sized web seat](art_shots/iso_live_touch.png) | A second live FP1 session at 900 by 740 CSS pixels with touch enabled, verifying that the full action bar wraps into two rows. |
 | [Final WebGL2 replay](art_shots/iso_web_follow.png) | Chromium WebGL2 running the release bundle's bundled `latstress_1x` heuristic sample at about tick 302, scientist 0 follow camera, 2.3 zoom. This is a browser render check, not a model-run result. |
 | [Blender station preview](art_shots/thaw_station_preview.png) | Headless render from the authored GLB source, not a game frame. |
@@ -93,7 +93,7 @@ distinct silhouette and material vocabulary: a broad armored leviathan with
 keels and swept fins, a tall fronded grazer, and a low clawed stalker. The
 three GLBs together occupy about 360 KB after the second authored pass. The fauna fixtures are full sim
 spectator recordings, trimmed for the repository by
-`tools/viewer/record_art_fixtures.sh`; `art_repel.thawrec` has SHA-256
+`tools/viewer/record_art_fixtures.py`; `art_repel.thawrec` has SHA-256
 `37e8698dcefd889a506377b8489f2b17876a0985852c07be2431ad78908fec0b`.
 That pass added segmented warning plates and gills to the leviathan, a broad
 blue saddle and ivory sails to the grazer, and sickles and hot hunting marks to

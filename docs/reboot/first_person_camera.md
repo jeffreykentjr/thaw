@@ -297,15 +297,15 @@ Defects found and fixed:
   in first person now compiles pipelines synchronously (`main.rs`, the
   render plugin), and the view-model's pose runs before visibility is
   propagated (`view.rs`). Six runs of that 30 second clip are now
-  byte-equal, and `determinism_check.sh` gained it (`ego_work_clip`).
+  byte-equal, and `determinism_check.py` gained it (`ego_work_clip`).
 
 Results:
 
 - Gate: `THAW_EGO_VOID_CHECK=BIN tools/viewer/check_viewer.py` prints
   GATE_OK (fmt, native and wasm32 clippy, 381 tests, 2 ignored) and
-  EGO_VOID_OK on 208 frames; `SHEET=1 tools/viewer/ego_void_check.sh`
+  EGO_VOID_OK on 208 frames; `SHEET=1 tools/viewer/ego_void_check.py`
   wrote 7 look sheets, checked by eye.
-- Review set: `tools/viewer/ego_review.sh BIN OUT`, 48 frames and four
+- Review set: `tools/viewer/ego_review.py BIN OUT`, 48 frames and four
   sheets, every frame checked by eye before and after the map fix. No
   void, no sky below the horizon, no near-plane cut: the objects cut in the
   frames are cut by the frame edge (a station crate beside the apron, the
@@ -318,7 +318,7 @@ Results:
   the walk out, the turn to the vent, the tool rising and striking with
   sparks and steam, the walk back, the deposit and process at the stack,
   the later walk over the glacier. Steady, no cut or flip.
-- Determinism: `CAMERA=all determinism_check.sh` passed (the follow clip
+- Determinism: `CAMERA=all determinism_check.py` passed (the follow clip
   450 frames and the first-person clip 300 frames byte-equal, eight stills
   byte-identical over three runs), and `CAMERA=ego` with the new work clip
   passed (both first-person clips 300 frames byte-equal).
@@ -341,15 +341,15 @@ Results:
   passed (follow and first person, equal pixels for both worlds) and
   `tools/pixel/test_null_pair_export.py` 20 passed (the Ego Gather pair
   strict).
-- Isometric unchanged: `tools/viewer/shotset.sh BIN OUT --no-clip --no-hud`
+- Isometric unchanged: `tools/viewer/shotset.py BIN OUT --no-clip --no-hud`
   on this build and on a build of `main` (2af77f51e, the branch's base):
   the same pass-band hits (full 12/12, follow 12/12, seat_1040 12/12,
   seat_3244 10/12) and the same framing. The follow, seat_1040 and
   seat_3244 world frames are byte-identical to main; the full camera
   differs in its far corners (the ring). The isometric stills and clip of
-  `determinism_check.sh` are byte-identical to the previous commit's (one
+  `determinism_check.py` are byte-identical to the previous commit's (one
   pixel by one level in one clip frame, the bloom noise the check allows).
-  `ab_merge.sh` remains for the land step.
+  `ab_merge.py` remains for the land step.
 - Claude Opus 5.5 on Bedrock (`trailer/tools/judge.py --model opus`, one
   sheet of 12 tiles: the six review positions, one live, one low sun and
   four clip frames; two calls, the first returned no text, about $0.17).
@@ -367,11 +367,11 @@ Land checks, 2026-10-03, on 2ecc3ab55 rebased on `main` 2af77f51e
 (release viewer and sim from `thaw-ego-target`, headless mutter
 `thaw-ego-land`):
 
-- `check_viewer.sh` with `THAW_EGO_VOID_CHECK`: GATE_OK, 381 tests passed,
+- `check_viewer.py` with `THAW_EGO_VOID_CHECK`: GATE_OK, 381 tests passed,
   2 ignored, EGO_VOID_OK on 208 frames. At the repository root
   `cargo fmt --check`, `cargo clippy --workspace -- -D warnings` and
   `cargo test --workspace` (539 tests) pass.
-- Isometric A/B (`ab_merge.sh`, label `ego_2ecc3ab55`, A = `main`, B =
+- Isometric A/B (`ab_merge.py`, label `ego_2ecc3ab55`, A = `main`, B =
   `main` merged with this branch): the same pass-band hits on both sides
   (full 12/12, follow_s0 11/12, seat_3244 10/12, seat_1040 11/12), every
   `measure_*.txt` identical, so no watched check moved, and no FAILED in
@@ -381,7 +381,7 @@ Land checks, 2026-10-03, on 2ecc3ab55 rebased on `main` 2af77f51e
   differs only in its right corner past the terrain (the ring), and the
   HUD frames of full and seat_1040 differ where that corner shows
   through the glass panels.
-- Determinism (`CAMERA=all determinism_check.sh`): the follow clip (450
+- Determinism (`CAMERA=all determinism_check.py`): the follow clip (450
   frames) and both first-person clips (300 frames each) byte-equal, all
   eight stills byte-identical over three runs.
 - Native pixel tests: `test_producer_e2e.py` 8 passed (the Ego episode
@@ -690,7 +690,7 @@ of the $2 cap):
 
 Measured:
 
-- `ego_void_check.sh`: EGO_VOID_OK on 208 frames (13 eyes, 8 headings, two
+- `ego_void_check.py`: EGO_VOID_OK on 208 frames (13 eyes, 8 headings, two
   worlds), run inside the gate. The look sheets were checked by eye.
 - Frame time (`--frame-stats 15`, 1920x1080, Radeon 8060S, Vulkan): at eye
   level on the terrain's west edge looking east across the map, mean
@@ -701,13 +701,13 @@ Measured:
   --query camera=ego`): WebGPU and WebGL2 load, fetch the art and build
   the views with 0 failures after the fix; both screenshots show the
   opening first-person frame.
-- Determinism (`CAMERA=all determinism_check.sh`): both clips byte-equal
+- Determinism (`CAMERA=all determinism_check.py`): both clips byte-equal
   frame by frame (450 and 300 frames), all eight stills byte-identical
   over three runs.
 - Native pixel tests with this viewer: `tools/pixel/test_null_pair_export.py`
   passed except the Ego Gather pair, which passes since "Own work in first
   person"; `test_replay_session.py -k hidden_route_change_keeps` 2 passed.
-- `tools/viewer/check_viewer.sh` with `THAW_EGO_VOID_CHECK`: GATE_OK (368
+- `tools/viewer/check_viewer.py` with `THAW_EGO_VOID_CHECK`: GATE_OK (368
   tests, 2 ignored).
 
 Found, not first-person: at 640x480 the replay HUD's wildlife chip
@@ -779,7 +779,7 @@ Verification, 2026-10-02 (release viewer from this branch, headless mutter
   or scene camera); its pose rises, strikes and sinks as a function of
   progress; in first person a gather's sparks fly round the node, once,
   and a deposit leaves from the view-model's tool tip and lands ahead of
-  the eye. `check_viewer.sh` with the void check: GATE_OK (374 tests, 2
+  the eye. `check_viewer.py` with the void check: GATE_OK (374 tests, 2
   ignored), EGO_VOID_OK on 208 frames.
 - The Ego Gather pair is a strict pass: the expected-failure mark is gone
   and the case asserts the first pixel difference at or after the view
@@ -794,7 +794,7 @@ Verification, 2026-10-02 (release viewer from this branch, headless mutter
 - Isometric unchanged: follow stills at a gather, a process and two
   repels, the paper's repel frame, full, scene, seat and seat play at
   1440x860 are byte-identical to the viewer built from the previous commit.
-- Determinism: `CAMERA=ego determinism_check.sh` passed (the 10 second clip,
+- Determinism: `CAMERA=ego determinism_check.py` passed (the 10 second clip,
   which holds a process beat, byte-equal over 300 frames; four stills
   byte-identical over three runs). A gather, a process and a repel still
   are byte-identical after 20, 60 and 120 warm-up frames.
@@ -839,11 +839,11 @@ Verification (release viewer from this branch, headless mutter
 `WAYLAND_DISPLAY=thaw-ego-look`; frames, sheets and judge answers in
 `$CHECKOUT/look/`, not in git):
 
-- `ego_void_check.sh` with `SHEET=1`: EGO_VOID_OK on 208 frames before and
+- `ego_void_check.py` with `SHEET=1`: EGO_VOID_OK on 208 frames before and
   after; all 14 look sheets checked by eye before and after. The sawtooth
   crest and the regular foothill scallops at the map edge are gone; the
   open field between zones carries rocks, plates and soft drifts.
-- `ego_review.sh`: 48 frames and four sheets checked by eye; none of its
+- `ego_review.py`: 48 frames and four sheets checked by eye; none of its
   six positions faces the sun, and the apron frame (the pacing fixture,
   scientist 1, 43 units from the station's middle) was already clear and
   is unchanged, with the dome 23 units away. In the void check the eye in
@@ -862,7 +862,7 @@ Verification (release viewer from this branch, headless mutter
   The eye-level detail is spawned only on first entering first person (an
   earlier version spawned it at the start and shifted the HUD's draw
   order).
-- Determinism: `CAMERA=ego determinism_check.sh` passed (the 10 second
+- Determinism: `CAMERA=ego determinism_check.py` passed (the 10 second
   clip byte-equal over 300 frames, four stills byte-identical over three
   runs).
 - Tests: the station solids cover every part of the station model over 3
@@ -956,15 +956,15 @@ Verification (release viewer from `feat/eye-level` after the review
 fixes, rebased on main 2fddf7761, headless mutter
 `WAYLAND_DISPLAY=thaw-eye-level`):
 
-- `check_viewer.sh` with the void check: GATE_OK, 466 tests passed,
+- `check_viewer.py` with the void check: GATE_OK, 466 tests passed,
   EGO_VOID_OK on 208 frames.
-- `ab_merge.sh feat/eye-level eye_level_3` against main 2fddf7761: 46 of
+- `ab_merge.py feat/eye-level eye_level_3` against main 2fddf7761: 46 of
   48 on both sides (full 12, follow 12, seat 3244 10, seat 1040 12). The
   world-only frames are byte-identical except the mirrored seat 3244
   render (one pixel, one level in the earlier run); frames with the HUD
   differ only under the replay scrubber's glass in the bottom left, by at
   most 9 of 255 levels.
-- `CAMERA=all determinism_check.sh`: passed; all three clips byte-equal
+- `CAMERA=all determinism_check.py`: passed; all three clips byte-equal
   and every still identical over three runs (fig5b within 1 byte). An
   earlier run on the first build had one isometric still differ once each
   time (the bloom flake the script describes, in lit windows and bright

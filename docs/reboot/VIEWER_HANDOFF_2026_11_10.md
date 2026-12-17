@@ -85,10 +85,10 @@ Before and after stills at the four review cameras: [sprint_2026_11_10.md](../pl
 
 | Check | Result |
 |---|---|
-| Pass band, `tools/viewer/shotset.sh` | full 12/12, follow 12/12, seat camp (`seat_1040`) 12/12, seat vent pass (`seat_3244`) 12/12. Before the sprint: 12, 12, 12, 10. |
-| `tools/viewer/check_viewer.sh` | GATE_OK, 911 tests |
-| `tools/viewer/determinism_check.sh` | stills 0 bytes differ, clip 0 px |
-| `tools/viewer/motion_check.sh` | MOTION_OK |
+| Pass band, `tools/viewer/shotset.py` | full 12/12, follow 12/12, seat camp (`seat_1040`) 12/12, seat vent pass (`seat_3244`) 12/12. Before the sprint: 12, 12, 12, 10. |
+| `tools/viewer/check_viewer.py` | GATE_OK, 911 tests |
+| `tools/viewer/determinism_check.py` | stills 0 bytes differ, clip 0 px |
+| `tools/viewer/motion_check.py` | MOTION_OK |
 | `tools/viewer/web_check.py` | WebGPU and WebGL2 both load with 0 failed requests, exceptions or panics |
 | Sim | fmt, clippy, workspace tests, smoke test 7/7, validation suite, two-condition witness on both CI references |
 
@@ -124,17 +124,17 @@ Commands, from the repository root:
 ```sh
 (cd thaw-viewer && cargo build --release)
 B=thaw-viewer/target/release/thaw-viewer
-tools/viewer/check_viewer.sh                       # tests, lints, wasm check
-tools/viewer/shotset.sh $B OUT --compare BEFORE     # frames, pass band, compare sheets
-tools/viewer/ego_review.sh $B OUT/ego               # first-person stills
-tools/viewer/determinism_check.sh $B OUT/det
-tools/viewer/motion_check.sh $B OUT/motion
+tools/viewer/check_viewer.py                       # tests, lints, wasm check
+tools/viewer/shotset.py $B OUT --compare BEFORE     # frames, pass band, compare sheets
+tools/viewer/ego_review.py $B OUT/ego               # first-person stills
+tools/viewer/determinism_check.py $B OUT/det
+tools/viewer/motion_check.py $B OUT/motion
 (cd thaw-viewer && trunk build --release)
 mkdir -p OUT/web
 .venv/bin/python tools/viewer/web_check.py thaw-viewer/dist OUT/web
 ```
 
-`shotset.sh` defaults its comparison folder to `$THAW_LOOK_SHARED`
+`shotset.py` defaults its comparison folder to `$THAW_LOOK_SHARED`
 (see [VISUAL_PLAYBOOK.md](VISUAL_PLAYBOOK.md)); pass `--compare` explicitly.
 
 ### Lost artifacts
@@ -142,7 +142,7 @@ mkdir -p OUT/web
 The sprint's working frames, judge reports and review notes were kept in a
 temporary session folder that no longer exists. Nothing was archived to S3.
 To get a before set, build the viewer at `48dc320d3` (main just before #919)
-and run `shotset.sh` and `ego_review.sh`; the captures are deterministic, so
+and run `shotset.py` and `ego_review.py`; the captures are deterministic, so
 this reproduces the baseline exactly. The after set is any build of
 `559f4bd54`. The findings below are recorded here so they are not lost.
 
