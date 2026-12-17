@@ -1,5 +1,3 @@
-# The owner reviews changes to the community admission boundary.
-/docs/reboot/community_registry_v1.json @jeffreykentjr
+# The owner reviews changes to the scenario admission boundary.
 /scenarios/ @jeffreykentjr
 /docs/reboot/certification/ @jeffreykentjr
-/tools/community_registry.py @jeffreykentjr

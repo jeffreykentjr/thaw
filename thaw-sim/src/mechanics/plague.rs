@@ -7,41 +7,10 @@ use crate::ecs::bundles::ResourceNodeBundle;
 use crate::ecs::components::*;
 use crate::ecs::resources::{GameParamsRes, NextEntityId};
 
-use super::{MechanicDeclaration, access_type};
-use std::any::TypeId;
-
-pub const DECLARATION: MechanicDeclaration = MechanicDeclaration {
-    id: "resource_plague",
-    reads: &[
-        "ResourceNodeId",
-        "ResourceNodeType",
-        "CurrentZone",
-        "ZoneId",
-        "Position",
-        "GameParamsRes",
-    ],
-    writes: &[
-        "ResourceQuantity",
-        "Accessible",
-        "ResourceNodeBundle",
-        "NextEntityId",
-    ],
-    prepared_reads: &["Position", "ZoneId"],
-    prepared_writes: &[],
-    deferred_writes: &["ResourceNodeBundle"],
-    streams: &[],
-    observations: &["Observation.visible_resources", "Observation.events"],
-    actions: &[],
-    events: &["plague:<resource_type>"],
-    snapshot_version: 1,
-    certification: Some("P2 B1a: docs/reboot/p2_design.md section 4.1"),
-};
-
 pub const PLAGUE_XENOFLORA_REGEN_RATE: f32 = 0.1 / 60.0;
 
-/// These are the Bevy parameters passed into the plague effect by the shared
-/// disaster scheduler. The access probe uses the same types, so query changes
-/// also change the access metadata checked against the declaration.
+/// The Bevy parameters passed into the plague effect by the shared disaster
+/// scheduler.
 pub type PlagueParams<'w> = Res<'w, GameParamsRes>;
 pub type PlagueNextId<'w> = ResMut<'w, NextEntityId>;
 macro_rules! plague_node_query {
@@ -57,29 +26,6 @@ macro_rules! plague_node_query {
             With<ResourceNodeId>,
         >
     };
-}
-
-pub fn access_probe(
-    _commands: Commands,
-    _params: PlagueParams,
-    _next_id: PlagueNextId,
-    _resource_nodes: plague_node_query!(),
-) {
-}
-
-pub fn access_types() -> [(TypeId, &'static str); 10] {
-    [
-        access_type::<GameParamsRes>(),
-        access_type::<NextEntityId>(),
-        access_type::<ResourceNodeId>(),
-        access_type::<CurrentZone>(),
-        access_type::<ResourceNodeType>(),
-        access_type::<ResourceQuantity>(),
-        access_type::<Accessible>(),
-        access_type::<Position>(),
-        access_type::<ZoneId>(),
-        access_type::<ResourceNodeBundle>(),
-    ]
 }
 
 /// Apply the already-triggered plague. The caller owns scheduling, tracker
@@ -109,7 +55,6 @@ pub fn apply(
             quantity.regen_rate = 0.0;
             quantity.recovery_pulse = None;
             quantity.seasonal_regrowth = None;
-            quantity.vein_shedding = None;
             accessible.0 = false;
         }
     }
@@ -134,7 +79,6 @@ pub fn apply(
                         recovery_pulse: None,
                         seasonal_regrowth: None,
                         weather_regrowth_multiplier: None,
-                        vein_shedding: None,
                     },
                     quality: ResourceQuality(0.5),
                     accessible: Accessible(true),

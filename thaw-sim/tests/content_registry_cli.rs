@@ -16,11 +16,6 @@ fn registry_cli_checks_candidate_data_without_starting_a_sim() {
     );
     let summary: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(summary["schema_version"], 1);
-    assert_eq!(summary["events"], serde_json::json!(["plague"]));
-    assert_eq!(
-        summary["conditions"],
-        serde_json::json!(["recover_from_plague"])
-    );
     assert_eq!(
         summary["items"],
         serde_json::json!([
@@ -46,7 +41,6 @@ fn registry_cli_checks_candidate_data_without_starting_a_sim() {
         summary["buildings"],
         serde_json::json!(["field_station", "comm_relay"])
     );
-    assert_eq!(summary["scoring"]["extraction_partial_threshold"], 0.0);
 
     let candidate = tempfile::NamedTempFile::new().unwrap();
     std::fs::write(
@@ -107,29 +101,12 @@ fn registry_cli_checks_candidate_data_without_starting_a_sim() {
         String::from_utf8_lossy(&failed.stderr).contains("processing_slots must be in [1, 16]")
     );
 
-    for value in ["nan", "-0.1", "1.1"] {
-        std::fs::write(
-            candidate.path(),
-            include_str!("../content/registry_v1.toml").replace(
-                "extraction_partial_threshold = 0.0",
-                &format!("extraction_partial_threshold = {value}"),
-            ),
-        )
-        .unwrap();
-        let failed = Command::new(env!("CARGO_BIN_EXE_thaw-sim"))
-            .arg("--check-content-registry")
-            .arg(candidate.path())
-            .output()
-            .unwrap();
-        assert!(!failed.status.success());
-        assert!(String::from_utf8_lossy(&failed.stderr).contains("extraction_partial_threshold"));
-    }
-
+    // Scoring belongs to the episode config, so a registry cannot carry it.
     std::fs::write(
         candidate.path(),
-        include_str!("../content/registry_v1.toml").replace(
-            "extraction_partial_threshold = 0.0",
-            "extraction_partial_threshold = 0.0\nbonus = 1",
+        format!(
+            "{}\n[scoring]\nextraction_partial_threshold = 0.25\n",
+            include_str!("../content/registry_v1.toml")
         ),
     )
     .unwrap();
@@ -139,5 +116,5 @@ fn registry_cli_checks_candidate_data_without_starting_a_sim() {
         .output()
         .unwrap();
     assert!(!failed.status.success());
-    assert!(String::from_utf8_lossy(&failed.stderr).contains("unknown field `bonus`"));
+    assert!(String::from_utf8_lossy(&failed.stderr).contains("unknown field `scoring`"));
 }

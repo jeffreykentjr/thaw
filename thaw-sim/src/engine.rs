@@ -154,8 +154,6 @@ pub fn insert_sim_resources(
 /// A new system goes at the position where its inputs are ready. Adding a
 /// system here does not move any other.
 pub fn add_sim_systems(app: &mut App) {
-    crate::mechanics::validate_builtin_access()
-        .expect("built-in mechanic ECS access must match its declaration");
     app.insert_resource(output::RouteSnapshotCache::default());
     // Read by consume_actions, filled ahead by handle_control_messages.
     #[cfg(feature = "native-net")]
@@ -186,11 +184,7 @@ pub fn add_sim_systems(app: &mut App) {
                 )
                     .chain_ignore_deferred(),
                 simulation::tick_resources,
-                (
-                    crate::mechanics::recovery::tick_recovery,
-                    crate::mechanics::shedding::tick_shedding,
-                )
-                    .chain_ignore_deferred(),
+                crate::mechanics::recovery::tick_recovery,
                 simulation::clamp_resource_quantities,
                 simulation::decay_harvest_noise,
                 simulation::update_routes,

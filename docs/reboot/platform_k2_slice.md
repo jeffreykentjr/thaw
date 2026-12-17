@@ -1,8 +1,7 @@
 # K2 mechanic access slices
 
-Status: two built-in mechanics checked, 2026-09-28. The first is the scheduled
-resource plague used by the existing P2 B1a `deplete_1x` condition. K2 as a
-whole is still open.
+Status: removed on 2026-12-17. Nothing used it, so the code this page
+describes is gone; the page is kept as the record of what was tried.
 
 ## Contract in this slice
 

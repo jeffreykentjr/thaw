@@ -1,7 +1,8 @@
 //! Versioned declarations for built-in gameplay hooks and data-defined goods.
 //!
-//! New raw and processed item IDs and their recipes are registry data. Plague,
-//! recovery, construction, and outpost effects still use compiled handlers.
+//! New raw and processed item IDs, their recipes and building costs are
+//! registry data. Plague, recovery, construction, and outpost effects use
+//! compiled handlers.
 
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
@@ -10,33 +11,22 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::{DisasterEffect, DisasterTrigger, EpisodeConfig, GameMode, ScenarioCriterion};
 use crate::ecs::components::{ItemType, ResourceType, StructureType};
-use crate::mechanics::DECLARATIONS;
 
 pub const SCHEMA_VERSION: u32 = 1;
+/// The raw goods the compiled plague effect can strike.
+const PLAGUE_RESOURCE_TYPES: [&str; 3] = ["geothermal_ore", "cryo_crystal", "xenoflora_sample"];
 static ACTIVE_REGISTRY: OnceLock<ContentRegistry> = OnceLock::new();
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ContentRegistry {
     pub schema_version: u32,
-    pub events: Vec<EventDefinition>,
-    pub conditions: Vec<ConditionDefinition>,
     #[serde(default)]
     pub items: Vec<ItemDefinition>,
     #[serde(default)]
     pub recipes: Vec<RecipeDefinition>,
     #[serde(default)]
     pub buildings: Vec<BuildingDefinition>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scoring: Option<ScoringDefinition>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ScoringDefinition {
-    /// Minimum extraction completion that earns a partial outcome. Zero
-    /// preserves the original rule: every incomplete extraction is partial.
-    pub extraction_partial_threshold: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -113,23 +103,6 @@ pub struct RecipeIngredientDefinition {
     pub quantity_per_input: u32,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct EventDefinition {
-    pub id: String,
-    pub kind: String,
-    pub mechanic: String,
-    pub resource_types: Vec<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ConditionDefinition {
-    pub id: String,
-    pub kind: String,
-    pub requires_event: String,
-}
-
 impl ContentRegistry {
     pub fn parse(text: &str) -> Result<Self, String> {
         let registry: Self =
@@ -145,95 +118,6 @@ impl ContentRegistry {
                 self.schema_version, SCHEMA_VERSION
             ));
         }
-        let mut event_ids = BTreeSet::new();
-        let mut event_kinds = BTreeSet::new();
-        for event in &self.events {
-            if event.id.is_empty() || !event_ids.insert(event.id.as_str()) {
-                return Err(format!(
-                    "content event id {:?} is empty or duplicated",
-                    event.id
-                ));
-            }
-            if event.kind != "plague" || !event_kinds.insert(event.kind.as_str()) {
-                return Err(format!(
-                    "content event {} has unsupported or duplicated kind {:?}",
-                    event.id, event.kind
-                ));
-            }
-            if !DECLARATIONS.iter().any(|item| item.id == event.mechanic) {
-                return Err(format!(
-                    "content event {} refers to undeclared mechanic {:?}",
-                    event.id, event.mechanic
-                ));
-            }
-            if event.mechanic != "resource_plague" {
-                return Err(format!(
-                    "content event {} plague kind requires resource_plague mechanic",
-                    event.id
-                ));
-            }
-            if event.resource_types.is_empty() {
-                return Err(format!("content event {} has no resource_types", event.id));
-            }
-            let mut resources = BTreeSet::new();
-            for resource in &event.resource_types {
-                if !matches!(
-                    resource.as_str(),
-                    "geothermal_ore" | "cryo_crystal" | "xenoflora_sample"
-                ) || !resources.insert(resource.as_str())
-                {
-                    return Err(format!(
-                        "content event {} has unsupported or duplicated resource_type {:?}",
-                        event.id, resource
-                    ));
-                }
-            }
-        }
-        if !event_kinds.contains("plague") {
-            return Err("content registry is missing the plague event".to_string());
-        }
-
-        let mut condition_ids = BTreeSet::new();
-        let mut condition_kinds = BTreeSet::new();
-        for condition in &self.conditions {
-            if condition.id.is_empty() || !condition_ids.insert(condition.id.as_str()) {
-                return Err(format!(
-                    "content condition id {:?} is empty or duplicated",
-                    condition.id
-                ));
-            }
-            if condition.kind != "recover_from_plague"
-                || !condition_kinds.insert(condition.kind.as_str())
-            {
-                return Err(format!(
-                    "content condition {} has unsupported or duplicated kind {:?}",
-                    condition.id, condition.kind
-                ));
-            }
-            if !event_ids.contains(condition.requires_event.as_str()) {
-                return Err(format!(
-                    "content condition {} refers to unknown event {:?}",
-                    condition.id, condition.requires_event
-                ));
-            }
-            let event = self
-                .events
-                .iter()
-                .find(|event| event.id == condition.requires_event)
-                .expect("validated event id exists");
-            if event.kind != "plague" {
-                return Err(format!(
-                    "content condition {} requires a plague event",
-                    condition.id
-                ));
-            }
-        }
-        if !condition_kinds.contains("recover_from_plague") {
-            return Err(
-                "content registry is missing the recover_from_plague condition".to_string(),
-            );
-        }
-
         let mut item_ids = BTreeSet::new();
         for item in &self.items {
             if item.id.is_empty() || !item_ids.insert(item.id.as_str()) {
@@ -414,22 +298,7 @@ impl ContentRegistry {
                 ));
             }
         }
-        if let Some(scoring) = &self.scoring
-            && (!scoring.extraction_partial_threshold.is_finite()
-                || !(0.0..=1.0).contains(&scoring.extraction_partial_threshold))
-        {
-            return Err(
-                "content scoring extraction_partial_threshold must be finite and in [0, 1]"
-                    .to_string(),
-            );
-        }
         Ok(())
-    }
-
-    pub fn extraction_partial_threshold(&self) -> f32 {
-        self.scoring
-            .as_ref()
-            .map_or(0.0, |scoring| scoring.extraction_partial_threshold)
     }
 
     pub fn building_material_cost(&self, structure_type: StructureType) -> Option<u32> {
@@ -813,11 +682,6 @@ impl ContentRegistry {
                 ));
             }
         }
-        let plague = self
-            .events
-            .iter()
-            .find(|event| event.kind == "plague")
-            .ok_or("content registry is missing the plague event")?;
         let zones: BTreeSet<u32> = config.map.zones.iter().map(|zone| zone.zone_id).collect();
         for (index, schedule) in config.disasters.iter().enumerate() {
             let conditions = match &schedule.trigger {
@@ -864,9 +728,9 @@ impl ContentRegistry {
                 ..
             } = &schedule.effect
             {
-                if !plague.resource_types.contains(resource_type) {
+                if !PLAGUE_RESOURCE_TYPES.contains(&resource_type.as_str()) {
                     return Err(format!(
-                        "disasters[{index}] plague resource_type {:?} is not registered",
+                        "disasters[{index}] plague resource_type {:?} is not a plague target",
                         resource_type
                     ));
                 }
@@ -884,23 +748,13 @@ impl ContentRegistry {
         }
         if let GameMode::Scenario(scenario) = &config.game_mode {
             for (index, criterion) in scenario.success_criteria.iter().enumerate() {
-                if let ScenarioCriterion::RecoverFromPlague { resource_type, .. } = criterion {
-                    if !self
-                        .conditions
-                        .iter()
-                        .any(|condition| condition.kind == "recover_from_plague")
-                    {
-                        return Err(
-                            "content registry is missing the recover_from_plague condition"
-                                .to_string(),
-                        );
-                    }
-                    if !plague.resource_types.contains(resource_type) {
-                        return Err(format!(
-                            "scenario.success_criteria[{index}] recovery resource_type {:?} is not registered",
-                            resource_type
-                        ));
-                    }
+                if let ScenarioCriterion::RecoverFromPlague { resource_type, .. } = criterion
+                    && !PLAGUE_RESOURCE_TYPES.contains(&resource_type.as_str())
+                {
+                    return Err(format!(
+                        "scenario.success_criteria[{index}] recovery resource_type {:?} has no plague",
+                        resource_type
+                    ));
                 }
             }
         }
@@ -910,13 +764,9 @@ impl ContentRegistry {
     pub fn summary(&self) -> serde_json::Value {
         serde_json::json!({
             "schema_version": self.schema_version,
-            "compiled_mechanics": DECLARATIONS.iter().map(|declaration| declaration.id).collect::<Vec<_>>(),
-            "events": self.events.iter().map(|event| &event.id).collect::<Vec<_>>(),
-            "conditions": self.conditions.iter().map(|condition| &condition.id).collect::<Vec<_>>(),
             "items": self.items.iter().map(|item| &item.id).collect::<Vec<_>>(),
             "recipes": self.recipes.iter().map(|recipe| &recipe.id).collect::<Vec<_>>(),
             "buildings": self.buildings.iter().map(|building| &building.id).collect::<Vec<_>>(),
-            "scoring": self.scoring,
         })
     }
 
@@ -1211,14 +1061,6 @@ mod tests {
                     .contains("lowercase ID")
             );
         }
-    }
-
-    #[test]
-    fn optional_scoring_keeps_old_candidate_rule() {
-        let source = include_str!("../content/registry_v1.toml");
-        let old = source.replace("[scoring]\nextraction_partial_threshold = 0.0", "");
-        let registry = ContentRegistry::parse(&old).unwrap();
-        assert_eq!(registry.extraction_partial_threshold(), 0.0);
     }
 
     #[test]
@@ -1663,33 +1505,12 @@ mod tests {
     }
 
     #[test]
-    fn registry_rejects_bad_version_link_and_resource() {
+    fn registry_rejects_bad_version_and_unknown_sections() {
         let source = include_str!("../content/registry_v1.toml");
         assert!(
             ContentRegistry::parse(&source.replace("schema_version = 1", "schema_version = 2"))
                 .unwrap_err()
                 .contains("schema_version")
-        );
-        assert!(
-            ContentRegistry::parse(&source.replace(
-                "requires_event = \"plague\"",
-                "requires_event = \"missing\""
-            ))
-            .unwrap_err()
-            .contains("unknown event")
-        );
-        assert!(
-            ContentRegistry::parse(&source.replace("\"cryo_crystal\"", "\"unknown\""))
-                .unwrap_err()
-                .contains("resource_type")
-        );
-        let duplicate = format!(
-            "{source}\n[[events]]\nid = \"plague\"\nkind = \"plague\"\nmechanic = \"resource_plague\"\nresource_types = [\"cryo_crystal\"]\n"
-        );
-        assert!(
-            ContentRegistry::parse(&duplicate)
-                .unwrap_err()
-                .contains("duplicated")
         );
         let extra = source.replace("schema_version = 1", "schema_version = 1\nextra = 1");
         assert!(
@@ -1697,35 +1518,13 @@ mod tests {
                 .unwrap_err()
                 .contains("unknown field")
         );
-        let mechanic = source.replace("mechanic = \"resource_plague\"", "mechanic = \"missing\"");
-        assert!(
-            ContentRegistry::parse(&mechanic)
-                .unwrap_err()
-                .contains("undeclared mechanic")
+        let events = format!(
+            "{source}\n[[events]]\nid = \"plague\"\nkind = \"plague\"\nmechanic = \"resource_plague\"\nresource_types = [\"cryo_crystal\"]\n"
         );
-    }
-
-    #[test]
-    fn data_only_resource_limit_changes_episode_validation() {
-        let source = include_str!("../content/registry_v1.toml");
-        let limited = source.replace(
-            "[\"geothermal_ore\", \"cryo_crystal\", \"xenoflora_sample\"]",
-            "[\"cryo_crystal\"]",
-        );
-        assert_ne!(limited, source);
-        let registry = ContentRegistry::parse(&limited).unwrap();
-        let b1a = Path::new(env!("CARGO_MANIFEST_DIR")).join("../episodes/deplete_1x.toml");
-        registry
-            .validate_episode(&crate::config::loader::load_episode_config(&b1a).unwrap())
-            .unwrap();
-        let human =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../episodes/demand/or_human_demand.toml");
-        let config = crate::config::loader::load_episode_config(&human).unwrap();
         assert!(
-            registry
-                .validate_episode(&config)
+            ContentRegistry::parse(&events)
                 .unwrap_err()
-                .contains("not registered")
+                .contains("unknown field")
         );
     }
 
@@ -1741,7 +1540,7 @@ mod tests {
                 .unwrap()
                 .validate_episode(&config)
                 .unwrap_err()
-                .contains("not registered")
+                .contains("not a plague target")
         );
         if let DisasterEffect::Plague {
             resource_type,

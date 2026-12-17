@@ -1,10 +1,12 @@
 # K3 first data registry slice
 
 Status: first implementation slice, 2026-09-27. The built-in version 1 TOML
-registry at `thaw-sim/content/registry_v1.toml` describes the existing plague
-event handler and the `recover_from_plague` scenario condition. The event
-points to K2's `resource_plague` declaration. This is a data contract for
-handlers already compiled into the simulator, not a general event executor.
+registry at `thaw-sim/content/registry_v1.toml` declares items, recipes and
+building costs for handlers already compiled into the simulator. On
+2026-12-17 the registry's plague-only `[[events]]` and `[[conditions]]`
+sections and its `[scoring]` section were removed: the plague's resource types
+are fixed in code, and a registry can no longer change how an episode is
+scored.
 
 ## Follow-up: one processing recipe
 
@@ -22,9 +24,8 @@ a unique ID, declare both linked items, convert a registered raw item to a
 registered processed item, and provide a finite yield in `(0, 1]`. Recipe
 combinations are read from the registry, so creators can offer another route
 between existing goods without adding a Rust handler.
-The `--check-content-registry` result lists item and recipe IDs. As with the
-plague event, checking a candidate does not install it into an existing sim
-binary; the built-in file is embedded at build time. This slice does not
+The `--check-content-registry` result lists item and recipe IDs. Checking a
+candidate does not install it into an existing sim binary; the built-in file is embedded at build time. This slice does not
 provide new item types, multi-input recipes, general building behavior,
 denizens, or benchmark admission. For a runnable alternate recipe, see
 [Processing recipes from content data](registry_processing_recipes.md).
@@ -95,31 +96,10 @@ snapshot. In a multi-slot candidate, the acting scientist's filtered
 full station. Ordinary episodes retain their existing one-slot behavior and
 observation bytes.
 
-## Follow-up: extraction partial threshold
-
-The built-in registry declares `[scoring].extraction_partial_threshold = 0.0`.
-At the extraction tick, an incomplete shipment with a completion fraction at
-or above this threshold is `partial`; one below it is `loss`. A complete
-shipment remains a `win`, and the numeric `extraction_completion` readout is
-unchanged. Zero keeps the existing rule that every incomplete shipment is
-partial. An older candidate without `[scoring]` also uses zero. The validator
-requires a finite threshold in `[0, 1]` and rejects unknown scoring fields.
-
-The free `openreward/test_python_api.py` check runs the same three-tick
-extraction episode twice with no deliveries. The default scores zero
-completion as `partial`; a local candidate threshold of `0.25` scores it
-`loss`. Both runs return the same terminal tick and seat observations. This
-is one compiled scoring decision under the existing development-only
-`--content-registry` switch, not a general scoring DSL or benchmark variant.
-
-`load_episode_config` validates plague resource types and affected zones
-against the registry and the episode map. It validates a recovery criterion's
-resource type against its linked plague event. Unknown schema versions,
-duplicate IDs or kinds, unsupported resource types, missing event links and
-unknown fields fail with an explanation. The built-in registry includes all
-three resource types supported by the old plague effect. Existing valid
-episode configs and their serialized bytes are unchanged. A bad plague value
-that previously failed only when it fired now fails when the config loads.
+`load_episode_config` checks a plague's resource type and affected zones, and
+a recovery criterion's resource type, against the three resource types the
+compiled plague supports and the episode map. A bad plague value that
+previously failed only when it fired fails when the config loads.
 
 Content authors can check a candidate file without starting an episode:
 
@@ -127,9 +107,6 @@ Content authors can check a candidate file without starting an episode:
 thaw-sim --check-content-registry path/to/registry.toml
 ```
 
-The command returns a JSON object with `schema_version`, event IDs and
-condition IDs, or exits nonzero with a diagnostic. The simulator uses the
-registry embedded in its build; checking a candidate file does not install
-it. Data-only changes within the supported plague handler are validated on
-the next build. New event and condition *handlers* still need code and their
-own certification before benchmark admission.
+The command returns a JSON object with `schema_version` and the item, recipe
+and building IDs, or exits nonzero with a diagnostic. Checking a candidate
+file does not install it.

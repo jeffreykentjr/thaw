@@ -360,9 +360,6 @@
     "resource_recovery_pulse": {
       "description": "Some resource sites do not recover continuously. On each tick that is a multiple of interval_ticks such a site gains amount, up to its capacity, even from empty. parameters lists the settings in use for each resource type."
     },
-    "vein_shedding": {
-      "description": "Some resource sites lose material on a fixed cycle. On each tick that is a multiple of interval_ticks such a site loses amount, down to empty, whether or not anyone gathers there. parameters lists the settings in use for each resource type."
-    },
     "weather_sensitive_regrowth": {
       "description": "Some resource sites recover at a different rate while timed weather that changes resource regrowth is active in their zone. The site's multiplier combines with the weather's own. parameters lists the multipliers in use for each resource type."
     },

@@ -395,8 +395,6 @@ pub struct ResourceQuantity {
     pub seasonal_regrowth: Option<crate::config::SeasonalRegrowth>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weather_regrowth_multiplier: Option<f32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub vein_shedding: Option<crate::config::VeinShedding>,
 }
 
 #[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]

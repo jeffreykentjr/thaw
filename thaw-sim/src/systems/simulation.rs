@@ -263,7 +263,6 @@ pub fn spawn_world(
                 recovery_pulse: res_cfg.recovery_pulse,
                 seasonal_regrowth: res_cfg.seasonal_regrowth.clone(),
                 weather_regrowth_multiplier: res_cfg.weather_regrowth_multiplier,
-                vein_shedding: res_cfg.vein_shedding,
             },
             quality: ResourceQuality(res_cfg.quality),
             accessible: Accessible(accessible),
@@ -1175,21 +1174,13 @@ pub fn check_episode_end(
                             republishes: 0,
                         });
                     } else {
-                        let partial_threshold = crate::content_registry::builtin()
-                            .expect("validated content registry")
-                            .extraction_partial_threshold();
-                        let outcome = if min_ratio >= partial_threshold {
-                            "partial"
-                        } else {
-                            "loss"
-                        };
                         println!(
                             "thaw: episode ended -- extraction tick reached, incomplete ({:.1}%)",
                             min_ratio * 100.0
                         );
                         running.0 = false;
                         commands.insert_resource(EpisodeOutcome {
-                            score: make_score(outcome, Some(min_ratio), None),
+                            score: make_score("partial", Some(min_ratio), None),
                             published: false,
                             republishes: 0,
                         });
@@ -3429,7 +3420,6 @@ mod tests {
                 recovery_pulse: None,
                 seasonal_regrowth: None,
                 weather_regrowth_multiplier: None,
-                vein_shedding: None,
             },
             ResourceQuality(0.8),
             Accessible(true),
@@ -3502,7 +3492,6 @@ mod tests {
                     recovery_pulse: None,
                     seasonal_regrowth: None,
                     weather_regrowth_multiplier: None,
-                    vein_shedding: None,
                 },
                 ResourceQuality(0.8),
                 Accessible(true),
@@ -3622,7 +3611,6 @@ mod tests {
                 recovery_pulse: None,
                 seasonal_regrowth: None,
                 weather_regrowth_multiplier: None,
-                vein_shedding: None,
             },
             ResourceQuality(0.8),
             Accessible(true),
@@ -3712,7 +3700,6 @@ mod tests {
                     recovery_pulse: None,
                     seasonal_regrowth: None,
                     weather_regrowth_multiplier: None,
-                    vein_shedding: None,
                 },
                 ResourceQuality(1.0),
                 Accessible(true),
@@ -3782,7 +3769,6 @@ mod tests {
                     recovery_pulse: None,
                     seasonal_regrowth: None,
                     weather_regrowth_multiplier: None,
-                    vein_shedding: None,
                 },
                 ResourceQuality(0.8),
                 Accessible(true),
@@ -3853,7 +3839,6 @@ mod tests {
                     }),
                     seasonal_regrowth: None,
                     weather_regrowth_multiplier: None,
-                    vein_shedding: None,
                 },
                 Accessible(true),
                 RequiresThawLevel(0.0),
@@ -3929,7 +3914,6 @@ mod tests {
                 }),
                 seasonal_regrowth: None,
                 weather_regrowth_multiplier: None,
-                vein_shedding: None,
             },
             Accessible(true),
             RequiresThawLevel(0.0),
@@ -4108,7 +4092,6 @@ mod tests {
             recovery_pulse: None,
             seasonal_regrowth: None,
             weather_regrowth_multiplier: None,
-            vein_shedding: None,
         };
         assert_eq!(
             super::effective_resource_regen_rate(
@@ -4139,7 +4122,6 @@ mod tests {
                 multipliers: vec![0.5, 1.5],
             }),
             weather_regrowth_multiplier: None,
-            vein_shedding: None,
         };
         let mut pollution = ExtractionPollution::default();
         pollution.change(1, 0.25);
@@ -8964,7 +8946,6 @@ pub fn tick_disasters(
                                 recovery_pulse: None,
                                 seasonal_regrowth: None,
                                 weather_regrowth_multiplier: None,
-                                vein_shedding: None,
                             },
                             quality: ResourceQuality(*quality),
                             accessible: Accessible(true),
@@ -9093,7 +9074,9 @@ pub fn tick_disasters(
                 amount,
             } => {
                 if let Some(pollution) = extraction_pollution.as_deref_mut() {
-                    crate::mechanics::pollution_cleanup::apply(pollution, affected_zones, *amount);
+                    for zone in affected_zones {
+                        pollution.change(*zone, -*amount);
+                    }
                 }
                 events.events_this_tick.push((
                     schedule.id,
@@ -12421,7 +12404,6 @@ mod regression_tests {
                 recovery_pulse: None,
                 seasonal_regrowth: None,
                 weather_regrowth_multiplier: None,
-                vein_shedding: None,
             },
             ResourceQuality(0.8),
             Accessible(true),
@@ -12694,7 +12676,6 @@ mod regression_tests {
                 recovery_pulse: None,
                 seasonal_regrowth: None,
                 weather_regrowth_multiplier: None,
-                vein_shedding: None,
                 spread: None,
                 requires_thaw_level: 0.5,
                 degrade_at_thaw_level: None,

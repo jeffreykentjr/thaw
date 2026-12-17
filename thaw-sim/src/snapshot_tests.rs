@@ -2773,12 +2773,12 @@ fn config_fingerprint_changes_with_the_config() {
     seed.seed += 1;
     assert_ne!(fingerprint(&seed), original);
 
-    let mut shedding = base.clone();
-    shedding.resources[0].vein_shedding = Some(thaw_sim::config::VeinShedding {
+    let mut pulse = base.clone();
+    pulse.resources[0].recovery_pulse = Some(thaw_sim::config::ResourceRecoveryPulse {
         interval_ticks: 4,
         amount: 1.0,
     });
-    assert_ne!(fingerprint(&shedding), original);
+    assert_ne!(fingerprint(&pulse), original);
 
     let mut bandwidth = base.clone();
     bandwidth.agents.bandwidth.drop_chance = 0.25;
@@ -4740,94 +4740,6 @@ fn pulse_recovery_config(enabled: bool) -> EpisodeConfig {
     config
 }
 
-#[test]
-fn vein_shedding_changes_a_nearby_seat_and_restores_exactly() {
-    let setup = |enabled| {
-        let mut config = load_config("level0_1x");
-        config.agents.spawn_zone = 1;
-        config.agents.perception_range = 40.0;
-        config.params.gather_duration = 1;
-        config.fauna.natural_spawns = false;
-        let ore = config
-            .resources
-            .iter_mut()
-            .find(|resource| resource.zone_id == 1 && resource.resource_type == "geothermal_ore")
-            .unwrap();
-        ore.quantity_max = 5.0;
-        ore.regen_rate = 0.0;
-        ore.harvest_noise = 0.0;
-        if enabled {
-            ore.vein_shedding = Some(thaw_sim::config::VeinShedding {
-                interval_ticks: 4,
-                amount: 5.0,
-            });
-        }
-        config
-    };
-    let observe = |messages: &[Vec<u8>]| -> serde_json::Value {
-        let bytes = messages
-            .iter()
-            .find(|message| u32::from_le_bytes(message[..4].try_into().unwrap()) == 0)
-            .unwrap();
-        rmp_serde::from_slice(&bytes[12..]).unwrap()
-    };
-    let mut active = Sim::new(setup(true));
-    let mut control = Sim::new(setup(false));
-    for _ in 0..3 {
-        active.tick(&[]);
-        control.tick(&[]);
-    }
-    let snapshot = save_world(active.world()).unwrap();
-    let active_seat = observe(&active.tick(&[]));
-    let control_seat = observe(&control.tick(&[]));
-    assert_eq!(active_seat[8].as_array().unwrap().len(), 2);
-    // Ordinary observations use positional MessagePack. The node fields are
-    // id, position, type, quantity, quality, accessible, gatherer, zone.
-    let active_node = active_seat[8]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|node| node[2] == "GeothermalOre" && node[7] == 1)
-        .unwrap();
-    let node_id = active_node[0].as_u64().unwrap();
-    let control_node = control_seat[8]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|node| node[0] == node_id)
-        .unwrap();
-    assert_eq!(active_node[3], 0.0);
-    assert_eq!(control_node[3], 5.0);
-
-    let gather = [(
-        0,
-        Action::Gather {
-            resource_node: node_id,
-        },
-    )];
-    let active_after = observe(&active.tick(&gather));
-    let control_after = observe(&control.tick(&gather));
-    assert_eq!(active_after[3][2], "failed_precondition");
-    assert!(matches!(
-        control_after[3][2].as_str(),
-        Some("started" | "success")
-    ));
-
-    let expected = active.run(&Script::new(), 7);
-    let mut restored = Sim::new(setup(true));
-    load_world(restored.world(), &snapshot).unwrap();
-    let restored_seat = observe(&restored.tick(&[]));
-    let restored_node = restored_seat[8]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|node| node[0] == node_id)
-        .unwrap();
-    assert_eq!(restored_node[3], 0.0);
-    restored.tick(&gather);
-    assert_eq!(restored.run(&Script::new(), 7), expected);
-}
-
 fn pulse_recovery_script(sim: &mut Sim) -> Script {
     let world = sim.world();
     let mut nodes = world.query::<(&ResourceNodeId, &CurrentZone, &ResourceNodeType)>();
@@ -5614,7 +5526,6 @@ fn pollution_spreads_to_route_neighbor_and_slows_visible_regrowth_after_restore(
         recovery_pulse: None,
         seasonal_regrowth: None,
         weather_regrowth_multiplier: None,
-        vein_shedding: None,
         spread: None,
     });
 

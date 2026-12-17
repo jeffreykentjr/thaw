@@ -39,7 +39,7 @@ FLAGS = ('code', 'sim', 'pixel', 'rust', 'viewer')
 # Documentation: Markdown anywhere, docs/, run records under rebuttal/runs/.
 # Files under docs/ that tests or the witness read are not documentation.
 DOCS: Rules = (
-    (('docs/reboot/community_registry_v1.json', 'docs/reboot/certification/*'), False),
+    (('docs/reboot/certification/*',), False),
     (('docs/reboot/witness/*',), False),  # witness references
     (('docs/rulebook.md',), False),       # tools/test_processing_yield_docs.py
     (('docs/api.md',), False),            # tools/test_message_cost_mirror.py

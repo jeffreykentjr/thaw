@@ -1,17 +1,6 @@
 # Built-in content registry schema 1. Entries describe existing handlers.
 schema_version = 1
 
-[[events]]
-id = "plague"
-kind = "plague"
-mechanic = "resource_plague"
-resource_types = ["geothermal_ore", "cryo_crystal", "xenoflora_sample"]
-
-[[conditions]]
-id = "recover_from_plague"
-kind = "recover_from_plague"
-requires_event = "plague"
-
 # Existing processing items and recipes. Xenoflora conversion remains compiled
 # in thaw-protocol until its own registry slice.
 [[items]]
@@ -84,8 +73,3 @@ duration_ticks = 60
 id = "comm_relay"
 material_cost = 1
 duration_ticks = 30
-
-# Zero keeps the original extraction result: any incomplete shipment is
-# partial. A local candidate may require a nonzero fraction for partial.
-[scoring]
-extraction_partial_threshold = 0.0

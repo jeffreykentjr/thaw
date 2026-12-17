@@ -198,21 +198,21 @@ def _apply_modifier(config: dict, modifier: dict, source: Path,
     raise ScenarioError(f"manifest {source} has unsupported modifier kind {kind!r}")
 
 
+# The raw goods the simulator's compiled plague can strike.
+PLAGUE_RESOURCE_TYPES = frozenset({"geothermal_ore", "cryo_crystal", "xenoflora_sample"})
+
+
 def _validate_registered_plague(config: dict, root: Path) -> str:
     registry_bytes = (root / "thaw-sim/content/registry_v1.toml").read_bytes()
     registry = tomllib.loads(registry_bytes.decode())
     if registry.get("schema_version") != 1:
         raise ScenarioError("built-in content registry schema is unsupported")
-    events = [event for event in registry.get("events", []) if event.get("kind") == "plague"]
-    if len(events) != 1 or events[0].get("mechanic") != "resource_plague":
-        raise ScenarioError("built-in registry has no resource_plague event")
-    resources = set(events[0]["resource_types"])
     zones = {zone["zone_id"] for zone in config.get("map", {}).get("zones", [])}
     for event in config.get("disasters", []):
         effect = event.get("effect", {})
         if effect.get("type") == "plague":
-            if effect.get("resource_type") not in resources:
-                raise ScenarioError("plague resource_type is not in the built-in registry")
+            if effect.get("resource_type") not in PLAGUE_RESOURCE_TYPES:
+                raise ScenarioError("plague resource_type is not a plague target")
             affected = effect.get("zones", [])
             if not affected or any(zone not in zones for zone in affected):
                 raise ScenarioError("plague references empty or unknown zones")
