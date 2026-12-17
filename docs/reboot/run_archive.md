@@ -5,23 +5,14 @@ analysis). The files it does not hold (model traces, runner logs, metrics
 logs of model runs, recordings) are archived to S3 so another machine can
 read them.
 
-- Bucket: `s3://thaw-reboot-runs-ACCOUNT_ID` (us-east-2; private, public
-  access blocked, SSE-S3 encryption, versioning on, tagged `project=thaw`).
-- Access: the admin SSO profile, `AWS_PROFILE=AdminAccess-ACCOUNT_ID`
-  (`aws sso login --profile AdminAccess-ACCOUNT_ID` first).
-  The Fedora P4 checkout used its configured `AdminAccess` profile.
-- Layout: `s3://thaw-reboot-runs-ACCOUNT_ID/<label>/rebuttal/runs/<batch>/...`,
-  the same relative paths as in a checkout.
-- Tool: `tools/archive_runs_s3.py CHECKOUT LABEL [--dry-run]` uploads every
-  file under `rebuttal/runs` that git does not track, except metrics logs of
-  scripted cells (`heuristic*` and `dp_*` condition directories), which
-  regenerate exactly from the committed code.
-
-Fetch a batch:
-
-```
-aws s3 sync s3://thaw-reboot-runs-ACCOUNT_ID/<label>/rebuttal/runs/<batch> rebuttal/runs/<batch>
-```
+The archive is a private S3 bucket and is not publicly readable. The table
+below records which labels exist and what each holds, so a run record that
+names a label can be matched to its archived files. The tool is
+`tools/archive_runs_s3.py CHECKOUT LABEL [--dry-run]`: it uploads every file
+under `rebuttal/runs` that git does not track, except metrics logs of
+scripted cells (`heuristic*` and `dp_*` condition directories), which
+regenerate exactly from the committed code. Archive paths mirror the
+checkout: `<label>/rebuttal/runs/<batch>/...`.
 
 ## What is archived
 
@@ -98,20 +89,6 @@ The three `arxiv-supp` uploads completed 2026-09-29, one per checkout, with
 the object counts and sizes the script reported. Summaries, manifests,
 reports, analysis and the spend ledgers of these batches are committed in git
 on `arxiv/platform-paper`.
-
-## Media
-
-Large media (videos and full-resolution renders) are kept out of git and
-backed up here at milestones, under `media/<label>/`.
-
-| label | what it holds | objects | GB |
-|---|---|---:|---:|
-| `promo-2026-10-01` | the game-look promo set: the sizzle reel (`reel/`), twelve 1080p clips (`clips/`), the 4K hero PNGs and HUD frames (`stills/`), and the studio renders with their Blender scripts (`showcase/`). JPEG copies are committed in `docs/promo/`. | 85 | 0.61 |
-
-Uploaded 2026-10-01 with `aws s3 sync` (profile `AdminAccess`); the recursive
-listing reported 85 objects and 605,670,833 bytes, matching the local file
-count. Fetch with
-`aws s3 sync s3://thaw-reboot-runs-ACCOUNT_ID/media/promo-2026-10-01 thaw-promo`.
 
 The October 31 latency-source upload contains 20 objects and 4,459,496 bytes.
 All four source traces were fetched back and matched the hashes in their frozen
