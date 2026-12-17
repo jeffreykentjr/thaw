@@ -2,6 +2,7 @@
 name = "thaw-bridge"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 description = "Relays the thaw-sim spectator stream (ZMQ PUB) and the runner's seat route to WebSocket clients"
 publish = false
 
