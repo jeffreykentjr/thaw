@@ -4,6 +4,13 @@ import hashlib
 from pathlib import Path
 import threading
 
+# A graceful encoder exit flushes buffered frames and writes the container
+# trailer, which can take well over 5 s on a loaded CI runner. A hung encoder
+# is still killed once this bound passes.
+ENCODER_FINISH_SECONDS = 60
+# A killed process has nothing left to flush, so reaping it stays short.
+REAP_SECONDS = 5
+
 LOADED_SOURCE_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 
@@ -68,9 +75,11 @@ def finish_process(process, *, interrupt=False, force=False):
             teardown.attempt('Retry encoder kill', lambda: process.kill(), timeout=2)
     if force:
         kill()
-    code = teardown.attempt('Wait for encoder', lambda: process.wait(timeout=5), timeout=6)
+    wait = REAP_SECONDS if force else ENCODER_FINISH_SECONDS
+    code = teardown.attempt('Wait for encoder', lambda: process.wait(timeout=wait), timeout=wait + 1)
     if code is None:
         kill()
-        code = teardown.attempt('Reap encoder', lambda: process.wait(timeout=5), timeout=6)
+        code = teardown.attempt('Reap encoder', lambda: process.wait(timeout=REAP_SECONDS),
+                                timeout=REAP_SECONDS + 1)
     teardown.raise_first()
     return code
