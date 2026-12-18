@@ -17,6 +17,8 @@ book.
   between display refreshes.
 - [Pings](pings.md): the shared point-and-signal vocabulary for people and
   models.
+- [Checking public station evidence](public_evidence.md): the Station evidence
+  drawer in the conflicting reports missions.
 - [Check play without a human tester](selfplay.md): verification, scripted
   play and capture.
 - [Richer playable worlds](richer_worlds.md): the delivery record for local

@@ -420,7 +420,7 @@ subjective listening, whole integration and performance acceptance remain open;
 sound revisions remain withdrawn. This WebGPU outcome brought coverage to
 thirteen of 24 canonical outcomes.
 
-The [local chronological human review](~/Documents/scratch/thaw-restart-evidence/bevy020-combined-browser-wave12/webgpu-wave/webgpu-reconnect-expedition-terminal-1/human-review.html)
+The local chronological human review
 contains the complete movie and eleven retained original session-witness images.
 This migration mission uses the default camp and older assets; it does not
 accept the proposed spacious station, replacement art or new sound design.
@@ -450,7 +450,7 @@ proofs, results and media consumption are retained under
 `webgl2-wave/webgl2-reconnect-expedition-terminal-1/root-outcome-consumption.json`
 in that directory. Root physically closed all 307 sampled runtime identities
 and 16 audit identities, their cgroups and private runtimes, under the same
-finite resource limits above. The [local WebGL2 chronological review](~/Documents/scratch/thaw-restart-evidence/bevy020-combined-browser-wave14/webgl2-wave/webgl2-reconnect-expedition-terminal-1/human-review.html)
+finite resource limits above. The local WebGL2 chronological review
 contains the complete movie and eleven original session-witness images.
 Reload construction measured 3459.6 ms, including 435.7 ms of nested primary
 terrain work; no startup speedup is demonstrated. These missions retain the
@@ -477,7 +477,7 @@ media consumption are retained once under
 `webgl2-wave/webgl2-living-colony-terminal-1/root-outcome-consumption.json` in that
 directory. Root physically closed all 295 sampled runtime identities and 16
 audit identities, their owned cgroups and private runtimes, under the same
-finite resource limits above. The [local living-colony chronological review](~/Documents/scratch/thaw-restart-evidence/bevy020-combined-browser-wave15/webgl2-wave/webgl2-living-colony-terminal-1/human-review.html)
+finite resource limits above. The local living-colony chronological review
 contains the complete movie and eleven original session-witness images.
 Initial construction measured 1438.0 ms, including
 148.1 ms of nested primary terrain work. This is a different world and scene;
@@ -511,7 +511,7 @@ The accepted outcome and original GPU closure are retained under
 `thaw-restart-evidence/bevy020-combined-browser-wave16/webgl2-wave/webgl2-research-fieldwork-terminal-1/root-outcome-consumption.json`.
 The original clock refusal, separate admission, full audit and CPU closure are
 retained once under `thaw-restart-evidence/retained-research-movie-audit01/actual-summary.json`.
-The [local research-fieldwork chronological review](~/Documents/scratch/thaw-restart-evidence/bevy020-combined-browser-wave16/webgl2-wave/webgl2-research-fieldwork-terminal-1/human-review.html)
+The local research-fieldwork chronological review
 contains the complete movie and fifteen actual chronological witness images.
 The original WebGL2 emergency also wins through its nine checks and unchanged
 keyboard schedule at seed 227, pace 60 and horizon 2400. The observed end delivers
@@ -520,8 +520,8 @@ four HeatCells and records Repel at tick 1008. Its complete 55.93-second,
 and duration check. Root rehashes the original producer artifacts and source,
 then consumes physical closure of all 294 sampled starts across GPU, audit,
 owner and final host closure. The unchanged original clock remains bounded.
-See the [local complete emergency review](../../../thaw-restart-evidence/remaining-browser-mission-continuation01/human-review.html)
-and [consumed outcome](../../../thaw-restart-evidence/remaining-browser-mission-continuation01/root-outcome-consumption.json).
+See the local complete emergency review
+and consumed outcome.
 The threat appears briefly overhead, but first-person recovery remains aimed
 into the station dome. This is a visual defect despite mission success.
 Seventeen of 24 canonical outcomes now have accepted evidence; seven and whole

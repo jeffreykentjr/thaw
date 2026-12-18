@@ -846,7 +846,7 @@ elsewhere, and the viewer does not reconnect from it.
 ### Playing the seat (HS-4b, direct input)
 
 Every gesture becomes exactly the tool call a model in the seat would make,
-and it is sent at once: there is no confirmation step (the owner's playtest
+and it is sent at once: there is no confirmation step (playtest
 feedback, `docs/reboot/human_seat_design.md` section 20). Only text entry
 ends with Enter: the composer, the ticks of an explicit wait and a zone id
 typed in move mode. Entries are enabled from the open turn's tools and the

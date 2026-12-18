@@ -40,5 +40,5 @@ released.
 - Older paid runs used simulator binaries from before later fixes; each run's
   README records the build it used.
 
-The direction and its history are in [MANIFESTO.md](MANIFESTO.md), and the
+The September 2026 research plan is in [MANIFESTO.md](MANIFESTO.md), and the
 working rules are in [CONTRIBUTING.md](../../CONTRIBUTING.md).

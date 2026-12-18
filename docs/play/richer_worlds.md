@@ -51,15 +51,14 @@ remain compatibility requirements.
   reviewer under the art bible.
 - Run applicable native, browser, protocol, Python, and determinism checks.
 
-The owner deferred human feedback to a later milestone on October 3. It does
-not block this engineering delivery. Future human checks are a fresh creator
-walkthrough, five novice introduction sessions with at least four completions,
-and a separate emergency session. Scripted controllers do not count toward them.
+Human feedback is not part of this engineering delivery. Future human checks
+are a fresh creator walkthrough, five novice introduction sessions with at
+least four completions, and a separate emergency session. Scripted controllers
+do not count toward them.
 
-This delivery is local native and desktop-browser play. Accounts, public rooms,
-live microphones, and a hosted human server follow the separate play roadmap.
-Arbitrary creator seeds are experiments until verified; the human collection
-opens only admitted configurations and seeds.
+This delivery is local native and desktop-browser play. Arbitrary creator
+seeds are experiments until verified; the human collection opens only
+admitted configurations and seeds.
 
 ## Implementation evidence
 
@@ -106,5 +105,5 @@ a completed animation overhaul.
 Dense maps keep separated site labels instead of joining long lists across
 the landscape; zoom reveals additional names.
 
-The [human playtest handoff](../archive/2026-10-viewer-production/playtest_handoff.md) is retained for the later
-milestone. No scripted result is counted as human feedback.
+Human playtesting is the desktop playtest priority in
+[STATUS.md](../reboot/STATUS.md). No scripted result is counted as human feedback.
