@@ -1,10 +1,10 @@
 # Summary
 
 [Thaw research guide](index.md)
+[Install](install.md)
 
 # Work with the simulator
 
-- [Install](install.md)
 - [Watch and measure a team](experiments.md)
 - [Try a different decision](branches.md)
 - [Create a world](worlds.md)

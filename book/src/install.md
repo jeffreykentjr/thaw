@@ -21,7 +21,7 @@ You can also download the [latest release](https://github.com/jeffreykentjr/thaw
 | macOS, Apple silicon | `Thaw-X.Y.Z-macos-arm64.zip` |
 | macOS, Intel | `Thaw-X.Y.Z-macos-x86_64.zip` |
 
-On macOS 11 or later, unzip the download, move Thaw to Applications and open it. The app isn’t notarized, so macOS blocks the first launch. Open System Settings, then Privacy and Security, and click Open Anyway beside the message about Thaw. On macOS 14 and earlier, Control-click the app in Finder and choose Open instead. Homebrew installs skip this step.
+On macOS 11 or later, unzip the download, move Thaw to Applications and open it. The app isn’t notarized, so macOS blocks the first launch. Open System Settings, then Privacy and Security, and click Open Anyway beside the message about Thaw. On macOS 14 and earlier, Control-click the app in Finder and choose Open instead. You need to do this once per version, and Homebrew installs skip it.
 
 On Linux, extract the tarball and run `./Thaw`, or make the AppImage executable with `chmod +x` and run it. The game needs a Vulkan driver, ALSA or PipeWire for sound, and glibc 2.39 or later (Ubuntu 24.04, Debian 13, Fedora 40 or newer). The [install notes](https://github.com/jeffreykentjr/thaw/blob/main/docs/release/desktop.md#installing) list the packages and what to do if the AppImage won’t start.
 
@@ -50,12 +50,12 @@ That’s enough for the [Python example](branches.md) and the [clock check](expe
 
 ## Python seat launcher
 
-The Python launcher plays a mission through the simulator and a separate viewer, for research sessions that record a human seat. It needs the simulator setup above and the viewer built from source with the same libraries as the game:
+The Python launcher plays a mission through the simulator and a separate viewer, for research sessions that record a human seat. It needs the simulator setup above and the viewer built with the build dependencies above:
 
 ```sh
 (cd thaw-viewer && cargo build --release)
 ```
 
-Run the launcher from the project root. If it asks you to verify the mission again, use the same simulator build and the same mission name for verification and play. The [missions page](missions.md#using-the-python-launcher) has the commands.
+Run the launcher from the project root. The [missions page](missions.md#using-the-python-launcher) has the commands.
 
 For the browser build and replay controls, see `thaw-viewer/README.md` in the checkout.

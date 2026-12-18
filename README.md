@@ -35,17 +35,19 @@ a tarball or AppImage for Linux, or a zip for Apple silicon or Intel Macs. The
 [install notes](docs/release/desktop.md#installing) cover opening the Mac app
 the first time and what Linux needs.
 
-Start with First supply, then read the [player guide](https://jeffreykent.dev/docs/thaw/first-supply.html)
-for the controls and the [missions](https://jeffreykent.dev/docs/thaw/missions.html)
-that follow.
+Choose First supply at the expedition menu. The
+[First supply guide](https://jeffreykent.dev/docs/thaw/first-supply.html)
+walks through your first shift, and [missions](https://jeffreykent.dev/docs/thaw/missions.html)
+covers the rest.
 
 To build the game from source instead, install the
 [native dependencies](thaw-viewer/README.md#play-an-offline-expedition) and
 run:
 
 ```sh
-git lfs pull
-cargo run --release --manifest-path thaw-viewer/Cargo.toml --features expedition -- --expedition
+git lfs install --local
+git lfs pull --include="thaw-viewer/assets/**" --exclude=""
+cargo run --release --manifest-path thaw-viewer/Cargo.toml --features expedition
 ```
 
 ## Run an episode
