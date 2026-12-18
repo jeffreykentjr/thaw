@@ -118,7 +118,7 @@ mission, not a load test.
 ### Observed gather contacts
 
 The material-contact source candidate depends on the combined terrain and
-observed-work source described in [the integration handover](terrain_pending_work.md).
+observed-work source described in [the integration handover](../archive/2026-10-viewer-production/terrain_pending_work.md).
 It freezes an own gather's executed node and material from the filtered seat
 observation, then confirms material specificity with a positive gain in that
 raw resource. Missing, custom or conflicting descriptors and ambiguous cargo

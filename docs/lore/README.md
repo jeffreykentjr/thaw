@@ -5,7 +5,7 @@ material, and player-facing copy. It describes a coherent expedition and a
 local stage for stories. It is not a mechanics specification. The active
 episode and the Thaw rulebook decide what a player can do and see.
 
-For a first playable shift, start with the [player guide](../play/player_guide.md).
+For a first playable shift, start with [First supply](https://jeffreykent.dev/docs/thaw/first-supply.html) in the Thaw book.
 This bible contains the deeper character histories and author-facing mysteries.
 
 Read in order:

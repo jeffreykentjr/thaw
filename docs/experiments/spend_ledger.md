@@ -29,7 +29,7 @@ the time.
 | 2026-08-18 | C-arm dry cell (frontier_band_drycell) | 10.66 | frontier_band_drycell/manifest.json:16 | rescue envelope; batch cap 60 |
 | 2026-08-18 | C2 paused arm (frontier_band_paused_v1) | 90.83 | frontier_band_paused_v1/manifest.json:13 | rescue envelope; batch cap 300 |
 | 2026-08-18 | C3 latency injection (frontier_latency_injection_v1) | 22.12 | frontier_latency_injection_v1/manifest.json:13 | rescue envelope; batch cap 300 |
-| 2026-08-18 | C5 judge provenance calls | ~1.50 | docs/judge_provenance_c5_results.md:118-122 ("roughly 1-2 USD"); no ledger | rescue envelope |
+| 2026-08-18 | C5 judge provenance calls | ~1.50 | docs/archive/2026-08-rescue/judge_provenance_c5_results.md:118-122 ("roughly 1-2 USD"); no ledger | rescue envelope |
 | 2026-08-28 | Phase 1 fast-family LLM (phase1_llm_v1) | 102.40 | sum of cost_usd over phase1_llm_v1/summary.jsonl (102.3963) | phase 1 registered cap (docs state est. 540, phase1_design.md:211; manifest spend_cap_usd 400.0) |
 | 2026-08-28 | Phase 2 fast-family (phase2_v1) | 397.38 | sum over phase2_v1/summary.jsonl (397.3841); phase2_results.md:13-14 | phase 2 registered cap 480 |
 | 2026-08-29 | Phase 3 R1 (phase3_r1_v1) | 176.99 | sum over phase3_r1_v1/summary.jsonl; phase3_r1_recalibration.md:122 | per-run |

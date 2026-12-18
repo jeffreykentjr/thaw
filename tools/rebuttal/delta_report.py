@@ -3,7 +3,7 @@
 
 Compares regenerated scripted-sweep numbers (FIXED, instrumented with the
 dispatch-time cadence gate) against the contaminated committed baseline
-(COMMITTED) and emits docs/delta_report.md.
+(COMMITTED) and emits docs/archive/2026-08-rescue/delta_report.md.
 
 The FIXED sweep may still be running while this is invoked, so every stage is
 robust to partial / missing / truncated data: unknown cells are marked pending
@@ -54,7 +54,7 @@ except Exception:  # pragma: no cover - fallback path
 DEFAULT_COMMITTED = "rebuttal/runs/scripted_30seed/summary.jsonl"
 DEFAULT_FIXED = "rebuttal/runs/scripted_30seed_fixed/summary.jsonl"
 DEFAULT_PLANNED_K0 = "rebuttal/runs/scripted_30seed_fixed/planned_k0.jsonl"
-DEFAULT_OUT = "docs/delta_report.md"
+DEFAULT_OUT = "docs/archive/2026-08-rescue/delta_report.md"
 
 # Endurance horizons: reaching the horizon is a win, so a died_unexpectedly at
 # the horizon is a win mislabeled as a death.
@@ -854,7 +854,7 @@ def build_report(committed_raw, fixed_raw, planned_k0_raw) -> str:
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Generate docs/delta_report.md (B6 gate).")
+    ap = argparse.ArgumentParser(description="Generate docs/archive/2026-08-rescue/delta_report.md (B6 gate).")
     ap.add_argument("--committed", default=DEFAULT_COMMITTED)
     ap.add_argument("--fixed", default=DEFAULT_FIXED)
     ap.add_argument("--planned-k0", default=DEFAULT_PLANNED_K0)

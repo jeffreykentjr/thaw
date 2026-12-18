@@ -1,6 +1,6 @@
 # Thaw gameplay and client work
 
-This is the Thaw-owned track of the [human and hosted play roadmap](README.md).
+This is the Thaw-owned track of the [human and hosted play roadmap](play_roadmap.md).
 Everything here must be runnable locally. Byplay 2.0 supplies identities,
 controller assignments, and launch settings, but game behavior lives in Thaw.
 
@@ -17,7 +17,7 @@ controller assignments, and launch settings, but game behavior lives in Thaw.
 | Configurable worlds and goals | Available | Curated, human-tested difficulty and tutorial episodes |
 
 The current human launcher accepts one human scientist and research clocks;
-see the [implementation record](../reboot/human_seat_design.md). Existing sim
+see the [implementation record](../../reboot/human_seat_design.md). Existing sim
 realtime support does not make that runner a public continuous game session.
 
 ## Continuous session runtime
@@ -84,11 +84,11 @@ as an observation-filtering constraint.
 
 ## Standing orders and macros
 
-The [Python API](../../openreward/PYTHON_API.md) and
-[macro implementation](../../openreward/macro_actions.py) already provide
+The [Python API](../../../openreward/PYTHON_API.md) and
+[macro implementation](../../../openreward/macro_actions.py) already provide
 supply trips, relay building, subsystem maintenance, and repeated resource
 actions. Reuse their legal-action behavior in a shared Thaw session order
-engine. The existing [supply-trip record](../reboot/platform_i2_supply_trip.md)
+engine. The existing [supply-trip record](../../reboot/platform_i2_supply_trip.md)
 explains the visibility and atomic-action constraints.
 
 The first player order set is move, gather and return, process and deliver,
@@ -148,7 +148,7 @@ screen coordinates to discover basic actions.
 
 Curate Easy, Medium, and Hard as complete presets. Each selects a fixed wall
 pace, world pressure, fauna and disaster settings, and mission length. Use
-supported [episode configuration](../../episodes/README.md) first; new behavior
+supported [episode configuration](../../../episodes/README.md) first; new behavior
 requires the normal simulator extension and determinism checks. Validate each
 preset with a legal-action win from its initial state and then human playtests.
 Balance values are chosen from those playtests, not copied from research arms.

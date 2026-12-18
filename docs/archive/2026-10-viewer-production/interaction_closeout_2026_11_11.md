@@ -8,7 +8,7 @@ the target, and finish a supply mission through the same controls on native
 and both browser renderers. The developer should be able to capture the HUD
 without hanging and distinguish a reproduced bloom fault from an inconclusive
 probe. This plan tracks that bounded follow-up to the
-[accepted viewer finish](shots/viewer_finish_2026_11_10.md).
+[accepted viewer finish](../../play/shots/viewer_finish_2026_11_10.md).
 
 The starting code is `27b540df5`. Implementation and evidence belong to this
 change; the existing production course remains the broader release program.
@@ -115,7 +115,7 @@ draft or running local job is not a completed delivery.
 
 ## Progress
 
-The [accepted record and comparison](shots/interaction_closeout_2026_11_12.md)
+The [accepted record and comparison](../../play/shots/interaction_closeout_2026_11_12.md)
 close the implementation and validation criteria above. Native and WASM lint,
 960 viewer tests with 12 existing ignores, 1,092 driver tests, affected Python
 suites, all original motion/art/ground/capture checks and independent source,

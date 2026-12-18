@@ -94,7 +94,7 @@ IMPLEMENTATION_FILES = [
     (ROOT / "tools" / "baselines" / "llm_providers.py").resolve(),
     (ROOT / "tools" / "trace_schema.py").resolve(),
     (ROOT / "episodes" / "route_phased.toml").resolve(),
-    (ROOT / "rulebook.txt").resolve(),
+    (ROOT / "openreward" / "rulebook_route_phased.txt").resolve(),
     *sorted((ROOT / "openreward").glob("*.py")),
 ]
 CONDITIONS = (

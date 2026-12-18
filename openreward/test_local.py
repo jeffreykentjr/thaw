@@ -2944,10 +2944,10 @@ def test_rulebook_generated_per_episode():
     assert text_6x is not None
     assert "route_phased_6x subsystem drain rates" in text_6x, text_6x
     # route_phased_6x has tick_compression=12 -> 0.6 base; the static
-    # rulebook.txt could never carry this number.
+    # rulebook_route_phased.txt could never carry this number.
     assert "0.6 * n_offline^2" in text_6x, text_6x
     assert text_6x != text_std
-    assert (PROJECT_ROOT / "rulebook.txt").read_text() == build_rulebook(
+    assert (PROJECT_ROOT / "openreward" / "rulebook_route_phased.txt").read_text() == build_rulebook(
         PROJECT_ROOT / "episodes" / "route_phased.toml"
     )
     # Unknown configs fall back (caller then uses the static file).

@@ -1,7 +1,10 @@
-# Playing Thaw at Station Nansen
+# Research human seat at Station Nansen
 
-For continuous crew orders, construction, first-person controls, and the new
-mission collection, see [Direct the expedition](continuous_play.md).
+This page covers the research human seat that `scripts/play.py` opens. It is
+not the desktop game. To play the game, start with
+[First supply](https://jeffreykent.dev/docs/thaw/first-supply.html) in the
+Thaw book. For the Python continuous-seat launcher, see
+[Direct the expedition](continuous_play.md).
 
 You are part of a fictional Colonial Science Authority (CSA) expedition on
 Arrhenius b. Station Nansen is your shared home. As the ice gives way, your

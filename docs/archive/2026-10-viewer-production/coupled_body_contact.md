@@ -25,7 +25,7 @@ unchanged. The separate animation library is also an input. The body has new
 triangle identities and must pass complete oriented edges, circular vertex
 links, one connected component and exact embedding predicates.
 
-The portable [optional-body check](../../tools/viewer/check_closed_body.py)
+The portable [optional-body check](../../../tools/viewer/check_closed_body.py)
 is the pipeline's concrete preservation consumer. It accepts only body-array
 redirection and appended accessors/views/binary data, then checks the complete
 candidate surface. Tests refuse rig, clip, equipment, owner and binary changes.
@@ -68,7 +68,7 @@ contact and normal from loaded triangles. A floating locator or the housing's
 task-focus midpoint cannot replace surface contact. Body, work target and eye
 framing must be checked together.
 
-The [test-only CPU fixture](../../thaw-viewer/src/art/coupled_pose_fixture.rs)
+The [test-only CPU fixture](../../../thaw-viewer/src/art/coupled_pose_fixture.rs)
 compiled on a separate dependent checkout of the viewer migration, and all
 three fixture unit controls passed. Its first strict original tick 270 run
 refused a JSON number comparison after saving the complete loaded snapshot.
@@ -122,7 +122,7 @@ installed through the prepared-terrain and publication consumers. This is a
 CPU installation fixture; it does not run renderer validation or the complete
 asynchronous publication pipeline.
 
-The [staging helper](../../tools/viewer/stage_coupled_pose.py) checks the original
+The [staging helper](../../../tools/viewer/stage_coupled_pose.py) checks the original
 captured owner, topology, skin slots, weights, inverse binds and complete named
 palette, then prepares two separate native inputs. Original work tick 270 must
 match all owner palettes and complete station/primary/bay geometry before the

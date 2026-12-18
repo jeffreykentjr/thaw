@@ -14,8 +14,8 @@ playhead and uses 30 simulation ticks per second. Audio accompanies only an
 actual delivered message matching the recorded sender and phrase. There is no
 music or added narration.
 
-These captures use scripted controllers and do not satisfy the
-[human playtest requirements](../playtest_handoff.md). Their configs and seeds
+These captures use scripted controllers and do not count as human playtests.
+Their configs and seeds
 are the curated files under `episodes/play/`; admission checks start from those
 unchanged configurations and verify wins, repeats, and exact action replay.
 

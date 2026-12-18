@@ -29,7 +29,7 @@ Recent work:
   - the human seat;
   - first-person equipment and animation;
   - self-play that drives the real keyboard and mouse (see
-    [selfplay.md](selfplay.md)).
+    [selfplay.md](../../play/selfplay.md)).
 - No commit touched physics.
 
 What the viewer is:
@@ -52,25 +52,25 @@ Rendering:
 Assets:
 - 25 GLB models, built by about 43 Blender scripts under `tools/viewer/`.
 - Materials come from an offline PBR bake
-  ([MATERIALS.md](../../tools/viewer/MATERIALS.md)).
+  ([MATERIALS.md](../../../tools/viewer/MATERIALS.md)).
 - Textures are mostly 512 px.
 - Scientists, stalker and leviathan are TRELLIS.2 reconstructions on
   Quaternius CC0 rigs; the grazer and the station are procedural Blender
   builds.
 
-Animation ([animation.md](animation.md)):
+Animation ([animation.md](../../play/animation.md)):
 - Clips play through Bevy's `AnimationGraph`, with no state machine, blend
   space or crossfade.
 - Actions without a clip are faked with bone offsets.
 - No IK and no run clip.
 - Creatures walk through scientists, because nothing does avoidance.
 
-First person ([first_person_camera.md](../reboot/first_person_camera.md)):
+First person ([first_person_camera.md](../../reboot/first_person_camera.md)):
 - What works:
   - It shows only what the seat knows.
   - It has no voids at eye level.
   - It gives HUD-free dataset frames that are identical on every run.
-- What the owner rejected on October 4 ([first_person_equipment.md](first_person_equipment.md)):
+- What the owner rejected on October 4 ([first_person_equipment.md](../../play/first_person_equipment.md)):
   - The arm, the instrument and the untextured surfaces.
 - What else is wrong:
   - Fingers are rigid.
@@ -88,8 +88,8 @@ Strengths that matter more for a benchmark than any engine feature:
 
 Not yet done:
 - No human has playtested ([playtest_handoff.md](playtest_handoff.md)).
-- Hosted play has not started ([README.md](README.md)).
-- The [visual inventory](visual_gameplay.md) lists 18 player-action rows and
+- Hosted play has not started ([README.md](play_roadmap.md)).
+- The [visual inventory](../../play/visual_gameplay.md) lists 18 player-action rows and
   16 world-change rows with visual gaps.
 
 ## 2. Diagnosis

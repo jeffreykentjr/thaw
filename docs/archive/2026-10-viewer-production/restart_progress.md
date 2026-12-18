@@ -222,7 +222,7 @@ Radio receipt and existing delivered-phrase controls pass, and the full current
 selfplay suite previously passed 138 tests. Complete historical reconciliation found that
 the current canonical supply configuration does not offer the six signals
 expected by the retained radio exercise flag. An explicit
-[creator-config exercise](pings.md#exercise-signals-with-an-explicit-creator-config)
+[creator-config exercise](../../play/pings.md#exercise-signals-with-an-explicit-creator-config)
 merged after fresh current-head review and exact-green CI, preserving the eight
 canonical missions. The first current native exercise failed while reading
 available host tools. The current handshake, readiness and reconnect repairs

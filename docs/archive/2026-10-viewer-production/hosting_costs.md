@@ -144,7 +144,7 @@ CDN or host terms.
 
 ## Measurements required before widening admission
 
-The [existing headless sample](../reboot/platform_i6_slice.md) ran 300
+The [existing headless sample](../../reboot/platform_i6_slice.md) ran 300
 no-command steps on a 32-logical-CPU workstation. It reported about 315 ticks
 per second and 71 MiB sampled RSS for one instance; four instances together
 reported about 976 ticks per second and 192 MiB. That short debug workload is

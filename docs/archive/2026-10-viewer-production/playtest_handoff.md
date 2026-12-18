@@ -7,7 +7,7 @@ reported as completed yet.
 
 ## Five novice introduction sessions
 
-Give five people the [player guide](continuous_play.md), with no agent or author
+Give five people the [player guide](../../play/continuous_play.md), with no agent or author
 operating their seat. Start each from the same admitted introduction:
 
 ```sh
@@ -36,7 +36,7 @@ scripted solution establishes solvability only.
 ## Fresh creator walkthrough
 
 Have someone who did not build these tools follow the
-[creator guide](../../tools/worlds/README.md):
+[creator guide](../../../tools/worlds/README.md):
 
 1. Generate a 12-site valley and a larger ridge with a different seed.
 2. Launch an experimental config with `.venv/bin/python tools/seat/continuous.py --config PATH
@@ -54,5 +54,5 @@ do not become admitted human missions merely because they load or render.
 Use a short table with date, anonymous participant label, mission/config and
 seed, pace, viewer build, outcome, assistance, confusing step, and recording
 path. Preserve the actual result, including failures. Update
-[richer worlds](richer_worlds.md) and the status board when these checks have
+[richer worlds](../../play/richer_worlds.md) and the status board when these checks have
 real evidence. Accounts, public rooms, and microphones are separate work.

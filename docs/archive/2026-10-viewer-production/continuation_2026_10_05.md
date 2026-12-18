@@ -53,7 +53,7 @@ resource changes, delivery and damage must follow observed world outcomes.
 Extend presentation packs with optional contact anchors, state variants, item
 appearances and rig clips. Existing packs must continue loading, and generic
 fallbacks must remain usable. Update player help and runnable creator examples
-alongside their features. The [visual inventory](visual_gameplay.md) tracks
+alongside their features. The [visual inventory](../../play/visual_gameplay.md) tracks
 the unaccepted gaps.
 
 ## Continue engine and world breadth

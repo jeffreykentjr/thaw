@@ -1,6 +1,6 @@
 # Judge Provenance (workstream C5, issue #198)
 
-> HISTORICAL. A rescue-era (August 2026) result. It stays at this path because the spend ledger and `rebuttal/README.md` link to it. Index of historical docs: `docs/archive/README.md`.
+> HISTORICAL. A rescue-era (August 2026) result. The spend ledger cites it. Index of historical docs: `docs/archive/README.md`.
 
 ## Problem
 
