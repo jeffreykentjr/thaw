@@ -7,7 +7,7 @@ run, open a recording, or play as one scientist beside an AI teammate.
 
 ## Start here
 
-For a private desktop playtest on Linux or an Apple silicon Mac, start with
+To play on Linux or macOS, start with
 [an offline expedition](#play-an-offline-expedition). For browser play, use
 [Direct the expedition](../docs/play/continuous_play.md). Creators can start with
 [world authoring](../tools/worlds/README.md) and the
@@ -51,7 +51,9 @@ For a specific task, jump to [compare two views](#comparison-c),
 
 ## Play an offline expedition
 
-Open **Thaw** in the extracted preview. The desktop game includes the simulator,
+On a Mac, install with `brew install --cask jeffreykentjr/thaw/thaw`. Otherwise
+download the game for your system from the GitHub release and open **Thaw**
+([install notes](../docs/release/desktop.md)). The desktop game includes the simulator,
 art, sounds, eight story missions and six challenge layouts. Play without a service, model API or account.
 On Ubuntu with X11 the game needs `libxkbcommon-x11-0` at runtime. To build
 from source, [fetch the art](#start-here) and use the repository's Rust toolchain. On Ubuntu install
@@ -144,10 +146,10 @@ run `cargo test --release --manifest-path thaw-viewer/Cargo.toml --features expe
 These checks exercise commands and outcomes. They do not test display
 drivers or how easily a new player learns the controls.
 
-The [packaging script](../tools/viewer/package_expedition.py) makes a private
-test archive and checks its executable away from the source tree. The Mac app
-uses an ad hoc signature. Public distribution still needs signing and
-notarization.
+The [packaging script](../tools/release/package_viewer.py) makes the desktop
+downloads and checks the packaged executable away from the source tree. A
+`viewer-X.Y.Z` tag builds and publishes Linux and macOS; see
+[the desktop release notes](../docs/release/desktop.md).
 
 ## What the viewer shows
 

@@ -517,6 +517,8 @@ jobs:
             tools/viewer/test_render_check_ports.py \
             tools/viewer/test_shotset_ports.py \
             tools/viewer/test_record_art_fixtures_port.py \
+            tools/release/test_package_viewer.py \
+            tools/release/test_update_cask.py \
             tools/ci/test_install_packages.py \
             tools/ci/test_pytest_scope.py \
             tools/ci/test_changes.py \

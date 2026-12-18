@@ -18,6 +18,9 @@ under development.
   (`episodes/README.md`).
 - The native and browser viewer, the human seat, and the offline desktop
   expedition (`thaw-viewer/README.md`).
+- Desktop releases for Linux and macOS: a `viewer-X.Y.Z` tag publishes the
+  GitHub release and updates the Homebrew cask (`docs/release/desktop.md`).
+  No release has been tagged yet.
 
 ## Priorities
 
