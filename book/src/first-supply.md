@@ -4,18 +4,7 @@ Take Fourier’s place. Kepler is looking for power supplies. Margulis needs sam
 
 ## Start your shift
 
-In the [human-playable game](install.md#human-playable-game), choose **First supply**. Press **B** for shift setup. Leave **Crew** and **Learning** selected. If you need to change them, **C** switches who you control and **P** changes the pace. At this pace the shift lasts four minutes. **T** toggles the field guide. Press **Enter** or click **Start shift** when you’re ready. The clock starts once the field is ready. Continue to [Bring heat back to base](#bring-heat-back-to-base).
-
-### Using the Python launcher instead
-
-Finish the [viewer setup](install.md#add-the-player-view), then run these commands from the project root.
-
-```sh
-.venv/bin/python tools/worlds/verify.py --mission first_supply
-.venv/bin/python tools/seat/continuous.py --mission first_supply --seat 0 --scripted-crew --pace 10
-```
-
-The first command checks that a scripted team can win, repeat and replay the mission. You can skip that step next time if the build and mission are unchanged. The second command gives you a slow clock. Take a moment on the ready screen. Once you press **Enter**, time keeps running, even while a menu is open.
+In the [human-playable game](install.md#download-the-game), choose **First supply**. Press **B** for shift setup. Leave **Crew** and **Learning** selected. If you need to change them, **C** switches who you control and **P** changes the pace. At this pace the shift lasts four minutes. **T** toggles the field guide. Press **Enter** or click **Start shift** when you’re ready. The clock starts once the field is ready. Continue to [Bring heat back to base](#bring-heat-back-to-base).
 
 ## Bring heat back to base
 
@@ -41,7 +30,7 @@ If the heat counter hasn’t moved, press **H** for the log. A queued command is
 
 In the human-playable game, hold **F** during play with the menus closed to advance time quickly. Release it to return to your chosen pace. Try it after all three deliveries. The station still uses supplies while time runs faster. In later missions, fast-forward stops when a scientist you control can repel a leviathan. After the threat passes, release **F** and press it again to speed up.
 
-Press **Esc** to pause a running shift. Choose **Save shift and return to menu** to stop here. There’s one local save slot. Saving again replaces the previous shift. At the expedition menu, press **L** or choose **Resume save** to continue. Finishing a resumed shift clears that save. Changing missions leaves it intact. A shift saved by the original desktop build keeps its original crew behavior. If a newer build made the save or its mission is missing, the menu explains why it cannot open the file.
+Press **Esc** to pause a running shift. Choose **Save shift and return to menu** to stop here. There’s one local save slot. Saving again replaces the previous shift. At the expedition menu, press **L** or choose **Resume save** to continue. Finishing a resumed shift clears that save. Changing missions leaves it intact. If a newer build made the save or its mission is missing, the menu explains why it cannot open the file.
 
 After a win, see what Fourier found under the station floor. Press **Enter** to advance the scene or **Esc** to skip it. You can revisit it later with **J** at mission selection.
 
@@ -49,11 +38,7 @@ On the result screen, press **B** to see the shipment times. If you missed a del
 
 ## Direct the crew
 
-To issue orders to all four scientists, press **C** to choose **Commander** before entering the station. With the Python launcher, restart with the following command.
-
-```sh
-.venv/bin/python tools/seat/continuous.py --mission first_supply --pace 10
-```
+To issue orders to all four scientists, press **C** to choose **Commander** before entering the station.
 
 Select a scientist with **Tab** or a portrait. Try giving Fourier the thermal trip, Kepler the power trip and Margulis the biofilter trip. They keep working when you switch. Those jobs are a plan you can change. The names and suits give no special abilities.
 

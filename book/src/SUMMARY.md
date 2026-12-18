@@ -4,7 +4,7 @@
 
 # Work with the simulator
 
-- [Build from source](install.md)
+- [Install](install.md)
 - [Watch and measure a team](experiments.md)
 - [Try a different decision](branches.md)
 - [Create a world](worlds.md)
