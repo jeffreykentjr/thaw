@@ -216,12 +216,11 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Publish the release
+      - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 tools/release/package_viewer.py publish \
-            --tag "$GITHUB_REF_NAME" --dist dist
+          python3 tools/release/package_viewer.py publish --tag "$GITHUB_REF_NAME" --dist dist
           cat dist/SHA256SUMS
 
       # The deploy key can write to the tap repository and nothing else.

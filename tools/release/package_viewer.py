@@ -16,7 +16,7 @@ Subcommands:
     build      cargo build --release --features expedition in thaw-viewer/
     package    lay out, check and archive one platform's download
     checksums  write SHA256SUMS for a directory of downloads
-    publish    upload to a GitHub release
+    publish    upload the downloads and SHA256SUMS to a GitHub release
 
 Run with the repository venv, for example:
 
@@ -437,7 +437,7 @@ def parser() -> argparse.ArgumentParser:
     c.set_defaults(func=lambda a: print(write_checksums(release_files(Path(a.dist)),
                                                             Path(a.dist) / "SHA256SUMS")))
 
-    u = sub.add_parser("publish", help="upload to a GitHub release")
+    u = sub.add_parser("publish", help="upload the downloads and SHA256SUMS to a GitHub release")
     u.add_argument("--tag", required=True, help="the viewer-X.Y.Z tag")
     u.add_argument("--dist", required=True, help="folder with the downloads")
     u.set_defaults(func=publish)

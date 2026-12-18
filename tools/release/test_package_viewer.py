@@ -217,9 +217,9 @@ class Publish(unittest.TestCase):
         for name in ("Thaw-1.0.0-linux-x86_64.tar.gz", "Thaw-1.0.0-macos-arm64.zip"):
             (self.tmp / name).write_bytes(b"x")
 
-    def publish(self) -> list[list[str]]:
+    def publish(self, tag: str = "viewer-1.0.0") -> list[list[str]]:
         calls: list[list[str]] = []
-        args = argparse.Namespace(tag="viewer-1.0.0", dist=str(self.tmp))
+        args = argparse.Namespace(tag=tag, dist=str(self.tmp))
         missing = subprocess.CompletedProcess([], 1)
         with mock.patch.object(pv, "run", side_effect=lambda *a, **k: calls.append(
                 [str(x) for x in a])), \
@@ -238,14 +238,7 @@ class Publish(unittest.TestCase):
     def test_suffixed_version_is_a_prerelease(self) -> None:
         self.assertNotIn("--prerelease", self.publish()[0])
         (self.tmp / "Thaw-1.0.0-rc.1-linux-x86_64.tar.gz").write_bytes(b"x")
-        calls: list[list[str]] = []
-        args = argparse.Namespace(tag="viewer-1.0.0-rc.1", dist=str(self.tmp))
-        with mock.patch.object(pv, "run", side_effect=lambda *a, **k: calls.append(
-                [str(x) for x in a])), \
-                mock.patch.object(pv.subprocess, "run",
-                                  return_value=subprocess.CompletedProcess([], 1)):
-            pv.publish(args)
-        self.assertIn("--prerelease", calls[0])
+        self.assertIn("--prerelease", self.publish("viewer-1.0.0-rc.1")[0])
 
 
 class Aur(unittest.TestCase):
