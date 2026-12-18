@@ -138,6 +138,13 @@ jobs:
             --version "$VERSION" --os ${{ matrix.os }} --arch ${{ matrix.arch }} \
             --out dist ${APPIMAGETOOL:+--appimagetool "$APPIMAGETOOL"}
 
+      # The Homebrew path players take: install the zip through the release
+      # cask from a local tap, then check quarantine is cleared and the game
+      # runs from /Applications.
+      - name: Install through the cask
+        if: matrix.os == 'macos'
+        run: python3 tools/release/update_cask.py install-check --zip dist/Thaw-*-macos-*.zip
+
       # A rendered title frame from the packaged app on a hosted Mac. The
       # runner's virtual GPU may refuse, so this records evidence and does not
       # gate the release; --check-expedition above is the gate.

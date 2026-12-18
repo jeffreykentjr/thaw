@@ -11,6 +11,8 @@ Subcommands:
     render  print the cask for a version, with hashes from SHA256SUMS
     push    clone the tap, write Casks/thaw.rb, commit and push when it changed
     check   confirm SHA256SUMS has both Mac zips and the tap is reachable
+    install-check  on a Mac, install a built zip through the cask from a local
+                   tap and check the quarantine flag is gone and the game runs
 
 The release job runs `push` after the GitHub release is published. It reads
 the tap's write deploy key from the HOMEBREW_TAP_DEPLOY_KEY environment
@@ -25,7 +27,10 @@ without writing.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
+import platform
+import shutil
 import re
 import subprocess
 import sys
@@ -56,7 +61,7 @@ cask "thaw" do
   sha256 arm:   "{arm}",
          intel: "{intel}"
 
-  url "https://github.com/{repo}/releases/download/{prefix}#{{version}}/Thaw-#{{version}}-macos-#{{arch}}.zip"
+  url "{url}"
   name "Thaw"
   desc "Cooperative expedition game on a thawing world"
   homepage "https://github.com/{repo}"
@@ -67,15 +72,15 @@ cask "thaw" do
     strategy :github_latest
   end
 
-  depends_on macos: ">= :big_sur"
+  depends_on macos: :big_sur
 
   app "Thaw.app"
 
   # The app is ad hoc signed, not notarized, so Gatekeeper would block the
   # first launch of a quarantined copy.
-  postflight do
-    system_command "/usr/bin/xattr",
-                   args: ["-dr", "com.apple.quarantine", "#{{appdir}}/Thaw.app"]
+  postflight_steps do
+    run "/usr/bin/xattr",
+        args: ["-dr", "com.apple.quarantine", "{{{{appdir}}}}/Thaw.app"]
   end
 
   zap trash: "~/Library/Application Support/thaw"
@@ -114,10 +119,15 @@ def mac_hashes(sums: Mapping[str, str], version: str) -> tuple[str, str]:
     return found[0], found[1]
 
 
-def render(version: str, arm: str, intel: str) -> str:
+RELEASE_URL = (f"https://github.com/{REPO}/releases/download/{TAG_PREFIX}#{{version}}/"
+               "Thaw-#{version}-macos-#{arch}.zip")
+
+
+def render(version: str, arm: str, intel: str, url: str = RELEASE_URL) -> str:
     if not RELEASE_RE.match(version):
         raise ValueError(f"the cask takes a release version, not {version!r}")
-    return CASK.format(version=version, arm=arm, intel=intel, repo=REPO, prefix=TAG_PREFIX)
+    return CASK.format(version=version, arm=arm, intel=intel, repo=REPO, prefix=TAG_PREFIX,
+                       url=url)
 
 
 def git(*args: str, cwd: Path | None = None, env: Mapping[str, str] | None = None,
@@ -180,6 +190,59 @@ def check(version: str, sums: Mapping[str, str], tap_url: str, branch: str = "ma
     return commit
 
 
+def has_quarantine(path: Path) -> bool:
+    return subprocess.run(["xattr", "-p", "com.apple.quarantine", str(path)],
+                          capture_output=True).returncode == 0
+
+
+def install_check(archive: Path, applications: Path = Path("/Applications")) -> None:
+    """Install a built Mac zip through the cask from a throwaway local tap.
+
+    The cask is the release cask with a file:// URL. Passing means Homebrew
+    installed Thaw.app, no file in it keeps the quarantine flag and the
+    installed game passes --check-expedition.
+    """
+    if platform.system() != "Darwin":
+        raise SystemExit("install-check needs macOS and Homebrew")
+    arch = "arm64" if platform.machine() == "arm64" else "x86_64"
+    version = "0.0.0"
+    tap, cask = "thaw-ci/local", "thaw-ci/local/thaw"
+    env = dict(os.environ, HOMEBREW_NO_AUTO_UPDATE="1", HOMEBREW_NO_ANALYTICS="1")
+
+    def brew(*args: str, capture: bool = False) -> str:
+        print("+ brew", " ".join(args), flush=True)
+        return subprocess.run(["brew", *args], env=env, check=True, text=True,
+                              capture_output=capture).stdout
+
+    with tempfile.TemporaryDirectory() as temp:
+        work = Path(temp)
+        local = work / f"Thaw-{version}-macos-{arch}.zip"
+        shutil.copyfile(archive, local)
+        digest = hashlib.sha256(local.read_bytes()).hexdigest()
+        url = f"file://{work}/Thaw-#{{version}}-macos-#{{arch}}.zip"
+        brew("tap-new", "--no-git", tap)
+        try:
+            tap_dir = Path(brew("--repository", tap, capture=True).strip())
+            (tap_dir / "Casks").mkdir(exist_ok=True)
+            (tap_dir / CASK_PATH).write_text(render(version, digest, digest, url=url))
+            brew("install", "--cask", "--verbose", cask)
+            cached = Path(brew("--cache", "--cask", cask, capture=True).strip())
+            print(f"downloaded zip quarantined by Homebrew: {has_quarantine(cached)}")
+            app = applications / "Thaw.app"
+            if not app.is_dir():
+                raise SystemExit(f"{app} was not installed")
+            flagged = [p for p in [app, *app.rglob("*")] if has_quarantine(p)]
+            if flagged:
+                raise SystemExit(f"{len(flagged)} installed files keep the quarantine flag, "
+                                 f"for example {flagged[0]}")
+            subprocess.run([str(app / "Contents" / "MacOS" / "Thaw"), "--check-expedition"],
+                           cwd=work, check=True, timeout=300)
+            print("cask install check passed")
+        finally:
+            subprocess.run(["brew", "uninstall", "--zap", "--cask", cask], env=env)
+            subprocess.run(["brew", "untap", tap], env=env)
+
+
 def parser() -> argparse.ArgumentParser:
     top = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                   formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -193,11 +256,16 @@ def parser() -> argparse.ArgumentParser:
         if name != "render":
             p.add_argument("--tap", default=TAP_URL, help=f"tap git URL; default: {TAP_URL}")
             p.add_argument("--branch", default="main", help="tap branch; default: main")
+    i = sub.add_parser("install-check", help="install a built Mac zip through the cask (macOS)")
+    i.add_argument("--zip", required=True, help="a packaged Thaw-<v>-macos-<arch>.zip")
     return top
 
 
 def main(argv: Sequence[str] | None = None) -> None:
     args = parser().parse_args(argv)
+    if args.command == "install-check":
+        install_check(Path(args.zip))
+        return
     version = version_from(args.version)
     sums = read_sums(Path(args.sums).read_text(encoding="utf-8"))
     if args.command == "render":

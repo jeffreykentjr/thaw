@@ -45,7 +45,9 @@ class Render(unittest.TestCase):
         self.assertIn('arch arm: "arm64", intel: "x86_64"', cask)
         self.assertIn("https://github.com/jeffreykentjr/thaw/releases/download/"
                       "viewer-#{version}/Thaw-#{version}-macos-#{arch}.zip", cask)
-        self.assertIn('"-dr", "com.apple.quarantine", "#{appdir}/Thaw.app"', cask)
+        self.assertIn('postflight_steps do\n    run "/usr/bin/xattr",', cask)
+        self.assertIn('"-dr", "com.apple.quarantine", "{{appdir}}/Thaw.app"', cask)
+        self.assertIn("depends_on macos: :big_sur", cask)
         self.assertIn('zap trash: "~/Library/Application Support/thaw"', cask)
         self.assertIn(r"regex(/^viewer-v?(\d+(?:\.\d+)+)$/i)", cask)
 
@@ -53,6 +55,11 @@ class Render(unittest.TestCase):
         for arch in ("arm64", "x86_64"):
             self.assertEqual(pv.Target("macos", arch).stem("0.3.0") + ".zip",
                              f"Thaw-0.3.0-macos-{arch}.zip")
+
+    def test_a_local_url_replaces_the_release_url(self) -> None:
+        cask = uc.render("0.0.0", "a" * 64, "a" * 64, url="file:///tmp/Thaw-#{version}.zip")
+        self.assertIn('  url "file:///tmp/Thaw-#{version}.zip"\n', cask)
+        self.assertNotIn("releases/download", cask)
 
     def test_prerelease_is_not_rendered(self) -> None:
         with self.assertRaises(ValueError):
