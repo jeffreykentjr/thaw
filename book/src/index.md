@@ -2,7 +2,7 @@
 
 Thaw is a continuous-time simulator for measuring how agents cooperate. Each scientist can be a trained policy, a language model, a script or a person. The team supplies Station Nansen while the reserves of heat, power and filtration run down.
 
-The paper, accepted at ICLR 2027, describes experiments with six language models in its arXiv version, which is coming soon. It asks how much decision time costs and when a team can survive without working together.
+The paper, coming soon to arXiv, describes experiments with six language models. It asks how much decision time costs and when a team can survive without working together.
 
 ## Start an experiment
 
@@ -17,4 +17,4 @@ Keep the scenario, build, seed and clock fixed between runs. Check outcomes and 
 
 The ice on Arrhenius b is warming from below. At Station Nansen, the crew needs samples of the life spreading across the exposed ground to keep its air and water clean.
 
-The [human-playable game](install.md#human-playable-game) is under development. Take Fourier’s shift in [First supply](first-supply.md) with three local companions. Then follow the crew to [The far shore](missions.md#the-far-shore) or [choose another mission](missions.md). The playable scenarios introduce the setting and controls. Research results come from separate runs.
+[Download the human-playable game](install.md#download-the-game) for Linux or macOS. Take Fourier’s shift in [First supply](first-supply.md) with three local companions. Then follow the crew to [The far shore](missions.md#the-far-shore) or [choose another mission](missions.md). The playable scenarios introduce the setting and controls. Research results come from separate runs.

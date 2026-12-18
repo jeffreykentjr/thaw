@@ -1,6 +1,6 @@
-# Thaw
-
-![Station Nansen on Arrhenius b: the frozen outpost and the advancing thaw front](docs/thaw-banner.jpg)
+<p align="center">
+  <img src="docs/promo/thaw-cover.jpg" alt="Thaw: a leviathan passes over two scientists at the edge of a meltwater lake">
+</p>
 
 Thaw is a continuous-time agent swarm simulation and benchmark where the world
 keeps moving while agents think. A team of scientists keeps a research base
@@ -20,19 +20,35 @@ and compare.
 
 ## Play
 
-Thaw is also a human-playable game, with eight story missions and six
-challenge scenarios on Linux and macOS. Fetch the art with Git LFS, install
-the [native dependencies](thaw-viewer/README.md#play-an-offline-expedition),
-then run:
+Thaw is also a human-playable game for Linux and macOS, with eight story
+missions and six challenge scenarios. The simulation runs inside the game,
+with no server, account or model API.
+
+On a Mac, install it with [Homebrew](https://brew.sh):
 
 ```sh
-git lfs pull
-cargo run --release --manifest-path thaw-viewer/Cargo.toml --features expedition -- --expedition
+brew install --cask jeffreykentjr/thaw/thaw
 ```
 
-Start with First supply. Press Enter to enter the station, then Enter to start
-the clock. Press O, then 1, to send Fourier for heat. The simulation runs
-inside the game, with no server, account or model API.
+Or download the [latest release](https://github.com/jeffreykentjr/thaw/releases/latest):
+a tarball or AppImage for Linux, or a zip for Apple silicon or Intel Macs. The
+[install notes](docs/release/desktop.md#installing) cover opening the Mac app
+the first time and what Linux needs.
+
+Choose First supply at the expedition menu. The
+[First supply guide](https://jeffreykent.dev/docs/thaw/first-supply.html)
+walks through your first shift, and [missions](https://jeffreykent.dev/docs/thaw/missions.html)
+covers the rest.
+
+To build the game from source instead, install the
+[native dependencies](thaw-viewer/README.md#play-an-offline-expedition) and
+run:
+
+```sh
+git lfs install --local
+git lfs pull --include="thaw-viewer/assets/**" --exclude=""
+cargo run --release --manifest-path thaw-viewer/Cargo.toml --features expedition
+```
 
 ## Run an episode
 
@@ -56,8 +72,8 @@ include Gymnasium, PettingZoo, Inspect and verifiers adapters.
 ```
 
 `tools/baselines/llm_agent.py` runs model controllers, one per scientist or
-one for the team. Choose the [clock policy](docs/reboot/agents.md) before you
-calibrate an experiment.
+one for the team. [Check the clock](https://jeffreykent.dev/docs/thaw/experiments.html#check-the-clock)
+before you calibrate an experiment.
 
 - [Python environments and adapters](openreward/PYTHON_API.md)
 - [Protocol reference](docs/api.md)
@@ -76,15 +92,17 @@ code; see [adding a mechanic](docs/reboot/engine.md#9-adding-a-compiled-mechanic
 
 ## Documentation
 
-The [Thaw book](https://jeffreykent.dev/docs/thaw/) covers running the
-simulator, measuring a team, branching a decision, building worlds and playing
-the missions. Its sources are in `book/`. The [docs index](docs/README.md)
-links the rest, and [CONTRIBUTING.md](CONTRIBUTING.md) covers the layout,
-checks, determinism and releases.
+The [Thaw book](https://jeffreykent.dev/docs/thaw/) covers installing and
+playing the game, running the simulator, measuring a team, branching a
+decision and building worlds. Its sources are in `book/`. The
+[docs index](docs/README.md) links the rest, and
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the layout, checks, determinism and
+releases.
 
 ## Build and test
 
-Requirements are Rust 1.95 or later, CMake and Python 3.11 or later.
+Requirements are the Rust toolchain pinned in `rust-toolchain.toml`, CMake and
+Python 3.11 or later.
 
 ```sh
 cargo build --release
