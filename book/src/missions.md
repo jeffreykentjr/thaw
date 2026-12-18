@@ -2,7 +2,7 @@
 
 An orbiter found a patch of ice that stayed warm through an eclipse. Nansen’s crew came to learn what lay beneath it. The thaw is spreading, and the station now depends on the living samples the crew came to study.
 
-In the [human-playable game](install.md#human-playable-game), start with **First supply**. Press **B** for the crew’s note and shift settings. The left and right arrows browse the eight story chapters. **X** opens six [challenge cases](#try-a-challenge). You can start anywhere.
+In the [human-playable game](install.md#download-the-game), start with **First supply**. Press **B** for the crew’s note and shift settings. The left and right arrows browse the eight story chapters. **X** opens six [challenge cases](#try-a-challenge). You can start anywhere.
 
 Win a chapter to add a scene to the **Field log**. Press **Enter** to advance the conversation or **Esc** to leave. On the result screen, **B** opens the shift report, **R** retries the mission and **N** takes you to the next briefing after a win. At mission selection, press **J** to revisit a scene and use the arrows to turn the pages.
 
@@ -86,11 +86,13 @@ Use **O** then **2** to bring a fuel rod home. Press **J** to check the station 
 
 ## Using the Python launcher
 
-The [Python launcher](install.md#add-the-player-view) supports the first seven story chapters. Use the same mission name in both commands. The far shore and the challenges run in the native game only.
+The [Python launcher](install.md#python-seat-launcher) supports the first seven story chapters. Use the same mission name in both commands. The far shore and the challenges run in the native game only.
 
 ```sh
-.venv/bin/python tools/worlds/verify.py --mission field_emergency
-.venv/bin/python tools/seat/continuous.py --mission field_emergency --pace 10
+.venv/bin/python tools/worlds/verify.py --mission first_supply
+.venv/bin/python tools/seat/continuous.py --mission first_supply --seat 0 --scripted-crew --pace 10
 ```
+
+The first command checks that a scripted team can win, repeat and replay the mission. You can skip it next time if the build and mission are unchanged. The second gives you Fourier’s seat on a slow clock. Leave out `--seat 0 --scripted-crew` to command the whole crew. Once you press **Enter**, time keeps running, even while a menu is open.
 
 For a comparison without an affected teammate, the launcher also accepts `conflicting_reports_null`.
