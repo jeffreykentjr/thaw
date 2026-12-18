@@ -9,8 +9,8 @@ clock, and fog visibility gate were not changed.
 
 ## Real replay review
 
-The [prior frame](art_shots/commercial_fauna_v3/before_follow900.png)
-and [new follow frame](art_shots/commercial_fauna_v3/after_follow900.png)
+The prior frame
+and new follow frame
 are native 1920 by 1080 captures of `art_repel.thawrec` at tick 900,
 paused, following scientist 1 at zoom 2.3. Both use the same replay fixture,
 SHA-256 `37e8698dcefd889a506377b8489f2b17876a0985852c07be2431ad78908fec0b`.
@@ -18,9 +18,9 @@ The prior binary was `/tmp/thaw-integrated-cryo-normal`, SHA-256
 `71e59501d34e12af85859ab2e628cb750910970ccb224ed9eee46b654eb37390`.
 The v3 native review binary was `/tmp/thaw-viewer-fauna-v3b`, SHA-256
 `9350ed9ab7e101784eb40958ace0f3fed7579252044a7f38bf5f1a177703e08f`.
-The [full map](art_shots/commercial_fauna_v3/after_full900.png) checks
+The full map checks
 recognition at tactical scale, while the
-[outpost encounter](art_shots/commercial_fauna_v3/encounter71.png)
+outpost encounter
 shows the leviathan over the station at a different camera position.
 
 The leviathan now reads as one dark teal ray-like creature with broad
@@ -28,7 +28,7 @@ pectoral membranes, a tapered thorax, a flexible tail, and restrained
 cartilage/gill highlights. The stalker has a distinct head and jaw, four
 grounded limbs, hooked toes, capture sickles, and a tail. The grazer has
 a barrel torso, browsing neck, and pale folded leaf sails. The
-[nine-pose detail sheet](art_shots/commercial_fauna_v3/motion_detail.png)
+nine-pose detail sheet
 comes from fixed leviathan ticks 31/71/121, stalker ticks 479/489/499,
 and grazer ticks 1533/1537/1541, captured by
 `tools/viewer/fauna_review.py`. The scripted fixture is visual review
@@ -53,11 +53,11 @@ delta. Trunk `wasm-release` built successfully. The complete bundle's
 WASM was 36,111,585 bytes raw and 13,572,172 bytes with gzip. Chromium
 opened it with one WebGL2 canvas, no page exceptions, and 16.7 ms median,
 16.8 ms p95 animation-frame intervals over 120 frames at 1440 by 860
-on the AMD ANGLE path. The [browser frame](art_shots/commercial_fauna_v3/browser.png)
+on the AMD ANGLE path. The browser frame
 uses the bundled sample without fauna; this checks WebGL2 load and
 rendering, while the native frames above check the fauna themselves.
 
-The [restricted seat frame](art_shots/commercial_fauna_v3/seat.png)
+The restricted seat frame
 is the recorded fogged seat fixture at message sequence 3244. It contains
 no visible fauna, and the new meshes do not appear there. This is a
 negative presentation check, not a new proof of no leakage. The existing

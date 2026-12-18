@@ -1,6 +1,6 @@
 # Leviathan texture-size screen, 29 September 2026
 
-The [formed Leviathan milestone](../leviathan_rig_2026_09_29/README.md) shipped two packed 1024×1024 RGBA images in a 6,138,992-byte GLB. This bounded asset-only follow-up rescales both images to 512×512 in the packed editable Blender source. Geometry, armature, animation, materials, viewer source, simulation and replay remain unchanged. The re-exported GLB is 3,124,432 bytes (49.1% smaller) with 36,327 triangles.
+The formed Leviathan milestone shipped two packed 1024×1024 RGBA images in a 6,138,992-byte GLB. This bounded asset-only follow-up rescales both images to 512×512 in the packed editable Blender source. Geometry, armature, animation, materials, viewer source, simulation and replay remain unchanged. The re-exported GLB is 3,124,432 bytes (49.1% smaller) with 36,327 triangles.
 
 The same pinned native binary loaded both the accepted GLB and the candidate through `--asset-override`. This avoids relying on which asset that already-built binary embedded. Both captures use `art_repel.thawrec` tick 700, Scientist 1 fog/follow at zoom 2.3, 120 waited frames, and the same 900×740 or 1920×1080 resolution.
 

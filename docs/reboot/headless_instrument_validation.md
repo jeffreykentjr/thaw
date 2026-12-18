@@ -42,7 +42,7 @@ validation, both controller setups, compaction, terminal responses and fork
 continuations. The screenshot evidence repair separately passed the full
 self-play helper suite and independent collision/retry/cleanup probes; it is
 not a new visual-acceptance claim. Larger viewer drafts retain their existing
-[restart records](../play/outstanding_pr_retirement.md).
+restart records.
 
 ## Scripted reference gate
 

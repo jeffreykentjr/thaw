@@ -236,7 +236,7 @@ reproduction bundle, a clean-checkout rebuild, inspection of the actual PDF and
 an independent adversarial review before publication.
 
 The presentation closeout is bounded to one working day. The nineteen old
-proposals already have [preservation and retirement records](../play/outstanding_pr_retirement.md).
+proposals already have preservation and retirement records.
 The remaining viewer migration requires its current runtime acceptance; the
 crew-composition draft retains failed diagnostics and a failed CI check. They
 are not ready for wholesale merging. Carry only independently ready small

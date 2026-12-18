@@ -13,7 +13,7 @@ The setting: a research outpost on a thawing alien planet. A team of agents gath
 This repo is the benchmark/core-sim documentation home. It contains the Rust simulation, protocol crate, episode configs, agent-facing docs, and the current paper draft.
 
 **Paper**: the ICLR 2027 submission is on branch `iclr-2027`. Start at
-[docs/ICLR_2027_HANDOFF.md](docs/ICLR_2027_HANDOFF.md), which says what state it
+docs/ICLR_2027_HANDOFF.md, which says what state it
 is in, what is decided, what is open, what runs from a clone and what needs the
 machine the campaign ran on.
 
@@ -26,7 +26,7 @@ Two related efforts now live elsewhere:
 
 **ZMQ (direct)**: Build the sim, connect over ZMQ sockets, receive observations every tick, send actions. Full control, zero latency. For custom agent architectures and research that needs tick-level access.
 
-**OpenReward (tool-calling)**: Connect via the OR HTTP API using standard LLM tool-calling. The sim runs on OR's infrastructure. For LLM agents, RL training with Tinker, and researchers who don't want to build Rust. See [openreward/README.md](openreward/README.md) for the OR-specific environment card.
+**OpenReward (tool-calling)**: Connect via the OR HTTP API using standard LLM tool-calling. The sim runs on OR's infrastructure. For LLM agents, RL training with Tinker, and researchers who don't want to build Rust. See [openreward/README.md](../../../openreward/README.md) for the OR-specific environment card.
 
 ## Quick start (one command)
 
@@ -124,7 +124,7 @@ async def main():
 asyncio.run(main())
 ```
 
-See [openreward/README.md](openreward/README.md) for full docs, baselines, and Tinker RL training config.
+See [openreward/README.md](../../../openreward/README.md) for full docs, baselines, and Tinker RL training config.
 
 ## Building and running
 
@@ -204,11 +204,11 @@ Note: validation configs use 2 agents, not 4.
 
 ## Documentation
 
-- [docs/README.md](docs/README.md) -- docs index and source-of-truth boundaries
-- [docs/rulebook.md](docs/rulebook.md) -- game mechanics: actions, energy, inventory, fauna, corruption, communication, subsystems, scoring, disasters
-- [docs/api.md](docs/api.md) -- ZMQ protocol: socket topology, wire format, handshake sequence, observation/action/state schemas
-- [openreward/README.md](openreward/README.md) -- OpenReward environment card: tool definitions, baselines, reward structure, Tinker RL training
-- [thaw-rules.json](thaw-rules.json) -- machine-readable rulebook served via the control socket (`{"type": "rules"}`)
+- [docs/README.md](../../../docs/README.md) -- docs index and source-of-truth boundaries
+- [docs/rulebook.md](../../../docs/rulebook.md) -- game mechanics: actions, energy, inventory, fauna, corruption, communication, subsystems, scoring, disasters
+- [docs/api.md](../../../docs/api.md) -- ZMQ protocol: socket topology, wire format, handshake sequence, observation/action/state schemas
+- [openreward/README.md](../../../openreward/README.md) -- OpenReward environment card: tool definitions, baselines, reward structure, Tinker RL training
+- [thaw-rules.json](../../../thaw-rules.json) -- machine-readable rulebook served via the control socket (`{"type": "rules"}`)
 
 ## Related repos
 
@@ -240,7 +240,7 @@ from coarsest to most detailed. All require only Python 3.11+ (uses stdlib
 | `dp_schedule_optimizer.py` (the DP) | "What's the best per-round assignment of integer agents to lanes that maximizes `min(buffer)` across the entire horizon?" | ~ms to hours |
 | `verify_schedule()` (in dp_schedule_optimizer.py) | "Given a specific schedule (DP output, manual, or external), does it survive the horizon under the DP's modeling assumptions?" | tick-by-tick simulation |
 
-See [docs/feasibility_tools_overview.md](docs/feasibility_tools_overview.md) for
+See [docs/feasibility_tools_overview.md](../../../docs/feasibility_tools_overview.md) for
 the pipeline diagram, common confusions, and per-tool issues catalog. Known
 approximations and gaps are tracked as GitHub issues
 #105–#112 (parents + 58
@@ -272,7 +272,7 @@ Each existing config has a `*_demand.toml` sibling with `agents.count` reduced
 to `max(1, ceil(peak_demand))` from the analyzer. These let you ask "is the
 config still feasible at the analyzer-suggested minimum agent count?" — a useful
 cross-check between the analyzer, the DP, and the heuristic baseline. Results
-in [docs/runs/demand_test_summary.md](docs/runs/demand_test_summary.md).
+in docs/runs/demand_test_summary.md.
 
 ### Test horizon ladder
 

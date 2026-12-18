@@ -25,15 +25,15 @@ seat can show only its own inventory and teammates already visible to it.
 
 ## Fixed visual review
 
-The [matched stage comparison](art_shots/commercial_scientists_v2_compare.png)
+The matched stage comparison
 uses the authored `scientist_stage.json` at tick 105, 1920 by 1080, follow
 camera on S1, zoom 4. It places S0 idle, S1 walking, and S2 gathering on open
-ice. The [full stage frame](art_shots/commercial_scientists_v2_stage.png) is
+ice. The full stage frame is
 available for pixel-level review. The
-[four-tick walk strip](art_shots/commercial_scientists_v2_walk_strip.png)
+four-tick walk strip
 shows S1's actual tick-driven stride and elbow swing at ticks 100, 103, 106
 and 109. The
-[vent replay frame](art_shots/commercial_scientists_v2_vent.png) is the bundled
+vent replay frame is the bundled
 heuristic replay at tick 17 with S0 and S1 gathering, the same camera and
 resolution. These frames were captured in the native viewer on the AMD Radeon
 8060S using Vulkan, with the replay paused and 120 frames allowed for GLB

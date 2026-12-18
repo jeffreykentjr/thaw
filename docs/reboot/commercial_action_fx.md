@@ -11,13 +11,13 @@ were paused at the named tick.
 
 | Capture | Source | What to inspect |
 |---|---|---|
-| [Gather](art_shots/commercial_action_gather.png) | `art_fauna.thawrec`, tick 17, scientist 0 follow | A cyan tool scan connects the worker to the ore outcrop, with chips at its endpoint. |
-| [Process](art_shots/commercial_action_process.png) | `art_fauna.thawrec`, tick 61, scientist 0 follow | Two amber work lights pulse above the processing bays, with short exhaust and sparks. |
-| [Repel](art_shots/commercial_action_repel.png) | `art_repel.thawrec`, tick 110, scientist 0 follow | Repel charges at the hands and a beam connects only to a visible fauna target. |
-| [Strike](art_shots/commercial_action_impact.png) | `art_repel.thawrec`, tick 500, scientist 0 follow | A short shock pulse accompanies the recorded strike. |
-| [Station warning](art_shots/commercial_action_warning.png) | `art_fauna.thawrec`, tick 2500, scientist 0 follow | The low power bank has a physically mounted amber signal mast. |
-| [Seat gathering](art_shots/commercial_action_seat_gather.png) | `session_fog_r60.jsonl`, seq 188 | The own scientist's tool scan lands on the ore outcrop; unknown zones receive no spatial action effect. |
-| [Seat deposit](art_shots/commercial_action_seat_deposit.png) | `session_fog_r60.jsonl`, seq 600 | A recent deposit lights the outpost entry apron. |
+| Gather | `art_fauna.thawrec`, tick 17, scientist 0 follow | A cyan tool scan connects the worker to the ore outcrop, with chips at its endpoint. |
+| Process | `art_fauna.thawrec`, tick 61, scientist 0 follow | Two amber work lights pulse above the processing bays, with short exhaust and sparks. |
+| Repel | `art_repel.thawrec`, tick 110, scientist 0 follow | Repel charges at the hands and a beam connects only to a visible fauna target. |
+| Strike | `art_repel.thawrec`, tick 500, scientist 0 follow | A short shock pulse accompanies the recorded strike. |
+| Station warning | `art_fauna.thawrec`, tick 2500, scientist 0 follow | The low power bank has a physically mounted amber signal mast. |
+| Seat gathering | `session_fog_r60.jsonl`, seq 188 | The own scientist's tool scan lands on the ore outcrop; unknown zones receive no spatial action effect. |
+| Seat deposit | `session_fog_r60.jsonl`, seq 600 | A recent deposit lights the outpost entry apron. |
 
 Action cues require a known scientist position. In a playing seat they are
 limited to that seat's own action. Repel beams require a fauna entry in the

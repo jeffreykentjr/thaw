@@ -7,7 +7,7 @@
 Start from `reboot/manifesto` after the integrated CI run is green. The
 current accepted viewer is recorded in the [four-camera integration
 review](art_shots/integrated_checkpoint_2026_09_29/README.md); the broader
-[visual review index](art_shots/README.md) links each accepted change and its
+visual review index links each accepted change and its
 matched before and after images. The newest 42-page arXiv draft is
 `output/pdf/thaw-arxiv-draft.pdf`, built from the latest platform manuscript
 with updated first-page and replay screenshots. Its gates passed without an
