@@ -47,7 +47,7 @@ class Render(unittest.TestCase):
                       "viewer-#{version}/Thaw-#{version}-macos-#{arch}.zip", cask)
         self.assertIn('postflight_steps do\n    run "/usr/bin/xattr",', cask)
         self.assertIn('"-dr", "com.apple.quarantine", "{{appdir}}/Thaw.app"', cask)
-        self.assertIn("depends_on macos: :big_sur", cask)
+        self.assertIn("depends_on :macos\n", cask)
         self.assertIn('zap trash: "~/Library/Application Support/thaw"', cask)
         self.assertIn(r"regex(/^viewer-v?(\d+(?:\.\d+)+)$/i)", cask)
 
