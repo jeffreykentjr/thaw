@@ -209,7 +209,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch viewer art and chapter films
+      - name: Fetch viewer art
         if: matrix.target == 'native'
         working-directory: .
         run: git lfs pull --include="tools/viewer/spacious_station/candidate/assets/mesh/station-ice-six-console-aprons.glb,thaw-viewer/assets/**" --exclude=""
