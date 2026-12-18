@@ -6,6 +6,7 @@ that would leave the machine are captured instead of run.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import plistlib
 import stat
@@ -13,6 +14,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 import unittest
 import zipfile
 from pathlib import Path
@@ -45,10 +47,18 @@ class Names(unittest.TestCase):
             with self.assertRaises(SystemExit, msg=os_name):
                 pv.parse_target(os_name, "x86_64")
 
-    def test_itch_channel_from_archive_name(self) -> None:
-        self.assertEqual(pv.itch_channel("Thaw-1.0.0-macos-arm64.zip"), "mac-arm64")
-        self.assertEqual(pv.itch_channel("Thaw-1.0.0-rc.1-linux-arm64.zip"), "linux-arm64")
-        self.assertIsNone(pv.itch_channel("Thaw-1.0.0-linux-x86_64.tar.gz"))
+    def test_itch_config_globs_match_each_itch_zip_once(self) -> None:
+        """release/itch-publish.toml pushes each package's itch zip to its own channel."""
+        config = tomllib.loads((pv.ROOT / "release" / "itch-publish.toml").read_text())
+        self.assertEqual(config["persona"], "jeffrey-kent")
+        self.assertEqual(config["version"], {"from": "git-tag", "strip_prefix": pv.TAG_PREFIX})
+        self.assertEqual(set(config["channels"]), set(pv.CHANNELS.values()))
+        for version in ("1.0.0", "1.0.0-rc.1"):
+            zips = {f"dist/itch/{pv.Target(*key).stem(version)}.zip": channel
+                    for key, channel in pv.CHANNELS.items()}
+            for channel, pattern in config["channels"].items():
+                matched = [name for name in zips if fnmatch.fnmatchcase(name, pattern)]
+                self.assertEqual([zips[name] for name in matched], [channel], pattern)
 
 
 class Files(unittest.TestCase):
@@ -246,48 +256,30 @@ class Publish(unittest.TestCase):
         for name in ("Thaw-1.0.0-linux-x86_64.zip", "Thaw-1.0.0-macos-arm64.zip"):
             (self.tmp / "itch" / name).write_bytes(b"x")
 
-    def publish(self, env: dict[str, str], itch_target: str | None) -> list[list[str]]:
+    def publish(self, tag: str = "viewer-1.0.0") -> list[list[str]]:
         calls: list[list[str]] = []
-        args = argparse.Namespace(tag="viewer-1.0.0", dist=str(self.tmp),
-                                  itch_target=itch_target, butler="butler")
+        args = argparse.Namespace(tag=tag, dist=str(self.tmp))
         missing = subprocess.CompletedProcess([], 1)
         with mock.patch.object(pv, "run", side_effect=lambda *a, **k: calls.append(
                 [str(x) for x in a])), \
                 mock.patch.object(pv.subprocess, "run", return_value=missing):
-            pv.publish(args, env=env)
+            pv.publish(args)
         return calls
 
-    def test_release_then_butler_channels(self) -> None:
-        calls = self.publish({"BUTLER_API_KEY": "k"}, "someone/thaw")
+    def test_release_then_upload(self) -> None:
+        calls = self.publish()
         self.assertEqual(calls[0][:4], ["gh", "release", "create", "viewer-1.0.0"])
         self.assertIn("--verify-tag", calls[0])
         upload = calls[1]
         self.assertEqual(upload[:4], ["gh", "release", "upload", "viewer-1.0.0"])
         self.assertTrue(upload[-1].endswith("SHA256SUMS"))
-        pushes = [c for c in calls if c[0] == "butler"]
-        self.assertEqual([c[3] for c in pushes], ["someone/thaw:linux", "someone/thaw:mac-arm64"])
-        self.assertTrue(all(c[-2:] == ["--userversion", "1.0.0"] for c in pushes))
+        # itch.io is pushed by the vendored itch-kit in the workflow, not here.
+        self.assertEqual(len(calls), 2)
 
     def test_suffixed_version_is_a_prerelease(self) -> None:
-        self.assertNotIn("--prerelease", self.publish({}, None)[0])
+        self.assertNotIn("--prerelease", self.publish()[0])
         (self.tmp / "Thaw-1.0.0-rc.1-linux-x86_64.tar.gz").write_bytes(b"x")
-        calls: list[list[str]] = []
-        args = argparse.Namespace(tag="viewer-1.0.0-rc.1", dist=str(self.tmp),
-                                  itch_target=None, butler="butler")
-        with mock.patch.object(pv, "run", side_effect=lambda *a, **k: calls.append(
-                [str(x) for x in a])), \
-                mock.patch.object(pv.subprocess, "run",
-                                  return_value=subprocess.CompletedProcess([], 1)):
-            pv.publish(args, env={})
-        self.assertIn("--prerelease", calls[0])
-
-    def test_no_butler_key_skips_itch(self) -> None:
-        calls = self.publish({}, None)
-        self.assertFalse([c for c in calls if c[0] == "butler"])
-
-    def test_key_without_target_is_an_error(self) -> None:
-        with self.assertRaises(SystemExit):
-            self.publish({"BUTLER_API_KEY": "k"}, None)
+        self.assertIn("--prerelease", self.publish("viewer-1.0.0-rc.1")[0])
 
 
 class Aur(unittest.TestCase):

@@ -1,0 +1,18 @@
+# itch.io binding for the desktop game. The release job runs
+# vendor/game-dev/itch-kit/itch_release.py push --ci from the repository root,
+# which checks that the key in ITCH_KEY_JEFFREY_KENT belongs to the target's
+# user and that the game is in that account's list before any upload.
+# docs/release/desktop.md has the maintainer steps.
+schema  = 1
+persona = "jeffrey-kent"
+# Placeholder until the owner confirms the itch.io username and game page.
+target  = "jeffreykent/thaw"
+version = { from = "git-tag", strip_prefix = "viewer-" }
+
+# Channel = glob of exactly one itch zip from tools/release/package_viewer.py.
+# itch.io reads the platform from the channel name.
+[channels]
+linux       = "dist/itch/Thaw-*-linux-x86_64.zip"
+linux-arm64 = "dist/itch/Thaw-*-linux-arm64.zip"
+mac-arm64   = "dist/itch/Thaw-*-macos-arm64.zip"
+mac-x64     = "dist/itch/Thaw-*-macos-x86_64.zip"

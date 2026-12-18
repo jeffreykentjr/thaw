@@ -535,6 +535,7 @@ jobs:
             tools/viewer/test_record_art_fixtures_port.py \
             tools/release/test_package_viewer.py \
             tools/release/test_update_cask.py \
+            vendor/game-dev/itch-kit/tests/test_itch_release.py \
             tools/ci/test_install_packages.py \
             tools/ci/test_pytest_scope.py \
             tools/ci/test_changes.py \

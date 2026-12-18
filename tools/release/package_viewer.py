@@ -8,9 +8,11 @@ script turns that executable into the per-platform downloads:
     linux    Thaw-<v>-linux-<arch>.tar.gz and, with appimagetool, an AppImage
     macos    Thaw-<v>-macos-<arch>.zip holding an ad hoc signed Thaw.app
 
-Every package also gets a zip under `itch/` for an itch.io upload or `butler
-push`: zip entries keep the executable bit, and the macOS `ditto` archive keeps
-the app's signature. On macOS that zip is the download itself, which the
+Every package also gets a zip under `itch/` for an itch.io upload: zip entries
+keep the executable bit, and the macOS `ditto` archive keeps the app's
+signature. The release job pushes those zips with the vendored itch-kit
+(vendor/game-dev/itch-kit/itch_release.py push --ci), configured by
+release/itch-publish.toml. On macOS that zip is the download itself, which the
 Homebrew cask installs (tools/release/update_cask.py).
 
 Subcommands:
@@ -18,7 +20,7 @@ Subcommands:
     build      cargo build --release --features expedition in thaw-viewer/
     package    lay out, check and archive one platform's download
     checksums  write SHA256SUMS for a directory of downloads
-    publish    upload to a GitHub release and push itch.io channels
+    publish    upload the downloads and SHA256SUMS to a GitHub release
 
 Run with the repository venv, for example:
 
@@ -45,7 +47,7 @@ import tempfile
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Mapping, Sequence
+from typing import Iterable, Sequence
 
 ROOT = Path(__file__).resolve().parents[2]
 VIEWER = ROOT / "thaw-viewer"
@@ -408,18 +410,12 @@ def build(args: argparse.Namespace) -> None:
     run(*command)
 
 
-def itch_channel(name: str) -> str | None:
-    """The itch.io channel for an itch zip named Thaw-<v>-<os>-<arch>.zip."""
-    match = re.match(rf"^{APP_NAME}-.+-(linux|macos)-(x86_64|arm64)\.zip$", name)
-    return CHANNELS[(match.group(1), match.group(2))] if match else None
-
-
 def release_files(dist: Path) -> list[Path]:
     keep = (".tar.gz", ".AppImage", ".zip")
     return sorted(p for p in dist.iterdir() if p.is_file() and p.name.endswith(keep))
 
 
-def publish(args: argparse.Namespace, env: Mapping[str, str] = os.environ) -> None:
+def publish(args: argparse.Namespace) -> None:
     dist = Path(args.dist)
     version = version_from(args.tag)
     files = release_files(dist)
@@ -434,16 +430,6 @@ def publish(args: argparse.Namespace, env: Mapping[str, str] = os.environ) -> No
         run("gh", "release", "create", args.tag, "--verify-tag", *prerelease,
             "--title", f"Thaw {version}", "--notes", release_notes(version))
     run("gh", "release", "upload", args.tag, "--clobber", *files, sums)
-    if not env.get("BUTLER_API_KEY"):
-        print("BUTLER_API_KEY is not set: skipping itch.io")
-        return
-    if not args.itch_target:
-        raise SystemExit("BUTLER_API_KEY is set but no --itch-target (user/game) was given")
-    for archive in sorted((dist / "itch").glob("*.zip")):
-        channel = itch_channel(archive.name)
-        if channel:
-            run(args.butler, "push", archive, f"{args.itch_target}:{channel}",
-                "--userversion", version)
 
 
 def write_checksums(files: Sequence[Path], out: Path) -> Path:
@@ -491,11 +477,9 @@ def parser() -> argparse.ArgumentParser:
     c.set_defaults(func=lambda a: print(write_checksums(release_files(Path(a.dist)),
                                                             Path(a.dist) / "SHA256SUMS")))
 
-    u = sub.add_parser("publish", help="upload to a GitHub release and push itch.io channels")
+    u = sub.add_parser("publish", help="upload the downloads and SHA256SUMS to a GitHub release")
     u.add_argument("--tag", required=True, help="the viewer-X.Y.Z tag")
-    u.add_argument("--dist", required=True, help="folder with the downloads and itch/")
-    u.add_argument("--itch-target", help="itch.io user/game, needed with BUTLER_API_KEY")
-    u.add_argument("--butler", default="butler", help="butler executable")
+    u.add_argument("--dist", required=True, help="folder with the downloads")
     u.set_defaults(func=publish)
     return top
 

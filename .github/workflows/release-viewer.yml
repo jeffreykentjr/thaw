@@ -3,11 +3,12 @@ name: Release desktop game
 # The playable desktop game is the viewer built with the expedition feature.
 # A viewer-X.Y.Z tag builds Linux and macOS for x86_64 and arm64, publishes a
 # GitHub release with SHA256SUMS, updates the Homebrew cask in
-# jeffreykentjr/homebrew-thaw and, when BUTLER_API_KEY is set, pushes each
-# itch.io channel. A manual run builds and checks everything and uploads
-# workflow artifacts only. tools/release/package_viewer.py does the packaging,
-# tools/release/update_cask.py the cask, and docs/release/desktop.md has the
-# maintainer steps.
+# jeffreykentjr/homebrew-thaw and, when the ITCH_KEY_JEFFREY_KENT secret is
+# set, pushes each itch.io channel with the vendored itch-kit, which checks the
+# key's account against release/itch-publish.toml before any upload. A manual
+# run builds and checks everything and uploads workflow artifacts only.
+# tools/release/package_viewer.py does the packaging, tools/release/update_cask.py
+# the cask, and docs/release/desktop.md has the maintainer steps.
 #
 # The runners are GitHub-hosted and named here on purpose (not
 # vars.CI_RUNS_ON): macOS has no private build nodes, and on a public
@@ -23,6 +24,8 @@ on:
     paths:
       - .github/workflows/release-viewer.yml
       - tools/release/**
+      - release/**
+      - vendor/game-dev/itch-kit/**
   workflow_dispatch:
     inputs:
       version:
@@ -206,10 +209,16 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    env:
+      # A step's own env is not visible to its if, so the gate is set here.
+      HAS_ITCH_KEY: ${{ secrets.ITCH_KEY_JEFFREY_KENT != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: tools/release
+          sparse-checkout: |
+            tools/release
+            release
+            vendor/game-dev/itch-kit
 
       - uses: actions/download-artifact@v4
         with:
@@ -217,27 +226,11 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Install butler
-        env:
-          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
-        if: env.BUTLER_API_KEY != ''
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/butler.zip" \
-            https://broth.itch.zone/butler/linux-amd64/15.32.0/archive/default
-          echo "2335971394ef6596f95ded0833e85ee28755e13761716ef4c91d6b11f69162f5  $RUNNER_TEMP/butler.zip" | sha256sum -c -
-          unzip -q "$RUNNER_TEMP/butler.zip" -d "$RUNNER_TEMP/butler"
-          chmod +x "$RUNNER_TEMP/butler/butler"
-          "$RUNNER_TEMP/butler/butler" -V
-
-      - name: Publish the release and itch.io channels
+      - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
-          ITCH_TARGET: ${{ vars.ITCH_TARGET }}
         run: |
-          python3 tools/release/package_viewer.py publish \
-            --tag "$GITHUB_REF_NAME" --dist dist \
-            --butler "$RUNNER_TEMP/butler/butler" ${ITCH_TARGET:+--itch-target "$ITCH_TARGET"}
+          python3 tools/release/package_viewer.py publish --tag "$GITHUB_REF_NAME" --dist dist
           cat dist/SHA256SUMS
 
       # The deploy key can write to the tap repository and nothing else.
@@ -247,3 +240,30 @@ jobs:
         run: |
           python3 tools/release/update_cask.py push \
             --version "$GITHUB_REF_NAME" --sums dist/SHA256SUMS
+
+      - name: Skip itch.io
+        if: env.HAS_ITCH_KEY != 'true'
+        run: echo "ITCH_KEY_JEFFREY_KENT is not set; skipping itch.io"
+
+      - name: Install butler
+        if: env.HAS_ITCH_KEY == 'true'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/butler.zip" \
+            https://broth.itch.zone/butler/linux-amd64/15.32.0/archive/default
+          echo "2335971394ef6596f95ded0833e85ee28755e13761716ef4c91d6b11f69162f5  $RUNNER_TEMP/butler.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/butler.zip" -d "$RUNNER_TEMP/butler"
+          chmod +x "$RUNNER_TEMP/butler/butler"
+          "$RUNNER_TEMP/butler/butler" -V
+
+      # The kit checks that the key belongs to the target's itch.io user and
+      # that the game is in that account's list, then pushes each channel
+      # from release/itch-publish.toml. A key bound to another persona fails
+      # before any upload.
+      - name: Push the itch.io channels
+        if: env.HAS_ITCH_KEY == 'true'
+        env:
+          BUTLER_API_KEY: ${{ secrets.ITCH_KEY_JEFFREY_KENT }}
+          ITCH_PERSONA: jeffrey-kent
+        run: |
+          python3 vendor/game-dev/itch-kit/itch_release.py push --ci \
+            --butler "$RUNNER_TEMP/butler/butler"
