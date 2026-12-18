@@ -20,7 +20,7 @@ without commissioning a separate visual system.
 The approved illustrated PBR direction remains: blue-white ice and cerulean
 shadows, warm ochre living ground, cream and teal station construction,
 saturated role suits and restrained physical surfaces. Use the
-[art bible](../../tools/viewer/art_bible/README.md). Its four historical
+[art bible](../../../tools/viewer/art_bible/README.md). Its four historical
 cameras protect the accepted look; their color scores do not establish finished
 first-person assets, motion or mission readability.
 
@@ -72,7 +72,7 @@ facets and biological cups need convincing shape before small surface detail.
 Noise, emission or extra texture resolution cannot substitute for anatomy,
 contact or a readable silhouette.
 
-Start from the [offline equipment recipe](../../tools/viewer/MATERIALS.md#close-view-field-equipment)
+Start from the [offline equipment recipe](../../../tools/viewer/MATERIALS.md#close-view-field-equipment)
 and authored raw meshes. Its existing products are previews. Do not replace
 bundled assets until full gameplay and independent visual review accept the
 family. Preserve rig hierarchy, attachment transforms and source dimensions.
@@ -129,7 +129,7 @@ failure must not become a successful empty image. Use the documented bloom-free
 profile where deterministic export requires it.
 
 Keep one ranked whole-scene defect list and the existing
-[gameplay visual inventory](visual_gameplay.md). Rank by player consequence,
+[gameplay visual inventory](../../play/visual_gameplay.md). Rank by player consequence,
 screen area and reuse across worlds. If repeated local edits leave the largest
 defect unchanged, revise the form, placement or motion approach before another
 polish cycle. Numeric color bands and motion metrics support this judgment;

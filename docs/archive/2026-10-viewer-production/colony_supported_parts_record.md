@@ -24,7 +24,7 @@ All five bushes pass finished surface geometry, source UV and shade comparisons,
 unchanged canopies, rest seams, actual socket overlap, core articulation, parent
 scale, instance independence and real GLB round trips. All five baseline repeats
 witness the inherited pod/pore face enumeration variation described in
-[the guide](colony_supported_parts.md). The default gather bush also passes.
+[the guide](../../play/colony_supported_parts.md). The default gather bush also passes.
 
 | Form | Bushes | Raw triangles | Restyle result |
 | --- | ---: | ---: | --- |

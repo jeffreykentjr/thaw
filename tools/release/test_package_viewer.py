@@ -111,7 +111,11 @@ class MacMetadata(unittest.TestCase):
         mac = pv.player_readme(pv.Target("macos", "arm64"))
         self.assertIn("Open Anyway", mac)
         self.assertIn("brew install --cask jeffreykentjr/thaw/thaw", mac)
-        self.assertIn("libxkbcommon-x11-0", pv.player_readme(pv.Target("linux", "x86_64")))
+        linux = pv.player_readme(pv.Target("linux", "x86_64"))
+        self.assertIn("libxkbcommon-x11-0", linux)
+        self.assertIn("--appimage-extract-and-run", linux)
+        for notes in (mac, linux):
+            self.assertIn("https://jeffreykent.dev/docs/thaw/first-supply.html", notes)
 
 
 class PackageLinux(unittest.TestCase):

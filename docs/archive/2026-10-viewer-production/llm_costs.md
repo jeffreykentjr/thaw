@@ -13,9 +13,9 @@ separate. [Infrastructure costs](hosting_costs.md) are additional.
 ## Directly attributed Bedrock players
 
 The strongest local source is the four-scientist run set under
-[arxiv_supp_v1](../../rebuttal/runs/arxiv_supp_v1/README.md), specifically the
+[arxiv_supp_v1](../../../rebuttal/runs/arxiv_supp_v1/README.md), specifically the
 `e5_*/summary.jsonl` files and adjacent manifests. For example, the
-[level-pressure summary](../../rebuttal/runs/arxiv_supp_v1/e5_lev4_b/summary.jsonl)
+[level-pressure summary](../../../rebuttal/runs/arxiv_supp_v1/e5_lev4_b/summary.jsonl)
 has per-scientist token and cost counters and episode reconciliation.
 
 Selection retains terminal, non-infrastructure-excluded LLM games, one per
@@ -59,7 +59,7 @@ one actual player workload. Reprice each player first, then aggregate costs.
 ## Failed attempts and billing limits
 
 The same source scope contains 326 gameplay attempts: 70 terminal games and
-256 failed attempts. The [spend ledger](../../rebuttal/runs/arxiv_supp_v1/e5_spend.jsonl)
+256 failed attempts. The [spend ledger](../../../rebuttal/runs/arxiv_supp_v1/e5_spend.jsonl)
 has matching settled gameplay attempts. Completed attempts total $57.399775
 of modeled usage; failed attempts total $6.393298. There are 208 provider
 failures and 48 infrastructure failures. Only 38 failure rows report positive
@@ -71,16 +71,16 @@ not a prediction of the public service's reliability. Calls that time out may
 still be billed without returning usage counters, so zero recorded tokens do
 not establish a zero AWS charge.
 
-The existing [pricing implementation](../../tools/baselines/llm_pricing.py)
+The existing [pricing implementation](../../../tools/baselines/llm_pricing.py)
 calculates cost from token categories. Historical regional Luna rates were
 $0.11 input, $0.011 cache read, $0.1375 cache write, and $0.55 output per million
 tokens. Do not use `cost_usd_legacy_flat`, which ignores current cache treatment.
 An `actual_usd` ledger field is a settled runner estimate, not an invoice join.
 
-The [model roster](../reboot/model_roster.md) links saved Cost Explorer extracts
+The [model roster](../../reboot/model_roster.md) links saved Cost Explorer extracts
 that corroborate older regional rates. Those are shared-account/day usage
 extracts, not episode-level attribution. Raw call traces live in the
-[private run archive](../reboot/run_archive.md). This audit verified committed
+[private run archive](../../reboot/run_archive.md). This audit verified committed
 seat/episode reconciliation; expired AWS SSO prevented a fresh archive and
 billing pass. After access is restored, fetch only the relevant batches and
 usage dimensions to investigate unreported failed-call spend. No new paid
@@ -90,13 +90,13 @@ model run is needed to improve this historical reference.
 
 | Record | Attribution | Finding and limit |
 | --- | --- | --- |
-| [Corrected mixed-play pilot](../reboot/qa_2026_09_26.md) and [ledger](../../rebuttal/runs/reboot_p5_spend.jsonl) | One LLM scientist beside a view-only bot using the human seat route | $0.099734, terminal loss at tick 11,409; functional pilot, no actual human playtest |
+| [Corrected mixed-play pilot](../../reboot/qa_2026_09_26.md) and [ledger](../../../rebuttal/runs/reboot_p5_spend.jsonl) | One LLM scientist beside a view-only bot using the human seat route | $0.099734, terminal loss at tick 11,409; functional pilot, no actual human playtest |
 | Same pilot's other attempts | Separate attempts | $0.010385 was a 30-step smoke; $0.121095 had a bot station-ID bug and is invalid as competent co-play evidence |
-| [Deliberately mistaken scripted-partner runs](../../rebuttal/runs/reboot_p3_phaseB_v1/README.md), `b3_seatmis/summary.jsonl` | One LLM scientist | Six early-loss games; median $0.2493, range $0.1145 to $0.2622; intentionally misconfigured partners |
-| [Quiet-corruption paired runs](../../rebuttal/runs/reboot_p4_phaseB_v1/README.md) | Two-LLM episode totals divided by two | Luna member, 10 games: average-seat median $0.1755; full-horizon control, 10 games: $0.2232 |
+| [Deliberately mistaken scripted-partner runs](../../../rebuttal/runs/reboot_p3_phaseB_v1/README.md), `b3_seatmis/summary.jsonl` | One LLM scientist | Six early-loss games; median $0.2493, range $0.1145 to $0.2622; intentionally misconfigured partners |
+| [Quiet-corruption paired runs](../../../rebuttal/runs/reboot_p4_phaseB_v1/README.md) | Two-LLM episode totals divided by two | Luna member, 10 games: average-seat median $0.1755; full-horizon control, 10 games: $0.2232 |
 | Same quiet-corruption paired runs | Two-LLM episode totals divided by two | Sol member, eight games: average-seat median $3.9061; full-horizon control, four games: $4.0225 |
-| [Repaired model-instrument runs](../reboot/gpt6_debug.md) | Team totals, two scientists | Luna medium: $0.36 mean/team game, eight horizon wins; Sol low: $5.98 mean/team game, five horizon wins |
-| [Older model roster](../reboot/model_roster.md) | Team totals and explicitly labeled projections | Useful GPT-5.6, GPT-6, and Opus context; older Converse failures and instrument fixes prevent a clean pooled comparison |
+| [Repaired model-instrument runs](../../reboot/gpt6_debug.md) | Team totals, two scientists | Luna medium: $0.36 mean/team game, eight horizon wins; Sol low: $5.98 mean/team game, five horizon wins |
+| [Older model roster](../../reboot/model_roster.md) | Team totals and explicitly labeled projections | Useful GPT-5.6, GPT-6, and Opus context; older Converse failures and instrument fixes prevent a clean pooled comparison |
 
 The quiet-corruption figures are averages of model seats within each game,
 not observed individual-seat medians. Centralized team controllers and

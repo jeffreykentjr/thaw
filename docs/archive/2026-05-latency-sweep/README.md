@@ -1,6 +1,6 @@
 # Latency-ablation sweep
 
-> HISTORICAL. A May 2026 sweep on `route_phased` and `route_interconnected`, before the Level 0 reset and the timing correction. It stays at this path because `tools/run_latency_sweep.py` writes here by default. Index of historical docs: `docs/archive/README.md`.
+> HISTORICAL. A May 2026 sweep on `route_phased` and `route_interconnected`, before the Level 0 reset and the timing correction. Index of historical docs: `docs/archive/README.md`.
 
 Sweep characterizing the K-tick action-interval ablation on the scripted
 baselines `tools/baselines/heuristic_agent.py` and

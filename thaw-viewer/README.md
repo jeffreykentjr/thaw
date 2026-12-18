@@ -8,14 +8,12 @@ run, open a recording, or play as one scientist beside an AI teammate.
 ## Start here
 
 To play on Linux or macOS, start with
-[an offline expedition](#play-an-offline-expedition). For browser play, use
+[an offline expedition](#play-an-offline-expedition). The Thaw book's
+[First supply](https://jeffreykent.dev/docs/thaw/first-supply.html) page walks
+through the first shift. For the Python seat launcher, use
 [Direct the expedition](../docs/play/continuous_play.md). Creators can start with
 [world authoring](../tools/worlds/README.md) and the
 [offline material workflow](../tools/viewer/MATERIALS.md).
-
-The [Station Nansen player guide](../docs/play/player_guide.md) introduces
-the crew on Arrhenius b and a first supply mission. Crew names stay stable
-across human and AI controllers; suit roles remain separate.
 
 Source builds need Git LFS for the game models and menu backgrounds. From the repository root, fetch just the viewer files before
 building. The desktop downloads already contain them.
@@ -33,11 +31,8 @@ browser playback:
 scripts/quickstart.py
 ```
 
-For a first-person human seat, launch the browser session:
-
-```sh
-scripts/play.py
-```
+For the research human seat in the browser, see
+[the research human seat](#research-human-seat-scriptsplaypy).
 
 Choose an [episode](../episodes/README.md), then [watch a live run](#live-watch-an-episode-as-it-runs),
 [open a recording](#record-and-replay-a-spectator-stream), or
@@ -121,8 +116,8 @@ scientist's legal actions and local knowledge. A blocked order can require
 your attention. Some radio lines are voiced and others appear only as text.
 
 A story win adds a scene to the **Field log**. Press J at mission selection
-and use the arrows to revisit scenes. The footage comes from recorded
-expeditions. The crew's notes reflect your latest win in each chapter.
+and use the arrows to revisit scenes. Each scene shows the chapter's captions,
+and the crew's notes reflect your latest win in each chapter.
 
 After **The far shore**, mark the crossing with 1 or keep both readings
 with 2. The decision leads to **The broken causeway** or **The other
@@ -131,7 +126,7 @@ decision in the field log. Both challenges stay open.
 
 Press Esc to close a choice or pause. **Save shift and return to menu**
 replaces one local save. Press L on the title screen to resume. Keep the
-same preview build for an unfinished shift. The game rebuilds your shift
+same game version for an unfinished shift. The game rebuilds your shift
 by replaying accepted commands, including changes of scientist and orders.
 It stores the shift in `shift.json` and your settings, wins and field log in
 `expedition.json`. Both live in `$XDG_DATA_HOME/thaw` when set, otherwise
@@ -710,7 +705,7 @@ cd thaw-viewer && cargo run --release -- --frames /tmp/receipts/receipts.thawrec
     --layers messages --at-tick 409
 ```
 
-## How to play
+## Research human seat (scripts/play.py)
 
 One command, from the repository root, starts a session of the human seat's
 first playable: you play scientist 0 of `fog_r60_1x` (fog, messaging on)

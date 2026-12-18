@@ -1,8 +1,8 @@
 # Client: thaw-viewer and human seats
 
 The current human and hosted-play direction is in the
-[play roadmap](../play/README.md), with separate [Thaw gameplay](../play/thaw.md)
-and [Byplay 2.0](../play/byplay2.md) tracks. This document preserves the viewer
+[play roadmap](../archive/2026-10-viewer-production/play_roadmap.md), with separate [Thaw gameplay](../archive/2026-10-viewer-production/thaw.md)
+and [Byplay 2.0](../archive/2026-10-viewer-production/byplay2.md) tracks. This document preserves the viewer
 and research-seat implementation history. Commander is the intended default;
 the shipped human seat still controls one scientist through research clocks.
 
@@ -102,7 +102,7 @@ the owner (`human_seat_design.md`).
      greys out the rest, and their commands are logged with the same fields.
    - The first implementation shipped single-scientist mode
      (`human_seat_design.md` D9). The next human-play target is continuous
-     commander play in Thaw, as described in the [current roadmap](../play/thaw.md).
+     commander play in Thaw, as described in the [current roadmap](../archive/2026-10-viewer-production/thaw.md).
    - The seat is a policy in the per-agent runner, reached through
      `thaw-bridge`'s `/seat/<id>` route with a token. It gets an allowlisted
      view built from the model's own observation and never the spectator

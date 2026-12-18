@@ -12,8 +12,8 @@ changes from the existing events in
 `docs/reboot/event_condition_composition.md`, and follow section 9 of
 `docs/reboot/engine.md` when adding a compiled mechanic.
 
-The current direction is in `docs/reboot/MANIFESTO.md`, the status page is
-`docs/reboot/STATUS.md`, and the docs index is `docs/README.md`.
+The current direction and status are in `docs/reboot/STATUS.md`, and the docs
+index is `docs/README.md`.
 
 ## Build and run
 
@@ -248,12 +248,14 @@ with a batch id, a hard spend cap and a spend ledger; see
 
 ## Release process
 
-Two artifacts live in one repository, with prefixed tags:
+Three artifacts live in one repository, with prefixed tags:
 
 - `protocol-X.Y.Z` for thaw-protocol, the library crate downstream consumers
   depend on
 - `sim-X.Y.Z` for thaw-sim, the binary, tagged when the sim's CLI or ZMQ
   interface changes; the tag triggers `.github/workflows/release-sim.yml`
+- `viewer-X.Y.Z` for the desktop game; the tag triggers
+  `.github/workflows/release-viewer.yml` (see `docs/release/desktop.md`)
 
 For a protocol change:
 

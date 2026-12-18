@@ -26,7 +26,7 @@ cargo run --bin thaw-sim -- --config episodes/route_phased.toml
 
 | Example | What it lets you explore |
 |---|---|
-| `nansen_first_supply.toml` | Four named scientists supply Station Nansen's heat, power, and filtration before a one-minute simulated deadline using Gather, Process, and Deposit. Start with the [player guide](../docs/play/player_guide.md). |
+| `nansen_first_supply.toml` | Four named scientists supply Station Nansen's heat, power, and filtration before a one-minute simulated deadline using Gather, Process, and Deposit. See the [research seat guide](../docs/play/player_guide.md). |
 | `route_phased.toml` | The default connected world and a good first look at movement, gathering, processing, and keeping the outpost supplied. |
 | `level0_1x`, `level1_1x` | Two baseline resource and demand settings. |
 | `econ_m*_1x` | A range of resource and outpost-demand pressures. |

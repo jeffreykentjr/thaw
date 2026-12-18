@@ -106,5 +106,5 @@ a completed animation overhaul.
 Dense maps keep separated site labels instead of joining long lists across
 the landscape; zoom reveals additional names.
 
-The [human playtest handoff](playtest_handoff.md) is retained for the later
+The [human playtest handoff](../archive/2026-10-viewer-production/playtest_handoff.md) is retained for the later
 milestone. No scripted result is counted as human feedback.

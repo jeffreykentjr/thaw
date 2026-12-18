@@ -15,7 +15,7 @@ actual delivered message matching the recorded sender and phrase. There is no
 music or added narration.
 
 These captures use scripted controllers and do not satisfy the
-[human playtest requirements](../playtest_handoff.md). Their configs and seeds
+[human playtest requirements](../../archive/2026-10-viewer-production/playtest_handoff.md). Their configs and seeds
 are the curated files under `episodes/play/`; admission checks start from those
 unchanged configurations and verify wins, repeats, and exact action replay.
 

@@ -53,7 +53,7 @@ def select_thaw_sim_binary(project_root: str = PROJECT_ROOT) -> tuple[str, str]:
        with a warning on stderr: a debug sim is several times slower, and
        picking whichever build is newer let a `cargo build` or `cargo test`
        swap a debug binary into a paid run.
-    4. thaw-sim on PATH ("path"), the Docker and installed case.
+    4. thaw-sim on PATH ("path"), the installed case.
 
     Raises FileNotFoundError when none exists.
     """
