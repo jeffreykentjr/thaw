@@ -1,10 +1,9 @@
 # Human seat design: one person plays one scientist
 
-The [human and hosted play roadmap](../play/README.md) supersedes this document's
-open product-direction choices. Public demo first, continuous commander play,
-and standing orders are the next target; gameplay belongs in Thaw and service
-hosting belongs in Byplay 2.0. The dated sections below preserve the original
-single-scientist research-seat design and its implementation record.
+The hosted-play plan that followed this design was dropped, and Thaw shipped
+as a desktop game for Linux and macOS with continuous commander play. The
+dated sections below preserve the original single-scientist research-seat
+design and its implementation record.
 
 Written 2026-09-25 on `wip/human-seat-design`, from `reboot/manifesto` at
 `8b070601`. This is the P5 design sprint's spec. It is a plan and reports no
@@ -645,7 +644,7 @@ inside the P5 envelope (150 USD).
   numeric identity across controllers and sessions. Names never disclose
   controller kind. Whether the person is told which teammate is a model or
   scripted is a study decision (D10); that disclosure uses the separate kind
-  field. See the [player guide](../play/player_guide.md).
+  field. See the [research seat guide](../play/player_guide.md).
 - A person's note is untrusted text in a model's prompt. The 120-byte limit
   bounds it, and the model's prompt already frames the inbox as teammate
   messages. A public version may restrict people to the typed kinds (risk R8).
@@ -742,8 +741,8 @@ it sharpened one, the decision records the sharper form.
 | D8 | `SeatMessage` in `thaw-protocol`, and the boundary rule's list extended | **Decided (coordinator):** yes, as `SeatServerMessage` and `SeatClientMessage`; JSON on the wire; Python pinned to Rust fixtures |
 | D9 | Single-scientist seat before Commander Mode (`client.md` says Commander is the default human mode) | **Decided (coordinator):** single-scientist seat first; Commander Mode later, on the same machinery |
 | D10 | Is the person told which teammates are models? | **Decided (coordinator):** disclosed in FP1 and FP2 (`hello` carries each teammate's kind). For a study: **owner** |
-| D11 | Study or public game first (manifesto section 10, question 2) | **Decided (owner, 2026-10-01):** public demo first; a later study is separate. See the [play roadmap](../play/README.md) |
-| D12 | Hosting and byplay's role (section 10, question 3) | **Decided (owner, 2026-10-01):** Thaw owns reusable gameplay; Byplay 2.0 owns accounts, rooms, player APIs, and hosting. Rust/Axum is the baseline recommendation. See [Byplay 2.0](../play/byplay2.md) |
+| D11 | Study or public game first (manifesto section 10, question 2) | **Superseded:** the hosted public demo was dropped in favor of the desktop game; the earlier plan is archived |
+| D12 | Hosting and byplay's role (section 10, question 3) | **Superseded:** no hosted service was built; the desktop game runs locally. The earlier hosting plan is archived |
 | D13 | Where session data lives | **Decided (coordinator):** local `target/sessions/`, not committed; the owner's own playtests may be committed as card records. For other people's data: **owner** |
 | D14 | Human rows in results | **Decided (coordinator):** controller id `human:<pseudonym>`, never pooled with model rows, the same fields plus wall time |
 | D15 | P4 corruption and the seat | **Decided (coordinator):** the seat view follows whatever P4 decides a model controller is told about its own corruption; today's renderer prints the phase, and so does the seat view, which P4 must settle for both in one place |

@@ -15,7 +15,7 @@ input driver also waits for the cover to clear before using controls.
 
 [Matched before and after](interaction_closeout_2026_11_12.jpg) shows six full
 frames per build, reduced to 900 pixels wide without repainting. The
-[filed plan](../interaction_closeout_2026_11_11.md) records scope and exits.
+filed plan records scope and exits.
 
 ## Validation and limits
 

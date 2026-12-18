@@ -4,7 +4,7 @@ per the preregistration (provider_failure excluded from the win-rate denominator
 plus the measured median call gap per cell (the D1 overlay x-position on the
 scripted sweep's dispatch-gap axis).
 
-Usage: analyze_frontier_band.py --band-dir rebuttal/runs/frontier_band_v1 [--out docs/frontier_band_v1_results.md]
+Usage: analyze_frontier_band.py --band-dir rebuttal/runs/frontier_band_v1 [--out docs/archive/2026-08-rescue/frontier_band_v1_results.md]
 """
 from __future__ import annotations
 

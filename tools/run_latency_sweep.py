@@ -38,7 +38,7 @@ if not Path(_PYTHON).exists():
 
 _DEFAULT_EPISODES = ("route_phased", "route_interconnected")
 _DEFAULT_AGENTS = ("heuristic", "dp_replay")
-# Defaults match the sweep checked in under docs/latency_ablation_sweep/.
+# Defaults match the sweep checked in under docs/archive/2026-05-latency-sweep/.
 # Running run_latency_sweep.py with no args reproduces that 888-run sweep.
 _DEFAULT_KS = (0, 10, 20, 30, 40, 50, 60, 90)
 _DEFAULT_CVS = (0.0, 0.25, 0.5, 0.75, 1.0)

@@ -343,7 +343,7 @@ engine errors, including styled browser logs. Rebuilt native and both browser ra
 errors; their source bindings, commands and full paths are in the
 [actual-input record](selfplay.md). The standalone mesh repair has merged
 with independent review and green CI; its checks are in
-[the rendering record](render_errors.md). The controls were rebased onto that
+the rendering record. The controls were rebased onto that
 main commit without a production-code change. Independent approval covers
 radio input, receipts and caption clearance; equipment art, full motion,
 subjective sound and human acceptance remain open.

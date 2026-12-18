@@ -1,6 +1,6 @@
 # Feasibility & Optimization Tools: Overview
 
-This doc explains what each Python tool in `tools/` does, how they relate, and which to use when. Known approximations, gaps, and TODOs are tracked as GitHub issues; see the "Issues catalog" links per tool below.
+This doc explains what each Python tool in `tools/` does, how they relate, and which to use when.
 
 Current use: the DP's exhaustive schedules for the current conditions are committed as `episodes/schedules/schedule_<condition>_exhaustive.json`. `tools/baselines/dp_replay_agent.py` replays a schedule in the real sim, and the determinism witness (`tools/engine/witness.py`) replays all of them to check that the sim did not change. The config names in the examples below (`route_phased` and its siblings) are from April 2026.
 
@@ -35,7 +35,6 @@ dp_schedule_optimizer.verify_schedule()                     [tick-by-tick simula
 
 **Weaknesses:** continuous-fractional, no buffer trajectory, no fauna/corruption, peak-only-not-average.
 
-**Issues catalog:** #112: config_feasibility.py static-analyzer gaps (parent + 15 sub-issues).
 
 ### 2. `feasibility_functions.py`: multi-lane DP-based feasibility analyzer (~seconds per config)
 
@@ -52,7 +51,6 @@ dp_schedule_optimizer.verify_schedule()                     [tick-by-tick simula
 
 **Weaknesses:** still fractional agents, no fauna/corruption, no per-round discretization, no actual schedule output.
 
-**Issues catalog:** #107: feasibility_functions.py library gaps (parent + 7 sub-issues). Cross-cutting items (fauna, non-deterministic disasters, corruption) live under #106 with `dp-feasibility-lib` and `dp-optimizer` cross-labels.
 
 ### 3. `dp_schedule_optimizer.solve()`: full discrete DP (~ms to hours)
 
@@ -66,15 +64,8 @@ dp_schedule_optimizer.verify_schedule()                     [tick-by-tick simula
 
 **Strengths:** the actual question: "is there a real per-round schedule that works?"
 
-**Weaknesses:** see #106: Open gaps in DP modeling (energy state, fauna, deposit-end-of-round pessimism, etc.).
+**Weaknesses:** no energy state, no fauna, and deposits land at the end of a round, which is pessimistic.
 
-**Issues catalog:**
-- #105: DP modeling assumptions (design-choice approximations), 7 sub-issues
-- #106: Open gaps in DP modeling, 15 sub-issues
-- #108: `verify_schedule` gaps, 4 sub-issues
-- #109: Solver performance / algorithmic work, 4 sub-issues
-- #110: Parameter generality / config support, 5 sub-issues
-- #111: Secondary objectives, 1 sub-issue
 
 ### 4. `verify_schedule()` (in dp_schedule_optimizer.py): schedule simulator
 
@@ -108,23 +99,7 @@ dp_schedule_optimizer.verify_schedule()                     [tick-by-tick simula
 - **`verify_schedule` is not the DP.** It just simulates a given schedule.
 - **`feasibility_functions.py` is mostly a library** for `dp_schedule_optimizer.py`. Its standalone CLI exists but `dp_schedule_optimizer.py` is what produces actual schedules.
 - A "FEASIBLE" verdict from `verify_schedule` doesn't mean the config is feasible, only that the *given schedule* doesn't deplete buffers. If the DP returned no path, verify_schedule on an empty list trivially returns "no depletion." Pre-fix B5 this misled users; now labeled `INFEASIBLE (no DP path)`.
-- A "FEASIBLE" verdict from `config_feasibility` means *continuous-fractional* feasibility; it doesn't guarantee the discrete-agent DP can construct a schedule (see #62: deposits-end-of-round + round-length pessimism: for cases where DP says infeasible despite analyzer saying feasible).
-
-## Issues catalog (per tool)
-
-| Tool | Parent issue |
-|---|---|
-| `config_feasibility.py` | #112: static-analyzer gaps (15 sub-issues) |
-| `feasibility_functions.py` | #107: library gaps (7 sub-issues) |
-| `dp_schedule_optimizer.py` (DP) | #105 modeling assumptions, #106 open gaps, #109 solver perf, #110 parameter generality, #111 secondary objectives |
-| `verify_schedule()` | #108 (4 sub-issues) |
-
-Implementation plans for deferred work are inlined into the relevant sub-issues:
-- Flood-event mid-trip terrain handling: see #57 (Plan A + Plan B)
-- Per-assignment variable round length: see #82
-- Pareto-frontier memoization: see #81
-
-Cross-horizon DP seeding (`--seed-from`) is implemented; no tracking issue needed.
+- A "FEASIBLE" verdict from `config_feasibility` means *continuous-fractional* feasibility; it doesn't guarantee the discrete-agent DP can construct a schedule; deposits at the end of a round and the round length make the DP pessimistic, so it can call a config infeasible that the analyzer calls feasible.
 
 Other relevant docs:
 - `docs/archive/2026-04-feasibility/config_feasibility_summary.md` (archived): analyzer report on every episode

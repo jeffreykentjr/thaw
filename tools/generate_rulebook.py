@@ -20,7 +20,7 @@ except ModuleNotFoundError:  # Python < 3.11: fall back to the toml package
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG = PROJECT_ROOT / "episodes" / "route_phased.toml"
-DEFAULT_OUTPUT = PROJECT_ROOT / "rulebook.txt"
+DEFAULT_OUTPUT = PROJECT_ROOT / "openreward" / "rulebook_route_phased.txt"
 
 YIELD_FACTORS = {
     "GeothermalOre": 0.8,

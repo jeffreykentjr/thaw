@@ -23,8 +23,7 @@ cargo build --workspace
 Verification plays each curated config from its original state using legal
 human commands, repeats the run, and replays its exact action ticks. It takes
 several minutes. Rebuilds or edits can invalidate verification; the launcher
-then tells you to verify again. This is a scripted solvability check. Novice
-human playtesting is deferred to a later milestone.
+then tells you to verify again. This is a scripted solvability check.
 
 For a browser seat, build the viewer as described in the
 [viewer guide](../../thaw-viewer/README.md#build-for-the-web-webgl2), then launch:
@@ -88,7 +87,7 @@ all goals, wait for the mission deadline and debrief.
 | Home | Recenter first-person look |
 | C / H | Compose a radio message / open the command and receipt log |
 | Esc | Close a menu |
-| F5 / F9 / F10 / F11 | Select radio volume / enable audio / lower / raise volume |
+| F5 / F9 / F10 / F11 | Select radio volume / toggle sound / lower / raise volume |
 
 In the browser, click Enable sound to start audio. Mix adjusts the five sound
 groups; its focused sliders keep their keyboard input, and Escape closes the
@@ -274,9 +273,8 @@ controller's views. These are granted observations, not a full spectator reveal.
 Referenced registries and rule files must still exist for exact simulation replay.
 
 Human test results and visual limitations are tracked in
-[richer worlds](richer_worlds.md). Existing research and paused-seat launchers
-remain documented in the [play roadmap](README.md).
+[richer worlds](richer_worlds.md). The paused research seat is described in the
+[research seat guide](player_guide.md).
 
-For the outstanding novice, emergency, and creator checks, use the
-[playtest handoff](playtest_handoff.md). The screenshot and reel workflow is
+The screenshot and reel workflow is
 in the [creator guide](../../tools/worlds/README.md#capture-the-collection-as-a-gallery-and-reel).

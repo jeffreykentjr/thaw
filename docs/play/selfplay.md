@@ -332,9 +332,8 @@ requested view from the current displayed mode rather than blindly toggling V.
 All four paths also pass with clicked Start and menu controls in both browser
 renderers. The expedition's quake now occurs at tick 1600, giving the manual
 material and build sequence time to finish before damage. Its revised legal win
-also repeats and replays exactly. Commands, results, retained failures, and review limits
-are recorded in the input follow-up
-and world delivery.
+also repeats and replays exactly. The review records with the commands,
+results and retained failures are not public.
 Rendered checks require a graphics-capable machine and currently run locally;
 CI exercises the input and bridge regressions without a rendering display.
 
@@ -825,11 +824,8 @@ Both passed all 12 checks including crew selection, orders, reconnect, audio
 and debrief. Two bridge tests skipped for a missing private binary and are not
 counted as passes.
 
-The durable review record
-includes the report and reproduction commands. Raw runs and the report are
-under `$XDG_RUNTIME_DIR/thaw-crew-scroll-current-review/`; this temporary location
-was required after the host filesystem became read-only. The repair is merged
-and main's full CI passes.
+The review record with the report and reproduction commands is not public.
+The repair is merged and main's full CI passes.
 
 ## First-person capture readiness
 

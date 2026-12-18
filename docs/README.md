@@ -13,25 +13,24 @@ run, inspect, and extend. Start with the path that matches your work.
 - [Watch and replay episodes](../thaw-viewer/README.md): native and browser
   viewer, live streams, recordings, and the human seat.
 
-## Play as a human or host games
+## Play the game
 
-Start with the [Station Nansen player guide](play/player_guide.md) for the
-fictional crew, basic controls, and a four-scientist introductory mission.
-The [world bible](lore/README.md) contains the full approved setting, crew
-backstories and relationships, campaign frames, and fiction-to-mechanics ledger.
+Thaw is a desktop game for Linux and macOS. On a Mac, install it with
+`brew install --cask jeffreykentjr/thaw/thaw`. Otherwise download it from the
+[latest GitHub release](https://github.com/jeffreykentjr/thaw/releases/latest).
+The [install notes](release/desktop.md#installing) cover first launch, the
+Linux runtime and where saves live.
 
-The [human and hosted play roadmap](play/README.md) is the current plan for a
-learnable game and public demo. It distinguishes the local human seat available
-today from proposed continuous commander and hosted play.
-
-- [Thaw gameplay and client work](play/thaw.md): realtime sessions, commander
-  knowledge, standing orders, difficulty, tutorials, and human affordances.
-- [Byplay 2.0 game server](play/byplay2.md): guest and account flows, public and
-  private rooms, player APIs for humans and bots, supervision, and source reuse.
-- [Hosting cost reference](play/hosting_costs.md): portable deployment and AWS
-  infrastructure, capacity, and traffic estimates.
-- [LLM-player cost reference](play/llm_costs.md): historical Bedrock usage per
-  scientist, failed attempts, and current small-to-frontier model projections.
+- [First supply](https://jeffreykent.dev/docs/thaw/first-supply.html): your
+  first shift, step by step.
+- [Missions](https://jeffreykent.dev/docs/thaw/missions.html): the story
+  chapters, challenges, crew modes and pace.
+- [World bible](lore/README.md): the setting, crew backstories and
+  relationships, campaign frames, and the fiction-to-mechanics ledger.
+- [Python seat launcher](play/continuous_play.md): the local continuous seat
+  with commander orders, for developers and research sessions.
+- [Viewer development notes](play/README.md): motion, sound, pings and other
+  presentation work behind the game.
 
 ## Try, train, or evaluate agents
 
@@ -187,8 +186,6 @@ understanding evidence and design decisions, but are not required to run Thaw.
 
 - [Current research status](reboot/STATUS.md): active work, completed results,
   and open decisions.
-- [Research program overview](reboot/MANIFESTO.md): the mechanics study, its
-  evidence rules, and program boundaries.
 - [Mechanic cards](reboot/mechanics.md): evidence requirements and records for
   benchmark mechanics.
 - [Agent architectures](reboot/agents.md): evaluated controller setups and
@@ -207,8 +204,14 @@ understanding evidence and design decisions, but are not required to run Thaw.
   scope and future dataset work.
 
 The rest of `docs/reboot/` contains study specifications, implementation
-notes, screenshots, and run records. The [archive index](archive/README.md)
-links documentation from earlier project stages.
+notes, screenshots, and run records.
+
+## Project history
+
+- [Research program plan](reboot/MANIFESTO.md): the September 2026 plan for
+  the mechanics study, its evidence rules, and program boundaries.
+- [Archive index](archive/README.md): documentation from earlier project
+  stages.
 
 ## Experiment records
 

@@ -73,9 +73,6 @@ Without it, run it with `--appimage-extract-and-run` or use the tarball. To
 add a menu entry, copy `thaw.desktop` to `~/.local/share/applications` and set
 its `Exec` and `Icon` lines to the extracted `Thaw` and `thaw.png`.
 
-On Arch Linux, [`tools/release/aur/thaw-bin/PKGBUILD`](../../tools/release/aur/thaw-bin/PKGBUILD)
-packages the release tarball (see [AUR](#aur) below).
-
 Saves are in `$XDG_DATA_HOME/thaw`, otherwise `~/.local/share/thaw`.
 
 ### Checking a download

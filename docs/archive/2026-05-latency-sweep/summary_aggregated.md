@@ -4,7 +4,7 @@
 
 Each row is the mean ± std across N seeds at a (K, cv) cell. `wins/N` reports how many seeds finished with outcome=win. `cv=0` rows have N=1 (deterministic).
 
-Source: `docs/latency_ablation_sweep/summary.csv` (888 raw runs).
+Source: `docs/archive/2026-05-latency-sweep/summary.csv` (888 raw runs).
 
 
 ### dp_replay / route_interconnected / exhaustive

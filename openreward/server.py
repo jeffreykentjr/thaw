@@ -128,7 +128,7 @@ def compute_poll_timeout(tick_rate: float) -> float:
 
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
-_RULEBOOK_PATH = _PROJECT_ROOT / "rulebook.txt"
+_RULEBOOK_PATH = _PROJECT_ROOT / "openreward" / "rulebook_route_phased.txt"
 _SYNC_BLOCKING_ACTION_TYPES = {
     "move", "gather", "process", "repel", "quarantine", "build", "repair", "maintenance",
 }
@@ -142,7 +142,7 @@ _STREAM_PROGRESS_CHANNELS: dict[str, tuple[asyncio.AbstractEventLoop, asyncio.Qu
 
 
 def _load_rulebook_text() -> str:
-    """Static repo-root rulebook.txt (generated from route_phased).
+    """Static openreward/rulebook_route_phased.txt (generated from route_phased).
 
     LEGACY FALLBACK ONLY: setup() generates the rulebook per-episode from the
     loaded config via tools/generate_rulebook (#187); this file is read only
@@ -180,7 +180,7 @@ def _generate_rulebook_text(config_name: str) -> str | None:
     and runs the same builder the CLI uses against the same TOML SimManager
     loads, so the injected rulebook always reflects the active episode's
     durations, drain rates, and tick_compression instead of the static
-    route_phased snapshot in rulebook.txt. Returns None on any failure so the
+    route_phased snapshot in rulebook_route_phased.txt. Returns None on any failure so the
     caller can fall back to the static file.
     """
     config_path = _PROJECT_ROOT / "episodes" / f"{config_name}.toml"
@@ -205,7 +205,7 @@ def _generate_rulebook_text(config_name: str) -> str | None:
     except Exception as e:
         print(
             f"warn: per-episode rulebook generation failed for "
-            f"{config_name!r}: {e!r}; falling back to static rulebook.txt",
+            f"{config_name!r}: {e!r}; falling back to static rulebook_route_phased.txt",
             file=sys.stderr,
         )
         return None
@@ -1400,7 +1400,7 @@ class ThawEnvironment(Environment):
 
         # Per-episode SOP rulebook (#187): generate from the loaded config so
         # the sop prompt variant reflects the active episode's durations,
-        # drain rates, and tick_compression. The static rulebook.txt (a
+        # drain rates, and tick_compression. The static rulebook_route_phased.txt (a
         # route_phased snapshot) is only a fallback if generation fails.
         generated_rulebook = _generate_rulebook_text(config_name)
         self._rulebook_text = generated_rulebook or _load_rulebook_text()

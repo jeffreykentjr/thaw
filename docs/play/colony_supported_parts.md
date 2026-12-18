@@ -116,8 +116,8 @@ in one development record, not a duplicate source fingerprint registry.
 These checks cover authoring only. There is no installed-terrain placement
 consumer here, and no renderer, basin composition or asset acceptance claim.
 Production placement, whole-frame review and native/browser captures remain
-separate gates in [the production course](production_course.md).
-The [provisional check record](colony_supported_parts_record.md) gives the
+separate gates in the production course.
+The provisional check record gives the
 single reproduction command, results and limits, including the adult rejection.
-The separate [budgeted adult check](colony_budgeted_adult_record.md) records the
+The separate budgeted adult check records the
 new topology, strict material round trip and neutral full-shape comparisons.

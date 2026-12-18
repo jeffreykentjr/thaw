@@ -6,7 +6,7 @@ visuals for new Thaw content so they fit the world. The
 [game-look handoff](ART_HANDOFF_2026_10_01.md) records the current state and
 the open work; this document is the method.
 
-The production course in `docs/play/production_course.md` extends this method
+The production course in `docs/archive/2026-10-viewer-production/production_course.md` extends this method
 to whole scenes, first person and complete gameplay.
 
 It is written so an agent that has never seen the sprint can follow it step by
@@ -455,7 +455,7 @@ Updated October 6. The earlier instructions described the viewer before
 presentation packs and generated worlds. Start with the current
 [world authoring guide](../../tools/worlds/README.md),
 [offline material guide](../../tools/viewer/MATERIALS.md) and
-[production course](../play/production_course.md). The authoring examples and
+production course. The authoring examples and
 current parser decide which fields work; planned extensions do not.
 
 ### Separate behavior from appearance

@@ -84,6 +84,9 @@ volume. Launch with --mute to start quietly.
 Save from the pause menu. Resume the saved shift with L on the title screen.
 There is one save slot. A new save replaces the previous shift.
 
+The full how-to-play guide is in the Thaw book:
+https://jeffreykent.dev/docs/thaw/first-supply.html
+
 The game runs locally. No service, account or network connection is needed.
 It includes generated illustrations and synthetic voice performances.
 Source code, the paper and the research benchmark:
@@ -96,7 +99,9 @@ Linux
 Run ./Thaw from this folder, or the AppImage. The game needs a Vulkan driver
 (Mesa or the vendor driver), ALSA or PipeWire for sound, Wayland or X11, and
 glibc 2.39 or later (Ubuntu 24.04, Debian 13, Fedora 40 or newer).
-On Ubuntu with X11 install libxkbcommon-x11-0. To add a menu entry, copy
+On Ubuntu with X11 install libxkbcommon-x11-0. The AppImage needs FUSE
+(fusermount from fuse3 or fuse); without it, run the AppImage with
+--appimage-extract-and-run or use the tarball. To add a menu entry, copy
 thaw.desktop to ~/.local/share/applications and set its Exec and Icon paths.
 Saves live in $XDG_DATA_HOME/thaw, otherwise ~/.local/share/thaw.
 """,

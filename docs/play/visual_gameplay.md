@@ -70,7 +70,7 @@ both old and new crystals, rocks and colonies. The speckle cause remains
 unestablished. The [accepted dressing improvement](material_review.md#shared-dressing-cluster-continuation)
 does not close those renderer/camera gaps or finish the equipment surfaces.
 
-The [continuation course](continuation_2026_10_05.md) defines the gates. Update
+The continuation course defines the gates. Update
 these entries when the corresponding change integrates and its scope changes.
 
 ## First-person quality

@@ -81,7 +81,7 @@ Three pieces of committed evidence fix what moved and what did not.
 The other end of the range is also committed. The frontier-era route_phased
 runs were a floor: 0 of 80 wins across the 16 to 40 Hz band and 0 of 40 in
 the paused controls (rebuttal/runs/frontier_band_v1;
-docs/frontier_band_v1_results.md; docs/rescue_summary.md). route_phased is
+docs/archive/2026-08-rescue/frontier_band_v1_results.md). route_phased is
 level0_1x with all three drains multiplied by exactly 4/3 (0.0050, 0.0082,
 0.0023 against 0.00375, 0.00615, 0.001725) plus thaw; the corrected 1x
 family relaxed those drains by 0.75 (docs/experiments/timing_correction.md).
