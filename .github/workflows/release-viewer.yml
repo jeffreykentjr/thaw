@@ -151,11 +151,12 @@ jobs:
       - name: Title frame from the packaged app
         if: matrix.os == 'macos'
         continue-on-error: true
+        timeout-minutes: 5
         run: |
           mkdir -p shot "$RUNNER_TEMP/unzipped"
           ditto -x -k dist/Thaw-*-macos-*.zip "$RUNNER_TEMP/unzipped"
           codesign --verify --strict --verbose=2 "$RUNNER_TEMP/unzipped/Thaw.app"
-          cd shot && timeout 300 "$RUNNER_TEMP/unzipped/Thaw.app/Contents/MacOS/Thaw" \
+          cd shot && "$RUNNER_TEMP/unzipped/Thaw.app/Contents/MacOS/Thaw" \
             --expedition --mute --screenshot title.png
 
       - uses: actions/upload-artifact@v4
