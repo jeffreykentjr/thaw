@@ -234,7 +234,7 @@ impl Output {
     }
 }
 
-/// The desktop chapter film requests a single accent when the shot opens.
+/// A desktop field-log chapter requests a single accent when it opens.
 /// It is separate from replay events and never generates a Heard message.
 #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
 #[derive(Message, Clone, Copy)]
