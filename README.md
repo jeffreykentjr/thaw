@@ -31,7 +31,7 @@ brew install --cask jeffreykentjr/thaw/thaw
 ```
 
 Or download the [latest release](https://github.com/jeffreykentjr/thaw/releases/latest):
-a tarball or AppImage for Linux, or a zip for Apple silicon or Intel Macs. The
+a tarball or AppImage for Linux, or a zip for Apple silicon Macs. The
 [install notes](docs/release/desktop.md#installing) cover opening the Mac app
 the first time and what Linux needs.
 

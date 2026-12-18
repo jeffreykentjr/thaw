@@ -5,7 +5,7 @@
 # docs/release/desktop.md has the maintainer steps.
 schema  = 1
 persona = "jeffrey-kent"
-# Placeholder until the owner confirms the itch.io username and game page.
+# The game page must exist under this account before the first push.
 target  = "jeffreykent/thaw"
 version = { from = "git-tag", strip_prefix = "viewer-" }
 
@@ -15,4 +15,3 @@ version = { from = "git-tag", strip_prefix = "viewer-" }
 linux       = "dist/itch/Thaw-*-linux-x86_64.zip"
 linux-arm64 = "dist/itch/Thaw-*-linux-arm64.zip"
 mac-arm64   = "dist/itch/Thaw-*-macos-arm64.zip"
-mac-x64     = "dist/itch/Thaw-*-macos-x86_64.zip"

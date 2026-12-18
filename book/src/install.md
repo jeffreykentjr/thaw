@@ -2,7 +2,7 @@
 
 ## Download the game
 
-The human-playable game runs on Linux and macOS, on x86_64 and arm64. One download holds the simulator, the art and every mission, so it needs no server, account or network connection.
+The human-playable game runs on Linux (x86_64 and arm64) and on Apple silicon Macs. One download holds the simulator, the art and every mission, so it needs no server, account or network connection.
 
 On a Mac, install it with [Homebrew](https://brew.sh):
 
@@ -19,7 +19,6 @@ You can also download the [latest release](https://github.com/jeffreykentjr/thaw
 | Linux x86_64 | `Thaw-X.Y.Z-linux-x86_64.tar.gz` or `Thaw-X.Y.Z-x86_64.AppImage` |
 | Linux arm64 | `Thaw-X.Y.Z-linux-arm64.tar.gz` or `Thaw-X.Y.Z-aarch64.AppImage` |
 | macOS, Apple silicon | `Thaw-X.Y.Z-macos-arm64.zip` |
-| macOS, Intel | `Thaw-X.Y.Z-macos-x86_64.zip` |
 
 On macOS 11 or later, unzip the download, move Thaw to Applications and open it. The app isn’t notarized, so macOS blocks the first launch. Open System Settings, then Privacy and Security, and click Open Anyway beside the message about Thaw. On macOS 14 and earlier, Control-click the app in Finder and choose Open instead. You need to do this once per version, and Homebrew installs skip it.
 

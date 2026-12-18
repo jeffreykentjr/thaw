@@ -1,8 +1,8 @@
 name: Release desktop game
 
 # The playable desktop game is the viewer built with the expedition feature.
-# A viewer-X.Y.Z tag builds Linux and macOS for x86_64 and arm64, publishes a
-# GitHub release with SHA256SUMS, updates the Homebrew cask in
+# A viewer-X.Y.Z tag builds Linux for x86_64 and arm64 and macOS for Apple
+# silicon, publishes a GitHub release with SHA256SUMS, updates the Homebrew cask in
 # jeffreykentjr/homebrew-thaw and, when the ITCH_KEY_JEFFREY_KENT secret is
 # set, pushes each itch.io channel with the vendored itch-kit, which checks the
 # key's account against release/itch-publish.toml before any upload. A manual
@@ -88,7 +88,6 @@ jobs:
           - { os: linux, arch: x86_64, runner: ubuntu-24.04, appimage: x86_64 }
           - { os: linux, arch: arm64, runner: ubuntu-24.04-arm, appimage: aarch64 }
           - { os: macos, arch: arm64, runner: macos-15 }
-          - { os: macos, arch: x86_64, runner: macos-15-intel }
     steps:
       - uses: actions/checkout@v4
 
