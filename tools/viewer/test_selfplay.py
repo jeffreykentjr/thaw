@@ -5708,7 +5708,9 @@ if os.environ.get('BINDING_REALM')=='script':
                             'PYTHONPATH':os.pathsep.join([str(support),str(root)]),
                             'BINDING_ROOT':str(root), 'BINDING_OUT':str(out), 'BINDING_ENTRY':entry,
                             'BINDING_REALM':realm, 'BINDING_OLD':str(int(old_binding))},
-                            text=True, capture_output=True, timeout=15)
+                            # A hang guard only: on a loaded CI runner the
+                            # fourteen validations have taken over 15 s.
+                            text=True, capture_output=True, timeout=120)
     assert result.returncode == 0, result.stdout+result.stderr
     evidence = json.loads(result.stdout.splitlines()[-1])
     assert evidence['status'] == ('original-binding-rejected-script' if old_binding else 'validated')
