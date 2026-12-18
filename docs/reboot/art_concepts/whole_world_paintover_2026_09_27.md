@@ -1,7 +1,7 @@
 # Whole-world visual target, 2026-09-27
 
 [Concept paint-over](whole_world_paintover_2026_09_27.png) of the committed
-1920 × 1080 [full-world replay frame](../art_shots/combined_moss_camera_2026_09_27/world.png).
+1920 × 1080 full-world replay frame.
 The built-in image generator used that frame as its only image input. Output
 SHA-256: `19609fa1b6751492ec14bd2edd23edcf90aa5c152574604b0378908668ec9f8c`.
 This is an art-direction reference, **not an in-engine screenshot, texture,

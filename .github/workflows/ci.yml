@@ -29,7 +29,7 @@ jobs:
   merge-ready:
     name: CI complete
     if: always()
-    needs: [changes, check, viewer, datasets, python-fast, python-sim]
+    needs: [changes, doc-links, check, viewer, datasets, python-fast, python-sim]
     # On the runner switch with the heavy jobs, so it bills no hosted minute.
     runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-24.04"') }}
     steps:
@@ -45,6 +45,7 @@ jobs:
           jq -e '
             .changes.outputs as $scope |
             .changes.result == "success" and
+            .["doc-links"].result == "success" and
             ([$scope.code, $scope.sim, $scope.pixel, $scope.rust, $scope.viewer]
               | all(. == "true" or . == "false")) and
             ($scope.code != "true" or
@@ -131,6 +132,21 @@ jobs:
           else
             python3 tools/ci/changes.py "$base" "$HEAD_SHA"
           fi
+
+  # Every ready pull request, docs-only ones included, checks that the
+  # relative links and #anchors in the tracked Markdown resolve.
+  doc-links:
+    name: Markdown links
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-24.04"') }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test the link checker
+        run: python3 -m unittest tools/ci/test_check_doc_links.py
+
+      - name: Check relative links and anchors
+        run: python3 tools/ci/check_doc_links.py
 
   check:
     name: Check, lint, test

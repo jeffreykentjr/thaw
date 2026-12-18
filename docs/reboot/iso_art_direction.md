@@ -65,18 +65,18 @@ recording's eventual result, not the state at tick 2000.
 
 | Image | Source and purpose |
 |---|---|
-| [Isometric follow](art_shots/iso_model_follow.png) | Model replay, tick 2000, scientist 0 follow camera, 2.3 zoom. |
-| [Isometric full map](art_shots/iso_full_map.png) | The same model replay and tick, tactical camera. |
-| [Flat art control](art_shots/flat_model_follow.png) | The same model replay, tick, follow camera, and zoom with `--flat-art`. |
-| [Station composition](art_shots/iso_station_follow.png) and [frontier composition](art_shots/iso_frontier_follow.png) | Bundled `art_fauna.thawrec` fixture, tick 2000. These are visual design checks and must not be cited as model-run evidence. |
-| [Fauna encounter](art_shots/iso_fauna_repel_follow.png) | Bundled `art_repel.thawrec` fixture, tick 900, scientist 1 follow camera, 2.0 zoom. This is a real deterministic sim recording driven by `tools/viewer/fauna_fixture_driver.py`, not a model run. |
-| [Web seat](art_shots/iso_live_seat.png) | A live `scripts/play.py` FP1 paused-clock session in Chromium WebGL2, before the player's first command. Fog and known routes come from seat messages; this is not a spectator capture. |
-| [Touch-sized web seat](art_shots/iso_live_touch.png) | A second live FP1 session at 900 by 740 CSS pixels with touch enabled, verifying that the full action bar wraps into two rows. |
-| [Final WebGL2 replay](art_shots/iso_web_follow.png) | Chromium WebGL2 running the release bundle's bundled `latstress_1x` heuristic sample at about tick 302, scientist 0 follow camera, 2.3 zoom. This is a browser render check, not a model-run result. |
-| [Blender station preview](art_shots/thaw_station_preview.png) | Headless render from the authored GLB source, not a game frame. |
-| [Blender leviathan preview](art_shots/thaw_leviathan_preview.png) | Headless review render from the authored leviathan GLB source, not a game frame. |
-| [Fauna motion sheet](art_shots/fauna_motion_sheet.png) and [detail sheet](art_shots/fauna_detail_sheet.png) | Nine native 1920 by 1080 captures from fixed replay ticks: leviathan repel, stalker hunt/retreat and grazer hunt/attack. `tools/viewer/fauna_review.py` regenerates them. The selected full frames and fixture hashes are in [the manifest](art_shots/fauna_review_manifest.json). |
-| [Leviathan placement comparison](art_shots/fauna_leviathan_before_after.png) | Same replay tick and camera before and after the commercial fauna review. The smaller hovering silhouette leaves the outpost and scientist labels readable. |
+| Isometric follow | Model replay, tick 2000, scientist 0 follow camera, 2.3 zoom. |
+| Isometric full map | The same model replay and tick, tactical camera. |
+| Flat art control | The same model replay, tick, follow camera, and zoom with `--flat-art`. |
+| Station composition and frontier composition | Bundled `art_fauna.thawrec` fixture, tick 2000. These are visual design checks and must not be cited as model-run evidence. |
+| Fauna encounter | Bundled `art_repel.thawrec` fixture, tick 900, scientist 1 follow camera, 2.0 zoom. This is a real deterministic sim recording driven by `tools/viewer/fauna_fixture_driver.py`, not a model run. |
+| Web seat | A live `scripts/play.py` FP1 paused-clock session in Chromium WebGL2, before the player's first command. Fog and known routes come from seat messages; this is not a spectator capture. |
+| Touch-sized web seat | A second live FP1 session at 900 by 740 CSS pixels with touch enabled, verifying that the full action bar wraps into two rows. |
+| Final WebGL2 replay | Chromium WebGL2 running the release bundle's bundled `latstress_1x` heuristic sample at about tick 302, scientist 0 follow camera, 2.3 zoom. This is a browser render check, not a model-run result. |
+| Blender station preview | Headless render from the authored GLB source, not a game frame. |
+| Blender leviathan preview | Headless review render from the authored leviathan GLB source, not a game frame. |
+| Fauna motion sheet and detail sheet | Nine native 1920 by 1080 captures from fixed replay ticks: leviathan repel, stalker hunt/retreat and grazer hunt/attack. `tools/viewer/fauna_review.py` regenerates them. The selected full frames and fixture hashes are in the manifest. |
+| Leviathan placement comparison | Same replay tick and camera before and after the commercial fauna review. The smaller hovering silhouette leaves the outpost and scientist labels readable. |
 
 The [2026-09-27 fauna v3 review](commercial_fauna_v3.md) supersedes the
 first fauna geometry below. It preserves the same replay poses and visibility
@@ -129,27 +129,27 @@ at their recorded positions. Walking
 turns toward interpolated movement; idle breath, work reach, repel stance and
 exhaustion are replay-time poses. These are visual poses; they do not imply
 additional simulation state. The first-pass shells totaled about 400 KB and used six
-material meshes each. A [Blender review render](art_shots/thaw_scientists_preview.png),
-[gathering S0 follow frame](art_shots/iso_scientist_surveyor_work.png),
-[walking S1 follow frame](art_shots/iso_scientist_engineer_walk.png), and
-[working S1 follow frame](art_shots/iso_scientist_engineer_work.png)
+material meshes each. A Blender review render,
+gathering S0 follow frame,
+walking S1 follow frame, and
+working S1 follow frame
 record the first pass. The game frames are from the committed fauna fixture
 and bundled heuristic replay, respectively, at 1440 by 860 on native Vulkan.
-The [recorded 1080p fog seat frame](art_shots/iso_scientist_seat_fog_1080.png) shows the
+The recorded 1080p fog seat frame shows the
 same mesh system drawing only the seat's known world and visible teammate.
-The [1080p vent follow frame](art_shots/iso_scientist_vent_1080.png) checks a
+The 1080p vent follow frame checks a
 real bundled replay at tick 17 with `--screenshot-size 1920x1080`. Opaque vent
 props now leave the route and resource site open, and the moss border has
 shorter, lighter shelves so a scientist in front remains readable.
-The [before and after crop](art_shots/iso_scientist_vent_before_after.png)
+The before and after crop
 compares tick 17 at the same 1440 by 860 follow camera: the left frame uses
 the earlier integrated viewer, the right frame uses the new suits and route
 clearance.
-The [play-scale color and grayscale sheet](art_shots/iso_scientist_stage_sheet.png)
+The play-scale color and grayscale sheet
 places S0 idle, S1 walking and S2 gathering side by side at the viewer's
 native pixel scale. Its left half is the color game render and its right half
 is the same frame converted to grayscale. The underlying
-[full game frame](art_shots/iso_scientist_stage.png) uses the small authored
+full game frame uses the small authored
 `tests/art_fixtures/scientist_stage.json` visual stage generated by
 `tools/viewer/build_scientist_stage.py`; it is not a sim recording or model run.
 The [second scientist pass](commercial_scientists_v2.md) adds larger role
@@ -238,12 +238,12 @@ skirt and crop beds. Deck sector marks, work bays, pipes, repaired plates and
 lit entry parts make the compound look maintained and occupied. These two
 small textures are generated by the source script without external image data.
 
-The [before and after crop](art_shots/commercial_station_compare.png) shows
+The before and after crop shows
 the earlier station on the left and the revised station on the right, from the
 same fauna fixture, tick 2000, scientist 1 follow camera and 2.3 zoom. The
-[full follow frame](art_shots/commercial_station_follow.png),
-[full-map frame](art_shots/commercial_station_full.png), and
-[Blender preview](art_shots/thaw_station_preview.png) show the actual play-scale
+full follow frame,
+full-map frame, and
+Blender preview show the actual play-scale
 result and the authored model. The GLB remains fixed art: subsystem warning,
 failure, repair and powered-down states still need viewer-driven material and
 effect changes. The full-map view preserves the station as a landmark; its

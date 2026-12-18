@@ -13,8 +13,8 @@ the separate scientist, station and second UI passes are integrated.
 
 | Scene | Image |
 |---|---|
-| Fauna fixture, tick 2000, with thawed regions and a flooded vent | [Full map](art_shots/commercial_world_fauna_2000.png) |
-| Advancing front fixture, tick 9000 | [Full map](art_shots/commercial_world_front_9000.png) |
+| Fauna fixture, tick 2000, with thawed regions and a flooded vent | Full map |
+| Advancing front fixture, tick 9000 | Full map |
 
 The first hard-edged patch design was rejected after capture because it read
 as concentric targets. The committed version blends color and height into the

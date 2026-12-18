@@ -1,7 +1,7 @@
 # Play-camera art delta, 2026-09-27
 
 This is the visual acceptance list for the current commercial art milestone.
-It compares the [integrated 1920 by 1080 follow capture](art_shots/connected_route_corridor/follow.webp)
+It compares the integrated 1920 by 1080 follow capture
 at replay tick 2000 with the [whole-world paint-over](art_concepts/whole_world_paintover_2026_09_27.png).
 The paint-over is an aspirational composition, not a game render or a promise
 that its geography, actors, or events exist in the simulation. The follow,

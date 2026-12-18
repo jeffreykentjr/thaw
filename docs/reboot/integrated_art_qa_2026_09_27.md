@@ -5,8 +5,8 @@ scientists and the authored cryo outcrop integrated. Captures used the actual
 Bevy 0.19 viewer at 1920 by 1080 on the AMD Radeon 8060S. The replay and seat
 fixtures are art and interaction checks, not model evidence.
 
-The native [full map](art_shots/cryo_outcrop/full_after_1080.png),
-[scientist stage](art_shots/commercial_scientists_v3/stage105.png), and
+The native full map,
+scientist stage, and
 [cryo follow and seat views](art_cryo_outcrop_spike.md) reproduced on the
 integrated branch. The three scientist meshes loaded and posed without GLB or
 animation errors. The cryo outcrop was visible in the seat's current view at
@@ -14,10 +14,10 @@ sequence 1820 and absent when only remembered at sequence 2104. The source
 fixture is `thaw-viewer/tests/seat_fixtures/session_fog_r60.jsonl`.
 
 The live `scripts/play.sh` seat revealed that the station roof covers the
-controlled scientist at the initial Outpost turn. The [before frame](art_shots/seat_roof_marker/before_1080.png)
-shows only the small S0 label. A seat-only [YOU / ACTIONS badge](art_shots/seat_roof_marker/after_1080.png)
+controlled scientist at the initial Outpost turn. The before frame
+shows only the small S0 label. A seat-only YOU / ACTIONS badge
 now sits over the roof, anchored to the controlled scientist's screen position.
-Clicking it opens the existing [HERE action list](art_shots/seat_roof_marker/clicked_1080.png).
+Clicking it opens the existing HERE action list.
 The badge appears only while the controlled scientist is in the outpost zone,
 is hidden during route travel and elsewhere, and is not drawn in read-only
 seat captures. It derives the position from that seat's synthetic replay and

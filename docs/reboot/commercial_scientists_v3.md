@@ -1,8 +1,8 @@
 # Rigged scientist character review, 2026-09-27
 
 Status: accepted visual spike for the isometric viewer. No simulation, command,
-or visibility rules changed. The [matched old frame](art_shots/commercial_scientists_v2_stage.png)
-and [new frame](art_shots/commercial_scientists_v3/stage105.png) use the same
+or visibility rules changed. The matched old frame
+and new frame use the same
 authored scientist stage, tick 105, follow S1, zoom 4, and 1920 by 1080 native
 Vulkan capture. The stage is an art fixture, not model evidence.
 
@@ -11,8 +11,8 @@ At follow scale they were visibly rigid. The new three roles use a real
 armature and anatomically shaped source mesh, recolored with broad amber,
 coral, and teal panels. Their added equipment makes role silhouettes distinct:
 S0 has a survey pack and mast, S1 a compact tool pack and service drum, and
-S2 a specimen rack. The [regular follow zoom](art_shots/commercial_scientists_v3/regular.png)
-and [restricted human seat](art_shots/commercial_scientists_v3/seat.png)
+S2 a specimen rack. The regular follow zoom
+and restricted human seat
 were also captured in the viewer. An old 2D halo was displaced from the mesh
 feet on sloped ground. The character now owns a world-space identity ring;
 the cargo canister also uses the new model's coordinate scale and appears
@@ -42,9 +42,9 @@ The viewer enables Bevy 0.19's `gltf_animation` feature and samples the
 selected clip from recorded tick, action, and seat. It sets clip speed to
 zero and seeks to a phase derived from replay time each frame. This avoids
 wall-clock animation drift in paused, scrubbed, and repeated captures.
-The [100](art_shots/commercial_scientists_v3/stage100.png),
-[105](art_shots/commercial_scientists_v3/stage105.png), and
-[109](art_shots/commercial_scientists_v3/stage109.png) stage frames show S1's
+The 100,
+105, and
+109 stage frames show S1's
 walk cycle and S2's work pose. Capturing tick 105 twice, with a capture of
 tick 109 between them, yielded identical PNG SHA-256
 `02475d897b0834d42527866b3d09a454efd703bdc18a922ef7201728729429ab`.

@@ -4,15 +4,15 @@ Status: accepted art revision for the isometric viewer. This changes three
 embedded GLBs and their reproducible Blender builder. It does not change
 simulation, role behavior, command timing, camera code, or visibility.
 
-The [matched before](art_shots/commercial_scientists_v4/stage_ground_before.png)
-and [after](art_shots/commercial_scientists_v4/stage_ground105.png) captures use
+The matched before
+and after captures use
 the same native 1920 by 1080 camera, tick 105, S1 follow at zoom 4, and
 `thaw-viewer/tests/art_fixtures/scientist_ground_stage.json`. The only difference
 is the three character GLBs. The fixture moves the three agents from the old
 ice stage to flat basalt so the current terrain relief does not occlude them.
 These are authored visual fixtures, not experimental evidence. A
-[full-map replay](art_shots/commercial_scientists_v4/full.png) and
-[restricted human seat](art_shots/commercial_scientists_v4/seat.png) show the
+full-map replay and
+restricted human seat show the
 current presentation at ordinary game scale.
 
 At close and normal follow scale, ochre S0, coral S1 and teal S2 now carry
@@ -54,15 +54,15 @@ This checks same-machine native replay capture, not a cross-GPU frame promise.
 The original `scientist_stage.json` placed agents at y=92 on an ice shelf.
 After the separately integrated terrain relief change, that shelf visually
 buried all three agents; the
-[occlusion capture](art_shots/commercial_scientists_v4/stage105.png) records
+occlusion capture records
 the defect. The coordinator fixed actor placement using the same visible
 shelf-height query as the surface and rendered a
-[matched stage capture](art_shots/commercial_scientists_v4/stage105_heightfix.png).
+matched stage capture.
 The native v3 capture predates the relief. The actual fog-seat capture at
 seq 3244 shows S0 grounded and visible.
 
 The optimized browser build completed with Trunk. Chromium loaded its
-1920 by 1080 [WebGL2 frame](art_shots/commercial_scientists_v4/browser.png),
+1920 by 1080 WebGL2 frame,
 including the role assets, and reported no application or GLB load error.
 The only console error was a missing `/favicon.ico`. The built WASM is 35 MB
 on disk. This checks browser viability and appearance, not a 60 fps guarantee;

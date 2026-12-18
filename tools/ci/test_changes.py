@@ -81,6 +81,7 @@ def _results(enabled=()):
     jobs = ('changes', 'check', 'viewer', 'datasets', 'python-fast', 'python-sim')
     result = {job: dict(result='skipped') for job in jobs}
     result['changes']['result'] = 'success'
+    result['doc-links'] = dict(result='success')
     result['changes']['outputs'] = {flag: str(flag in enabled).lower() for flag in FLAGS}
     selected = dict(code=('python-fast',), sim=('python-sim',),
                     pixel=('datasets',), rust=('check',), viewer=('viewer',))
@@ -97,6 +98,13 @@ def test_merge_gate_rejects_a_silently_skipped_required_job(flag, job):
     results = _results((flag,))
     assert _aggregate(results).returncode == 0
     results[job]['result'] = 'skipped'
+    assert _aggregate(results).returncode != 0
+
+
+@pytest.mark.parametrize('outcome', ['skipped', 'failure'])
+def test_merge_gate_requires_the_markdown_link_check(outcome):
+    results = _results()
+    results['doc-links']['result'] = outcome
     assert _aggregate(results).returncode != 0
 
 

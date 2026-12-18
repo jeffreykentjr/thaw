@@ -10,7 +10,7 @@ rows, rule checks and benchmark outputs at this checkout. The
 [archive index](run_archive.md) locates the large traces and runner logs in
 private S3. The S3 bucket and all thirteen research archive labels were
 listable on 2026-10-13. The CSVs do not claim to have checked the contents of
-every archived trace. The manuscript's own [reproduction notes](../../paper/arxiv/README.md)
+every archived trace. The manuscript's own reproduction notes
 explain which selected summaries its gates check.
 
 On this checkout, `make -C paper/arxiv repro` stops at
@@ -147,7 +147,7 @@ than a fixed scientist number.
   measurements on `level0_1x`, at 1, 4 and 16 instances and 1, 4, 16 and
   64 ticks per step, five repeats per cell. Neither is a model-policy run.
   Both are in [the benchmark table](arxiv_benchmarks.csv).
-- The older [timing ledger](../../paper/data/ledger/cells.csv) supplies
+- The older timing ledger supplies
   seven scenarios, GPT-5.6 Luna and Terra and Nemotron 3 Super. Its 54
   run groups comprise 20 paused-clock, 25 measured-delay and 9
   sampled-delay groups. It is in a separate
@@ -156,7 +156,7 @@ than a fixed scientist number.
 
 Editorial model reviews, replay screenshots and human-seat fixtures are
 outside this gameplay-run inventory. Their provenance is documented in
-[the arXiv manuscript README](../../paper/arxiv/README.md). The screenshot
+the arXiv manuscript README. The screenshot
 source described there is a presentation fixture, not an extra scored arm.
 
 ## Rebuild

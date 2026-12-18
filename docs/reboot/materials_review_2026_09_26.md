@@ -9,11 +9,11 @@ third-party asset, simulation change, or action change is involved.
 
 | View | Earlier material baseline | Revised material |
 |---|---|---|
-| Full map, fauna fixture, tick 2000 | [Before](art_shots/commercial_materials_before_world_1080.png) | [After](art_shots/commercial_materials_world_1080.png) |
-| Thaw front, economy fixture, tick 9000 | [Before](art_shots/commercial_materials_before_front_1080.png) | [After](art_shots/commercial_materials_front_1080.png) |
+| Full map, fauna fixture, tick 2000 | Before | After |
+| Thaw front, economy fixture, tick 9000 | Before | After |
 
-The [scientist follow frame](art_shots/commercial_materials_follow_1080.png)
-shows the surface at play scale. The [focused fog frame](art_shots/commercial_materials_fog_1080.png)
+The scientist follow frame
+shows the surface at play scale. The focused fog frame
 shows the same neutral shelf over unknown ground, while known biome regions
 are cut out of it. Ground decoration is batched by known zone. Dynamic thaw,
 flood and overgrowth patches appear only for zones in current sight. The shelf

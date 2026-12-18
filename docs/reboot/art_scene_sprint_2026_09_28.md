@@ -8,8 +8,8 @@
 This decision changes the unit of art work from one prop or surface tweak to
 one complete, playable view. It follows the owner's review that the viewer has
 improved slowly and still falls well below a commercial game presentation.
-The current accepted [full map](art_shots/rime_bank_material_2026_09_28/candidate_full.webp),
-[follow view](art_shots/hud_focus_row_2026_09_28/candidate_s0.webp), and
+The current accepted full map,
+follow view, and
 [whole-world paint-over](art_concepts/whole_world_paintover_2026_09_27.png)
 are the local comparison set. The paint-over is an ambition reference, not an
 engine frame or a map layout to copy.
