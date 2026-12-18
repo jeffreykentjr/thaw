@@ -20,13 +20,13 @@ All comparisons use the real native viewer and the fixed scenes in
 asset loading. The previous committed gallery is
 `docs/reboot/art_shots/commercial_landscape/`.
 The final 1920x1080 captures are
-[full world](art_shots/commercial_material_style/world.png),
-[scientist follow](art_shots/commercial_material_style/follow.png), and
-[human seat](art_shots/commercial_material_style/seat.png).
-The [three-role stage](art_shots/commercial_material_style/scientist_roles.png)
+full world,
+scientist follow, and
+human seat.
+The three-role stage
 uses `thaw-viewer/tests/art_fixtures/scientist_stage.json`, an authored visual
 fixture with all three roles on pale ice. It is not a model episode.
-The [warm-ground role stage](art_shots/commercial_material_style/scientist_roles_warm.png)
+The warm-ground role stage
 uses the same fixture with agent positions moved to (-143, 60), (-120, 60),
 and (-97, 60) for a material contrast check. It is also authored art review,
 not a simulation result.

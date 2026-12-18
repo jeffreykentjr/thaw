@@ -43,7 +43,7 @@ movement, route state, or underlying simulation.
 
 ## Result and next iteration
 
-The [fixed-camera A/B review](art_shots/color_clarity_2026_09_27/README.md)
+The fixed-camera A/B review
 passes the selected-seat and color-collision checks at follow and restricted
 seat scale. The target remains readable in grayscale and a simulated red-green
 deficiency, while ordinary routes no longer share the amber identity of warm

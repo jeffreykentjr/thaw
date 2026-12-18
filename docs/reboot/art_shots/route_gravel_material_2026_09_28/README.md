@@ -3,8 +3,8 @@
 The [full-map frame](full.webp), [focused route frame](seat_3244.webp), and
 [Moss work-site frame](seat_1040.webp) show the native Bevy WIP with a gravel
 material on public routes and their shoulders. Compare with the
-[prior seat frame](../seat_scene_camera_2026_09_28/seat_3244.webp) and
-[prior full frame](../scanned_scree_moss_2026_09_28/full.webp). The road now
+prior seat frame and
+prior full frame. The road now
 has visible granular wear at normal play scale. Its diffuse color was moved
 from bright orange tan toward a quieter brown-grey, preserving the suit and
 station accent hierarchy. The Rime wall, smooth outboard land, sparse talus,

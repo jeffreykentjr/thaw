@@ -33,5 +33,5 @@ on 2026-09-29 with the built-in image generation tool as an original Thaw
 image-to-3D input. SHA-256:
 `83c42b3a7a69f796914217c3d8f141de9d9d7add61466fdfcf421aad215192d4`.
 Its long grazing neck, ivory rake beak, four grounded limbs and small teal
-sensory fins informed a [rejected native source screen](../art_shots/grazer_browser_gate_2026_09_29/README.md).
+sensory fins informed a rejected native source screen.
 It is a concept, not a shipped viewer asset.

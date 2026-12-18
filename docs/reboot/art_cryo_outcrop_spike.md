@@ -37,10 +37,10 @@ human-seat fixture is `session_fog_r60.jsonl`.
 
 | Scene | Previous | Outcrop |
 |---|---|---|
-| Full map, tick 2000 | [PNG](art_shots/cryo_outcrop/full_before_1080.png) | [PNG](art_shots/cryo_outcrop/full_after_1080.png) |
-| Follow scientist 0, tick 217, zoom 2.1 | [PNG](art_shots/cryo_outcrop/follow_before_1080.png) | [PNG](art_shots/cryo_outcrop/follow_after_1080.png) |
-| Human seat, sequence 1820, node 10 currently in view | [PNG](art_shots/cryo_outcrop/seat_before_1080.png) | [PNG](art_shots/cryo_outcrop/seat_visible_1080.png) |
-| Human seat, sequence 2104, node 10 remembered but outside current view |  | [PNG](art_shots/cryo_outcrop/seat_remembered_1080.png) |
+| Full map, tick 2000 | PNG | PNG |
+| Follow scientist 0, tick 217, zoom 2.1 | PNG | PNG |
+| Human seat, sequence 1820, node 10 currently in view | PNG | PNG |
+| Human seat, sequence 2104, node 10 remembered but outside current view |  | PNG |
 
 The follow and seat views keep the route and scientist readable. The
 remembered-only seat capture omits the outcrop. The localized scene reads

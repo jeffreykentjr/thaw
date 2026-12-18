@@ -7,7 +7,7 @@ There is no simulation, visibility rule, action, or replay-format change.
 
 ## Matched review
 
-The [full-map before and after](art_shots/commercial_glacier_scarps/README.md)
+The full-map before and after
 use the same `art_fauna.thawrec` at tick 2000, full camera, 1920 x 1080,
 native Vulkan on AMD Radeon 8060S. The baseline is the integrated ridge-only
 viewer at `221a5397`, binary SHA-256
@@ -39,7 +39,7 @@ The old `scientist_stage.json` at tick 105 placed S0 and S1 on elevated ice.
 The 3D rigs stood near the ice, but their 2D identity labels remained at
 unraised map coordinates, hundreds of screen pixels below; an offscreen S2
 also left a label in the camera. This defect predates the scarp geometry. The
-[stage before and after](art_shots/commercial_glacier_scarps/README.md) use
+stage before and after use
 the same S1 follow camera at zoom 4. The fixture SHA-256 is
 `d66ecb57740df9eb53b5a4c884d590a8c03979c8b5892eff04b167c276fa75f7`.
 
@@ -65,7 +65,7 @@ worst-case guarantee. The captured seat fixture is
 
 An optimized Trunk build succeeded. Chromium opened the built viewer at
 1920 x 1080, reported a WebGL2 context, and rendered the bundled replay in
-the [browser frame](art_shots/commercial_glacier_scarps/browser.png). The WASM
+the browser frame. The WASM
 file is 35 MB on disk. The only browser console error was the absent
 `/favicon.ico`; the renderer and assets loaded. This checks browser viability,
 not sustained browser frame rate.

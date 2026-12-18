@@ -281,7 +281,7 @@ action, current failures and remaining gates; retained trees need a purpose.
 No unnamed WIP or unexplained draft remains at handoff.
 
 The October 9 owner instruction authorizes the bounded ElevenLabs sound-effects
-pilot in the [review continuation](owner_review_continuation.md#sound-authorization-and-limits).
+pilot in the [review continuation](owner_review_continuation.md#withdrawn-sound-work).
 No new paid model campaigns, images, voices, subscriptions or public releases
 are authorized. The frozen paper is outside this work. Engineering continues
 through the full program with the owner review now directing production.

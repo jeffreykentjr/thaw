@@ -2,10 +2,6 @@
 
 Reference for agent authors. All numbers are defaults from `GameParams`; an episode config may override them. Query the `rules` control command or inspect `RegistrationResponse.episode.params` for the active values. The `rules` answer lists the actions the running episode accepts and the mechanics it switches on, each with that episode's numbers.
 
-![Representative mid-episode state in Thaw: Station Nansen, four agents, and surrounding zones at different thaw stages](../paper/figures/thaw_overview.png)
-
-_Representative mid-episode state from the compact four-agent benchmark map. The screenshot is included here for orientation; agents still interact through structured observations and actions rather than pixels._
-
 ## World model
 
 The world is a graph of **zones** connected by **routes**. Each zone has a terrain type, thaw level (0.0 to 1.0), and biosphere activity level. Thaw progresses outward from thaw centers over time. Terrain transitions: frozen -> thawing -> thawed -> flooded -> overgrown.

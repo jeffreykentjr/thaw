@@ -159,6 +159,7 @@ cargo test --workspace
 .venv/bin/python tools/smoke_test.py
 .venv/bin/python tools/validation_suite.py        # end-to-end protocol checks, ~25 s
 .venv/bin/python -m pytest -q <test file>         # one file per process, as CI does
+python3 tools/ci/check_doc_links.py                # relative Markdown links and anchors
 (cd thaw-viewer && cargo fmt --check && cargo clippy -- -D warnings && cargo test)
 ```
 
@@ -177,6 +178,9 @@ the changed files need (`tools/ci/changes.py`):
 - Documentation only (Markdown anywhere, `docs/` apart from
   `docs/reboot/witness/`, `docs/rulebook.md` and `docs/api.md`, and run records
   under `rebuttal/runs/`) runs no test tier.
+- Every ready pull request, documentation only or not, runs the Markdown link
+  check (`tools/ci/check_doc_links.py`), which fails on a relative link or
+  anchor that does not resolve in the tracked tree.
 - Other code adds the fast Python tier. The Rust check runs for Rust, build or
   episode inputs; the viewer runs for viewer, shared-protocol or build inputs.
 - A change to sim, runner or controller code (`thaw-sim/`, `thaw-protocol/`,

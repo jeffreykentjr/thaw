@@ -16,8 +16,7 @@ Fresh LATSTRESS evidence only. Historical values in
   deterministic first-offered-action control at R=32 and R=64, then leads it by
   +0.083 [0.071, 0.096] at R=128 after that control collapses.
 
-See [`verdict.md`](verdict.md), [`analysis.json`](analysis.json), and the main
-write-up at [`../../fast_models_speed_spectrum.md`](../../fast_models_speed_spectrum.md).
+See [`verdict.md`](verdict.md) and [`analysis.json`](analysis.json).
 
 ## Preserved evidence
 

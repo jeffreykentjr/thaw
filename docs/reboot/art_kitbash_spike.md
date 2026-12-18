@@ -22,8 +22,8 @@ commercial target. We did not integrate the meshes or placement code.
 
 | View | Before | Prototype |
 |---|---|---|
-| Rime Shelf follow, tick 217, scientist 0, zoom 2.1 | [PNG](art_shots/kitbash_rejected/rime_before_1080.png) | [PNG](art_shots/kitbash_rejected/rime_after_1080.png) |
-| Full map, tick 2000 | [PNG](art_shots/commercial_paths_camera/world_1080.png) | [PNG](art_shots/kitbash_rejected/world_after_1080.png) |
+| Rime Shelf follow, tick 217, scientist 0, zoom 2.1 | PNG | PNG |
+| Full map, tick 2000 | PNG | PNG |
 
 Both views use `art_fauna.thawrec` at 1920 by 1080, captured with the native
 Vulkan viewer on the AMD Radeon 8060S. The source viewer binary was 155.7 MB;

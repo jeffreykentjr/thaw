@@ -14,12 +14,12 @@ not query unseen entities, change seat visibility, or alter simulation state.
 
 ## Matched 1920 x 1080 review
 
-The [follow before](art_shots/commercial_camera_composition/follow_before.webp)
-and [follow after](art_shots/commercial_camera_composition/follow_after.webp)
+The follow before
+and follow after
 show `art_fauna.thawrec` at tick 2000, S0 follow, zoom 2.3. The complete
 outpost and more of the Rime approach fit alongside S0. The
-[seat before](art_shots/commercial_camera_composition/seat_before.webp) and
-[seat after](art_shots/commercial_camera_composition/seat_after.webp) show
+seat before and
+seat after show
 `session_fog_r60.jsonl` at sequence 3244. The return route and more of the
 outpost are visible, with S0 and the move preview still legible. The tradeoff
 is that S0 sits lower and farther left in the frame, especially in the seat
@@ -51,7 +51,7 @@ small-window displacement limit (8 camera tests). Viewer Clippy passed with
 
 An optimized Trunk build succeeded. Chromium loaded the built viewer at
 1920 x 1080, reported a WebGL2 context, and rendered the bundled sample
-replay in the [browser follow frame](art_shots/commercial_camera_composition/browser_follow.webp).
+replay in the browser follow frame.
 The sample replay is live, so its tick is not the fixed native tick 2000.
 The WASM file is 36,403,622 bytes. In a two-second sample of 120 browser
 animation frames, mean interval was 16.61 ms and p99 was 16.8 ms. These
