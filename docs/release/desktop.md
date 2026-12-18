@@ -3,8 +3,8 @@
 The playable desktop game is the viewer built with the `expedition` feature.
 One executable holds the simulator, the art, the sounds, the eight missions
 and the challenges, so nothing else is installed and no network connection is
-needed. Releases cover Linux and macOS on x86_64 and arm64. Windows is not
-supported yet.
+needed. Releases cover Linux on x86_64 and arm64 and macOS on Apple silicon.
+Windows and Intel Macs are not supported.
 
 Each `viewer-X.Y.Z` tag publishes:
 
@@ -21,11 +21,6 @@ Each `viewer-X.Y.Z` tag publishes:
 | Linux x86_64 | `Thaw-X.Y.Z-linux-x86_64.tar.gz`, `Thaw-X.Y.Z-x86_64.AppImage` |
 | Linux arm64 | `Thaw-X.Y.Z-linux-arm64.tar.gz`, `Thaw-X.Y.Z-aarch64.AppImage` |
 | macOS, Apple silicon | `Thaw-X.Y.Z-macos-arm64.zip` |
-| macOS, Intel | `Thaw-X.Y.Z-macos-x86_64.zip` |
-
-The Mac builds are separate per architecture rather than one universal app.
-The art is compiled into the executable, so a universal binary would carry it
-twice.
 
 ## Installing
 
@@ -87,8 +82,8 @@ shasum -a 256 -c SHA256SUMS --ignore-missing  # macOS
 ### What runs
 
 `.github/workflows/release-viewer.yml` runs on a `viewer-X.Y.Z` tag and on a
-manual run. Both build the four targets on GitHub-hosted runners
-(`ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15`, `macos-15-intel`), package
+manual run. Both build the three targets on GitHub-hosted runners
+(`ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15`), package
 with [`tools/release/package_viewer.py`](../../tools/release/package_viewer.py),
 and run `--check-expedition` on the packaged executable away from the source
 tree. That check starts every mission and completes First supply. Each Mac

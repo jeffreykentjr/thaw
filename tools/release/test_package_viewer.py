@@ -39,6 +39,8 @@ class Names(unittest.TestCase):
         self.assertEqual(pv.parse_target("macos", "aarch64"), pv.Target("macos", "arm64"))
         self.assertEqual(pv.parse_target("linux", "amd64"), pv.Target("linux", "x86_64"))
         self.assertEqual(pv.Target("linux", "arm64").stem("1.0.0"), "Thaw-1.0.0-linux-arm64")
+        with self.assertRaises(SystemExit):
+            pv.parse_target("macos", "x86_64")
         for os_name in ("plan9", "windows"):
             with self.assertRaises(SystemExit, msg=os_name):
                 pv.parse_target(os_name, "x86_64")

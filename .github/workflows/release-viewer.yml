@@ -1,8 +1,8 @@
 name: Release desktop game
 
 # The playable desktop game is the viewer built with the expedition feature.
-# A viewer-X.Y.Z tag builds Linux and macOS for x86_64 and arm64, publishes a
-# GitHub release with SHA256SUMS and updates the Homebrew cask in
+# A viewer-X.Y.Z tag builds Linux for x86_64 and arm64 and macOS for Apple
+# silicon, publishes a GitHub release with SHA256SUMS and updates the Homebrew cask in
 # jeffreykentjr/homebrew-thaw. A manual run builds and checks everything and
 # uploads workflow artifacts only. tools/release/package_viewer.py does the
 # packaging, tools/release/update_cask.py the cask, and docs/release/desktop.md
@@ -84,7 +84,6 @@ jobs:
           - { os: linux, arch: x86_64, runner: ubuntu-24.04, appimage: x86_64 }
           - { os: linux, arch: arm64, runner: ubuntu-24.04-arm, appimage: aarch64 }
           - { os: macos, arch: arm64, runner: macos-15 }
-          - { os: macos, arch: x86_64, runner: macos-15-intel }
     steps:
       - uses: actions/checkout@v4
 
