@@ -66,7 +66,7 @@ ARCH_ALIASES = {"x86_64": "x86_64", "amd64": "x86_64", "x64": "x86_64",
                 "arm64": "arm64", "aarch64": "arm64"}
 # itch.io reads the platform from the channel name.
 CHANNELS = {("linux", "x86_64"): "linux", ("linux", "arm64"): "linux-arm64",
-            ("macos", "arm64"): "mac-arm64", ("macos", "x86_64"): "mac-x64"}
+            ("macos", "arm64"): "mac-arm64"}
 
 GUIDE = """Thaw
 
@@ -441,8 +441,8 @@ def write_checksums(files: Sequence[Path], out: Path) -> Path:
 
 def release_notes(version: str) -> str:
     return (f"Thaw {version}, the playable desktop game for Linux and macOS.\n\n"
-            "macOS: `brew install --cask jeffreykentjr/thaw/thaw`, or the zip for "
-            "Apple silicon (arm64) or Intel (x86_64).\n"
+            "macOS: `brew install --cask jeffreykentjr/thaw/thaw`, or the zip "
+            "for Apple silicon.\n"
             "Linux: the tar.gz or the AppImage for x86_64 or arm64.\n"
             "SHA256SUMS lists the checksums.\n\n"
             "Install notes, including the first launch of a zip download on macOS: "
@@ -456,7 +456,7 @@ def parser() -> argparse.ArgumentParser:
     sub = top.add_subparsers(dest="command", required=True)
 
     b = sub.add_parser("build", help="build the release viewer with the expedition feature")
-    b.add_argument("--target-triple", help="cargo --target, for example x86_64-apple-darwin")
+    b.add_argument("--target-triple", help="cargo --target, for example aarch64-apple-darwin")
     b.set_defaults(func=build)
 
     p = sub.add_parser("package", help="lay out and archive one platform's download")

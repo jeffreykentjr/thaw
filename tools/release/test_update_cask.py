@@ -25,7 +25,6 @@ def fake_release(folder: Path, version: str) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     files = []
     for name, body in ((f"Thaw-{version}-macos-arm64.zip", b"arm"),
-                       (f"Thaw-{version}-macos-x86_64.zip", b"intel"),
                        (f"Thaw-{version}-linux-x86_64.tar.gz", b"linux")):
         (folder / name).write_bytes(body)
         files.append(folder / name)
@@ -38,13 +37,14 @@ def git(*args: str, cwd: Path | None = None) -> str:
 
 
 class Render(unittest.TestCase):
-    def test_cask_names_both_arches_and_the_release_url(self) -> None:
-        cask = uc.render("0.3.0", "a" * 64, "b" * 64)
+    def test_cask_is_apple_silicon_only_and_names_the_release_url(self) -> None:
+        cask = uc.render("0.3.0", "a" * 64)
         self.assertIn('version "0.3.0"', cask)
-        self.assertIn(f'sha256 arm:   "{"a" * 64}",\n         intel: "{"b" * 64}"', cask)
-        self.assertIn('arch arm: "arm64", intel: "x86_64"', cask)
+        self.assertIn(f'sha256 "{"a" * 64}"\n', cask)
+        self.assertNotIn("intel", cask)
+        self.assertIn("depends_on arch: :arm64\n", cask)
         self.assertIn("https://github.com/jeffreykentjr/thaw/releases/download/"
-                      "viewer-#{version}/Thaw-#{version}-macos-#{arch}.zip", cask)
+                      "viewer-#{version}/Thaw-#{version}-macos-arm64.zip", cask)
         self.assertIn('postflight_steps do\n    run "/usr/bin/xattr",', cask)
         self.assertIn('"-dr", "com.apple.quarantine", "{{appdir}}/Thaw.app"', cask)
         self.assertIn("depends_on :macos\n", cask)
@@ -52,28 +52,26 @@ class Render(unittest.TestCase):
         self.assertIn(r"regex(/^viewer-v?(\d+(?:\.\d+)+)$/i)", cask)
 
     def test_the_url_matches_the_packaged_zip_name(self) -> None:
-        for arch in ("arm64", "x86_64"):
-            self.assertEqual(pv.Target("macos", arch).stem("0.3.0") + ".zip",
-                             f"Thaw-0.3.0-macos-{arch}.zip")
+        self.assertEqual(pv.Target("macos", "arm64").stem("0.3.0") + ".zip",
+                         "Thaw-0.3.0-macos-arm64.zip")
 
     def test_a_local_url_replaces_the_release_url(self) -> None:
-        cask = uc.render("0.0.0", "a" * 64, "a" * 64, url="file:///tmp/Thaw-#{version}.zip")
+        cask = uc.render("0.0.0", "a" * 64, url="file:///tmp/Thaw-#{version}.zip")
         self.assertIn('  url "file:///tmp/Thaw-#{version}.zip"\n', cask)
         self.assertNotIn("releases/download", cask)
 
     def test_prerelease_is_not_rendered(self) -> None:
         with self.assertRaises(ValueError):
-            uc.render("0.3.0-rc.1", "a" * 64, "b" * 64)
+            uc.render("0.3.0-rc.1", "a" * 64)
 
-    def test_sums_parse_and_pick_the_mac_zips(self) -> None:
-        sums = uc.read_sums(f"{'c' * 64}  Thaw-1.0.0-macos-arm64.zip\n"
-                            f"{'D' * 64} *Thaw-1.0.0-macos-x86_64.zip\n"
+    def test_sums_parse_and_pick_the_mac_zip(self) -> None:
+        sums = uc.read_sums(f"{'C' * 64} *Thaw-1.0.0-macos-arm64.zip\n"
                             f"{'e' * 64}  Thaw-1.0.0-linux-x86_64.tar.gz\n")
-        self.assertEqual(uc.mac_hashes(sums, "1.0.0"), ("c" * 64, "d" * 64))
+        self.assertEqual(uc.mac_hash(sums, "1.0.0"), "c" * 64)
 
-    def test_a_missing_arch_is_an_error(self) -> None:
+    def test_a_missing_mac_zip_is_an_error(self) -> None:
         with self.assertRaises(SystemExit):
-            uc.mac_hashes({"Thaw-1.0.0-macos-arm64.zip": "c" * 64}, "1.0.0")
+            uc.mac_hash({"Thaw-1.0.0-linux-x86_64.tar.gz": "c" * 64}, "1.0.0")
 
     def test_deploy_key_sets_a_pinned_ssh_command(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -113,7 +111,6 @@ class PushToFakeTap(unittest.TestCase):
         cask = self.published_cask()
         self.assertIn('version "0.1.0"', cask)
         self.assertIn(hashlib.sha256(b"arm").hexdigest(), cask)
-        self.assertIn(hashlib.sha256(b"intel").hexdigest(), cask)
         self.assertEqual(git("--git-dir", str(self.tap), "log", "-1", "--format=%s%n%an", "main"),
                          "thaw 0.1.0\ngithub-actions[bot]\n")
         self.assertFalse(self.push("viewer-0.1.0"), "an unchanged cask makes no commit")
@@ -142,8 +139,7 @@ class PushToFakeTap(unittest.TestCase):
         out = subprocess.run([sys.executable, str(Path(uc.__file__)), "render",
                               "--version", "viewer-0.4.0", "--sums", str(sums)],
                              check=True, capture_output=True, text=True).stdout
-        self.assertEqual(out, uc.render("0.4.0", hashlib.sha256(b"arm").hexdigest(),
-                                        hashlib.sha256(b"intel").hexdigest()))
+        self.assertEqual(out, uc.render("0.4.0", hashlib.sha256(b"arm").hexdigest()))
 
 
 if __name__ == "__main__":

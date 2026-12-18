@@ -55,11 +55,8 @@ COMMITTER = {"GIT_AUTHOR_NAME": "github-actions[bot]",
 
 CASK = """\
 cask "thaw" do
-  arch arm: "arm64", intel: "x86_64"
-
   version "{version}"
-  sha256 arm:   "{arm}",
-         intel: "{intel}"
+  sha256 "{sha}"
 
   url "{url}"
   name "Thaw"
@@ -72,6 +69,7 @@ cask "thaw" do
     strategy :github_latest
   end
 
+  depends_on arch: :arm64
   depends_on :macos
 
   app "Thaw.app"
@@ -107,26 +105,23 @@ def read_sums(text: str) -> dict[str, str]:
     return sums
 
 
-def mac_hashes(sums: Mapping[str, str], version: str) -> tuple[str, str]:
-    """The arm64 and x86_64 zip hashes for a version, or exit naming the gap."""
-    found = []
-    for arch in ("arm64", "x86_64"):
-        name = f"Thaw-{version}-macos-{arch}.zip"
-        digest = sums.get(name)
-        if digest is None or not SHA_RE.match(digest):
-            raise SystemExit(f"SHA256SUMS has no valid hash for {name}")
-        found.append(digest)
-    return found[0], found[1]
+def mac_hash(sums: Mapping[str, str], version: str) -> str:
+    """The Apple silicon zip hash for a version, or exit naming the gap."""
+    name = f"Thaw-{version}-macos-arm64.zip"
+    digest = sums.get(name)
+    if digest is None or not SHA_RE.match(digest):
+        raise SystemExit(f"SHA256SUMS has no valid hash for {name}")
+    return digest
 
 
 RELEASE_URL = (f"https://github.com/{REPO}/releases/download/{TAG_PREFIX}#{{version}}/"
-               "Thaw-#{version}-macos-#{arch}.zip")
+               "Thaw-#{version}-macos-arm64.zip")
 
 
-def render(version: str, arm: str, intel: str, url: str = RELEASE_URL) -> str:
+def render(version: str, sha: str, url: str = RELEASE_URL) -> str:
     if not RELEASE_RE.match(version):
         raise ValueError(f"the cask takes a release version, not {version!r}")
-    return CASK.format(version=version, arm=arm, intel=intel, repo=REPO, prefix=TAG_PREFIX,
+    return CASK.format(version=version, sha=sha, repo=REPO, prefix=TAG_PREFIX,
                        url=url)
 
 
@@ -159,7 +154,7 @@ def push(version: str, sums: Mapping[str, str], tap_url: str, branch: str = "mai
     if not RELEASE_RE.match(version):
         print(f"{version} is a prerelease: the cask stays as it is")
         return False
-    cask = render(version, *mac_hashes(sums, version))
+    cask = render(version, mac_hash(sums, version))
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
         env = ssh_env(work, environ)
@@ -181,7 +176,7 @@ def push(version: str, sums: Mapping[str, str], tap_url: str, branch: str = "mai
 def check(version: str, sums: Mapping[str, str], tap_url: str, branch: str = "main",
           environ: Mapping[str, str] = os.environ) -> str:
     """Validate the release hashes and reach the tap branch; returns its commit."""
-    mac_hashes(sums, version)
+    mac_hash(sums, version)
     with tempfile.TemporaryDirectory() as temp:
         listed = git("ls-remote", "--exit-code", tap_url, f"refs/heads/{branch}",
                      env=ssh_env(Path(temp), environ), capture=True)
@@ -204,7 +199,8 @@ def install_check(archive: Path, applications: Path = Path("/Applications")) -> 
     """
     if platform.system() != "Darwin":
         raise SystemExit("install-check needs macOS and Homebrew")
-    arch = "arm64" if platform.machine() == "arm64" else "x86_64"
+    if platform.machine() != "arm64":
+        raise SystemExit("install-check needs an Apple silicon Mac")
     version = "0.0.0"
     tap, cask = "thaw-ci/local", "thaw-ci/local/thaw"
     env = dict(os.environ, HOMEBREW_NO_AUTO_UPDATE="1", HOMEBREW_NO_ANALYTICS="1")
@@ -216,15 +212,15 @@ def install_check(archive: Path, applications: Path = Path("/Applications")) -> 
 
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
-        local = work / f"Thaw-{version}-macos-{arch}.zip"
+        local = work / f"Thaw-{version}-macos-arm64.zip"
         shutil.copyfile(archive, local)
         digest = hashlib.sha256(local.read_bytes()).hexdigest()
-        url = f"file://{work}/Thaw-#{{version}}-macos-#{{arch}}.zip"
+        url = f"file://{work}/Thaw-#{{version}}-macos-arm64.zip"
         brew("tap-new", "--no-git", tap)
         try:
             tap_dir = Path(brew("--repository", tap, capture=True).strip())
             (tap_dir / "Casks").mkdir(exist_ok=True)
-            (tap_dir / CASK_PATH).write_text(render(version, digest, digest, url=url))
+            (tap_dir / CASK_PATH).write_text(render(version, digest, url=url))
             brew("install", "--cask", "--verbose", cask)
             cached = Path(brew("--cache", "--cask", cask, capture=True).strip())
             print(f"downloaded zip quarantined by Homebrew: {has_quarantine(cached)}")
@@ -257,7 +253,7 @@ def parser() -> argparse.ArgumentParser:
             p.add_argument("--tap", default=TAP_URL, help=f"tap git URL; default: {TAP_URL}")
             p.add_argument("--branch", default="main", help="tap branch; default: main")
     i = sub.add_parser("install-check", help="install a built Mac zip through the cask (macOS)")
-    i.add_argument("--zip", required=True, help="a packaged Thaw-<v>-macos-<arch>.zip")
+    i.add_argument("--zip", required=True, help="a packaged Thaw-<v>-macos-arm64.zip")
     return top
 
 
@@ -269,7 +265,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     version = version_from(args.version)
     sums = read_sums(Path(args.sums).read_text(encoding="utf-8"))
     if args.command == "render":
-        sys.stdout.write(render(version, *mac_hashes(sums, version)))
+        sys.stdout.write(render(version, mac_hash(sums, version)))
     elif args.command == "check":
         check(version, sums, args.tap, args.branch)
     else:

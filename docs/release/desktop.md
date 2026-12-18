@@ -3,8 +3,8 @@
 The playable desktop game is the viewer built with the `expedition` feature.
 One executable holds the simulator, the art, the sounds, the eight missions
 and the challenges, so nothing else is installed and no network connection is
-needed. Releases cover Linux and macOS on x86_64 and arm64. Windows is not
-supported yet.
+needed. Releases cover Linux on x86_64 and arm64 and macOS on Apple silicon.
+Windows and Intel Macs are not supported.
 
 Each `viewer-X.Y.Z` tag publishes:
 
@@ -24,11 +24,6 @@ Each `viewer-X.Y.Z` tag publishes:
 | Linux x86_64 | `Thaw-X.Y.Z-linux-x86_64.tar.gz`, `Thaw-X.Y.Z-x86_64.AppImage` | `linux` |
 | Linux arm64 | `Thaw-X.Y.Z-linux-arm64.tar.gz`, `Thaw-X.Y.Z-aarch64.AppImage` | `linux-arm64` |
 | macOS, Apple silicon | `Thaw-X.Y.Z-macos-arm64.zip` | `mac-arm64` |
-| macOS, Intel | `Thaw-X.Y.Z-macos-x86_64.zip` | `mac-x64` |
-
-The Mac builds are separate per architecture rather than one universal app.
-The art is compiled into the executable, so a universal binary would carry it
-twice.
 
 ## Installing
 
@@ -90,8 +85,8 @@ shasum -a 256 -c SHA256SUMS --ignore-missing  # macOS
 ### What runs
 
 `.github/workflows/release-viewer.yml` runs on a `viewer-X.Y.Z` tag and on a
-manual run. Both build the four targets on GitHub-hosted runners
-(`ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15`, `macos-15-intel`), package
+manual run. Both build the three targets on GitHub-hosted runners
+(`ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15`), package
 with [`tools/release/package_viewer.py`](../../tools/release/package_viewer.py),
 and run `--check-expedition` on the packaged executable away from the source
 tree. That check starts every mission and completes First supply. Each Mac
@@ -167,11 +162,10 @@ locked in `game-dev.lock`. It runs
 [`release/itch-publish.toml`](../../release/itch-publish.toml): the persona
 `jeffrey-kent`, the target `jeffreykent/thaw`, the version from the
 `viewer-X.Y.Z` tag, and one itch zip per channel (`linux`, `linux-arm64`,
-`mac-arm64`, `mac-x64`). itch.io reads the platform from the channel name.
+`mac-arm64`). itch.io reads the platform from the channel name.
 
-The target `jeffreykent/thaw` is a placeholder until the owner confirms the
-itch.io username and creates the game page; correct it in
-`release/itch-publish.toml` if either differs.
+The game page `jeffreykent/thaw` must exist on itch.io before the first push;
+if its URL differs, correct the target in `release/itch-publish.toml`.
 
 To turn the push on:
 
