@@ -1,0 +1,241 @@
+name: Release desktop game
+
+# The playable desktop game is the viewer built with the expedition feature.
+# A viewer-X.Y.Z tag builds Linux and macOS for x86_64 and arm64, publishes a
+# GitHub release with SHA256SUMS, updates the Homebrew cask in
+# jeffreykentjr/homebrew-thaw and, when BUTLER_API_KEY is set, pushes each
+# itch.io channel. A manual run builds and checks everything and uploads
+# workflow artifacts only. tools/release/package_viewer.py does the packaging,
+# tools/release/update_cask.py the cask, and docs/release/desktop.md has the
+# maintainer steps.
+#
+# The runners are GitHub-hosted and named here on purpose (not
+# vars.CI_RUNS_ON): macOS has no private build nodes, and on a public
+# repository the hosted runners are free.
+
+on:
+  push:
+    tags:
+      - "viewer-*"
+  # A change to the release tooling builds and checks every target before it
+  # merges. The LFS cache below keeps repeat runs off the LFS quota.
+  pull_request:
+    paths:
+      - .github/workflows/release-viewer.yml
+      - tools/release/**
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version for a dry run (X.Y.Z or X.Y.Z-suffix)"
+        default: "0.0.0-dev"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-viewer-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  VERSION: ${{ startsWith(github.ref, 'refs/tags/viewer-') && github.ref_name || inputs.version || '0.0.0-dev' }}
+  LFS_ART: "thaw-viewer/assets/**"
+
+jobs:
+  # Git LFS bandwidth is metered on the owner's account. Fetch the art once,
+  # cache the objects keyed on their ids, and hand the files to the build jobs
+  # as a short-lived artifact, which LFS does not bill.
+  art:
+    name: Fetch viewer art
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: List art objects
+        run: git lfs ls-files -l -I "$LFS_ART" -X "" > lfs-ids.txt
+
+      - uses: actions/cache@v4
+        with:
+          path: .git/lfs/objects
+          key: lfs-viewer-${{ hashFiles('lfs-ids.txt') }}
+
+      - name: Check out the art
+        run: |
+          git lfs pull --include="$LFS_ART" --exclude=""
+          git lfs ls-files -n -I "$LFS_ART" -X "" > art-files.txt
+          tar -cf viewer-art.tar -T art-files.txt
+          ls -l viewer-art.tar
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: viewer-art
+          path: viewer-art.tar
+          retention-days: 1
+          compression-level: 0
+
+  build:
+    name: Build ${{ matrix.os }}-${{ matrix.arch }}
+    needs: art
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: linux, arch: x86_64, runner: ubuntu-24.04, appimage: x86_64 }
+          - { os: linux, arch: arm64, runner: ubuntu-24.04-arm, appimage: aarch64 }
+          - { os: macos, arch: arm64, runner: macos-15 }
+          - { os: macos, arch: x86_64, runner: macos-15-intel }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: viewer-art
+
+      - name: Unpack the art
+        run: tar -xf viewer-art.tar && rm viewer-art.tar
+
+      - name: Install Linux build dependencies
+        if: matrix.os == 'linux'
+        run: python3 tools/ci/install_packages.py pkg-config libudev-dev libwayland-dev libasound2-dev
+
+      - name: Install appimagetool
+        if: matrix.appimage
+        env:
+          SUM_x86_64: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+          SUM_aarch64: f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
+        run: |
+          tool="$RUNNER_TEMP/appimagetool"
+          curl -fsSL -o "$tool" \
+            "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-${{ matrix.appimage }}.AppImage"
+          sum="SUM_${{ matrix.appimage }}"
+          echo "${!sum}  $tool" | sha256sum -c -
+          chmod +x "$tool"
+          echo "APPIMAGETOOL=$tool" >> "$GITHUB_ENV"
+          # Hosted runners have no FUSE; the AppImage runtime extracts itself.
+          echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
+
+      # rust-toolchain.toml names the channel.
+      - name: Install Rust toolchain
+        run: |
+          export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+          echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
+          rustup toolchain install --no-self-update
+          rustc --version --verbose
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: thaw-viewer -> target
+          key: release-${{ matrix.os }}-${{ matrix.arch }}
+
+      - name: Build
+        run: python3 tools/release/package_viewer.py build
+
+      - name: Package and check
+        run: |
+          python3 tools/release/package_viewer.py package \
+            --version "$VERSION" --os ${{ matrix.os }} --arch ${{ matrix.arch }} \
+            --out dist ${APPIMAGETOOL:+--appimagetool "$APPIMAGETOOL"}
+
+      # A rendered title frame from the packaged app on a hosted Mac. The
+      # runner's virtual GPU may refuse, so this records evidence and does not
+      # gate the release; --check-expedition above is the gate.
+      - name: Title frame from the packaged app
+        if: matrix.os == 'macos'
+        continue-on-error: true
+        run: |
+          mkdir -p shot "$RUNNER_TEMP/unzipped"
+          ditto -x -k dist/Thaw-*-macos-*.zip "$RUNNER_TEMP/unzipped"
+          codesign --verify --strict --verbose=2 "$RUNNER_TEMP/unzipped/Thaw.app"
+          cd shot && timeout 300 "$RUNNER_TEMP/unzipped/Thaw.app/Contents/MacOS/Thaw" \
+            --expedition --mute --screenshot title.png
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'macos'
+        with:
+          name: title-${{ matrix.os }}-${{ matrix.arch }}
+          path: shot/
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}-${{ matrix.arch }}
+          path: dist/
+          compression-level: 0
+
+  # Runs where a tag would update the cask: the Mac hashes are in SHA256SUMS
+  # and the deploy key reaches the tap. Nothing is written.
+  cask-check:
+    name: Check the cask inputs
+    needs: build
+    if: "!startsWith(github.ref, 'refs/tags/viewer-')"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/release
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums, cask hashes and tap key
+        env:
+          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: |
+          python3 tools/release/package_viewer.py checksums dist
+          cat dist/SHA256SUMS
+          ls -l dist dist/itch
+          python3 tools/release/update_cask.py check --version "$VERSION" --sums dist/SHA256SUMS
+
+  release:
+    name: Publish
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/viewer-')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/release
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: dist
+          merge-multiple: true
+
+      - name: Install butler
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+        if: env.BUTLER_API_KEY != ''
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/butler.zip" \
+            https://broth.itch.zone/butler/linux-amd64/15.32.0/archive/default
+          echo "2335971394ef6596f95ded0833e85ee28755e13761716ef4c91d6b11f69162f5  $RUNNER_TEMP/butler.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/butler.zip" -d "$RUNNER_TEMP/butler"
+          chmod +x "$RUNNER_TEMP/butler/butler"
+          "$RUNNER_TEMP/butler/butler" -V
+
+      - name: Publish the release and itch.io channels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+        run: |
+          python3 tools/release/package_viewer.py publish \
+            --tag "$GITHUB_REF_NAME" --dist dist \
+            --butler "$RUNNER_TEMP/butler/butler" ${ITCH_TARGET:+--itch-target "$ITCH_TARGET"}
+          cat dist/SHA256SUMS
+
+      # The deploy key can write to the tap repository and nothing else.
+      - name: Update the Homebrew cask
+        env:
+          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: |
+          python3 tools/release/update_cask.py push \
+            --version "$GITHUB_REF_NAME" --sums dist/SHA256SUMS
