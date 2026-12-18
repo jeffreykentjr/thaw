@@ -13,8 +13,9 @@ Each `viewer-X.Y.Z` tag publishes:
 - the **Homebrew cask** in
   [jeffreykentjr/homebrew-thaw](https://github.com/jeffreykentjr/homebrew-thaw),
   updated to the new version's Mac zips;
-- the **itch.io** channels, pushed with butler when its key is set. Otherwise
-  the itch-ready zips are in the workflow artifacts for a manual upload.
+- the **itch.io** channels, pushed by the vendored itch-kit when the
+  `ITCH_KEY_JEFFREY_KENT` secret is set. Otherwise the itch-ready zips are in
+  the workflow artifacts for a manual upload.
 
 ## Downloads
 
@@ -103,11 +104,12 @@ then:
 
 1. creates the GitHub release (a prerelease when the version has a suffix,
    such as `0.2.0-rc.1`), uploads the downloads and `SHA256SUMS`;
-2. pushes itch.io when `BUTLER_API_KEY` is set;
-3. runs [`tools/release/update_cask.py`](../../tools/release/update_cask.py),
+2. runs [`tools/release/update_cask.py`](../../tools/release/update_cask.py),
    which writes `Casks/thaw.rb` with the new version and the two Mac zip
    hashes and pushes it to the tap with the `HOMEBREW_TAP_DEPLOY_KEY` secret.
-   A prerelease leaves the cask alone.
+   A prerelease leaves the cask alone;
+3. pushes the itch.io channels when `ITCH_KEY_JEFFREY_KENT` is set, and
+   otherwise logs that it skipped them.
 
 The tap's own CI runs `brew style` and `brew audit` on each cask change.
 
@@ -156,16 +158,47 @@ Developer Program membership, which the project does not have.
 
 The itch-ready zips (`itch/` in each `desktop-<os>-<arch>` workflow artifact)
 keep the executable bit and, on macOS, the app's signature, so they upload by
-hand as they are. On itch.io, mark each upload with its platform. To push
-from the release job instead:
+hand as they are. On itch.io, mark each upload with its platform.
 
-1. Create an API key at itch.io, Settings, API keys, and add it as the
-   repository secret `BUTLER_API_KEY`.
-2. Add the repository variable `ITCH_TARGET` as `user/game`, for example
-   `jeffreykent/thaw`.
+The release job pushes them with the itch-kit vendored from game-dev in
+[`vendor/game-dev/itch-kit/`](../../vendor/game-dev/itch-kit/README.md) and
+locked in `game-dev.lock`. It runs
+`python3 vendor/game-dev/itch-kit/itch_release.py push --ci`, which reads
+[`release/itch-publish.toml`](../../release/itch-publish.toml): the persona
+`jeffrey-kent`, the target `jeffreykent/thaw`, the version from the
+`viewer-X.Y.Z` tag, and one itch zip per channel (`linux`, `linux-arm64`,
+`mac-arm64`, `mac-x64`). itch.io reads the platform from the channel name.
 
-The next tag pushes each channel with `--userversion X.Y.Z`. itch.io reads the
-platform from the channel name.
+The target `jeffreykent/thaw` is a placeholder until the owner confirms the
+itch.io username and creates the game page; correct it in
+`release/itch-publish.toml` if either differs.
+
+To turn the push on:
+
+1. Logged in to itch.io as the account that owns the game, create an API key
+   under Settings, API keys, named for example "github thaw release". Use a key
+   made for this repository only, so it can be revoked on its own.
+2. Set it as the repository secret. `gh` reads the value from stdin, so it
+   stays out of the shell history:
+
+   ```sh
+   gh secret set ITCH_KEY_JEFFREY_KENT -R jeffreykentjr/thaw
+   ```
+
+The workflow exposes the secret to the push step as `BUTLER_API_KEY` and sets
+`ITCH_PERSONA: jeffrey-kent` as a literal. Before any upload the kit asks the
+itch.io API which account the key belongs to and refuses unless it is the
+target's user and the game is in that account's list, then runs
+`butler status` as a read-only probe. A key bound to any other account fails
+the job there, before anything is uploaded. Each channel is then pushed with
+`--userversion X.Y.Z --if-changed`, and `butler status` is read back.
+
+When the secret is not set, the job skips itch.io and the rest of the release
+goes ahead.
+
+To update the kit, run `python3 tools/vendor.py itch-kit --game PATH` from a
+game-dev checkout and commit the new `vendor/game-dev/itch-kit/` and
+`game-dev.lock` together.
 
 ### AUR
 

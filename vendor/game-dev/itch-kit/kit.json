@@ -1,0 +1,23 @@
+{
+  "name": "itch-kit",
+  "summary": "Persona-safe itch.io pushes: itch-release checks that the key's account owns the target game, scans the build for the persona's forbidden strings, probes with butler status, asks the owner for the slug on the terminal and reads back; a butler guard refuses every bare push, login and logout.",
+  "language": "python 3 (standard library)",
+  "status": "working",
+  "entry_points": [
+    "itch_release.py",
+    "butler_guard.py"
+  ],
+  "shared": [],
+  "demo": "python3 capabilities/itch-kit/demo.py",
+  "test": "python3 -m unittest discover -s capabilities/itch-kit/tests && python3 -m unittest discover -s tests -p test_install_itch.py",
+  "gate": "python3 capabilities/itch-kit/demo.py",
+  "negative_fixture": "python3 capabilities/itch-kit/demo.py --negative",
+  "produces": [
+    "itch builds pushed per channel",
+    "butler status read-back"
+  ],
+  "consumes": [
+    "release/itch-publish.toml (persona, target, version, channels)",
+    "~/.config/itch/personas.toml and its key and forbid files (machine-local)"
+  ]
+}

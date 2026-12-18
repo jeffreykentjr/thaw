@@ -1,0 +1,20 @@
+{
+  "kits": {
+    "itch-kit": {
+      "commit": "8e94138c39845d762272e285022be2f8ca393d2d",
+      "dirty": false,
+      "files": {
+        "itch-kit/README.md": "bdf2fb000caf67ecb0df7b49acffc2dde08568458fdaff79d9c1596056e53574",
+        "itch-kit/butler_guard.py": "388cabbc8c8078dfdba445bcdb1fbb8b44a509fbc73df56431bb33d37bfe1599",
+        "itch-kit/demo.py": "4fd08788a97886261b9281f6544f8feaeca1d1f31ecfd408fec0ac4d281f9d58",
+        "itch-kit/fixtures/fake_butler.py": "9db71b5329b18fcd45a5aaf594d11237f15a7da2035e6e8dd8554bd0a23dbef2",
+        "itch-kit/fixtures/fake_itch.py": "84d7601dc41f7fbe5807582c5117b9eefca94fa4c452c57aaee5cb77bb42ecce",
+        "itch-kit/itch_release.py": "baaade9f1ca7436d04425045e03bf052c745fda7c3b5db63bf397733cd888117",
+        "itch-kit/kit.json": "0107029e82603291e9ddcf9d97d2962afaa5fb566f37cbc9364f10186d9828b9",
+        "itch-kit/tests/test_itch_release.py": "1b232dc628fd959b5332ad18eecfa7f919176db425fd61d05c2ba6ee59bb5caa"
+      }
+    }
+  },
+  "source": "game-dev",
+  "version": 1
+}
