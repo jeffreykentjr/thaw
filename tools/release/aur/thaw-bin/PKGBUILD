@@ -1,0 +1,48 @@
+# Maintainer: Jeffrey Kent <2244907+jeffreykentjr@users.noreply.github.com>
+#
+# Repackages the Linux tarball from a GitHub release. To update for a new
+# release, set pkgver, then in this folder run:
+#   updpkgsums && makepkg --printsrcinfo > .SRCINFO && makepkg -si
+# docs/release/desktop.md has the AUR steps.
+
+pkgname=thaw-bin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Cooperative expedition game on a thawing world'
+arch=('x86_64' 'aarch64')
+url='https://github.com/jeffreykentjr/thaw'
+license=('MIT')
+depends=('alsa-lib' 'gcc-libs' 'glibc' 'hicolor-icon-theme' 'libxkbcommon'
+         'vulkan-driver' 'vulkan-icd-loader' 'wayland')
+optdepends=('libx11: X11 sessions'
+            'libxcursor: X11 sessions'
+            'libxi: X11 sessions'
+            'libxrandr: X11 sessions'
+            'libxkbcommon-x11: X11 sessions')
+provides=('thaw')
+conflicts=('thaw')
+options=('!strip' '!debug')
+_release="https://github.com/jeffreykentjr/thaw/releases/download/viewer-${pkgver}"
+source_x86_64=("${_release}/Thaw-${pkgver}-linux-x86_64.tar.gz")
+source_aarch64=("${_release}/Thaw-${pkgver}-linux-arm64.tar.gz")
+sha256sums_x86_64=('0000000000000000000000000000000000000000000000000000000000000000')
+sha256sums_aarch64=('0000000000000000000000000000000000000000000000000000000000000000')
+
+package() {
+  local dir
+  if [[ $CARCH == aarch64 ]]; then
+    dir="Thaw-${pkgver}-linux-arm64"
+  else
+    dir="Thaw-${pkgver}-linux-x86_64"
+  fi
+  cd "$srcdir/$dir"
+  install -Dm755 Thaw "$pkgdir/usr/lib/thaw/Thaw"
+  install -dm755 "$pkgdir/usr/bin"
+  ln -s /usr/lib/thaw/Thaw "$pkgdir/usr/bin/thaw"
+  install -Dm644 thaw.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/thaw.png"
+  sed 's/^Exec=Thaw$/Exec=thaw/' thaw.desktop \
+    | install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/thaw.desktop"
+  install -Dm644 README-player.txt "$pkgdir/usr/share/doc/thaw/README-player.txt"
+  install -Dm644 LICENSE.txt "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname/Credits" Credits/*
+}
