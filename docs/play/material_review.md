@@ -227,8 +227,6 @@ and unfinished glove/instrument surfaces remain open. Procedural talus is
 unchanged. No full action matrix, browser motion, performance or all-world
 placement claim is made. No image API was used.
 
-Exact commands, builds, inputs, failed attempts and independent reviews are in
-`$CHECKOUT/README.md`,
-with final renderer artifacts in `packaged-current-main/`. The bundled asset
+The bundled asset
 has one PBR material, 1,366 triangles, four 512-pixel maps and 420,592 bytes.
 Neutral-sheet generic bounds labels are asset units for this recipe.

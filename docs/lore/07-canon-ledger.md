@@ -97,9 +97,7 @@ Rejected for the same trailer and not canon: "chord" as a crew word,
 "drift" as a crew word, marketing job titles for the crew, Nansen as "the
 warmest ground in the basin," "the warmth is what wakes them," "best ore
 at the active edge," Fourier at the station console, Earth weekdays in the
-chronology, and adding Ember Flats and Cinder Gap to chapter 3. A writer
-who reaches for one of these should read the reason in section 9 of
-the announce trailer brief, which lives with the lore supplement.
+chronology, and adding Ember Flats and Cinder Gap to chapter 3.
 
 ## Science, craft, and uncertainty
 

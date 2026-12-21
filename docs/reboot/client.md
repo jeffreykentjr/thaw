@@ -8,7 +8,7 @@ implementation history.
 
 ## What byplay taught
 
-Byplay (`an earlier web client`) is an Elixir, Phoenix and LiveView platform. Its
+Byplay, an earlier web client, was an Elixir, Phoenix and LiveView platform. Its
 parts:
 - It supervises one `thaw-sim` process per episode.
 - It fans observations out over Phoenix channels at 10 Hz.
@@ -16,13 +16,12 @@ parts:
 - A Rust codec (Rustler) translates MessagePack to JSON using a hand-vendored copy of
   `thaw-protocol`.
 
-Its post-playtest critique (`docs/web-client/revision/README.md` in that repo) and its
-PRs record the lessons:
+Its post-playtest critique and its pull requests record the lessons:
 
 | lesson | consequence for thaw-viewer |
 |---|---|
 | Commander Mode (one person, all four scientists, keys 1 to 4) makes attention under time pressure the game | Keep it as the default human mode |
-| The vendored protocol drifted and caused a late-game hang (byplay PR #8) | Depend on `thaw-protocol` directly, starting with the spectator frame in stage 2 |
+| The vendored protocol drifted and caused a late-game hang | Depend on `thaw-protocol` directly, starting with the spectator frame in stage 2 |
 | 10 Hz snapshots of a 60 Hz world need heavy client interpolation | Interpolate positions along routes; take frames at 20 Hz or more when live |
 | Procedural blobs and shapes read as a prototype | A real art direction and a licensed asset set |
 | Explorer Mode teammates were a fixed priority list behind a mock model | Seats filled by the scripted baselines or real models through the runner |

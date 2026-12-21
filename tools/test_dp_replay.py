@@ -688,8 +688,7 @@ class GuidedSettingsTest(unittest.TestCase):
     def setUp(self):
         self.schedule = (
             Path(__file__).parent.parent
-            / "rebuttal/runs/scripted_30seed/"
-            "schedule_route_phased_exhaustive.json"
+            / "tools/fixtures/schedule_route_phased_exhaustive.json"
         )
 
     def valid(self, **overrides):
@@ -854,8 +853,7 @@ class GuidedRuntimeSafetyTest(unittest.TestCase):
             self.skipTest("release simulator is not built")
         schedule = (
             _HERE.parent
-            / "rebuttal/runs/scripted_30seed/"
-            "schedule_route_phased_exhaustive.json"
+            / "tools/fixtures/schedule_route_phased_exhaustive.json"
         )
         adapters = []
         environments = []

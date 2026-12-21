@@ -905,7 +905,7 @@ class _OverflowError(Exception):
 
 
 # Exact text of LM Studio's oversize-prompt rejection (parity probe h on the
-# dense model, rebuttal/runs/local_parity_probe_v1/qwen3.8-27b): HTTP 500
+# dense model): HTTP 500
 # wrapping the engine's 400. The MoE text differs only in the numbers.
 LM_STUDIO_OVERFLOW_TEXT = (
     "Error code: 500 - {'error': {'message': 'Engine protocol predict request "

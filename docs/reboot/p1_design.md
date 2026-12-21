@@ -631,7 +631,7 @@ behaves as before. `EpisodeInfo.bandwidth_budget` gains the field with a default
 **Observation.** `Observation` gains `message_receipts: Vec<MessageReceipt>` as
 its last field (see wire compatibility above). This is a protocol minor bump.
 Tag `protocol-0.7.0` after WP4 merges, so the tag covers the surface the runner
-actually uses, and note it for byplay and brill.
+actually uses.
 
 **The fog-condition budget.** `fog_*` configs keep `max = 10, refill_per_tick =
 1` and set `refill_every_ticks = 10`: 10 units banked and 0.1 units a tick. A

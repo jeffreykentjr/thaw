@@ -70,9 +70,7 @@ not establish listening acceptance or browser continuity.
 
 ## Source and bounded generation
 
-Three retained six-second MP3 masters are in `sources/`. Decoded WAV masters,
-original responses, commands, logs, failed attempts and quota probes remain in
-`$EVIDENCE/physical-sound-production`.
+Three retained six-second MP3 masters are in `sources/`.
 The exact prompts and parameters are in `generation.jsonl`. `stage.py` makes
 only local editorial cuts, downmixes, fades and an overlap seam for machinery.
 Its cuts and decoded headroom are in `candidate/recipe.json`.

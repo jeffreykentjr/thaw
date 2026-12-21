@@ -217,8 +217,7 @@ AXIS_FAMILY_LEVELS = {
         # flood. terra paused-ceiling condition. Retuned 2026-09-05 (flood dur
         # 2500->2200) to a clean flood-family witness: commit-window+ratio
         # heuristic wins K=1 and K=2 (18000), loses K=4 (12463); reactive loses
-        # K=1. NO DP certificate (the DP flood model is unreliable). Witness
-        # evidence: rebuttal/runs/floodr3_witness_v1/.
+        # K=1. NO DP certificate (the DP flood model is unreliable).
         ("FLOODR3", "flood_r3bypass_1x"),
     ],
     # Latency-stress: a SHORT-service-loop config (gather 3 / process 5 /

@@ -107,8 +107,7 @@ Target frames are in `docs/reboot/art_shots/game_look_targets/`.
 Machine setup that is not obvious:
 
 - The viewer needs the wayland-client and alsa development files through
-  pkg-config. On the owner's workstation they are not installed system-wide;
-  use `export PKG_CONFIG_PATH=$STUB_PKGCONFIG/pkgconfig`.
+  pkg-config.
 - Captures need a display. Use a private headless compositor rather than the
   desktop session, for example
   `mutter --headless --wayland --no-x11 --virtual-monitor 2560x1600 --wayland-display thaw-x &`,

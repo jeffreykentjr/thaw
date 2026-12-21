@@ -456,8 +456,6 @@ jobs:
       #   tools/viewer/test_seat_input_e2e.py -- compiles and runs the viewer's
       #     own tests against a live sim, which needs the viewer toolchain and
       #     several minutes; run it by hand (thaw-viewer/README.md).
-      #   rebuttal/runs/arxiv_supplementary_20260928/test_analyze_supplementary.py
-      #     -- part of a frozen run record.
       - name: Run Python tests, fast tier
         run: |
           python tools/ci/run_pytest_files.py \
@@ -519,6 +517,7 @@ jobs:
             tools/viewer/test_presentation_input.py \
             tools/viewer/test_probe_tool_grip.py \
             tools/viewer/test_rig_quadruped.py \
+            tools/viewer/radio/test_generate.py \
             tools/viewer/test_grazer_surfaces.py \
             tools/viewer/test_procedural_surfaces.py \
             tools/viewer/test_colony_support.py \
@@ -646,7 +645,6 @@ jobs:
             tools/experiments/test_flood_recovery.py \
             tools/experiments/test_flood_recovery_screen.py \
             tools/experiments/test_flood_route_screen.py \
-            tools/experiments/test_build_arxiv_run_inventory.py \
             tools/experiments/test_check_local_parity.py \
             tools/experiments/test_probe_local_responses.py \
             tools/experiments/test_compaction_readout.py \

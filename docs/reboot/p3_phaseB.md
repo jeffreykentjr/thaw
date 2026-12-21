@@ -394,9 +394,8 @@ Nothing in the plan is deferred: every block ran to completion, and no
 runner or waiter is left. What another machine would need to extend this
 batch:
 
-- **Records.** Summaries, manifests and readouts are committed under
-  `rebuttal/runs/reboot_p3_phaseB_v1`. Traces and logs are in S3 under the
-  archive label `mac1-p3-phaseB` (`docs/reboot/run_archive.md`).
+- **Records.** Summaries, manifests and readouts were recorded under
+  `rebuttal/runs/reboot_p3_phaseB_v1`.
 - **Ledger.** `rebuttal/runs/reboot_p3_spend.jsonl`: 112 settled
   reservations, 137.20 USD, none open. Pass `--max-spend-usd 270` again.
 - **Seeds done.** Per condition, in `analysis.json`:

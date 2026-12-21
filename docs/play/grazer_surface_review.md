@@ -27,9 +27,3 @@ These samples cover walking and stopping, not feeding, full rig contact, browser
 mouse-look, all official cameras or commercial art acceptance. The finish stays
 optional. The first weak-detail comparison and a subsequent startup failure are
 preserved separately.
-
-The unchanged local images, movies, exact argv and consumed result are available
-on the owner's machine in
-`$EVIDENCE/grazer-surface-upgrade01/native-comparison03/`.
-Open `review.html` for the paired views. These generated artifacts are outside
-Git; this record does not claim they are available in a fresh clone.

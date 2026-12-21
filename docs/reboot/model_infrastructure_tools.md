@@ -78,8 +78,4 @@ playthroughs use the offered custom recipes and observed repair materials.
 Held-out research and broader task calibration remain experimental work.
 There are zero hosted model requests and zero new model dollars.
 
-The [independent interface review](model_infrastructure_tools_review.md)
-accepted the exact producer, independently replayed all five free sessions,
-checked actual adversarial requests in both control modes and continued an
-enabled checkpoint. Required publication and task-calibration gates remain
-separate.
+Required publication and task-calibration gates remain separate.

@@ -1169,7 +1169,7 @@ def argparse_namespace(**kwargs):
 
 
 # The system prompts of recorded paid P1 arms (Luna, seed 1), from the
-# summary rows in rebuttal/runs/: the B1 full-vision arm
+# summary rows: the B1 full-vision arm
 # (reboot_p1_B1_open_a), the B1 fogged arm (reboot_p1_B1_r60_a) and the B3
 # silent arm (reboot_p1_B3_silent_a). These are historical references,
 # reproduced by the archived source before the November 1 instruction repair.

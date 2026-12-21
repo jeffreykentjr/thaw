@@ -71,19 +71,12 @@ did not reproduce the broad historical fault. The largest within-mode change
 was one RGB pixel by eight channel levels with bloom on, one level off.
 Production bloom and capture limits are unchanged; this is not a bloom fix.
 
-## Reproduce and retained evidence
+## Reproduce
 
 Use a separate checkout and its own build folders, the repository Python
 environment, the documented pkg-config headers and a private headless display.
 The [handoff setup](../../reboot/VIEWER_HANDOFF_2026_11_10.md#how-to-reproduce-and-check)
-explains those dependencies. Serialize GPU captures. Retained production
-`scripts/` record the exact build, capture and actual-input commands, including
-their original checkout paths; recreate those paths or adjust them to the
-replacement checkout. Set `THAW_SIM_BINARY` to the matching retained simulator.
+explains those dependencies. Serialize GPU captures. Set `THAW_SIM_BINARY` to the simulator built from
+the same checkout.
 The action records embed the config and seed for exact replay.
 
-Exact binaries, both browser distributions, inputs, source bundle, full clips,
-mission video/audio, commands, failed candidates, replays and reviews remain
-at `$CHECKOUT`.
-Final production evidence is under
-`production/b5f0168e06c3383f36d4dc3fe58f7dd5aa5851f9`.

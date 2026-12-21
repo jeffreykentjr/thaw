@@ -217,8 +217,11 @@ notes, screenshots, and run records.
 
 - [Experiment designs and readouts](experiments/): the phase designs, results
   and runbooks behind the recorded studies.
-- Run records: batch directories, spend ledgers and
-  preregistrations.
+- [Results dataset](https://github.com/jeffreykentjr/thaw/releases/tag/data-arxiv-v1):
+  the per-episode and per-cell results behind the ICLR 2027 and arXiv papers,
+  with the preregistrations. The experiment and study records cite run
+  directories under `rebuttal/runs/`; those directories are not part of this
+  repository, and their published results are in this release.
 
 ## Contributor reference
 

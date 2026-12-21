@@ -1,7 +1,7 @@
 name: Release desktop game
 
 # The playable desktop game is the viewer built with the expedition feature.
-# A viewer-X.Y.Z tag builds Linux for x86_64 and arm64 and macOS for Apple
+# A game-X.Y.Z tag builds Linux for x86_64 and arm64 and macOS for Apple
 # silicon, publishes a GitHub release with SHA256SUMS and updates the Homebrew cask in
 # jeffreykentjr/homebrew-thaw. A manual run builds and checks everything and
 # uploads workflow artifacts only. tools/release/package_viewer.py does the
@@ -15,7 +15,7 @@ name: Release desktop game
 on:
   push:
     tags:
-      - "viewer-*"
+      - "game-*"
   # A change to the release tooling builds and checks every target before it
   # merges. The LFS cache below keeps repeat runs off the LFS quota.
   pull_request:
@@ -38,7 +38,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  VERSION: ${{ startsWith(github.ref, 'refs/tags/viewer-') && github.ref_name || inputs.version || '0.0.0-dev' }}
+  VERSION: ${{ startsWith(github.ref, 'refs/tags/game-') && github.ref_name || inputs.version || '0.0.0-dev' }}
   LFS_ART: "thaw-viewer/assets/**"
 
 jobs:
@@ -175,7 +175,7 @@ jobs:
   cask-check:
     name: Check the cask inputs
     needs: build
-    if: "!startsWith(github.ref, 'refs/tags/viewer-')"
+    if: "!startsWith(github.ref, 'refs/tags/game-')"
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -200,7 +200,7 @@ jobs:
   release:
     name: Publish
     needs: build
-    if: startsWith(github.ref, 'refs/tags/viewer-')
+    if: startsWith(github.ref, 'refs/tags/game-')
     runs-on: ubuntu-24.04
     permissions:
       contents: write

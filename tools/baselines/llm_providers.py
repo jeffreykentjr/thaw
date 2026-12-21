@@ -72,7 +72,7 @@ SUMMARY_MAX_OUTPUT_TOKENS = 800
 # incomplete_details null when max_output_tokens is hit, and its output_tokens
 # count can sit one below the cap: the parity probe at cap 16 reported 16
 # output tokens, the sizing run at cap 4096 reported 4095 on both capped
-# turns (rebuttal/runs/local_parity_probe_v1/qwen3.8-27b/effort_sizing.json).
+# turns.
 # A completed response with no function call whose output_tokens is within
 # this many tokens of the cap is classified as incomplete at the cap.
 OUTPUT_CAP_SLACK_TOKENS = 1

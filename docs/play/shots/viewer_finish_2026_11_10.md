@@ -102,6 +102,4 @@ physical tool-to-resource contact is still unfinished.
 On the before build, twenty repeated stills per mode matched with bloom
 both on and off. That probe did not reproduce or resolve the historical long-clip two-state report.
 No tolerance or witness baseline was changed. No paid calls, generated
-images or cloud hosts were used. Local source artifacts, failed trials,
-logs and independent reviews remain in
-`$CHECKOUT`.
+images or cloud hosts were used.

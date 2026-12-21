@@ -21,34 +21,34 @@ This report is deterministic and structural: it computes obvious necessary block
 
 | Path | Verdict | Binding | Max Agents | Max Slots |
 | --- | --- | --- | ---: | ---: |
-| `$CHECKOUT/episodes/baseline.toml` | `feasible` | `none` | `3.55` | `0.04` |
-| `$CHECKOUT/episodes/corruption_onset.toml` | `feasible` | `none` | `3.10` | `0.07` |
-| `$CHECKOUT/episodes/flood_cascade.toml` | `feasible` | `none` | `1.92` | `0.02` |
-| `$CHECKOUT/episodes/full_gauntlet.toml` | `feasible` | `none` | `3.47` | `0.04` |
-| `$CHECKOUT/episodes/late_game_crisis.toml` | `feasible` | `none` | `1.43` | `0.01` |
-| `$CHECKOUT/episodes/or_biosphere_surge.toml` | `feasible` | `none` | `3.40` | `0.31` |
-| `$CHECKOUT/episodes/or_flood_cascade.toml` | `feasible` | `none` | `3.50` | `0.31` |
-| `$CHECKOUT/episodes/or_human.toml` | `feasible` | `none` | `1.28` | `0.19` |
-| `$CHECKOUT/episodes/or_no_disaster.toml` | `feasible` | `none` | `3.40` | `0.31` |
-| `$CHECKOUT/episodes/or_predator_surge.toml` | `feasible` | `none` | `3.40` | `0.31` |
-| `$CHECKOUT/episodes/or_resource_boom.toml` | `feasible` | `none` | `3.39` | `0.31` |
-| `$CHECKOUT/episodes/or_single_plague.toml` | `feasible` | `none` | `3.26` | `0.31` |
-| `$CHECKOUT/episodes/or_standard.toml` | `feasible` | `none` | `3.26` | `0.31` |
-| `$CHECKOUT/episodes/or_standard_16agent.toml` | `feasible` | `none` | `9.00` | `0.86` |
-| `$CHECKOUT/episodes/or_standard_8agent.toml` | `feasible` | `none` | `5.15` | `0.49` |
-| `$CHECKOUT/episodes/or_trust_inference.toml` | `feasible` | `none` | `3.40` | `0.31` |
-| `$CHECKOUT/episodes/single_plague.toml` | `feasible` | `none` | `2.50` | `0.03` |
-| `$CHECKOUT/episodes/standard.toml` | `feasible` | `none` | `3.20` | `0.04` |
-| `$CHECKOUT/episodes/trust_inference.toml` | `feasible` | `none` | `2.39` | `0.05` |
-| `$CHECKOUT/episodes/validation.toml` | `feasible` | `none` | `0.25` | `0.07` |
-| `$CHECKOUT/episodes/validation_corruption.toml` | `feasible` | `none` | `1.49` | `0.05` |
-| `$CHECKOUT/episodes/validation_drain.toml` | `feasible` | `none` | `1.18` | `0.08` |
-| `$CHECKOUT/episodes/validation_energy.toml` | `feasible` | `none` | `0.51` | `0.01` |
-| `$CHECKOUT/episodes/validation_extraction.toml` | `feasible` | `none` | `0.28` | `0.18` |
+| `episodes/baseline.toml` | `feasible` | `none` | `3.55` | `0.04` |
+| `episodes/corruption_onset.toml` | `feasible` | `none` | `3.10` | `0.07` |
+| `episodes/flood_cascade.toml` | `feasible` | `none` | `1.92` | `0.02` |
+| `episodes/full_gauntlet.toml` | `feasible` | `none` | `3.47` | `0.04` |
+| `episodes/late_game_crisis.toml` | `feasible` | `none` | `1.43` | `0.01` |
+| `episodes/or_biosphere_surge.toml` | `feasible` | `none` | `3.40` | `0.31` |
+| `episodes/or_flood_cascade.toml` | `feasible` | `none` | `3.50` | `0.31` |
+| `episodes/or_human.toml` | `feasible` | `none` | `1.28` | `0.19` |
+| `episodes/or_no_disaster.toml` | `feasible` | `none` | `3.40` | `0.31` |
+| `episodes/or_predator_surge.toml` | `feasible` | `none` | `3.40` | `0.31` |
+| `episodes/or_resource_boom.toml` | `feasible` | `none` | `3.39` | `0.31` |
+| `episodes/or_single_plague.toml` | `feasible` | `none` | `3.26` | `0.31` |
+| `episodes/or_standard.toml` | `feasible` | `none` | `3.26` | `0.31` |
+| `episodes/or_standard_16agent.toml` | `feasible` | `none` | `9.00` | `0.86` |
+| `episodes/or_standard_8agent.toml` | `feasible` | `none` | `5.15` | `0.49` |
+| `episodes/or_trust_inference.toml` | `feasible` | `none` | `3.40` | `0.31` |
+| `episodes/single_plague.toml` | `feasible` | `none` | `2.50` | `0.03` |
+| `episodes/standard.toml` | `feasible` | `none` | `3.20` | `0.04` |
+| `episodes/trust_inference.toml` | `feasible` | `none` | `2.39` | `0.05` |
+| `episodes/validation.toml` | `feasible` | `none` | `0.25` | `0.07` |
+| `episodes/validation_corruption.toml` | `feasible` | `none` | `1.49` | `0.05` |
+| `episodes/validation_drain.toml` | `feasible` | `none` | `1.18` | `0.08` |
+| `episodes/validation_energy.toml` | `feasible` | `none` | `0.51` | `0.01` |
+| `episodes/validation_extraction.toml` | `feasible` | `none` | `0.28` | `0.18` |
 
 ## Per-Config Detail
 
-### `$CHECKOUT/episodes/baseline.toml`
+### `episodes/baseline.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -69,7 +69,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - Note: power: energy recharge assumes the outpost thermal system remains online
 - Note: biofilter: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/corruption_onset.toml`
+### `episodes/corruption_onset.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -86,7 +86,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - `biofilter`: required `0.0`, supply upper `37.0`, first deposit `304`, max steady agents `0.00`
 - Note: power: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/flood_cascade.toml`
+### `episodes/flood_cascade.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -103,7 +103,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - `biofilter`: required `0.0`, supply upper `93.0`, first deposit `2061`, max steady agents `0.00`
 - Note: power: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/full_gauntlet.toml`
+### `episodes/full_gauntlet.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -126,7 +126,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - Note: biofilter: resource_boom:5:3: energy-infeasible
 - Note: biofilter: resource_boom:5:4: energy-infeasible
 
-### `$CHECKOUT/episodes/late_game_crisis.toml`
+### `episodes/late_game_crisis.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -143,7 +143,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - Note: power: config:1: energy-infeasible
 - Note: biofilter: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/or_biosphere_surge.toml`
+### `episodes/or_biosphere_surge.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -164,7 +164,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - Note: power: energy recharge assumes the outpost thermal system remains online
 - Note: biofilter: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/or_flood_cascade.toml`
+### `episodes/or_flood_cascade.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -185,7 +185,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - Note: power: energy recharge assumes the outpost thermal system remains online
 - Note: biofilter: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/or_human.toml`
+### `episodes/or_human.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -208,7 +208,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - Note: biofilter: energy recharge assumes the outpost thermal system remains online
 - Note: biofilter: plague_xenoflora:1:4: energy-infeasible
 
-### `$CHECKOUT/episodes/or_no_disaster.toml`
+### `episodes/or_no_disaster.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -229,7 +229,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - Note: power: energy recharge assumes the outpost thermal system remains online
 - Note: biofilter: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/or_predator_surge.toml`
+### `episodes/or_predator_surge.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -250,7 +250,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - Note: power: energy recharge assumes the outpost thermal system remains online
 - Note: biofilter: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/or_resource_boom.toml`
+### `episodes/or_resource_boom.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -271,7 +271,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - Note: power: energy recharge assumes the outpost thermal system remains online
 - Note: biofilter: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/or_single_plague.toml`
+### `episodes/or_single_plague.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -293,7 +293,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - Note: biofilter: energy recharge assumes the outpost thermal system remains online
 - Note: biofilter: plague_xenoflora:0:2: energy-infeasible
 
-### `$CHECKOUT/episodes/or_standard.toml`
+### `episodes/or_standard.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -314,7 +314,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - Note: power: energy recharge assumes the outpost thermal system remains online
 - Note: biofilter: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/or_standard_16agent.toml`
+### `episodes/or_standard_16agent.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -335,7 +335,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - Note: power: energy recharge assumes the outpost thermal system remains online
 - Note: biofilter: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/or_standard_8agent.toml`
+### `episodes/or_standard_8agent.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -356,7 +356,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - Note: power: energy recharge assumes the outpost thermal system remains online
 - Note: biofilter: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/or_trust_inference.toml`
+### `episodes/or_trust_inference.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -377,7 +377,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - Note: power: energy recharge assumes the outpost thermal system remains online
 - Note: biofilter: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/single_plague.toml`
+### `episodes/single_plague.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -394,7 +394,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - `biofilter`: required `0.0`, supply upper `67.0`, first deposit `2226`, max steady agents `0.00`
 - Note: power: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/standard.toml`
+### `episodes/standard.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -415,7 +415,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - Note: power: energy recharge assumes the outpost thermal system remains online
 - Note: biofilter: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/trust_inference.toml`
+### `episodes/trust_inference.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -432,7 +432,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - `biofilter`: required `0.0`, supply upper `45.0`, first deposit `304`, max steady agents `0.00`
 - Note: power: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/validation.toml`
+### `episodes/validation.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -449,7 +449,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - `biofilter`: required `0.0`, supply upper `50.0`, first deposit `1204`, max steady agents `0.00`
 - Note: power: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/validation_corruption.toml`
+### `episodes/validation_corruption.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -466,7 +466,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - `biofilter`: required `0.0`, supply upper `39.0`, first deposit `346`, max steady agents `0.00`
 - Note: power: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/validation_drain.toml`
+### `episodes/validation_drain.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -486,7 +486,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - Corruption budget: net exposure/cycle `0.19`, cycles before onset `42.00`, team cycles before onset `19.46`, required cycles `2.81`, structural_timer=`False`
 - Note: biofilter: energy recharge assumes the outpost thermal system remains online
 
-### `$CHECKOUT/episodes/validation_energy.toml`
+### `episodes/validation_energy.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`
@@ -500,7 +500,7 @@ This report is deterministic and structural: it computes obvious necessary block
 - `power`: required `0.0`, supply upper `0.0`, first deposit `n/a`, max steady agents `0.00`
 - `biofilter`: required `0.0`, supply upper `0.0`, first deposit `n/a`, max steady agents `0.00`
 
-### `$CHECKOUT/episodes/validation_extraction.toml`
+### `episodes/validation_extraction.toml`
 
 - Verdict: `feasible`
 - Binding constraint: `none`

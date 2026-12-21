@@ -6,8 +6,7 @@ viewer art from #946 to #953. Every earlier paper screenshot predates that art.
 ## Build
 
 - Source: `main` at `7de224554bf03dd7c8ba94611b3562b4a33656cd`.
-- Command, from `thaw-viewer/`, with `PKG_CONFIG_PATH=$STUB_PKGCONFIG/pkgconfig`
-  (the wayland and alsa link stubs this workstation needs) and Git LFS assets pulled:
+- Command, from `thaw-viewer/` with Git LFS assets pulled:
   `cargo build --release --locked --features expedition`
 - Executable SHA-256: `d4a232e9197b85d1f75cdcd6cde3e6557a712023144bd9a13ccc35a89b67fc93`.
 - Linux x86_64 (Fedora 43), native GPU renderer, `THAW_HEADLESS_CAPTURE=1`, which

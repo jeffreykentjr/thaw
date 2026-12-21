@@ -63,10 +63,7 @@ from llm_providers import (  # noqa: E402
     responses_tools,
 )
 
-DEFAULT_TRACE = (
-    _HERE.parents[1] / "rebuttal" / "runs" / "instrument_equivalence_v1" / "C"
-    / "terra_L1_paused" / "traces" / "terra_L1_paused_s101_a1.jsonl"
-)
+DEFAULT_TRACE = _HERE / "fixtures" / "terra_L1_paused_s101_a1.jsonl.gz"
 FALLBACK_TOOLS = [
     {"type": "function", "function": {
         "name": "observe", "description": "Observe one agent.",

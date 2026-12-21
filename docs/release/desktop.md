@@ -6,7 +6,7 @@ and the challenges, so nothing else is installed and no network connection is
 needed. Releases cover Linux on x86_64 and arm64 and macOS on Apple silicon.
 Windows and Intel Macs are not supported.
 
-Each `viewer-X.Y.Z` tag publishes:
+Each `game-X.Y.Z` tag publishes:
 
 - a **GitHub release** on `https://github.com/jeffreykentjr/thaw` with every
   download and a `SHA256SUMS` file;
@@ -81,7 +81,7 @@ shasum -a 256 -c SHA256SUMS --ignore-missing  # macOS
 
 ### What runs
 
-`.github/workflows/release-viewer.yml` runs on a `viewer-X.Y.Z` tag and on a
+`.github/workflows/release-viewer.yml` runs on a `game-X.Y.Z` tag and on a
 manual run. Both build the three targets on GitHub-hosted runners
 (`ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15`), package
 with [`tools/release/package_viewer.py`](../../tools/release/package_viewer.py),
@@ -115,8 +115,8 @@ one-day artifact. A run with an unchanged art set downloads nothing from LFS.
 2. Tag and push:
 
    ```sh
-   git tag -s viewer-0.1.0 -m "Thaw 0.1.0"
-   git push origin viewer-0.1.0
+   git tag -s game-0.1.0 -m "Thaw 0.1.0"
+   git push origin game-0.1.0
    ```
 
 3. Check the release page, then `brew install --cask jeffreykentjr/thaw/thaw`.

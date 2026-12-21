@@ -146,11 +146,7 @@ rejected four corrupted copies, including a changed movement target. Its
 original 57 artifacts remained unchanged.
 
 Reproduce with the command above using `--provider fake --execute` and a fresh
-local output directory. The completed local record is
-`$CHECKOUT/target/source-guard-rehearsal-5/`.
-The active-command record is `target/source-guard-active-rehearsal/` in the
-same checkout, with the exact augmented child commands in its report. Earlier
-local rehearsals remain beside it: an invalid fake-delay flag and a
+local output directory. Earlier local rehearsals failed safely: an invalid fake-delay flag and a
 refused dirty checkout made no request, and two checker errors stopped after
 one free cell. The checker now recognizes the central runner's action-cap
 spelling and attributes its scientist-addressed rows to its single conversation.

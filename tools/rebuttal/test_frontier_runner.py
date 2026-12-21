@@ -1075,7 +1075,9 @@ class FrontierRunnerTest(unittest.TestCase):
         self.assertFalse(runner.process_group_members(process.pid))
 
     def test_readme_executes_only_amended_four_cells(self):
-        readme = (runner.ROOT / "rebuttal" / "README.md").read_text()
+        readme = (
+            runner.ROOT / "tools" / "rebuttal" / "FRONTIER_COMMANDS.md"
+        ).read_text()
         command_block = readme.split("for condition in", 1)[1].split(
             "done", 1
         )[0]

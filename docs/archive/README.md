@@ -40,32 +40,8 @@ things work now. The current docs are indexed in `docs/README.md`.
   `route_interconnected`, with its plots and CSV. `tools/run_latency_sweep.py`
   reproduces it.
 
-### `2026-08-rescue/`
-
-- `delta_report.md`: the B6 delta report. `tools/rebuttal/delta_report.py`
-  writes it.
-- `frontier_band_v1_results.md`: frontier band output.
-  `tools/rebuttal/analyze_frontier_band.py` produces it.
-- `judge_provenance_c5_results.md`: the judge provenance result. The spend
-  ledger in `docs/experiments/` cites it.
-
 ### `2026-09-pre-reboot/`
 
 - `root_readme.md`: the root README at the ICLR freeze, with the OpenReward
   quick start, the Tinker and baseline tables, the feasibility tooling and the
   cloud VM notes that the reboot rewrite dropped.
-
-### `2026-10-viewer-production/`
-
-- `play_roadmap.md`, `thaw.md`, `byplay2.md`, `hosting_costs.md`,
-  `llm_costs.md`: the October plan for hosted play, its service design and
-  its cost estimates. None of it was built.
-- `production_course.md`, `continuation_2026_10_05.md`,
-  `review_milestone_and_bevy_020.md`, `owner_review_continuation.md`,
-  `restart_progress.md`, `inspection_reference_019_milestone.md`,
-  `inspection_bundle.md`, `interaction_closeout_2026_11_11.md`,
-  `playtest_handoff.md`: production plans, review rounds and handoffs.
-- The rest are engineering records from the same work: browser capture,
-  contact and pose diagnostics, crowd measurement, seat discovery and
-  geometry, terrain support, audio timing, replay generation and asset
-  checks.

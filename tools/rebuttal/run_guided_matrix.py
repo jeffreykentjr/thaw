@@ -50,12 +50,11 @@ def _resolve_simulator() -> Path:
 PYTHON = Path(sys.executable)
 AGENT = (ROOT / "tools" / "baselines" / "dp_replay_agent.py").resolve()
 SCHEDULE = (
-    ROOT
-    / "rebuttal/runs/scripted_30seed/schedule_route_phased_exhaustive.json"
+    ROOT / "tools/fixtures/schedule_route_phased_exhaustive.json"
 ).resolve()
 SIMULATOR = _resolve_simulator()
 SCHEDULE_SHA256 = (
-    "31087804ef10f67782c75ada7b1a4701578baa714b583176cdb9ba972423a2d9"
+    "dc0d5e12fea5655b95f7ac43f0215bd86699494cbe845485aa6453a97508eebb"
 )
 RESULT_RE = re.compile(r"^RESULT_JSON:\s*(\{.*\})\s*$", re.MULTILINE)
 BATCH_ID = "guided-v1"

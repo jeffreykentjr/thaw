@@ -302,8 +302,7 @@ Two planned extensions:
 
 1. **Scripted executor plus slow model.** The reactive baseline receives lane
    priorities from the model. Cheap, and isolates the planner's contribution.
-2. **Brill.** `a separate agent framework` has a Thaw integration
-   (`its Thaw benchmark module`, `benchmarks/thaw/*`). It connects
+2. **Brill.** The Brill agent framework has a Thaw integration. It connects
    over the same ZMQ sockets, runs its fast system on every observation, and runs
    the slow model as an interruptible task.
    - Conditions and a state encoder exist.
@@ -316,8 +315,6 @@ Two planned extensions:
 ## 6. Fast models
 
 The Jev work merged to `main` in #287:
-- `rebuttal/fast_models_speed_spectrum.md`
-- `rebuttal/jev_red_team.md`
 - the adapter in `tools/baselines/llm_providers.py` (`JevProvider`), run with
   `llm_agent.py --provider jev` or `run_level_matrix.py --llm-provider jev`
 - the passive baseline (`tools/baselines/passive_agent.py`) and the zero-cost

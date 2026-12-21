@@ -30,8 +30,8 @@ SEEDS = tuple(range(7501, 7531))
 POLICIES = ('surface-quarantine-detect', 'surface-quarantine-blind')
 WORLDS = ('corrm3_1x', 'corrm3null_1x')
 POOLS = {
-    'luna6m': ROOT / 'rebuttal/runs/arxiv_clock_source_context_v3/revalidation/luna6m_E133B50_replay_f1_peragentnocond.pool.json',
-    'solm': ROOT / 'rebuttal/runs/arxiv_clock_source_sol_coverage_v1/solm_E133B50_replay_f1_peragentnocond/latency_pool.json',
+    'luna6m': ROOT / 'episodes/latency_pools/luna6m_E133B50_replay_f1_peragentnocond.pool.json',
+    'solm': ROOT / 'episodes/latency_pools/solm_E133B50_replay_f1_peragentnocond.pool.json',
 }
 MINIMUM_EFFECT = 0.1
 SETTINGS = {'minimum_effect': MINIMUM_EFFECT, 'minimum_holding': 0.9,

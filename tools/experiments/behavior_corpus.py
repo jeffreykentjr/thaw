@@ -9,7 +9,7 @@ coverage reports.
 
 Usage:
   behavior_corpus.py index --corpus DIR --listing FILE --out DIR
-      [--keeper-cis rebuttal/runs/stats_v1/keeper_cell_cis.txt]
+      [--keeper-cis FILE]
   behavior_corpus.py sync-plan --listing FILE --selection keeper_all
 
 The index is built from manifests and summary rows, never from key layout
@@ -449,7 +449,7 @@ def build_index(corpus: Path, listing_path: Path, out: Path, keeper_cis_path: Pa
         sub = [e for e in episodes if e["era"] == era and e["stratum"] == stratum]
         lines.append(f"| {era} | {stratum} | {n} | {sum(e['has_trace'] for e in sub)} | "
                      f"{sum(e['has_bin'] for e in sub)} | {sum(e['has_log'] for e in sub)} |")
-    lines += ["", "## Keeper cells versus rebuttal/runs/stats_v1/keeper_cell_cis.txt", "",
+    lines += ["", "## Keeper cells versus the reference CIs", "",
               "| cell | effort | N index | mean index | N ref | mean ref | match | batches |", "|---|---|---:|---:|---:|---:|---|---|"]
     mismatches = 0
     for key in sorted(set(cells) | set(reference)):
@@ -499,7 +499,7 @@ def main() -> int:
     p_index.add_argument("--corpus", type=Path, required=True)
     p_index.add_argument("--listing", type=Path, required=True)
     p_index.add_argument("--out", type=Path, required=True)
-    p_index.add_argument("--keeper-cis", type=Path, default=REPO_ROOT / "rebuttal/runs/stats_v1/keeper_cell_cis.txt")
+    p_index.add_argument("--keeper-cis", type=Path, default=None)
     p_sync = sub.add_parser("sync-plan")
     p_sync.add_argument("--listing", type=Path, required=True)
     p_sync.add_argument("--selection", choices=sorted(SELECTIONS), required=True)

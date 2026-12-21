@@ -195,7 +195,7 @@ class Analysis:
     clock_tick_tolerance_base: float
     clock_tick_tolerance_per_call: float
     # Stateless per-call cost by controller, measured on the equivalence probe
-    # (rebuttal/runs/instrument_equivalence_v1: terra 23.60 USD / 3295 calls
+    # (terra 23.60 USD / 3295 calls
     # on C_replay; luna 0.0245 / 41 calls on the cost smoke). Replay and
     # injected episodes scale with call count, which scales inversely with
     # provider latency, so their cost limit is taken per call rather than per
@@ -292,7 +292,7 @@ AMENDMENT1 = Prereg(
         ablation=Ablation("terra", "L1", "paused", windows=(Window("turns", 8), Window("tokens", 32000), Window("tokens", 64000), Window("tokens", 120000)), seeds=(1, 2, 3)),
         # Amendment 2 part 2, token-budget compaction at 120000, USD per
         # episode at full 18000-tick survival plus 10 percent
-        # (rebuttal/runs/compaction_probe_120k_v1, seed 0: terra_L1 paused
+        # (seed 0: terra_L1 paused
         # 12.23, terra_L1 replay 107.29, luna_L1 paused 1.30, luna_L1 replay
         # 11.08). L0 cells are not measured under compaction: terra L0 is the
         # reset-8 preflight figure scaled by the measured per-call ratio
@@ -318,8 +318,8 @@ AMENDMENT1 = Prereg(
         infra_invalid_threshold=0.20,
         cadence_tolerance=0.20,
         cost_projection_factor=1.5,
-        # Amendment 2 part 2: calibrated on the compaction measurement
-        # (rebuttal/runs/compaction_probe_120k_v1). Cached fraction measured
+        # Amendment 2 part 2: calibrated on the compaction measurement.
+        # Cached fraction measured
         # 0.977 to 0.984 (band low is the minimum minus 0.03); cache writes per
         # call 1037 to 1482 (band high is the maximum plus 25 percent); per-call
         # cost is the measured maximum per model (paused arm), the preflight

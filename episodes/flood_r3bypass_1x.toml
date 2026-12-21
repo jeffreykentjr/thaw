@@ -9,8 +9,7 @@
 # certificate is claimed): the commit-window+ratio heuristic WINS at K=1 and K=2
 # (survival 18000) and LOSES at K=4 (12463) = it genuinely needs tight-cadence
 # commit-to-chain execution; the reactive/no-commit-window controllers LOSE even
-# at K=1 (12463) = non-trivial. Witness evidence committed under
-# rebuttal/runs/floodr3_witness_v1/. All runs use the archived binary
+# at K=1 (12463) = non-trivial. All runs use the archived binary
 # thaw-sim-d39c71f491bf.
 #
 # Map change vs flood_econ133_1x: adds route 7 (zone5 <-> zone3) as a BYPASS, so

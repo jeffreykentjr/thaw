@@ -12,7 +12,7 @@
 # both violates the design goal ("force a reroute while a detour exists") and
 # drives the config infeasible: an early route-3 blackout caps the optimistic
 # processed power supply at 121.0 units, below the 122.6 required (structural,
-# duration-independent; see rebuttal/runs/env_configs_cert_v1/FINDINGS.md).
+# duration-independent).
 # Route 4 is the only power-lane route whose flood leaves a detour: cutting it
 # isolates only zone 4, so the primary zone-3 power node stays reachable and
 # the hauler reroutes onto it. This keeps the config feasible (optimistic

@@ -16,8 +16,8 @@ from tools.experiments import fog_sighting_screen as fog
 SEEDS = tuple(range(5201, 5231))
 POLICIES = ('fog-sighting-truthful', 'fog-sighting-explore')
 POOLS = {
-    'luna6m': fog.ROOT / 'rebuttal/runs/arxiv_clock_source_context_v3/revalidation/luna6m_E133B50_replay_f1_peragentnocond.pool.json',
-    'solm': fog.ROOT / 'rebuttal/runs/arxiv_clock_source_sol_coverage_v1/solm_E133B50_replay_f1_peragentnocond/latency_pool.json',
+    'luna6m': fog.ROOT / 'episodes/latency_pools/luna6m_E133B50_replay_f1_peragentnocond.pool.json',
+    'solm': fog.ROOT / 'episodes/latency_pools/solm_E133B50_replay_f1_peragentnocond.pool.json',
 }
 PRODUCER = ('tools/experiments/fog_exploration_control.py', 'tools/experiments/fog_sighting_screen.py',
             'tools/experiments/fog_sighting_witness.py', 'tools/experiments/run_observation_holding.py',

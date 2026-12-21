@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location(
-    'flood_recovery_screen', ROOT / 'rebuttal/runs/arxiv_flood_recovery_screen_20261104/run.py')
+    'flood_recovery_screen', ROOT / 'tools/experiments/screens/flood_recovery/run.py')
 screen = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(screen)
 

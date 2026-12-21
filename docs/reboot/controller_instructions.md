@@ -84,10 +84,9 @@ boundary. Actual stateless fake-provider requests independently check both
 scientists' control statements and initial observations in full vision and fog.
 The legibility probe's four context builders use the same scientist selection.
 
-The first independent review [rejected the initial repair](controller_instructions_review_initial.md):
-the constant system-mechanics appendix still said four slots despite correct
-one-slot/three-slot initial inventories. Its original source and evidence remain
-recorded. The repaired appendix and per-turn JSON now use one numeric renderer
+An earlier version of this repair left the constant system-mechanics appendix
+saying four slots despite correct one-slot/three-slot initial inventories. The
+repaired appendix and per-turn JSON now use one numeric renderer
 with the acting scientist's observed overrides. Actual full-vision and fog
 requests verify capacity, movement speed, Gather time, normal Process time and
 power-offline Process time. The strategy and tool descriptions use those same
@@ -152,19 +151,7 @@ With the pinned simulator in `THAW_SIM_BINARY`, repository Python passes:
 The original full-vision hashes and historical paid legibility context first
 failed as expected when their input text changed. Separate current-input pins
 and the unchanged historical references now record that intentional boundary.
-The [independent repair review](controller_instructions_review_accepted.md)
-accepts producer `1e4a3dcf013ac3142e7aa5bb8fa10605197f9805`. It reruns the
-original rejected capacity probe on actual model requests, tests private-state
-controls and compares complete old/new observation JSON. No Rust simulation
-behavior or frozen ICLR file changes.
-
-The [CI follow-up review](controller_instructions_ci_review.md) accepts
-`abcc3aa9a950b3498dfacd7d727c13dce5a2d1fb`, including the current/historical
-reference split and early registration rejection. It independently executes all
-old and new prompt cases and the matrix's actual stop/probe paths. That exact
-producer passed every applicable CI job. The final-record tag
-`archive/controller-instructions-final-20261101` preserves the reviewed source,
-the original rejected source and all three review records across squash merge.
+No Rust simulation behavior or frozen ICLR file changes.
 
 ## Shared task briefs
 

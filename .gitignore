@@ -13,62 +13,13 @@ logs/
 results/
 tools/runs/
 
-# Vendored 311MB r7 archive (see E1): kept local, not committed pending storage decision
-
-# B3 fixed-sweep action logs (large; summary.jsonl + manifest are the committed records)
-rebuttal/runs/scripted_30seed_fixed/logs/
-rebuttal/runs/scripted_30seed_fixed/failures/
-
-# B4 factorial_v2 per-run logs (large); summary/manifest/analysis are the records
-rebuttal/runs/factorial_v2/logs/
-rebuttal/runs/factorial_v2/failures/
-
-# Local run artifacts (aggregated records committed explicitly): raw traces/logs/actions
-rebuttal/runs/frontier_band_v1/
-rebuttal/runs/frontier_band_drycell/
-rebuttal/runs/frontier_band_dry/
-rebuttal/runs/*/actions/
-rebuttal/runs/*/attempts/
-rebuttal/runs/*/*.log
-rebuttal/runs/frontier_band_paused_v1/
-rebuttal/runs/frontier_latency_injection_v1/
+# Paper run records and logs
+/rebuttal/
 
 /experiments/
 .venv-p1/
 .venv*/
-
-# Phase-1 experiment run bulk (keep summary.jsonl + manifest.json + SHA256SUMS)
-rebuttal/runs/*/*/logs/
-rebuttal/runs/*/*/traces/
-rebuttal/runs/*/*/attempts/
-rebuttal/runs/*/*/metrics/
-rebuttal/runs/*/runner_logs/
-rebuttal/runs/phase1_*/**/*.log
-# LLM run dir fully ignored during the run so parallel runner processes each
-# pass require_clean_head; summary.jsonl/manifest.json committed via add -f.
-rebuttal/runs/phase1_llm_v1/
-rebuttal/runs/phase1_scripted_v1/
-rebuttal/runs/phase1_audit_v1/
 llm_steps_*.jsonl
-
-# phase 2 campaign run dir (bulk gitignored; summary/manifest/analysis force-added)
-rebuttal/runs/phase2_v1/
-
-rebuttal/runs/phase3_r1_v1/
-
-rebuttal/runs/phase3_r1_smoke/
-rebuttal/runs/phase3_r2_v1/
-rebuttal/runs/phase3_r3_v1/
-rebuttal/runs/phase3_r4_v1/
-
-# behavior analysis (v1): S3 mirror and decoded caches are large; index/features/digests/readings are the records
-rebuttal/analysis/behavior_v1/corpus/
-rebuttal/analysis/behavior_v1/cache/
-rebuttal/runs/behavior_heuristic_ref_v1/bin/
-rebuttal/runs/behavior_heuristic_ref_v1/*/logs/
-rebuttal/runs/behavior_heuristic_ref_v1/*/metrics/
-rebuttal/runs/behavior_heuristic_ref_v1/*/traces/
-rebuttal/analysis/behavior_v1/digests/**/*.digest.json
 
 # Decoded metrics-binary cache for the tolerance and behavior tools (large)
 .cache/

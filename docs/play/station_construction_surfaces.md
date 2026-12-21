@@ -42,9 +42,7 @@ and retain the shared ivory panel treatment. Texture sizes are limited to
 128, 256 or 512 pixels; input and output caps are 64 and 128 MiB, with at most
 20,000 charted triangles.
 
-The development record is
-`$EVIDENCE/station-surface-construction/`. Its `index.html` compares
-raw geometry, the rejected first pass and repaired charts with identical full
+A local comparison set compared raw geometry, the rejected first pass and repaired charts with identical full
 and follow cameras across the three optional camp layouts. `surface04/` holds
 the actual command, executed source, three outputs and indexed checks:
 11,194 triangles per scene, including 7,528 charted triangles, exact position
@@ -77,15 +75,7 @@ panel treatment. Original pigments, geometry, normals, ownership and contacts
 remain unchanged; snow, windows and existing structural seams retain their
 original surfaces.
 
-The small local candidate is
-`$EVIDENCE/station-habitat-material-finish/candidate/pack.json`.
-Reproduce it with the original repository environment:
-
-```
-.venv/bin/python -B $EVIDENCE/station-habitat-material-finish/build_candidate.py
-```
-
-That retained script finishes the actual untextured ice station from
+A local candidate script finishes the actual untextured ice station from
 `station-layout-variety/generate01/ice.glb` at 128 pixels, then imports only
 the new door and coating dependencies into the current raised-console station.
 It requires exact indexed positions and normals for each transferred part.
@@ -101,9 +91,7 @@ build ran for that checkpoint. Later native comparisons used the original public
 journal, body pack, paused ticks, Free camera controls and unedited client
 captures. Both actual camera poses and viewports matched the original views.
 Mean absolute channel changes were only 0.0215 and 0.0382 out of 255: the finish
-was visually subtle, and the habitat remained blocky with plain equipment.
-`$EVIDENCE/station-habitat-material-render01/review.html` links the
-original images and coordinator receipt. Habitat form, whole material appearance,
+was visually subtle, and the habitat remained blocky with plain equipment. Habitat form, whole material appearance,
 browser comparison and owner art approval remain open.
 
 ## Formed habitat panels and equipment
@@ -147,9 +135,7 @@ asset by default. Input and output limits are 8 and 16 MiB, and the station must
 stay below 20,000 triangles. This is a small CPU command with no Blender,
 downloads, GPU or renderer changes.
 
-The local textured candidate is
-`$EVIDENCE/station-formed-construction01/candidate/pack.json`.
-It uses the exact earlier optional habitat-paint station as its input, retaining
+The local textured candidate uses the exact earlier optional habitat-paint station as its input, retaining
 the 128-pixel construction maps. Run the same command with `--source` pointing
 to `station-habitat-material-finish/candidate/assets/mesh/station.glb` and
 `--out` pointing to `station-formed-construction01/candidate/assets/mesh/station.glb`
@@ -173,9 +159,7 @@ The paired native diagnostic completed with both actual camera and actor pixel
 differences zero, unchanged original public observations and matched viewports.
 The coordinator inspected both unedited captures: cabinet couplings and vents
 are clearer and the dome is smoother, but art is not accepted. Original ribs,
-crown, snow, crew poses and equipment placement remain unchanged. The local
-`$EVIDENCE/station-formed-construction-render01/review.html` links
-the complete original before/after PNGs and coordinator receipt. Browser
+crown, snow, crew poses and equipment placement remain unchanged. Browser
 comparison, motion, body/tool contact and owner art acceptance remain open;
 the original material-only comparison images stay untouched.
 
@@ -207,9 +191,7 @@ original recipe still apply. Paint grain and brushed relief amplitudes are
 and output caps are 16 and 24 MiB, maps remain 128, 256 or 512 pixels, and selected
 geometry has a 20,000-triangle cap.
 
-The small explicit candidate is
-`$EVIDENCE/station-field-material-detail01/candidate/pack.json`.
-It consumes the actual formed station from `station-formed-construction01`,
+The small explicit candidate consumes the actual formed station from `station-formed-construction01`,
 not the earlier coarse textured habitat. The local `candidate-result.json`
 records the input and output identities, byte retention and channel changes;
 `verify.py` repeats the checks. The 3,789,308-byte output retains all 19,832
@@ -234,9 +216,6 @@ All 288 tests in the existing registered procedural-surface suite pass, includin
 80 additional repair controls. The retained review repros now write no output;
 all 25 actual-input CLI controls pass, including deterministic regeneration and
 no overwrite. The regenerated candidate is byte-identical to the original.
-The rejection and its artifacts remain in
-`$EVIDENCE/fresh-station-field-material-review01/`; the author repair
-record is `$EVIDENCE/station-field-material-validation-repair01/`.
 Generation and verification each finish
 in under one second, using the original environment on two assigned CPU cores,
 a 2 GiB address-space cap, single numerical threads and a 58-second timeout with
@@ -244,9 +223,7 @@ two-second termination grace. Those author checks used CPU only.
 
 Fresh independent review approves the exact source and held comparison packet
 after 288 registered tests, 66 actual CLI controls, three independent normalized
-UV decoder controls and two byte-identical regenerations. The actual record is
-`$EVIDENCE/fresh-station-field-material-review02/REVIEW.md`.
-Its full source hash snapshots were first recorded after the tests; clean Git
+UV decoder controls and two byte-identical regenerations. Its full source hash snapshots were first recorded after the tests; clean Git
 identity was checked before them and all final bindings were checked again.
 
 The paired native comparison completed in 32.24 seconds with two unedited
@@ -254,8 +231,6 @@ The paired native comparison completed in 32.24 seconds with two unedited
 and the original public HUD and observation are exact. The coordinator
 inspected both actual images beside the formed baselines: the coating response
 is restrained, with no broader equipment-art acceptance. All 97 saved process
-identities, the owned cgroup and private runtime are absent. The local
-`$EVIDENCE/station-field-material-render02/review.html` links the
-actual before/after images and consumed result. This is optional authoring and
+identities, the owned cgroup and private runtime are absent. This is optional authoring and
 a matched native diagnostic. Default adoption, browser appearance, new motion,
 first-person framing, contact and owner art acceptance remain open.

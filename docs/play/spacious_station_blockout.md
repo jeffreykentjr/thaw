@@ -31,10 +31,7 @@ identify each module for layout inspection. Preserve actual module scale when
 surfacing this candidate; the existing whole-station footprint normalization
 would shrink the expanded compound back into a crowded one.
 
-The external development record is
-`$EVIDENCE/spacious-station-blockout/`, beside the healthy checkout.
-It retains builder commands, original and candidate GLBs, exported differences,
-loaded geometry measurements and a plan view. The first unlabelled prototype
+The first unlabelled prototype
 is preserved. The finite Blender services exited successfully with no remaining
 control group. They completed before per-process identity sampling; no complete
 thread-affinity history is claimed.
@@ -66,8 +63,7 @@ certify the actual approach and ground, keep the body and eye together, and
 frame the measured task assembly. The option also works with `spacious` and
 is refused with `current`.
 
-The bounded development record is
-`$EVIDENCE/station-layout-variety/generate01/`. Eight actual Blender
+Eight actual Blender
 exports and the invalid-option refusal complete. Indexed Scene0 measurements
 find 11,194 triangles per candidate, unchanged bench/contact geometry, and
 minimum service-anchor separation of 47.43, 49.24 and 55 units in the three
@@ -81,8 +77,7 @@ input, native/browser rendering, materials and visual acceptance remain open.
 
 ## Inspection timing and rendered comparisons
 
-Six static full and follow views at tick 200 compare the new layouts in
-`$EVIDENCE/station-layout-variety/render01/index.html`. The retained
+Six static full and follow views at tick 200 compare the new layouts. The retained
 older viewer ignores the new approach locators, so these views do not include
 the joint body and camera repair. Ice and living camp views expose buildings
 and pads overlapping terrain. The suit surface and station materials remain
@@ -93,10 +88,7 @@ The earlier full-mission and sound pages called a selected 30 ticks per second
 normal speed. Actual recorded observations advance simulation time at 60 ticks
 per second, so those sessions advance simulation time at half speed; the
 12-tick engineering sessions advance at one-fifth speed. The source movies and
-original records remain unchanged. The consolidated owner page corrects their
-labels and links the observed clock samples in
-`$EVIDENCE/presentation-owner-review/recorded-clock-audit.json`.
-These paced sessions do not establish normal-speed flow. New flow captures
+original records remain unchanged. These paced sessions do not establish normal-speed flow. New flow captures
 must match the source simulation clock and keep video frame rate separate.
 
 ## Remaining runtime work, owned by the coordinator
@@ -159,9 +151,6 @@ prototype output remains unchanged.
 
 All three distinct compositions pass original-state legal wins, independent
 repeat schedules/results and exact recorded replay at tick 2400 using the
-same frozen Bevy 0.19 debug simulator. The development record is
-`$EVIDENCE/distinct-world-compositions/`, beside the healthy
-checkout. It contains the actual configurations, controller, complete journals,
-results and source binding. These checks establish playable route compositions,
+same frozen Bevy 0.19 debug simulator. These checks establish playable route compositions,
 not distinct installed landform art or human playtests. Actual terrain relief,
 grouped growth, worksite surfaces and full/follow/eye inspection remain required.

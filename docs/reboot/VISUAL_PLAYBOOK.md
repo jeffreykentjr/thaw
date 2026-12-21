@@ -6,9 +6,6 @@ visuals for new Thaw content so they fit the world. The
 [game-look handoff](ART_HANDOFF_2026_10_01.md) records the current state and
 the open work; this document is the method.
 
-The production course in `docs/archive/2026-10-viewer-production/production_course.md` extends this method
-to whole scenes, first person and complete gameplay.
-
 It is written so an agent that has never seen the sprint can follow it step by
 step. Where a step needs judgment, it says what evidence to collect and what
 rule decides.
@@ -106,12 +103,11 @@ Ranked by how much each moved the frame.
   A check is watched when its margin is under 10 percent of the band width
   (for example `abs 4` with `|cand - target|` above 3.6).
 - **Shared folder:** `$THAW_LOOK_SHARED`, where A/B binaries, A/B captures and
-  checkpoints go. On the owner's workstation it is
-  `$CHECKOUT` (both scripts default to
-  `thaw-look-shared` beside the main checkout, also when run from a worktree). It holds `targets/` (the
+  checkpoints go. Both scripts default to `thaw-look-shared` beside the main
+  checkout, also when run from a worktree. It holds `targets/` (the
   approved frames as PNG), `captures/` (the pre-sprint base set),
   `checkpoints/` and `ab/`. It is evidence, not build cache; worktree cleanup
-leaves it alone. On another machine, create it:
+leaves it alone. Create it:
 
   ```
   mkdir -p "$THAW_LOOK_SHARED"/{targets,captures,checkpoints,ab}
@@ -136,28 +132,22 @@ rustup target list --installed | grep wasm32 || echo MISSING wasm32 target
   (web checks only), `rustup target add wasm32-unknown-unknown` (the gate),
   the repo `.venv` from `requirements-dev.txt` (fixtures and some tools), and a
   machine with a working GPU: captures render offscreen but still need one.
-- Blender 5.2.1, for meshes and portraits only. On the owner's workstation it
-  is at `~/.local/opt/blender-5.2.1-linux-x64/blender`, which
-  `tools/viewer/blender_path.py` finds. Elsewhere, unpack the Linux x64 5.2.1
-  tarball from blender.org into `~/.local/opt/` or set `THAW_BLENDER`.
+- Blender 5.2.1, for meshes and portraits only. Unpack the Linux x64 5.2.1
+  tarball from blender.org into `~/.local/opt/`, where
+  `tools/viewer/blender_path.py` finds it, or set `THAW_BLENDER`.
 - Native viewer builds need the wayland, alsa, xkbcommon and X11 development
-  files. The owner's workstation lacks the wayland ones and uses stub
-  `.pc` files: if `$STUB_PKGCONFIG` exists, export
-  `PKG_CONFIG_PATH=$STUB_PKGCONFIG/pkgconfig`; otherwise install
-  the real packages (`wayland-devel alsa-lib-devel libxkbcommon-devel
-  libX11-devel`, or the apt equivalents).
-- On the owner's workstation the system Python and some virtual environments
-  have numpy 1.26 on Python 3.14, which silently miscomputes large-array math.
-  Run measurement scripts through uv as shown in section 4.
+  files (`wayland-devel alsa-lib-devel libxkbcommon-devel libX11-devel`, or
+  the apt equivalents).
+- Run measurement scripts through uv as shown in section 4. numpy 1.26 on
+  Python 3.14 silently miscomputes large-array math.
 
 ### Time and disk
 
 A cold release viewer build takes many minutes, a `--no-clip --no-hud`
 shotset several minutes, an A/B tens of minutes, and the two web bundles 10
-minutes warm and 15 to 25 minutes cold. Use the long-run-systemd skill for
-supervised jobs, with wrappers, logs and required artifacts on durable storage.
-Poll the unit and its log; a launched job is not a completed check. Obtain
-the coordinator's build and GPU slots. Use separate targets, check space
+minutes warm and 15 to 25 minutes cold. Run long jobs supervised, with logs
+and required artifacts on durable storage, and poll the log; a launched job
+is not a completed check. Use separate targets, check space
 against observed build and planned output sizes, and clean completed targets
 after preserving their evidence. Never use `/tmp` or `/run` as the only copy.
 
@@ -211,8 +201,7 @@ your environment to a file once and source it at the start of every command:
 ```
 cat > .thaw-env <<EOF
 unset CARGO_TARGET_DIR
-export THAW_LOOK_SHARED=$CHECKOUT
-export PKG_CONFIG_PATH=$STUB_PKGCONFIG/pkgconfig   # owner's workstation only
+export THAW_LOOK_SHARED=/path/to/thaw-look-shared
 EOF
 source .thaw-env && <command>
 ```
@@ -279,7 +268,7 @@ first if CI flags something your run did not.
 `ab_merge.py` measures your pushed branch, not your working tree. Commit, then
 `git push -u origin wip/look-<track>`, and check that `git rev-parse HEAD`
 equals `git rev-parse origin/wip/look-<track>`. Put the following in a durable
-wrapper, then run it through a transient user systemd service:
+wrapper and run it as a supervised background job:
 
 ```
 date -Is > $SCRATCH/ab_start

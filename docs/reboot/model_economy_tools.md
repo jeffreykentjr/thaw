@@ -66,20 +66,13 @@ use a paused clock with zero assigned latency and demonstrate interface and
 mission behavior, not a model or timing comparison. No hosted
 requests or model spending occurs.
 
-The [initial independent review](model_economy_tools_review_initial.md) rejected
-incorrect recording of preflight actor errors and missing snapshot evidence.
-Invalid-scientist refusals now retain error diagnostics and are invalid actions.
+Preflight actor errors are recorded as follows. Invalid-scientist refusals now retain error diagnostics and are invalid actions.
 Preflight refusals carry no fabricated dispatch ticks. An invalid scientist receives an error envelope;
 a valid scientist retains its real observation and refusal details. Simulator rejections
 retain their real dispatch, charge and replay. Actual four-decision regressions
 cover both storage actor errors and an empty-cache simulator rejection. All
 three require matching metrics and captured final snapshots. The stopped
 fixtures make no terminal-score claim.
-
-The [independent repair review](model_economy_tools_review_repair.md) accepted
-the refusal and snapshot fixes. The accounting follow-up
-accepted the current readers, actual command counts and unchanged historical
-outputs. The full arXiv/paper test suite and arXiv source reproduction also pass.
 
 The checks cover storage, alternate processing and a custom material chain.
 Consequential spoilage, multi-ingredient planning, hidden-rule inference and

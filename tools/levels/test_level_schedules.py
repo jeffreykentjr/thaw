@@ -60,7 +60,7 @@ PRIMARY_PAIRS = tuple(
 # flood_r3bypass_1x is NOT here: the round-based DP flood model is unreliable and
 # its "verified_min" ignores the floods, so no DP certificate is claimed. Its
 # soundness is a committed commit-window heuristic witness (K=1/K=2 win, K=4 loss;
-# reactive loses K=1) under rebuttal/runs/floodr3_witness_v1/ -- the flood family
+# reactive loses K=1) -- the flood family
 # standard, same as flood_econ133_1x.
 
 VERIFIED_MIN_RE = re.compile(r"verified_min=([0-9.]+)")

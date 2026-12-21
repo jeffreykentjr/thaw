@@ -42,16 +42,9 @@ fresh affected review and exact-head green CI passed before merge. This is
 developer-tool approval; no generated
 asset is bundled, and station runtime and visual acceptance remain open.
 
-The bounded local source and export record is
-`$EVIDENCE/field-kit/`.
-`build.sh` produces baseline raw exports from the preceding canonical builder
-and candidate raw/three-map GLBs. `audit.py` compares decoded geometry and
-attachments, checks the existing cargo envelope and root units, and uses the
-established source-frame tolerance. Run it with the repository Python:
-
-```sh
-.venv/bin/python $EVIDENCE/field-kit/audit.py
-```
+A local audit compared decoded geometry and attachments against the
+preceding canonical builder, checked the existing cargo envelope and root
+units, and used the established source-frame tolerance.
 
 Forearm/instrument raw exports are byte-identical to that builder baseline.
 Finishing preserves every original mesh, accessor, node, scene and binary
@@ -117,9 +110,6 @@ not choose a rig attachment, change camera limits, or accept an asset or stance.
 The forearm-mounted world scanner and hand-held instrument still need a real
 compatible attachment and an achievable body/head stance. Feet support, full
 body clearance, readable contact and independent visual review remain open.
-The bounded public-prefix diagnostic, inherited-wrist attempt and source
-binding are retained under
-`$EVIDENCE/physical-first-person-contact/`.
 
 ## Optional station-service preview
 

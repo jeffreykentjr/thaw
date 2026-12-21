@@ -415,8 +415,8 @@ at T0 writes good policies and reacts too slowly to execute them itself.
 3. **Fast and slow hybrid.** A reactive executor (scripted, or a small fast model)
    acts every few ticks, and a slow model revises its goals or its standing orders.
    Brill's cognitive cycle is one implementation and already speaks Thaw's ZMQ
-   protocol (`benchmarks/thaw` in `brill`, built in March and never run for
-   results). Brill's paper evaluates only on Factorio, and Thaw would give it a
+   protocol (an integration built in March and never run for results). Brill's
+   paper evaluates only on Factorio, and Thaw would give it a
    second domain.
 
 ### 5.3 Fast models
@@ -494,7 +494,7 @@ The engine plan (`docs/reboot/engine.md`) covers:
 
 ## 7. The client
 
-Byplay (`an earlier web client`) is the first human client. It is built on Phoenix
+Byplay, an earlier web client, is the first human client. It is built on Phoenix
 and LiveView with a Pixi renderer, and it showed what a client needs:
 
 - **Commander Mode.** One person controls all four scientists, switching with
@@ -951,10 +951,6 @@ item 4; `p3_design.md` section 8). The P4 `corruption` runner family refuses
 - CI must stay green; check every run after a push (`CONTRIBUTING.md`). CI now
   cancels superseded runs, skips docs-only pushes, and runs a fast tier plus
   two sim-tier shards sized to the 2-core runners (about 8 minutes).
-- Run files git does not hold are archived to S3 at the end of each paid
-  batch (`run_archive.md`, `tools/archive_runs_s3.py`).
-- The reboot moved off the first machine on 2026-09-26; `STATUS.md` has the
-  resume steps.
 
 ### 11.10 The next milestone after the current reboot work: P6 pixel data
 
@@ -1016,11 +1012,6 @@ In-repository:
 - `docs/research-motivation.md`
 - `docs/rulebook.md`
 - `docs/experiments/phase3_design.md`
-
-Sibling repositories:
-- `a separate agent framework`: paper on branch `paper-2`, Thaw integration in
-  `its Thaw benchmark module`
-- `an earlier web client`: `docs/web-client/revision/README.md`, `docs/architecture.md`
 
 Bevy ecosystem, checked 2026-09-23:
 - [Bevy 0.19 release notes](https://bevy.org/news/bevy-0-19/)

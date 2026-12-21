@@ -23,12 +23,12 @@ import package_viewer as pv  # noqa: E402
 
 class Names(unittest.TestCase):
     def test_version_accepts_tags_and_plain_versions(self) -> None:
-        self.assertEqual(pv.version_from("viewer-1.2.3"), "1.2.3")
-        self.assertEqual(pv.version_from("refs/tags/viewer-0.1.0-rc.1"), "0.1.0-rc.1")
+        self.assertEqual(pv.version_from("game-1.2.3"), "1.2.3")
+        self.assertEqual(pv.version_from("refs/tags/game-0.1.0-rc.1"), "0.1.0-rc.1")
         self.assertEqual(pv.version_from("2.0.0"), "2.0.0")
 
     def test_version_rejects_other_tags(self) -> None:
-        for bad in ("sim-1.0.0", "viewer-1.0", "v1.0.0", "viewer-1.0.0 rm"):
+        for bad in ("sim-1.0.0", "game-1.0", "v1.0.0", "game-1.0.0 rm"):
             with self.assertRaises(SystemExit, msg=bad):
                 pv.version_from(bad)
 
@@ -111,7 +111,7 @@ class PackageLinux(unittest.TestCase):
             self.addCleanup(patch.stop)
 
     def args(self, os_name: str, **extra: object) -> argparse.Namespace:
-        values = dict(version="viewer-0.2.0", os=os_name, arch="x86_64", binary=str(self.binary),
+        values = dict(version="game-0.2.0", os=os_name, arch="x86_64", binary=str(self.binary),
                       out=str(self.tmp / "out"), license=str(self.license), appimagetool=None,
                       no_check=True)
         values.update(extra)
@@ -190,7 +190,7 @@ class PackageMac(unittest.TestCase):
                         z.write(path, path.relative_to(src).as_posix())
 
     def test_zip_holds_the_signed_app_at_its_root(self) -> None:
-        args = argparse.Namespace(version="viewer-0.2.0", os="macos", arch="arm64",
+        args = argparse.Namespace(version="game-0.2.0", os="macos", arch="arm64",
                                   binary=str(self.binary), out=str(self.tmp / "out"),
                                   license=str(self.license), appimagetool=None, no_check=False)
         with mock.patch.object(pv, "run", side_effect=self.fake_run):
@@ -219,7 +219,7 @@ class Publish(unittest.TestCase):
         for name in ("Thaw-1.0.0-linux-x86_64.tar.gz", "Thaw-1.0.0-macos-arm64.zip"):
             (self.tmp / name).write_bytes(b"x")
 
-    def publish(self, tag: str = "viewer-1.0.0") -> list[list[str]]:
+    def publish(self, tag: str = "game-1.0.0") -> list[list[str]]:
         calls: list[list[str]] = []
         args = argparse.Namespace(tag=tag, dist=str(self.tmp))
         missing = subprocess.CompletedProcess([], 1)
@@ -231,16 +231,16 @@ class Publish(unittest.TestCase):
 
     def test_release_then_upload(self) -> None:
         calls = self.publish()
-        self.assertEqual(calls[0][:4], ["gh", "release", "create", "viewer-1.0.0"])
+        self.assertEqual(calls[0][:4], ["gh", "release", "create", "game-1.0.0"])
         self.assertIn("--verify-tag", calls[0])
         upload = calls[1]
-        self.assertEqual(upload[:4], ["gh", "release", "upload", "viewer-1.0.0"])
+        self.assertEqual(upload[:4], ["gh", "release", "upload", "game-1.0.0"])
         self.assertTrue(upload[-1].endswith("SHA256SUMS"))
 
     def test_suffixed_version_is_a_prerelease(self) -> None:
         self.assertNotIn("--prerelease", self.publish()[0])
         (self.tmp / "Thaw-1.0.0-rc.1-linux-x86_64.tar.gz").write_bytes(b"x")
-        self.assertIn("--prerelease", self.publish("viewer-1.0.0-rc.1")[0])
+        self.assertIn("--prerelease", self.publish("game-1.0.0-rc.1")[0])
 
 
 class Aur(unittest.TestCase):

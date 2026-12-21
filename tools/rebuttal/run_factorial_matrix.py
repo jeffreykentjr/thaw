@@ -9,7 +9,7 @@ term (active whenever K > 0). A fourth `graph` factor (base vs a richer
 route set) was dropped from the v1 4-factor design after it was shown to
 be inert: base and richer were bit-identical on every metric in all
 paired cells because the scripted controllers never traverse the added
-routes. See rebuttal/runs/factorial_v1 for the inert-factor evidence.
+routes.
 """
 
 from __future__ import annotations

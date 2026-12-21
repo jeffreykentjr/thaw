@@ -175,8 +175,4 @@ bloom branch remains unmerged; settling and mip initialization remain open if
 the failure returns. The explicit bloom-free command is a capture fallback,
 not a change to the accepted game look or a repair claim.
 
-Reproduction, exact build and look hashes, full images, logs and per-file pixel
-comparisons are retained once at
-`$CHECKOUT/.cache/bloom-profile-probe/`.
-The command and inputs are in `run.sh` and `context.txt`; `README.md` records
-results and limits. No frozen paper files or paid services were changed.
+No frozen paper files or paid services were changed.

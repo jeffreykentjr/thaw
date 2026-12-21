@@ -53,9 +53,7 @@ station hardware and resource contacts in the same pack.
 
 The historical red relay was a material-only selection control. Its helmet
 views did not face the relay; neither it nor the headless bundled-pylon check
-accepts damage geometry or repair animation. The recovery evidence index is
-`$EVIDENCE/remaining-world-action-continuations/HANDOVER.md`.
-Original failed captures and source histories remain preserved.
+accepts damage geometry or repair animation.
 
 The merged capture-input repair stages every offered scene and dependency
 for native and browser captures. It does not by itself accept this viewer.

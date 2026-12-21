@@ -247,15 +247,9 @@ that out-dir settles it.
 
 1. Commit the small records (README, summaries, manifests, analysis) with
    `git add -f`.
-2. Archive what git does not hold (traces, logs) to S3:
-   `AWS_PROFILE=AdminAccess-ACCOUNT_ID python3 tools/archive_runs_s3.py <checkout> <label>`,
-   and add a row to `run_archive.md`.
-3. Check the CI run after pushing (`CONTRIBUTING.md`, "CI must stay green").
+2. Check the CI run after pushing (`CONTRIBUTING.md`, "CI must stay green").
 
-## Setting up another machine
-
-Everything needed is in git or in the S3 run archive; nothing lives only on
-one machine.
+## Setting up a checkout
 
 ```
 git clone https://github.com/jeffreykentjr/thaw.git && cd thaw
@@ -266,8 +260,7 @@ cargo build --release --workspace
 ```
 
 Then check the build matches: every reference in `docs/reboot/witness/` should
-pass with the release binary (`CONTRIBUTING.md`, "Determinism"). Model traces and
-logs that git does not hold are fetched from S3 as `run_archive.md` describes.
+pass with the release binary (`CONTRIBUTING.md`, "Determinism").
 
 The full fauna reference includes 18,000-tick episodes and is a local check:
 

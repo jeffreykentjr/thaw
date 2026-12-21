@@ -45,14 +45,33 @@ def master(raw: Path, out: Path):
     )
 
 
-def main():
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse the command line. --lore and --cast fall back to their env vars."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--phrase", help="Generate a second take for this phrase only")
-    parser.add_argument("--lore", type=Path, default=ROOT.parent / "lore")
+    lore = os.environ.get("THAW_RADIO_LORE")
+    cast = os.environ.get("THAW_RADIO_CAST")
     parser.add_argument(
-        "--cast", type=Path, default=ROOT.parent / "trailer-media/casting/cast.env"
+        "--lore",
+        type=Path,
+        default=Path(lore) if lore else None,
+        required=not lore,
+        help="directory holding trailer/tools/eleven.py, the capped ElevenLabs "
+        "client (default: $THAW_RADIO_LORE)",
     )
-    args = parser.parse_args()
+    parser.add_argument(
+        "--cast",
+        type=Path,
+        default=Path(cast) if cast else None,
+        required=not cast,
+        help="env-style file of THAW_VOICE_<NAME>=<voice id> lines "
+        "(default: $THAW_RADIO_CAST)",
+    )
+    return parser.parse_args(argv)
+
+
+def main():
+    args = parse_args()
     os.environ["THAW_ELEVEN_LEDGER"] = str(LEDGER)
     os.environ["THAW_ELEVEN_CAP_CHARS"] = "5000"
     sys.path.insert(0, str(args.lore / "trailer/tools"))

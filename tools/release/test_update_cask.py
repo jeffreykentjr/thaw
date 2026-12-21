@@ -44,12 +44,12 @@ class Render(unittest.TestCase):
         self.assertNotIn("intel", cask)
         self.assertIn("depends_on arch: :arm64\n", cask)
         self.assertIn("https://github.com/jeffreykentjr/thaw/releases/download/"
-                      "viewer-#{version}/Thaw-#{version}-macos-arm64.zip", cask)
+                      "game-#{version}/Thaw-#{version}-macos-arm64.zip", cask)
         self.assertIn('postflight_steps do\n    run "/usr/bin/xattr",', cask)
         self.assertIn('"-dr", "com.apple.quarantine", "{{appdir}}/Thaw.app"', cask)
         self.assertIn("depends_on :macos\n", cask)
         self.assertIn('zap trash: "~/Library/Application Support/thaw"', cask)
-        self.assertIn(r"regex(/^viewer-v?(\d+(?:\.\d+)+)$/i)", cask)
+        self.assertIn(r"regex(/^game-v?(\d+(?:\.\d+)+)$/i)", cask)
 
     def test_the_url_matches_the_packaged_zip_name(self) -> None:
         self.assertEqual(pv.Target("macos", "arm64").stem("0.3.0") + ".zip",
@@ -107,24 +107,24 @@ class PushToFakeTap(unittest.TestCase):
         return uc.push(version, uc.read_sums(sums.read_text()), str(self.tap), environ=self.env)
 
     def test_release_writes_the_cask_once(self) -> None:
-        self.assertTrue(self.push("viewer-0.1.0"))
+        self.assertTrue(self.push("game-0.1.0"))
         cask = self.published_cask()
         self.assertIn('version "0.1.0"', cask)
         self.assertIn(hashlib.sha256(b"arm").hexdigest(), cask)
         self.assertEqual(git("--git-dir", str(self.tap), "log", "-1", "--format=%s%n%an", "main"),
                          "thaw 0.1.0\ngithub-actions[bot]\n")
-        self.assertFalse(self.push("viewer-0.1.0"), "an unchanged cask makes no commit")
+        self.assertFalse(self.push("game-0.1.0"), "an unchanged cask makes no commit")
         self.assertEqual(git("--git-dir", str(self.tap), "rev-list", "--count", "main").strip(), "2")
 
     def test_next_release_replaces_the_version(self) -> None:
-        self.push("viewer-0.1.0")
-        self.push("viewer-0.2.0")
+        self.push("game-0.1.0")
+        self.push("game-0.2.0")
         cask = self.published_cask()
         self.assertIn('version "0.2.0"', cask)
         self.assertNotIn('version "0.1.0"', cask)
 
     def test_prerelease_leaves_the_tap_alone(self) -> None:
-        self.assertFalse(self.push("viewer-0.2.0-rc.1"))
+        self.assertFalse(self.push("game-0.2.0-rc.1"))
         self.assertEqual(git("--git-dir", str(self.tap), "rev-list", "--count", "main").strip(), "1")
 
     def test_check_reads_the_tap_without_writing(self) -> None:
@@ -137,7 +137,7 @@ class PushToFakeTap(unittest.TestCase):
     def test_cli_render_reads_the_sums_file(self) -> None:
         sums = fake_release(self.tmp / "dist", "0.4.0")
         out = subprocess.run([sys.executable, str(Path(uc.__file__)), "render",
-                              "--version", "viewer-0.4.0", "--sums", str(sums)],
+                              "--version", "game-0.4.0", "--sums", str(sums)],
                              check=True, capture_output=True, text=True).stdout
         self.assertEqual(out, uc.render("0.4.0", hashlib.sha256(b"arm").hexdigest()))
 

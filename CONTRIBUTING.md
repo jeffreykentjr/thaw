@@ -78,7 +78,6 @@ episodes/               -- TOML episode configs and DP schedules (episodes/READM
 openreward/             -- Python harness: sim process manager, ZMQ bridge, tool surface
 tools/                  -- smoke test, baselines and LLM runner, experiment runner, witness, viewer tools
 docs/                   -- rulebook, API reference, design specs and records
-rebuttal/               -- experiment run records and spend ledgers (rebuttal/README.md)
 ```
 
 The sim uses Bevy 0.20 sub-crates directly (bevy_app, bevy_ecs, bevy_time,
@@ -176,8 +175,8 @@ CI compares the commit under test with a green ancestor and runs only what
 the changed files need (`tools/ci/changes.py`):
 
 - Documentation only (Markdown anywhere, `docs/` apart from
-  `docs/reboot/witness/`, `docs/rulebook.md` and `docs/api.md`, and run records
-  under `rebuttal/runs/`) runs no test tier.
+  `docs/reboot/witness/`, `docs/rulebook.md` and `docs/api.md`) runs no test
+  tier.
 - Every ready pull request, documentation only or not, runs the Markdown link
   check (`tools/ci/check_doc_links.py`), which fails on a relative link or
   anchor that does not resolve in the tracked tree.

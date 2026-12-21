@@ -22,7 +22,7 @@ workflow run calls `check` instead, which tests the same inputs and key
 without writing.
 
     python3 tools/release/update_cask.py render --version 0.1.0 --sums dist/SHA256SUMS
-    python3 tools/release/update_cask.py push --version viewer-0.1.0 --sums dist/SHA256SUMS
+    python3 tools/release/update_cask.py push --version game-0.1.0 --sums dist/SHA256SUMS
 """
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ from typing import Mapping, Sequence
 TAP_URL = "git@github.com:jeffreykentjr/homebrew-thaw.git"
 CASK_PATH = Path("Casks") / "thaw.rb"
 REPO = "jeffreykentjr/thaw"
-TAG_PREFIX = "viewer-"
+TAG_PREFIX = "game-"
 RELEASE_RE = re.compile(r"^\d+\.\d+\.\d+$")
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -87,7 +87,7 @@ end
 
 
 def version_from(tag_or_version: str) -> str:
-    """Accept `viewer-1.2.3`, `refs/tags/viewer-1.2.3` or `1.2.3`."""
+    """Accept `game-1.2.3`, `refs/tags/game-1.2.3` or `1.2.3`."""
     value = tag_or_version.removeprefix("refs/tags/").removeprefix(TAG_PREFIX)
     if not VERSION_RE.match(value):
         raise SystemExit(f"Version {tag_or_version!r} is not X.Y.Z or X.Y.Z-suffix")
@@ -247,7 +247,7 @@ def parser() -> argparse.ArgumentParser:
     for name, text in (("render", "print the cask"), ("push", "commit the cask to the tap"),
                        ("check", "check the hashes and the tap key without writing")):
         p = sub.add_parser(name, help=text)
-        p.add_argument("--version", required=True, help="X.Y.Z or the viewer-X.Y.Z tag")
+        p.add_argument("--version", required=True, help="X.Y.Z or the game-X.Y.Z tag")
         p.add_argument("--sums", required=True, help="the release's SHA256SUMS file")
         if name != "render":
             p.add_argument("--tap", default=TAP_URL, help=f"tap git URL; default: {TAP_URL}")

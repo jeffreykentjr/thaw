@@ -1,5 +1,5 @@
 # Route-weather supply reference: level0_1x with the matched 0-to-4 alternate route.
-# Weather off; see rebuttal/runs/arxiv_weather_supply_20261101/README.md.
+# Weather off.
 seed = 42
 tick_rate = 60
 realtime_lock = false

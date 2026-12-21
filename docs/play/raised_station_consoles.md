@@ -59,7 +59,6 @@ explicit native/browser selection and refusal of incompatible inputs. All 203
 registered authoring and staging tests pass. Fresh independent review approves
 the engineering scope after 285 checks and 25 malformed-input refusals, including
 reversed face winding, collapsed triangles and a nearer shell in all four bays.
-The local review is `$EVIDENCE/fresh-raised-console-repair-review01/REVIEW.md`.
 
 Four silent captures reconstruct the same recorded engineer and biologist
 Process observations with the composed station. In follow view, the right wrists
@@ -69,8 +68,7 @@ and world targets. Lowest Foot-weighted indexed vertices penetrate the actual
 aprons by 0.448 to 0.923 units. The close engineer body is cropped below the
 viewport. These are diagnostic measurements, not accepted palm patches or
 planted soles; changing camera mode changes the physical body dimensions.
-Inspect `$EVIDENCE/recorded-processing-contact05/review.html` and
-its measured geometry record. Camera-independent body placement and sole
+Camera-independent body placement and sole
 support are the next runtime repairs.
 
 The actual repaired lean moves the shoulders about two units toward the face.

@@ -28,6 +28,6 @@ Thaw is a poor fit for agent designs that treat all decisions as equally deliber
 
 ## Current evidence
 
-The ICLR 2027 paper under `paper/` measures one slice of the first pressure: a single LLM controller on certified supply-chain conditions, with and without the cost of inference time. Its state and record start at `docs/ICLR_2027_HANDOFF.md`. The runners also offer a stopped clock, which serves as the reference condition.
+The ICLR 2027 paper measures one slice of the first pressure: a single LLM controller on certified supply-chain conditions, with and without the cost of inference time. Its per-episode results are published in the [results dataset](https://github.com/jeffreykentjr/thaw/releases/tag/data-arxiv-v1). The runners also offer a stopped clock, which serves as the reference condition.
 
 The reboot (`docs/reboot/MANIFESTO.md`) brings back the mechanics behind the other two pressures, one certified mechanic at a time. The platform built around the world since then, including interfaces, generators and datasets, is in `docs/reboot/platform_roadmap.md`, which also records how the arXiv platform paper describes it. This file stays conceptual so it does not drift every time a new run finishes.

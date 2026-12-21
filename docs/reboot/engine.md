@@ -78,11 +78,6 @@ carry retains the compatibility changes and passes the current test selection.
 It still
 requires current-source review and green CI, and lands after the viewer.
 
-Exact commands, failed attempts, build identities and closed process records
-remain in `$EVIDENCE/bevy020-sim-compatibility/results.json` and
-`$EVIDENCE/fresh-bevy020-simulator-review/REVIEW.md` beside the
-checkout. The current-main commands, actual binary hashes and all nine full
-witness results are in `$EVIDENCE/milestone-closeout-sim01/README.md`.
 Both bounded closeout services and their saved task identities are closed;
 the separate simulator target remains for the integration review. These
 historical builds retain their actual producer identities;

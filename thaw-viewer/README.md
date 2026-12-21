@@ -143,7 +143,7 @@ drivers or how easily a new player learns the controls.
 
 The [packaging script](../tools/release/package_viewer.py) makes the desktop
 downloads and checks the packaged executable away from the source tree. A
-`viewer-X.Y.Z` tag builds and publishes Linux and macOS; see
+`game-X.Y.Z` tag builds and publishes Linux and macOS; see
 [the desktop release notes](../docs/release/desktop.md).
 
 ## What the viewer shows

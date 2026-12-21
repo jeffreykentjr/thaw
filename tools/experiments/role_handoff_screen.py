@@ -33,8 +33,8 @@ BRIEF = ('Wait until tick 100 before starting work. The two scientists have comp
          'process it, and deposit the HeatCell.')
 BASE = ROOT / 'episodes/cache_handoff_spoilage_off_dev.toml'
 POOLS = {
-    'luna6m': ROOT / 'rebuttal/runs/arxiv_clock_source_context_v3/revalidation/luna6m_E133B50_replay_f1_peragentnocond.pool.json',
-    'solm': ROOT / 'rebuttal/runs/arxiv_clock_source_sol_coverage_v1/solm_E133B50_replay_f1_peragentnocond/latency_pool.json',
+    'luna6m': ROOT / 'episodes/latency_pools/luna6m_E133B50_replay_f1_peragentnocond.pool.json',
+    'solm': ROOT / 'episodes/latency_pools/solm_E133B50_replay_f1_peragentnocond.pool.json',
 }
 PRODUCER_PATHS = ('docs/reboot/role_handoff_screen.md', 'tools/experiments/role_handoff_screen.py',
                   'tools/experiments/run_observed_latency_reference.py',

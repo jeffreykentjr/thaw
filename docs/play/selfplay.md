@@ -509,8 +509,6 @@ normal scene, while the repaired path exits 1 without an image. Its ordinary
 scene still saves a screenshot with code 0 and identical decoded RGB pixels.
 These runtime controls include the separate, unmerged structure-state CPU
 settling extension; they are not evidence that stock main detects empty scenes.
-Exact commands, builds, failed controls and outputs remain at
-`$CHECKOUT/capture-guard/`.
 
 ## Action menus and completed-state captures
 
@@ -713,10 +711,6 @@ reconstruction mutants, strict native checks and WASM compatibility. The actual
 90-frame return clip retains every original RGBA byte. Its station check
 correctly fails: one sample is 0.19691 world units from the mesh and two sampled
 segments cross it. This validates the diagnostic, not the camera path.
-Commands, original failures, immutable capture and the independent report remain
-under the sibling `thaw-ego-station-path-work/` and
-`thaw-camera-surface-review-evidence/` directories. The review report is
-`$CHECKOUT`.
 
 ### Station walking sample repair
 
@@ -733,14 +727,11 @@ shrinking time intervals, with matching four-agent, 60 Hz metadata.
 
 The proposed body-path repair is isolated from the unaccepted camera route.
 It does not change simulation positions, replay data or camera clearance.
-The local investigation and retained failed camera trials are at
-`$CHECKOUT/README.md`.
 Strict native checks pass 591 tests with four existing ignores. All five
 unchanged native motion checks pass. Independent source review approves the
 isolated repair, executes both old-kernel negatives, checks ordinary cells
 against the original arithmetic, and exercises translated, interrupted,
-replaced, rewound and random-seek routes. Its report is
-`$CHECKOUT`.
+replaced, rewound and random-seek routes.
 
 Packaged WebGPU and WebGL2 first-supply runs each win through actual input with
 12 checks, including both cameras, manual work, all four scientists, crew
@@ -752,8 +743,7 @@ in `.cache/apron-turn-browser-input-v4.sh`.
 The actual canvas is 900 by 364, because this argument sets the outer window.
 The original stale-verification failure and clipped crew-card failure remain
 in the preceding runs. The successful consumer uses the separate scroll
-repair; its source and command bindings are preserved in
-`$CHECKOUT/browser-input-88-v4/`.
+repair.
 
 These checks accept the bounded walking-sample correction. They do not approve
 the rejected camera route or establish complete visual quality. Physical
@@ -777,15 +767,11 @@ Three focused regressions cover scrolling down, scrolling back up, disabled
 cards and mismatched identities. The viewport follow-up below brings the
 complete runner suite to 18 passing tests.
 
-The original failure and read-only click diagnostics remain under
-`$CHECKOUT/browser-input-88-v2/`
-and `browser-input-88-v3/`. The repair's actual-input rerun is at
-`browser-input-88-v4/`. WebGPU and WebGL2 each win with 12 checks, including
+On the repair's actual-input rerun, WebGPU and WebGL2 each win with 12 checks, including
 all four scientists, both crew orders, reconnect, audio and the settled
 debrief. Each uses 17 real clicks and three wheel inputs. A runtime old-consumer
 control fails the real clipped-card regression; its original name-only method
-clicks the hidden card without scrolling. The command and consumer hashes are
-preserved with the run.
+clicks the hidden card without scrolling.
 
 The first review attempt reached the session's agent thread limit. A subsequent
 fresh independent review approved the unchanged consumer after the viewport

@@ -13,9 +13,7 @@ P4 candidate file paths. None of these 496 trace files or any `.thawrec` file
 was present in that checkout. These are file counts from checksum lists, not
 completed episode counts; repeated or aborted runs may be included. Minimal
 P3 and P4 samples were subsequently downloaded to separate `/tmp` directories.
-The trace, log, metrics and recording objects are described in
-`run_archive.md`. Read-only S3 listing and downloads with the reauthenticated
-`AdminAccess` profile succeeded on 2026-09-27. The inspected labels contain
+Read-only S3 listing and downloads succeeded on 2026-09-27. The inspected labels contain
 216 trace objects in `mac1-p1-armcheck`, 196 in `mac1-p2-phaseB`, 105 in
 `mac1-p3-phaseB`, and 42 in `fedora-p4-phaseb` (one P4 object is a free fake
 smoke). These object counts are not verified episode counts; `mac1-thaw-alt`
@@ -56,7 +54,7 @@ and is itself indexed in the committed `SHA256SUMS`, whose hash is
 `3a2dfe62683d4ffdfe88ddec0ee8a4cb37f87aadf4e1b90c0d6399267f5acc9b`.
 The manifest records runner commit
 `c940c772e2b0d45a1bc2900dd0f2cdfbc2deffb1`, original executable path
-`$CHECKOUT/target/release/thaw-sim`, and executable SHA-256
+`target/release/thaw-sim` in the producing checkout, and executable SHA-256
 `f9132195d9904c086337bf017b6c315062efffdfeb9bbf9b52341f4c54057c73`.
 The archive has the seed-1 attempt-1 trace at
 `s3://thaw-reboot-runs-ACCOUNT_ID/mac1-thaw-alt/rebuttal/runs/reboot_p1_B1_open_a/luna_FOGOPEN_assigned16_peragentmsg/traces/luna_FOGOPEN_assigned16_peragentmsg_s1_a1.jsonl`.

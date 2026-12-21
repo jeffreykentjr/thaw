@@ -11829,7 +11829,7 @@ mod regression_tests {
     // (docs/rulebook.md, Energy). CurrentZone is the legacy zone tracker and
     // keeps the zone the agent most recently left while it is OnRoute, so a
     // regen check keyed on CurrentZone paid the outpost rate for the whole
-    // outbound leg (rebuttal/runs/audit_model_v1, probe_move trace). The
+    // outbound leg (seen in a probe_move trace). The
     // agent below drives one round trip with the production movement ->
     // energy order and must lose exactly the movement cost on every route
     // tick and in the remote zone, then regain the outpost rate from the

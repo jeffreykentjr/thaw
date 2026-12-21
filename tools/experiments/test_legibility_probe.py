@@ -137,8 +137,8 @@ def test_the_gate_arm_prompt_is_built_by_the_runner():
     assert report["passed"]
 
 
-# The context the paid P1 B0 probe showed Luna and Terra
-# (rebuttal/runs/reboot_p1_B0_legibility_v1, context_sha256). This historical
+# The context the paid P1 B0 probe showed Luna and Terra (its
+# context_sha256). This historical
 # context is reproduced by the archived source before the instruction repair.
 P1_B0_CONTEXT_SHA256 = "310f875d07c1406803c73928932eb093b62f7f237ffac09a9173b6029270bc6c"
 

@@ -97,7 +97,7 @@ Disagreements:
   figure (1113.58) without saying which one counts against the cap.
 - Atomicity. Statements 1 and 2 require one shared atomic cap, but the
   completed campaign's aggregate ledger lives outside the repository
-  (llm/manifest.json:2, $CHECKOUT)
+  (llm/manifest.json:2)
   and the pilot launched under a separate fresh USD 500 cap with a fresh
   in-repo ledger (pilot manifest.json:86-89, 150) rather than drawing down
   the shared ledger.

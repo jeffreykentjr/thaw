@@ -12,16 +12,6 @@ The setting: a research outpost on a thawing alien planet. A team of agents gath
 
 This repo is the benchmark/core-sim documentation home. It contains the Rust simulation, protocol crate, episode configs, agent-facing docs, and the current paper draft.
 
-**Paper**: the ICLR 2027 submission is on branch `iclr-2027`. Start at
-docs/ICLR_2027_HANDOFF.md, which says what state it
-is in, what is decided, what is open, what runs from a clone and what needs the
-machine the campaign ran on.
-
-Two related efforts now live elsewhere:
-
-- **Public web platform**: the human-play deployment at `byplay.ai` is implemented in the sibling `web-client` repo.
-- **Active experiment execution**: the latest campaign definitions, orchestration scripts, and evolving result corpora live in the sibling `thaw` repo.
-
 ## Two ways to connect
 
 **ZMQ (direct)**: Build the sim, connect over ZMQ sockets, receive observations every tick, send actions. Full control, zero latency. For custom agent architectures and research that needs tick-level access.
@@ -210,11 +200,6 @@ Note: validation configs use 2 agents, not 4.
 - [openreward/README.md](../../../openreward/README.md) -- OpenReward environment card: tool definitions, baselines, reward structure, Tinker RL training
 - [thaw-rules.json](../../../thaw-rules.json) -- machine-readable rulebook served via the control socket (`{"type": "rules"}`)
 
-## Related repos
-
-- `../web-client` -- live public platform, browser play, spectator flows, leaderboard, and deployment to `byplay.ai`
-- `../thaw` -- active experiment repo with campaign definitions, orchestration tools, and current result files
-
 ## Baseline agents
 
 Three reference agents in `tools/baselines/`:
@@ -241,10 +226,7 @@ from coarsest to most detailed. All require only Python 3.11+ (uses stdlib
 | `verify_schedule()` (in dp_schedule_optimizer.py) | "Given a specific schedule (DP output, manual, or external), does it survive the horizon under the DP's modeling assumptions?" | tick-by-tick simulation |
 
 See [docs/feasibility_tools_overview.md](../../../docs/feasibility_tools_overview.md) for
-the pipeline diagram, common confusions, and per-tool issues catalog. Known
-approximations and gaps are tracked as GitHub issues
-#105–#112 (parents + 58
-sub-issues).
+the pipeline diagram, common confusions, and per-tool issues catalog.
 
 ### Schedule optimizer
 

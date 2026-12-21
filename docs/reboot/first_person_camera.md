@@ -273,8 +273,6 @@ scientist's eye, world only. The worked command and the dataset rules are in
 Release viewer and sim built from this branch into `thaw-ego-target`, the
 viewer copied so other builds could not swap it mid-run; captures under a
 headless mutter (`WAYLAND_DISPLAY=thaw-ego-final`, stopped by its PID).
-Frames, sheets, clips, logs and the judge's answer are in
-`$CHECKOUT/final/` (not in git).
 
 Defects found and fixed:
 
@@ -609,9 +607,7 @@ Verification, 2026-10-02:
 ## Review (plan B7), 2026-10-02
 
 Release viewer built from this branch (`thaw-ego-target`), captures under a
-headless mutter (`WAYLAND_DISPLAY=thaw-ego-b7`). Logs, frames, sheets and
-judge answers are in `$CHECKOUT/b7/` (not
-in git).
+headless mutter (`WAYLAND_DISPLAY=thaw-ego-b7`).
 
 The review set: `tools/viewer/ego_review.py BIN OUTDIR` renders six seat
 positions across the map, live (the HUD a player sees) and captured (world
@@ -767,8 +763,7 @@ difference and the exporter refused it. Built:
   A repel aims only at a creature the view's fog shows.
 
 Verification, 2026-10-02 (release viewer from this branch, headless mutter
-`WAYLAND_DISPLAY=thaw-ego-vm`; frames, sheets and judge answers in
-`$CHECKOUT/vm/`, not in git):
+`WAYLAND_DISPLAY=thaw-ego-vm`):
 
 - Unit tests: the eye turns to face the node it gathers from (a right
   angle in 20 ticks at 60 a second, by the next tick at 2 a second), holds
@@ -836,8 +831,7 @@ in short:
   aureole round the red dwarf.
 
 Verification (release viewer from this branch, headless mutter
-`WAYLAND_DISPLAY=thaw-ego-look`; frames, sheets and judge answers in
-`$CHECKOUT/look/`, not in git):
+`WAYLAND_DISPLAY=thaw-ego-look`):
 
 - `ego_void_check.py` with `SHEET=1`: EGO_VOID_OK on 208 frames before and
   after; all 14 look sheets checked by eye before and after. The sawtooth

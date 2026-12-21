@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location(
-    'forager_carrier_screen', ROOT / 'rebuttal/runs/arxiv_forager_carrier_screen_20261104/run.py')
+    'forager_carrier_screen', ROOT / 'tools/experiments/screens/forager_carrier/run.py')
 screen = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(screen)
 

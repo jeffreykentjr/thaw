@@ -50,7 +50,7 @@ ICON = ASSETS / "ui" / "portrait_surveyor.png"
 DEFAULT_OUT = VIEWER / "target" / "desktop"
 BUNDLE_ID = "dev.jeffreykent.thaw"
 APP_NAME = "Thaw"
-TAG_PREFIX = "viewer-"
+TAG_PREFIX = "game-"
 VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?$")
 LFS_POINTER = b"version https://git-lfs.github.com/spec/"
 # Folders whose files the viewer embeds with include_bytes!. A Git LFS pointer
@@ -158,7 +158,7 @@ def parse_target(os_name: str | None, arch: str | None) -> Target:
 
 
 def version_from(tag_or_version: str) -> str:
-    """Accept `viewer-1.2.3`, `refs/tags/viewer-1.2.3` or `1.2.3`."""
+    """Accept `game-1.2.3`, `refs/tags/game-1.2.3` or `1.2.3`."""
     value = tag_or_version.removeprefix("refs/tags/").removeprefix(TAG_PREFIX)
     if not VERSION_RE.match(value):
         raise SystemExit(f"Version {tag_or_version!r} is not X.Y.Z or X.Y.Z-suffix")
@@ -420,7 +420,7 @@ def parser() -> argparse.ArgumentParser:
     b.set_defaults(func=build)
 
     p = sub.add_parser("package", help="lay out and archive one platform's download")
-    p.add_argument("--version", required=True, help="X.Y.Z or the viewer-X.Y.Z tag")
+    p.add_argument("--version", required=True, help="X.Y.Z or the game-X.Y.Z tag")
     p.add_argument("--os", choices=("linux", "macos"), help="default: this host")
     p.add_argument("--arch", help="x86_64 or arm64; default: this host")
     p.add_argument("--binary", help="the built viewer; default: thaw-viewer/target/release")
@@ -438,7 +438,7 @@ def parser() -> argparse.ArgumentParser:
                                                             Path(a.dist) / "SHA256SUMS")))
 
     u = sub.add_parser("publish", help="upload the downloads and SHA256SUMS to a GitHub release")
-    u.add_argument("--tag", required=True, help="the viewer-X.Y.Z tag")
+    u.add_argument("--tag", required=True, help="the game-X.Y.Z tag")
     u.add_argument("--dist", required=True, help="folder with the downloads")
     u.set_defaults(func=publish)
     return top
