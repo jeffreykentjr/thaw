@@ -1,9 +1,11 @@
 name: Release desktop game
 
 # The playable desktop game is the viewer built with the expedition feature.
-# A game-X.Y.Z tag builds Linux for x86_64 and arm64 and macOS for Apple
-# silicon, publishes a GitHub release with SHA256SUMS and updates the Homebrew cask in
-# jeffreykentjr/homebrew-thaw. A manual run builds and checks everything and
+# A game-X.Y.Z tag builds Linux for x86_64 and arm64, macOS for Apple silicon
+# and Windows for x86_64 (experimental), publishes a GitHub release with
+# SHA256SUMS and updates the Homebrew cask in jeffreykentjr/homebrew-thaw. A
+# suffixed tag (game-X.Y.Z-label.N) is a test build: it publishes a
+# prerelease and leaves the cask alone. A manual run builds and checks everything and
 # uploads workflow artifacts only. tools/release/package_viewer.py does the
 # packaging, tools/release/update_cask.py the cask, and docs/release/desktop.md
 # has the maintainer steps.
@@ -77,6 +79,13 @@ jobs:
     name: Build ${{ matrix.os }}-${{ matrix.arch }}
     needs: art
     runs-on: ${{ matrix.runner }}
+    # Git Bash on Windows, so every step runs the same commands.
+    defaults:
+      run:
+        shell: bash
+    env:
+      # The Windows runner has python but no python3.
+      PY: ${{ matrix.os == 'windows' && 'python' || 'python3' }}
     strategy:
       fail-fast: false
       matrix:
@@ -84,7 +93,14 @@ jobs:
           - { os: linux, arch: x86_64, runner: ubuntu-24.04, appimage: x86_64 }
           - { os: linux, arch: arm64, runner: ubuntu-24.04-arm, appimage: aarch64 }
           - { os: macos, arch: arm64, runner: macos-15 }
+          - { os: windows, arch: x86_64, runner: windows-2025 }
     steps:
+      # The Windows image converts line endings on checkout, which would change
+      # the missions and text the game embeds.
+      - name: Keep line endings
+        if: matrix.os == 'windows'
+        run: git config --global core.autocrlf false
+
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
@@ -128,11 +144,11 @@ jobs:
           key: release-${{ matrix.os }}-${{ matrix.arch }}
 
       - name: Build
-        run: python3 tools/release/package_viewer.py build
+        run: $PY tools/release/package_viewer.py build
 
       - name: Package and check
         run: |
-          python3 tools/release/package_viewer.py package \
+          $PY tools/release/package_viewer.py package \
             --version "$VERSION" --os ${{ matrix.os }} --arch ${{ matrix.arch }} \
             --out dist ${APPIMAGETOOL:+--appimagetool "$APPIMAGETOOL"}
 
@@ -157,8 +173,24 @@ jobs:
           cd shot && "$RUNNER_TEMP/unzipped/Thaw.app/Contents/MacOS/Thaw" \
             --expedition --mute --screenshot title.png
 
+      # The same evidence from Windows, drawn by the WARP software renderer
+      # because the runner has no GPU. It does not gate the release either.
+      - name: Title frame from the packaged Windows game
+        if: matrix.os == 'windows'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          WGPU_BACKEND: dx12
+          WGPU_FORCE_FALLBACK_ADAPTER: "1"
+        run: |
+          unzipped="$(cygpath -u "$RUNNER_TEMP")/unzipped"
+          mkdir -p shot "$unzipped"
+          $PY -m zipfile -e dist/Thaw-*-windows-*.zip "$unzipped"
+          game=("$unzipped"/Thaw-*-windows-*/Thaw.exe)
+          cd shot && "${game[0]}" --expedition --mute --screenshot title.png
+
       - uses: actions/upload-artifact@v4
-        if: matrix.os == 'macos'
+        if: matrix.os == 'macos' || matrix.os == 'windows'
         with:
           name: title-${{ matrix.os }}-${{ matrix.arch }}
           path: shot/
@@ -175,7 +207,8 @@ jobs:
   cask-check:
     name: Check the cask inputs
     needs: build
-    if: "!startsWith(github.ref, 'refs/tags/game-')"
+    # The tap deploy key is a secret of the public repository only.
+    if: "!startsWith(github.ref, 'refs/tags/game-') && github.repository == 'jeffreykentjr/thaw'"
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -222,10 +255,16 @@ jobs:
           python3 tools/release/package_viewer.py publish --tag "$GITHUB_REF_NAME" --dist dist
           cat dist/SHA256SUMS
 
-      # The deploy key can write to the tap repository and nothing else.
+      # The deploy key can write to the tap repository and nothing else. A
+      # test build (a suffixed tag) never moves the cask.
       - name: Update the Homebrew cask
         env:
           HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
         run: |
+          version="${GITHUB_REF_NAME#game-}"
+          if [[ "$version" == *-* ]]; then
+            echo "Test build $version: the cask stays on the latest release."
+            exit 0
+          fi
           python3 tools/release/update_cask.py push \
             --version "$GITHUB_REF_NAME" --sums dist/SHA256SUMS

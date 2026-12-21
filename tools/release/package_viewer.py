@@ -7,6 +7,7 @@ script turns that executable into the per-platform downloads:
 
     linux    Thaw-<v>-linux-<arch>.tar.gz and, with appimagetool, an AppImage
     macos    Thaw-<v>-macos-<arch>.zip holding an ad hoc signed Thaw.app
+    windows  Thaw-<v>-windows-<arch>.zip holding Thaw.exe (experimental)
 
 The macOS `ditto` archive keeps the app's signature. That zip is the download
 the Homebrew cask installs (tools/release/update_cask.py).
@@ -39,6 +40,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Sequence
@@ -58,7 +60,7 @@ LFS_POINTER = b"version https://git-lfs.github.com/spec/"
 EMBEDDED_ART = ((ASSETS / "mesh", "*.glb"), (ASSETS / "ui", "*.png"))
 ARCH_ALIASES = {"x86_64": "x86_64", "amd64": "x86_64", "x64": "x86_64",
                 "arm64": "arm64", "aarch64": "arm64"}
-TARGETS = {("linux", "x86_64"), ("linux", "arm64"), ("macos", "arm64")}
+TARGETS = {("linux", "x86_64"), ("linux", "arm64"), ("macos", "arm64"), ("windows", "x86_64")}
 
 GUIDE = """Thaw
 
@@ -114,6 +116,15 @@ time: open System Settings, Privacy and Security, scroll to the message about
 Thaw and click Open Anyway, then confirm. This is needed once per version.
 Saves live in ~/Library/Application Support/thaw.
 """,
+    "windows": """
+Windows (experimental)
+Unzip this folder anywhere and run Thaw.exe. The game needs Windows 10 or 11
+on x86_64 and a graphics driver with DirectX 12 or Vulkan. The build is not
+signed, so the first launch may show "Windows protected your PC": choose
+More info, then Run anyway.
+Saves live in %APPDATA%\\thaw.
+Report problems at https://github.com/jeffreykentjr/thaw/issues/1
+""",
 }
 
 DESKTOP_ENTRY = """[Desktop Entry]
@@ -140,7 +151,7 @@ class Target:
 
 def host_target() -> Target:
     """The target that matches this machine."""
-    system = {"Linux": "linux", "Darwin": "macos"}.get(platform.system())
+    system = {"Linux": "linux", "Darwin": "macos", "Windows": "windows"}.get(platform.system())
     arch = ARCH_ALIASES.get(platform.machine().lower())
     if system is None or arch is None:
         raise SystemExit(f"Unsupported host {platform.system()} {platform.machine()}")
@@ -309,9 +320,27 @@ def package_linux(stage: Path, version: str, target: Target, out: Path, work: Pa
     return files
 
 
+def package_windows(stage: Path, binary: Path, version: str, target: Target, out: Path,
+                    check: bool) -> list[Path]:
+    """Thaw.exe and the notes in one folder, zipped with that folder at the root."""
+    program = stage / f"{APP_NAME}.exe"
+    shutil.copy2(binary, program)
+    if check:
+        smoke_check(program, stage)
+    archive = out / f"{target.stem(version)}.zip"
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+        for path in sorted(stage.rglob("*")):
+            if path.is_file():
+                z.write(path, path.relative_to(stage.parent).as_posix())
+    return [archive]
+
+
 def smoke_check(program: Path, cwd: Path, timeout: int = 180) -> None:
     """Start every mission and finish First supply away from the source tree."""
-    run(program, "--check-expedition", cwd=cwd, timeout=timeout)
+    # Hand over the console streams explicitly: the Windows game is a GUI
+    # program, which otherwise starts with none and the check's log is lost.
+    run(program, "--check-expedition", cwd=cwd, timeout=timeout,
+        stdout=sys.stdout, stderr=sys.stderr)
 
 
 def strip_binary(program: Path, target: Target) -> None:
@@ -321,7 +350,8 @@ def strip_binary(program: Path, target: Target) -> None:
 
 
 def default_binary(target: Target) -> Path:
-    return VIEWER / "target" / "release" / "thaw-viewer"
+    name = "thaw-viewer.exe" if target.os == "windows" else "thaw-viewer"
+    return VIEWER / "target" / "release" / name
 
 
 def package(args: argparse.Namespace) -> dict:
@@ -345,6 +375,9 @@ def package(args: argparse.Namespace) -> dict:
         if target.os == "macos":
             files = package_macos(stage, binary, version, target, out, work,
                                   check=not args.no_check)
+        elif target.os == "windows":
+            files = package_windows(stage, binary, version, target, out,
+                                    check=not args.no_check)
         else:
             program = stage / APP_NAME
             shutil.copy2(binary, program)
@@ -400,10 +433,20 @@ def write_checksums(files: Sequence[Path], out: Path) -> Path:
 
 
 def release_notes(version: str) -> str:
-    return (f"Thaw {version}, the playable desktop game for Linux and macOS.\n\n"
+    """Release text. A suffixed version is a test build, published as a prerelease."""
+    if "-" in version:
+        lead = (f"Thaw {version} is a test build. The latest release is the one to "
+                "install for everyday play.\n\n")
+    else:
+        lead = f"Thaw {version}, the playable desktop game for Linux and macOS.\n\n"
+    return (lead +
             "macOS: `brew install --cask jeffreykentjr/thaw/thaw`, or the zip "
             "for Apple silicon.\n"
             "Linux: the tar.gz or the AppImage for x86_64 or arm64.\n"
+            "Windows (experimental): unzip the windows-x86_64 zip and run Thaw.exe. "
+            "It is not signed, so on \"Windows protected your PC\" choose More info, "
+            "then Run anyway. Report problems at "
+            "https://github.com/jeffreykentjr/thaw/issues/1\n"
             "SHA256SUMS lists the checksums.\n\n"
             "Install notes, including the first launch of a zip download on macOS: "
             "https://github.com/jeffreykentjr/thaw/blob/main/docs/release/desktop.md\n")
@@ -421,7 +464,7 @@ def parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("package", help="lay out and archive one platform's download")
     p.add_argument("--version", required=True, help="X.Y.Z or the game-X.Y.Z tag")
-    p.add_argument("--os", choices=("linux", "macos"), help="default: this host")
+    p.add_argument("--os", choices=("linux", "macos", "windows"), help="default: this host")
     p.add_argument("--arch", help="x86_64 or arm64; default: this host")
     p.add_argument("--binary", help="the built viewer; default: thaw-viewer/target/release")
     p.add_argument("--out", default=str(DEFAULT_OUT), help=f"default: {DEFAULT_OUT}")

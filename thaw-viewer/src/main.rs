@@ -60,6 +60,9 @@
 //! `?jump=`, `?camera=`, `?zoom=` and `?follow=` work as the native flags
 //! do.
 
+// A release build on Windows opens no console window beside the game.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod adapter;
 mod agents;
 mod art;

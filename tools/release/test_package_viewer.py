@@ -41,9 +41,14 @@ class Names(unittest.TestCase):
         self.assertEqual(pv.Target("linux", "arm64").stem("1.0.0"), "Thaw-1.0.0-linux-arm64")
         with self.assertRaises(SystemExit):
             pv.parse_target("macos", "x86_64")
-        for os_name in ("plan9", "windows"):
+        self.assertEqual(pv.parse_target("windows", "amd64"), pv.Target("windows", "x86_64"))
+        for os_name, arch in (("plan9", "x86_64"), ("windows", "arm64")):
             with self.assertRaises(SystemExit, msg=os_name):
-                pv.parse_target(os_name, "x86_64")
+                pv.parse_target(os_name, arch)
+
+    def test_windows_binary_has_the_exe_suffix(self) -> None:
+        self.assertEqual(pv.default_binary(pv.Target("windows", "x86_64")).name, "thaw-viewer.exe")
+        self.assertEqual(pv.default_binary(pv.Target("linux", "x86_64")).name, "thaw-viewer")
 
 
 class Files(unittest.TestCase):
@@ -90,7 +95,10 @@ class MacMetadata(unittest.TestCase):
         linux = pv.player_readme(pv.Target("linux", "x86_64"))
         self.assertIn("libxkbcommon-x11-0", linux)
         self.assertIn("--appimage-extract-and-run", linux)
-        for notes in (mac, linux):
+        windows = pv.player_readme(pv.Target("windows", "x86_64"))
+        self.assertIn("Run anyway", windows)
+        self.assertIn("%APPDATA%\\thaw", windows)
+        for notes in (mac, linux, windows):
             self.assertIn("https://jeffreykent.dev/docs/thaw/first-supply.html", notes)
 
 
@@ -158,6 +166,25 @@ class PackageLinux(unittest.TestCase):
     def test_missing_license_is_an_error(self) -> None:
         with self.assertRaises(SystemExit):
             pv.package(self.args("linux", license=str(self.tmp / "nope")))
+
+
+class PackageWindows(PackageLinux):
+    """The Windows zip, built from the same stand-in binary."""
+
+    def test_windows_zip_layout(self) -> None:
+        with mock.patch.object(pv, "smoke_check") as check:
+            summary = pv.package(self.args("windows", no_check=False))
+        program, cwd = check.call_args.args
+        self.assertEqual(program.name, "Thaw.exe")
+        self.assertEqual(program.parent, cwd)
+        self.assertEqual([f["name"] for f in summary["files"]], ["Thaw-0.2.0-windows-x86_64.zip"])
+        with zipfile.ZipFile(self.tmp / "out" / "Thaw-0.2.0-windows-x86_64.zip") as z:
+            names = set(z.namelist())
+            self.assertEqual(z.read("Thaw-0.2.0-windows-x86_64/Thaw.exe"), b"stand-in")
+        root = "Thaw-0.2.0-windows-x86_64/"
+        for expected in ("Thaw.exe", "LICENSE.txt", "README-player.txt", "Credits/Assets.txt"):
+            self.assertIn(root + expected, names)
+        self.assertTrue(all(n.startswith(root) for n in names))
 
 
 class PackageMac(unittest.TestCase):
@@ -241,6 +268,14 @@ class Publish(unittest.TestCase):
         self.assertNotIn("--prerelease", self.publish()[0])
         (self.tmp / "Thaw-1.0.0-rc.1-linux-x86_64.tar.gz").write_bytes(b"x")
         self.assertIn("--prerelease", self.publish("game-1.0.0-rc.1")[0])
+
+    def test_notes_mark_test_builds_and_windows(self) -> None:
+        stable, test = pv.release_notes("1.0.0"), pv.release_notes("1.0.1-windows.1")
+        self.assertNotIn("test build", stable)
+        self.assertIn("Thaw 1.0.1-windows.1 is a test build", test)
+        for notes in (stable, test):
+            self.assertIn("Windows (experimental)", notes)
+            self.assertIn("Run anyway", notes)
 
 
 class Aur(unittest.TestCase):

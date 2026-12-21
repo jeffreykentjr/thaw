@@ -24,6 +24,10 @@ On macOS 11 or later, unzip the download, move Thaw to Applications and open it.
 
 On Linux, extract the tarball and run `./Thaw`, or make the AppImage executable with `chmod +x` and run it. The game needs a Vulkan driver, ALSA or PipeWire for sound, and glibc 2.39 or later (Ubuntu 24.04, Debian 13, Fedora 40 or newer). The [install notes](https://github.com/jeffreykentjr/thaw/blob/main/docs/release/desktop.md#installing) list the packages and what to do if the AppImage won’t start.
 
+### Windows (experimental)
+
+A test build for Windows 10 and 11 on x86_64 is available. It needs a graphics driver with DirectX 12 or Vulkan. Download `Thaw-0.1.1-windows.1-windows-x86_64.zip` from the [Windows test release](https://github.com/jeffreykentjr/thaw/releases/tag/game-0.1.1-windows.1), unzip it and run `Thaw.exe`. The game isn’t signed, so Windows may show “Windows protected your PC” on the first launch. Choose **More info**, then **Run anyway**. Saves are in `%APPDATA%\thaw`. Report problems on [the Windows issue](https://github.com/jeffreykentjr/thaw/issues/1).
+
 The game opens at the expedition menu. Continue with [First supply](first-supply.md).
 
 ## Build the game from source

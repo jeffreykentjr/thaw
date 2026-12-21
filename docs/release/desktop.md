@@ -3,8 +3,9 @@
 The playable desktop game is the viewer built with the `expedition` feature.
 One executable holds the simulator, the art, the sounds, the eight missions
 and the challenges, so nothing else is installed and no network connection is
-needed. Releases cover Linux on x86_64 and arm64 and macOS on Apple silicon.
-Windows and Intel Macs are not supported.
+needed. Releases cover Linux on x86_64 and arm64 and macOS on Apple silicon,
+plus an experimental Windows build for x86_64 that has not yet been confirmed
+on real hardware. Intel Macs are not supported.
 
 Each `game-X.Y.Z` tag publishes:
 
@@ -21,6 +22,7 @@ Each `game-X.Y.Z` tag publishes:
 | Linux x86_64 | `Thaw-X.Y.Z-linux-x86_64.tar.gz`, `Thaw-X.Y.Z-x86_64.AppImage` |
 | Linux arm64 | `Thaw-X.Y.Z-linux-arm64.tar.gz`, `Thaw-X.Y.Z-aarch64.AppImage` |
 | macOS, Apple silicon | `Thaw-X.Y.Z-macos-arm64.zip` |
+| Windows x86_64 (experimental) | `Thaw-X.Y.Z-windows-x86_64.zip` |
 
 ## Installing
 
@@ -70,6 +72,17 @@ its `Exec` and `Icon` lines to the extracted `Thaw` and `thaw.png`.
 
 Saves are in `$XDG_DATA_HOME/thaw`, otherwise `~/.local/share/thaw`.
 
+### Windows (experimental)
+
+Unzip the download anywhere and run `Thaw.exe` in the extracted folder. The
+game needs Windows 10 or 11 on x86_64 and a graphics driver with DirectX 12 or
+Vulkan. The executable is not signed, so SmartScreen may block the first
+launch with "Windows protected your PC": choose More info, then Run anyway.
+
+Saves are in `%APPDATA%\thaw`. Problems go on
+[issue 1](https://github.com/jeffreykentjr/thaw/issues/1) until a tester has
+confirmed the build.
+
 ### Checking a download
 
 ```sh
@@ -77,25 +90,35 @@ sha256sum -c SHA256SUMS --ignore-missing      # Linux
 shasum -a 256 -c SHA256SUMS --ignore-missing  # macOS
 ```
 
+On Windows, in PowerShell, compare
+`(Get-FileHash Thaw-X.Y.Z-windows-x86_64.zip).Hash` with its line in
+`SHA256SUMS` (PowerShell prints it in upper case).
+
 ## Maintainer steps
 
 ### What runs
 
 `.github/workflows/release-viewer.yml` runs on a `game-X.Y.Z` tag and on a
-manual run. Both build the three targets on GitHub-hosted runners
-(`ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15`), package
+manual run. Both build the four targets on GitHub-hosted runners
+(`ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15`, `windows-2025`), package
 with [`tools/release/package_viewer.py`](../../tools/release/package_viewer.py),
 and run `--check-expedition` on the packaged executable away from the source
 tree. That check starts every mission and completes First supply. Each Mac
 build also unzips its download, verifies the signature and saves a title
 frame from the packaged app as the `title-macos-<arch>` artifact; that step
 does not gate the release, because a hosted Mac's GPU may refuse to render.
+The Windows build does the same with the WARP software renderer
+(`WGPU_BACKEND=dx12`, `WGPU_FORCE_FALLBACK_ADAPTER=1`) and saves
+`title-windows-x86_64`; the runner has no GPU, and that step does not gate
+the release either. The Windows steps run in Git Bash, with checkout line
+endings left alone so the embedded missions and text match the other builds.
 
 A manual run stops there and keeps the downloads as workflow artifacts. A tag
 then:
 
 1. creates the GitHub release (a prerelease when the version has a suffix,
-   such as `0.2.0-rc.1`), uploads the downloads and `SHA256SUMS`;
+   such as `0.2.0-rc.1` or `0.1.1-windows.1`), uploads the downloads and
+   `SHA256SUMS`;
 2. runs [`tools/release/update_cask.py`](../../tools/release/update_cask.py),
    which writes `Casks/thaw.rb` with the new version and the two Mac zip
    hashes and pushes it to the tap with the `HOMEBREW_TAP_DEPLOY_KEY` secret.
@@ -170,6 +193,12 @@ The downloads land in `thaw-viewer/target/desktop/`. With `appimagetool` on
 `PATH` (or `--appimagetool PATH`), Linux also gets an AppImage. On Fedora
 without the Wayland and ALSA development packages, point `PKG_CONFIG_PATH` at
 `.pc` stubs for `wayland-client` and `alsa`.
+
+### Windows signing
+
+The Windows executable is unsigned, so SmartScreen warns on the first launch.
+A code signing certificate would remove that warning. Scoop and winget
+manifests could follow once a tester has confirmed the build.
 
 ### Optional: a DOI
 

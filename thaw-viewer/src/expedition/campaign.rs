@@ -157,16 +157,49 @@ impl Default for Campaign {
 }
 
 pub(super) fn profile() -> Option<PathBuf> {
-    let root = std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .or_else(|| {
-            let home = PathBuf::from(std::env::var_os("HOME")?);
-            Some(home.join(if cfg!(target_os = "macos") {
-                "Library/Application Support"
-            } else {
-                ".local/share"
-            }))
-        })?;
+    let var = |name: &str| std::env::var_os(name).map(PathBuf::from);
+    profile_in(
+        var("XDG_DATA_HOME"),
+        var("APPDATA"),
+        var("HOME"),
+        Host::current(),
+    )
+}
+
+/// The operating system families whose save folders differ.
+#[derive(Clone, Copy)]
+enum Host {
+    Windows,
+    Macos,
+    Other,
+}
+
+impl Host {
+    fn current() -> Self {
+        if cfg!(windows) {
+            Host::Windows
+        } else if cfg!(target_os = "macos") {
+            Host::Macos
+        } else {
+            Host::Other
+        }
+    }
+}
+
+/// The save file under XDG_DATA_HOME when it is set. Otherwise Windows uses
+/// roaming app data, since it sets no HOME by default; macOS uses Application
+/// Support and the rest use ~/.local/share.
+fn profile_in(
+    xdg: Option<PathBuf>,
+    appdata: Option<PathBuf>,
+    home: Option<PathBuf>,
+    host: Host,
+) -> Option<PathBuf> {
+    let root = xdg.or_else(|| match host {
+        Host::Windows => appdata,
+        Host::Macos => home.map(|h| h.join("Library/Application Support")),
+        Host::Other => home.map(|h| h.join(".local/share")),
+    })?;
     Some(root.join("thaw/expedition.json"))
 }
 
@@ -266,5 +299,42 @@ impl Campaign {
         if !self.completed.contains(&id) {
             self.completed.push(id);
         }
+    }
+}
+
+#[cfg(test)]
+mod profile_tests {
+    use super::{Host, profile_in};
+    use std::path::PathBuf;
+
+    fn p(s: &str) -> Option<PathBuf> {
+        Some(PathBuf::from(s))
+    }
+
+    #[test]
+    fn each_host_saves_in_its_usual_folder() {
+        let save = |host| profile_in(None, p("C:/Users/a/AppData/Roaming"), p("/home/a"), host);
+        assert_eq!(
+            save(Host::Windows),
+            p("C:/Users/a/AppData/Roaming/thaw/expedition.json")
+        );
+        assert_eq!(
+            save(Host::Macos),
+            p("/home/a/Library/Application Support/thaw/expedition.json")
+        );
+        assert_eq!(
+            save(Host::Other),
+            p("/home/a/.local/share/thaw/expedition.json")
+        );
+    }
+
+    #[test]
+    fn xdg_data_home_wins_and_a_missing_folder_means_no_save() {
+        assert_eq!(
+            profile_in(p("/x"), p("/appdata"), p("/home/a"), Host::Windows),
+            p("/x/thaw/expedition.json")
+        );
+        assert_eq!(profile_in(None, None, p("/home/a"), Host::Windows), None);
+        assert_eq!(profile_in(None, p("/appdata"), None, Host::Other), None);
     }
 }
