@@ -264,6 +264,11 @@ pub struct UiArt {
     /// Round role portraits (surveyor, engineer, biologist, cartographer), rendered from
     /// the suit GLBs by `tools/viewer/render_scientist_portraits.py`.
     portraits: [Handle<Image>; 4],
+    /// Curie and Dewar, who speak from the station and are never on the map.
+    #[cfg(feature = "expedition")]
+    curie: Handle<Image>,
+    #[cfg(feature = "expedition")]
+    dewar: Handle<Image>,
     pip_on: Handle<Image>,
     pip_off: Handle<Image>,
     diamond: Handle<Image>,
@@ -336,6 +341,16 @@ impl FromWorld for UiArt {
                     include_bytes!("../../assets/ui/portrait_cartographer.png"),
                 ),
             ],
+            #[cfg(feature = "expedition")]
+            curie: png(
+                &mut images,
+                include_bytes!("../../assets/ui/portrait_curie.png"),
+            ),
+            #[cfg(feature = "expedition")]
+            dewar: png(
+                &mut images,
+                include_bytes!("../../assets/ui/portrait_dewar.png"),
+            ),
             pip_on: png(
                 &mut images,
                 include_bytes!("../../assets/ui/frames/pip_on.png"),
@@ -382,6 +397,21 @@ impl UiArt {
     /// A scientist's round portrait, by agent index (the roles cycle).
     pub fn portrait(&self, agent: usize) -> Handle<Image> {
         self.portraits[agent % self.portraits.len()].clone()
+    }
+
+    /// The portrait of a speaker by name. None for a name without one, so
+    /// that nobody speaks with another's face.
+    #[cfg(feature = "expedition")]
+    pub fn speaker(&self, name: &str) -> Option<Handle<Image>> {
+        Some(match name {
+            "Fourier" => self.portrait(0),
+            "Kepler" => self.portrait(1),
+            "Margulis" => self.portrait(2),
+            "Wegener" => self.portrait(3),
+            "Curie" => self.curie.clone(),
+            "Dewar" => self.dewar.clone(),
+            _ => return None,
+        })
     }
 
     /// A shape image, tinted.

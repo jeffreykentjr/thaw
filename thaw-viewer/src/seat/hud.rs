@@ -64,6 +64,10 @@ const MINIMAP_EGO_COMPACT: f32 = 112.0;
 const TURN_HEIGHT: f32 = 156.0;
 const ALERT_HEIGHT: f32 = 46.0;
 
+mod conditions;
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+mod exposure;
+mod ground;
 #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
 mod instrument;
 
@@ -77,6 +81,7 @@ impl Plugin for SeatHudPlugin {
     fn build(&self, app: &mut App) {
         #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
         instrument::install(app);
+        conditions::install(app);
         app.init_resource::<ReceiptCache>()
             .init_resource::<SeatDetailsOpen>()
             .init_resource::<SeatAlerts>()
@@ -252,7 +257,7 @@ pub(crate) struct ScientistCard;
 
 /// Panels placed by `layout_hud`.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
-enum Slot {
+pub(crate) enum Slot {
     Who,
     Turn,
     Alert,
@@ -425,6 +430,10 @@ fn stack_left(
     scale: Res<UiScale>,
     slots: Query<(&Slot, &Node, &ComputedNode, &Visibility)>,
     roots: Query<&ComputedNode, With<ToastLaneRoot>>,
+    lists: Query<
+        (&Node, &ComputedNode, Option<&InheritedVisibility>),
+        With<super::controls::PreviewCard>,
+    >,
     mut lane: ResMut<ToastLane>,
 ) {
     let size = logical(&window, scale.0);
@@ -450,7 +459,20 @@ fn stack_left(
             (*slot == Slot::Comms && *vis != Visibility::Hidden)
                 .then(|| size.y - bottom - computed.size().y * computed.inverse_scale_factor())
         });
-        if crew_top.is_some_and(|crew| top + height + space::MD > crew) {
+        // An open order list stands on the crew's panel.
+        let list_top = lists.iter().find_map(|(node, computed, seen)| {
+            let Val::Px(bottom) = node.bottom else {
+                return None;
+            };
+            let tall = computed.size().y * computed.inverse_scale_factor();
+            (tall > 0. && node.display != Display::None && seen.is_none_or(|v| v.get()))
+                .then_some(size.y - bottom - tall)
+        });
+        let below = [crew_top, list_top].into_iter().flatten();
+        if below
+            .min_by(f32::total_cmp)
+            .is_some_and(|panel| top + height + space::MD > panel)
+        {
             let right_bottom = slots
                 .iter()
                 .filter(|(slot, node, _, vis)| {
@@ -1619,6 +1641,16 @@ fn own_action(replay: &Replay, frame: &Frame, seat: usize) -> Option<String> {
     })
 }
 
+/// The scientist who files a treatment is giving it.
+fn care_words(state: &SeatState, words: String) -> String {
+    match &state.latest {
+        Some(view) if super::treatment::treats(&view.obs) => {
+            words.replace("In quarantine", "Giving treatment")
+        }
+        _ => words,
+    }
+}
+
 /// Standing-order feedback is available only for explicitly granted crew.
 fn order_words(state: &SeatState, scientist: u32) -> Option<String> {
     let controller = state.hello.as_ref()?.controller.as_ref()?;
@@ -1633,13 +1665,18 @@ fn order_words(state: &SeatState, scientist: u32) -> Option<String> {
         .iter()
         .find(|o| o.scientist == scientist)?;
     let phase = match order.phase.as_str() {
+        "traveling" => "traveling",
+        "recovering" => "resting",
+        "watching" => "watching the gauges",
+        waiting if waiting.starts_with("waiting") => waiting,
         "outbound" => "traveling to supplies",
-        "returning" => "returning to station",
+        "returning" | "returning with part of a pack" => "returning to station",
         "gathering" => "gathering supplies",
         "processing" => "making supplies",
-        "depositing" => "delivering supplies",
+        "delivering" | "depositing" => "delivering supplies",
         "building" => "constructing",
         "maintaining" => "maintaining equipment",
+        "starting treatment" => "starting treatment",
         "storing" => "storing raw goods",
         "taking" => "collecting stored goods",
         "done" => "finished",
@@ -1670,18 +1707,7 @@ fn command_words(
         let environment = state
             .latest
             .as_ref()
-            .and_then(|v| {
-                let here = v.obs.agent.zone?;
-                let zone = v.obs.world.iter().find(|z| z.zone_id == Some(here))?;
-                let mut parts = Vec::new();
-                if zone.weather_active == Some(true) {
-                    parts.push("Weather active".to_string());
-                }
-                if let Some(level) = zone.extraction_pollution {
-                    parts.push(format!("Pollution {level:.2}"));
-                }
-                (!parts.is_empty()).then(|| parts.join("; "))
-            })
+            .and_then(|v| conditions::surroundings(&v.obs, arm.pace_tps as f32))
             .unwrap_or_else(|| "B: actions   Tab: scientist".into());
         return if let Some(order) = order {
             ("ORDER UNDER WAY", order, environment.clone())
@@ -1689,6 +1715,7 @@ fn command_words(
             (
                 "CREW CONTROL",
                 own_action(replay, frame, seat)
+                    .map(|w| care_words(state, w))
                     .unwrap_or_else(|| "B: actions   Tab: scientist".into()),
                 environment,
             )
@@ -1927,6 +1954,38 @@ fn frac(v: f32, max: f32) -> f32 {
     }
 }
 
+/// Goods loaded on the transport. The standard supplies and custom cargo
+/// arrive through separate parts of the same public seat observation.
+pub(crate) fn hold_counts(obs: &SeatObservation) -> Vec<(String, u64, u64)> {
+    let Some(hold) = &obs.extraction else {
+        return Vec::new();
+    };
+    let mut counts = Vec::new();
+    for (name, value) in [
+        ("Heat", &hold.heat_cells),
+        ("Fuel", &hold.fuel_rods),
+        ("Filters", &hold.filter_compound),
+    ] {
+        if let Some(value) = value
+            && let Some(required) = value["required"].as_u64()
+            && required > 0
+            && let Some(stored) = value["stored"].as_u64()
+        {
+            counts.push((name.into(), stored, required));
+        }
+    }
+    for g in obs.scenario_item_progress.iter().flatten() {
+        if matches!(g.item, thaw_protocol::types::ItemType::Custom(_)) && g.required > 0 {
+            counts.push((
+                scenario_item_words(&g.item),
+                g.delivered.into(),
+                g.required.into(),
+            ));
+        }
+    }
+    counts
+}
+
 /// The public team counters for configured delivery and structure goals.
 /// This deliberately uses only the current seat's filtered observation.
 fn scenario_progress_words(
@@ -1934,7 +1993,13 @@ fn scenario_progress_words(
     episode: &thaw_protocol::seat::SeatEpisode,
 ) -> Option<String> {
     let mut lines = Vec::new();
-    if episode.scenario_goal_groups.is_empty() {
+    if obs.extraction.is_some() {
+        lines.extend(
+            hold_counts(obs)
+                .into_iter()
+                .map(|(name, have, need)| format!("Hold: {name}  {have}/{need}")),
+        );
+    } else if episode.scenario_goal_groups.is_empty() {
         if let Some(items) = &obs.scenario_item_progress {
             lines.extend(items.iter().map(|progress| {
                 format!(
@@ -2267,6 +2332,53 @@ fn now(replay: &Replay, pb: Option<&Playback>) -> f32 {
     pb.map_or(replay.last_tick(), |p| p.tick)
 }
 
+/// Show each load separately where samples spoil. Two half loads do
+/// not last as long as one full one.
+fn road_cargo(carried: &[String]) -> String {
+    carried
+        .iter()
+        .map(|item| {
+            let Some((name, amount)) = item.rsplit_once(" x") else {
+                return item.clone();
+            };
+            let short = match name {
+                "xenoflora_sample" => "Sample",
+                "geothermal_ore" => "Ore",
+                "cryo_crystal" => "Crystal",
+                _ => return crate::hud::cargo_summary(std::slice::from_ref(item)),
+            };
+            format!("{short} {amount}")
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The pack's fill, saying which loads still have to go through the furnace.
+fn cargo_count(carried: &[String], slots: usize) -> String {
+    let raw = carried
+        .iter()
+        .filter(|item| {
+            [
+                "geothermal_ore",
+                "cryo_crystal",
+                "xenoflora_sample",
+                "obsidian",
+                "moon_ice",
+            ]
+            .iter()
+            .any(|raw| item.starts_with(raw))
+        })
+        .count();
+    let mut words = format!("{}/{slots}", carried.len());
+    if raw > 0 {
+        words.push_str(&format!("  {raw} raw"));
+    }
+    if carried.len() > raw {
+        words.push_str(&format!("  {} ready", carried.len() - raw));
+    }
+    words
+}
+
 fn seat_inventory_slots(seat: &SeatState, shared_default: u32) -> usize {
     seat.latest
         .as_ref()
@@ -2521,7 +2633,7 @@ fn update_hud(
                     me.and_then(|a| a.energy).unwrap_or(0.0)
                 ),
             ),
-            SeatText::CargoCount => set(&mut t, format!("{}/{inventory_slots}", carried.len())),
+            SeatText::CargoCount => set(&mut t, cargo_count(&carried, inventory_slots)),
             SeatText::Bandwidth => set(
                 &mut t,
                 bw.map_or_else(
@@ -2532,6 +2644,8 @@ fn update_hud(
             SeatText::Cargo => {
                 let words = if carried.is_empty() {
                     "Empty".to_string()
+                } else if seat.water {
+                    road_cargo(&carried)
                 } else {
                     crate::hud::cargo_summary(&carried)
                 };
@@ -2723,7 +2837,7 @@ fn update_portraits(
 
 /// The alert strip's words from the seat's own observation: the most
 /// urgent of a failing station, a system offline or a low reserve, and
-/// its value ("Biofilter reserve low", "25%").
+/// its value ("Filter reserve low", "25%").
 fn alert_words(obs: &SeatObservation) -> Option<(String, String)> {
     if obs.base.integrity <= 30.0 {
         return Some((
@@ -2732,9 +2846,9 @@ fn alert_words(obs: &SeatObservation) -> Option<(String, String)> {
         ));
     }
     let lanes = [
-        ("Thermal", &obs.base.subsystems.thermal),
+        ("Heat", &obs.base.subsystems.thermal),
         ("Power", &obs.base.subsystems.power),
-        ("Biofilter", &obs.base.subsystems.biofilter),
+        ("Filter", &obs.base.subsystems.biofilter),
     ];
     if let Some((name, _)) = lanes.iter().find(|(_, s)| !s.operational) {
         return Some((format!("{name} offline"), "0%".into()));
@@ -3140,7 +3254,7 @@ fn seat_alerts(seat: Res<SeatRes>, mut alerts: ResMut<SeatAlerts>, mut queue: Re
         if low && !alerts.low[i] && alerts.seen {
             queue.push(Toast::new(
                 UiIcon::lane(LANES[i]),
-                &format!("{} reserve low", words::lane(LANES[i])),
+                &format!("{} reserve low", words::reserve(LANES[i])),
                 &format!(
                     "{} left. Bring supplies to the station",
                     words::percent((lane.buffer / lane.buffer_max) as f32)
@@ -3474,6 +3588,31 @@ mod tests {
         let lane = app.world().resource::<ToastLane>();
         assert_eq!(lane.left, 640.0 - edge_for(640.0) - 200.0);
         assert_eq!(lane.top, 158.0 + space::MD);
+        // So does a short one, while the order list is up.
+        app.world_mut()
+            .get_mut::<ComputedNode>(root)
+            .unwrap()
+            .size
+            .y = 44.0;
+        app.update();
+        assert_eq!(app.world().resource::<ToastLane>().left, edge_for(640.0));
+        app.world_mut().spawn((
+            super::super::controls::PreviewCard,
+            InheritedVisibility::VISIBLE,
+            Node {
+                bottom: Val::Px(280.0),
+                ..default()
+            },
+            ComputedNode {
+                size: Vec2::new(200.0, 40.0),
+                ..default()
+            },
+        ));
+        app.update();
+        assert_eq!(
+            app.world().resource::<ToastLane>().left,
+            640.0 - edge_for(640.0) - 200.0
+        );
     }
 
     #[test]
@@ -3836,6 +3975,31 @@ mod tests {
     }
 
     #[test]
+    fn samples_in_the_same_pack_can_spoil_at_different_times() {
+        assert_eq!(
+            road_cargo(&["xenoflora_sample x2".into(), "xenoflora_sample x5".into()]),
+            "Sample 2, Sample 5"
+        );
+    }
+
+    #[test]
+    fn the_cargo_count_tells_ore_from_finished_goods() {
+        let pack = |items: &[&str]| {
+            let items: Vec<String> = items.iter().map(|i| i.to_string()).collect();
+            cargo_count(&items, 4)
+        };
+        assert_eq!(pack(&[]), "0/4");
+        assert_eq!(
+            pack(&["geothermal_ore x5", "cryo_crystal x5"]),
+            "2/4  2 raw"
+        );
+        assert_eq!(
+            pack(&["geothermal_ore x5", "heat_cell x4"]),
+            "2/4  1 raw  1 ready"
+        );
+    }
+
+    #[test]
     fn cargo_capacity_comes_from_the_acting_seat_view() {
         let (mut seat, _, _) = session_state(None);
         let shared_default = seat.hello.as_ref().unwrap().episode.inventory_slots;
@@ -3853,6 +4017,28 @@ mod tests {
         };
         seat.latest.as_mut().unwrap().obs.agent.inventory = vec![slot; 3];
         assert_eq!(seat_inventory_slots(&seat, shared_default), 3);
+    }
+
+    #[test]
+    fn the_hold_lists_the_goods_owed_including_custom_cargo() {
+        let (mut seat, _, _) = session_state(None);
+        let episode = &seat.hello.as_ref().unwrap().episode;
+        let obs = &mut seat.latest.as_mut().unwrap().obs;
+        obs.extraction = Some(thaw_protocol::seat::SeatExtraction {
+            heat_cells: Some(serde_json::json!({"stored": 8, "required": 20})),
+            fuel_rods: Some(serde_json::json!({"stored": 4, "required": 18})),
+            filter_compound: Some(serde_json::json!({"stored": 0, "required": 0})),
+            ticks_until_extraction: Some(300),
+        });
+        obs.scenario_item_progress = Some(vec![thaw_protocol::wire::ScenarioItemProgress {
+            item: thaw_protocol::types::ItemType::Custom("frostglass".into()),
+            delivered: 12,
+            required: 24,
+        }]);
+        assert_eq!(
+            scenario_progress_words(obs, episode).as_deref(),
+            Some("Hold: Heat  8/20\nHold: Fuel  4/18\nHold: Frostglass  12/24")
+        );
     }
 
     #[test]

@@ -3,7 +3,7 @@ seed = 714
 tick_rate = 60
 realtime_lock = false
 mode = "scenario"
-max_ticks = 900
+max_ticks = 1200
 
 resources = [
     { zone_id = 101, resource_type = "cryo_crystal", quantity_max = 30.0, quality = 1.0, regen_rate = 0.1, requires_thaw_level = 0.0, harvest_noise = 0.0 },
@@ -13,8 +13,8 @@ resources = [
 
 [[disasters]]
 id = 0
-trigger = { type = "at_tick", tick = 72 }
-effect = { type = "flood", routes = [0, 1], zones = [], temporary = true, duration_ticks = 828 }
+trigger = { type = "at_tick", tick = 85 }
+effect = { type = "flood", routes = [0, 1], zones = [], temporary = true, duration_ticks = 260 }
 
 [map]
 zones = [
@@ -43,12 +43,12 @@ thaw_centers = [{ intensity = 1.0, position = { x = 0.0, y = 0.0 } }]
 [outpost]
 zone_id = 100
 position = { x = 0.0, y = 0.0 }
-initial_integrity = 100.0
+initial_integrity = 45.0
 processing_slots = 1
 raw_cache_slots = 3
-thermal = { initial_buffer = 50.0, buffer_max = 100.0, drain_rate = 0.0025 }
-power = { initial_buffer = 50.0, buffer_max = 100.0, drain_rate = 0.0025 }
-biofilter = { initial_buffer = 50.0, buffer_max = 100.0, drain_rate = 0.0025 }
+thermal = { initial_buffer = 22.0, buffer_max = 40.0, drain_rate = 0.021 }
+power = { initial_buffer = 22.0, buffer_max = 40.0, drain_rate = 0.021 }
+biofilter = { initial_buffer = 22.0, buffer_max = 40.0, drain_rate = 0.021 }
 
 [agents]
 count = 4
@@ -60,12 +60,13 @@ perception_range = 230.0
 inventory_slots = 4
 
 [params]
+tick_compression = 6.0
 gather_range = 15.0
 interact_range = 10.0
 build_range = 10.0
 movement_speed = 3.0
 gather_duration = 45
-process_duration = 90
+process_duration = 55
 build_duration_field_station = 60
 build_duration_comm_relay = 120
 repair_duration = 45
@@ -118,4 +119,5 @@ end_on_success = true
 success_criteria = [
     { type = "deliver_item_quantity", item = "HeatCell", quantity = 1 },
     { type = "deliver_item_quantity", item = "FuelRod", quantity = 1 },
+    { type = "deliver_item_quantity", item = "FilterCompound", quantity = 1 },
 ]

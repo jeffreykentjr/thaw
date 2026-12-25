@@ -285,3 +285,50 @@ it does not add a narrator or pretend to contain a live microphone.
 
 Animated fauna use the [GLB clip contract](../viewer/ANIMATION.md). Static assets
 remain supported. A successful rig export still needs in-game motion review.
+
+## Tune a game mission
+
+The viewer binary plays missions with simulated players on the shipped desk,
+companions included, with no graphics:
+
+```sh
+(cd thaw-viewer && cargo build --features expedition)
+thaw-viewer/target/debug/thaw-viewer --playtest-expedition --help
+.venv/bin/python tools/worlds/balance.py --mission first_supply
+.venv/bin/python tools/worlds/balance.py --mission first_supply --crew crew \
+    --set 'outpost.*.drain_rate=0.01,0.02' --set params.tick_compression=2,4
+```
+
+Six players differ in reaction time, foresight and what they leave undone. They
+see only the seat's view and offered tools. `balance.py` compares their results
+with the level gate and prints a row per version; `--json-out` keeps every run,
+including each reserve's low point, when warnings appeared and the longest
+stretch with nothing worth doing. It ends with one line that says
+`GATE PASSED` or names every row that failed, and exits with 1 on a failure. Paste
+that line into a pull request that claims a pass. With `--decisions` it also reports the longest stretch in which looking away for one
+supply trip would have cost the player nothing. That is slow, and it isn't part
+of the gate. `thaw-viewer/src/expedition/playtest.rs` defines both. A pass shows that the mission punishes neglect and
+rewards skill in simulation. It can't show that people enjoy it.
+
+A mission with `.calm.toml` and `.hard.toml` files is tuned at each level:
+`--difficulty all` runs the three, and each asks different players to win. Pick
+settings whose neighbors also pass, then check them on seeds you didn't tune on:
+move each event 25 ticks both ways, and try 150 seeds, because a rare wait won't
+show in 30.
+
+Conflicting reports plays three matched shifts per seed. The lab prints
+early, late and unaffected separately. In the unaffected control, ignoring
+the evidence can win. An early quarantine based only on a warning should
+still lose. The native lab takes a shift number for this mission. Use three
+times the seed plus 0, 1 or 2 respectively to replay a row. The JSON rows
+already use this number. Run `take-loads` for the plan that asks for raw
+loads and then works the bench, or `first-warning` to test a hasty filing.
+
+For a cold play check, `tools/viewer/expedition_play.py` opens the real game
+muted in a private window and takes one command at a time. The game is frozen
+between commands, so an agent can play it from screenshots alone. It uses the
+GPU: run one at a time.
+
+The game's missions are in `thaw-viewer/missions/` and its challenges in
+`thaw-viewer/challenges/`. Changing one ends any shift saved on it: the game
+asks the player to start again.

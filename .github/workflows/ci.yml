@@ -228,7 +228,7 @@ jobs:
       - name: Fetch viewer art
         if: matrix.target == 'native'
         working-directory: .
-        run: git lfs pull --include="tools/viewer/spacious_station/candidate/assets/mesh/station-ice-six-console-aprons.glb,thaw-viewer/assets/**" --exclude=""
+        run: git lfs pull --include="tools/viewer/spacious_station/candidate/assets/mesh/station-ice-six-console-aprons.glb,thaw-viewer/assets/**,thaw-viewer/src/expedition/scenes/**" --exclude=""
 
       - name: Install Linux build dependencies
         run: python3 ../tools/ci/install_packages.py pkg-config libudev-dev libwayland-dev libasound2-dev
@@ -512,6 +512,11 @@ jobs:
             tools/experiments/test_analyzer_dry_run.py \
             tools/viewer/test_receipt_demo.py \
             tools/viewer/test_selfplay.py \
+            tools/viewer/test_mission_props.py \
+            tools/viewer/test_build_score.py \
+            tools/viewer/test_build_world_sounds.py \
+            tools/viewer/test_expedition_play.py \
+            tools/worlds/test_balance.py \
             tools/viewer/test_cdp.py \
             tools/viewer/test_crowd_bench.py \
             tools/viewer/test_presentation_input.py \
@@ -860,5 +865,14 @@ jobs:
           python tools/engine/witness.py
           --check docs/reboot/witness/pings.json
           --conditions ping_latshort_1x
+          --sim-binary target/debug/thaw-sim
+          --workers 1
+
+      # A biosphere surge, exposure corruption and its treatment, 657 ticks.
+      - name: Determinism witness, exposure treatment (short)
+        run: >-
+          python tools/engine/witness.py
+          --check docs/reboot/witness/exposure_treatment.json
+          --conditions exposure_treatment_1x_dev
           --sim-binary target/debug/thaw-sim
           --workers 1

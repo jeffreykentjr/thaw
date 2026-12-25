@@ -28,6 +28,11 @@ impl Bus {
 #[derive(Resource, Clone, Debug, PartialEq)]
 pub struct AudioMix {
     pub enabled: bool,
+    /// The player's switch for the score.
+    pub music_on: bool,
+    /// The player's switch for the world, the ambience and the interface.
+    /// Crew radio is speech and keeps its own level.
+    pub effects_on: bool,
     pub master: f32,
     pub ui: f32,
     pub world: f32,
@@ -40,6 +45,8 @@ impl Default for AudioMix {
     fn default() -> Self {
         AudioMix {
             enabled: false,
+            music_on: true,
+            effects_on: true,
             master: 1.0,
             ui: 0.6,
             world: 1.0,
@@ -52,6 +59,14 @@ impl Default for AudioMix {
 
 impl AudioMix {
     pub fn gain(&self, bus: Bus) -> f32 {
+        let on = match bus {
+            Bus::Music => self.music_on,
+            Bus::Ui | Bus::World | Bus::Ambience => self.effects_on,
+            Bus::Radio => true,
+        };
+        if !on {
+            return 0.0;
+        }
         match bus {
             Bus::Ui => self.ui,
             Bus::World => self.world,
@@ -82,16 +97,32 @@ pub enum Layer {
     Hum,
     /// Rumble at the geothermal vents.
     Vent,
+    /// Driving snow, where the seat's scientist stands in it.
+    Storm,
+    /// A stalker growling lower the longer the seat's scientist stands still.
+    Warning,
+    /// The ground stirring in a surge the seat can see.
+    Surge,
 }
 
 impl Layer {
-    pub const ALL: [Layer; 3] = [Layer::Wind, Layer::Hum, Layer::Vent];
+    pub const ALL: [Layer; 6] = [
+        Layer::Wind,
+        Layer::Hum,
+        Layer::Vent,
+        Layer::Storm,
+        Layer::Warning,
+        Layer::Surge,
+    ];
 
     pub fn sound(self) -> Sound {
         match self {
             Layer::Wind => Sound::Wind,
             Layer::Hum => Sound::Hum,
             Layer::Vent => Sound::Vent,
+            Layer::Storm => Sound::AmbStorm,
+            Layer::Warning => Sound::Warning,
+            Layer::Surge => Sound::AmbSurge,
         }
     }
 
@@ -101,6 +132,7 @@ impl Layer {
             Layer::Wind => 0.4,
             Layer::Hum => 0.6,
             Layer::Vent => 0.5,
+            Layer::Storm | Layer::Warning | Layer::Surge => 1.0,
         }
     }
 
@@ -110,6 +142,7 @@ impl Layer {
             Layer::Wind => 1.6,
             Layer::Hum => 0.6,
             Layer::Vent => 0.5,
+            Layer::Storm | Layer::Warning | Layer::Surge => 1.0,
         }
     }
 }
@@ -162,8 +195,9 @@ pub trait Speaker {
     /// Set a looping layer's gain, pan and low-pass cutoff; a gain of 0
     /// silences it.
     fn layer(&mut self, layer: Layer, gain: f32, pan: f32, cutoff: f32);
-    /// Observed processing machinery, stopped immediately when work ceases.
-    fn work(&mut self, _shot: Option<Shot>) {}
+    /// The loop of observed processing or building, stopped immediately when
+    /// the work ceases.
+    fn work(&mut self, _work: Option<(Sound, Shot)>) {}
     /// Set the master and the four bus gains.
     fn buses(&mut self, master: f32, gains: [f32; 5]);
     /// Stop the world one-shots in flight (a seek or a reset).
@@ -399,8 +433,8 @@ pub fn emitters(replay: &Replay, frame: &Frame) -> Vec<(Layer, Vec2)> {
 /// Each layer's gain, pan and cutoff at the listener: gains combine as
 /// independent sources (never above 1), pans and cutoffs as gain-weighted
 /// means.
-pub fn layer_levels(listener: &Listener, emitters: &[(Layer, Vec2)]) -> [(f32, f32, f32); 3] {
-    let mut out = [(0.0, 0.0, OPEN); 3];
+pub fn layer_levels(listener: &Listener, emitters: &[(Layer, Vec2)]) -> [(f32, f32, f32); 6] {
+    let mut out = [(0.0, 0.0, OPEN); 6];
     for (i, layer) in Layer::ALL.iter().enumerate() {
         let mut quiet = 1.0;
         let mut pan_sum = 0.0;
@@ -444,6 +478,12 @@ impl Duck {
     /// Multiplier on the ambience bus.
     pub fn gain(&self) -> f32 {
         1.0 - Self::DEPTH * self.level
+    }
+
+    /// Multiplier on the music: a shallower dip (about -6 dB), so a big
+    /// moment has the front of the mix without the score dropping out.
+    pub fn music(&self) -> f32 {
+        1.0 - 0.5 * self.level
     }
 }
 

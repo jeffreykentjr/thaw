@@ -1,0 +1,47 @@
+{
+  "conditions": {
+    "exposure_treatment_1x_dev": {
+      "command": "python tools/baselines/dp_replay_agent.py --config exposure_treatment_1x_dev --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_exposure_treatment_1x_dev_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate --snapshot-at-tick 328 --snapshot-out /tmp/thaw-witness-rio45jq4/attempt1/exposure_treatment_1x_dev.mid.snapshot --snapshot-at-tick 656 --snapshot-out /tmp/thaw-witness-rio45jq4/attempt1/exposure_treatment_1x_dev.final.snapshot",
+      "condition": "exposure_treatment_1x_dev",
+      "episode_score_sha256": "df96a452713d237794f2cd9c0950b0c3d9f520fd6c235b98614d0ce4826fc725",
+      "metrics_records_hashed": 657,
+      "metrics_records_total": 668,
+      "metrics_sha256_nowall": "df0cc39f2e1f1deeba410e2b8c98d4ab93e4b6aeb5b1858bad4ddd505f687eec",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "snapshot_final_sha256": "ab081579eba039891679764fe42dc22fa640a19747fed3734af3ed0e7f927b6d",
+      "snapshot_final_tick": 656,
+      "snapshot_mid_sha256": "b8678ad40c1c9b0ace17db25766b84b59324cb3b28df858c85f6f3d0bf0f1e9f",
+      "snapshot_mid_tick": 328,
+      "survival_ticks": 657
+    }
+  },
+  "created_utc": "2026-12-23T20:33:14.480549+00:00",
+  "format_version": 2,
+  "platform": {
+    "machine": "x86_64",
+    "python": "3.14.10",
+    "system": "Linux"
+  },
+  "score_excluded_fields": [
+    "action_staleness_mean",
+    "decision_latency_p50",
+    "decision_latency_p95",
+    "decision_latency_p99"
+  ],
+  "seed": 1,
+  "sim_binary": "target/release/thaw-sim",
+  "sim_binary_sha256": "a4377836b295961821fa24acbbc217c24a379df693949a0988c4907ad3de9193",
+  "snapshot_excluded_fields": [
+    "format_version",
+    "protocol_version",
+    "config_fingerprint"
+  ],
+  "source": {
+    "commit": "bf1eff2657409895b5e269e457fbd8e3e67dd4d6",
+    "sim_source_commit": "45f249b83a070378f062926a185ca52135e4a832",
+    "sim_source_dirty": false
+  }
+}

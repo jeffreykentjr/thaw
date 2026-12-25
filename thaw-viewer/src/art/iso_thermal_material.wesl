@@ -181,6 +181,18 @@ struct TerrainVarying {
     @location(7) @interpolate(flat) visibility_range_dither: i32,
     @location(8) splat_a: vec4<f32>,
     @location(9) splat_b: vec4<f32>,
+    @location(10) ridge: vec2<f32>,
+}
+
+// The slope of the regular ridges in the ground's height, with the numbers
+// and the creases of `iso_world::terrain_normal`. They stand on one even
+// grid, which a low sun lights as rows of diamonds across open snow.
+fn ridge_slope(p: vec2<f32>) -> vec2<f32> {
+    let k = vec2<f32>(0.077, 0.063);
+    let s = sin(p * k);
+    let c = cos(p * k);
+    let side = select(-1.0, 1.0, (s.x < 0.0) == (s.y < 0.0));
+    return side * 2.4 * k * vec2<f32>(c.x * s.y, s.x * c.y);
 }
 
 @vertex
@@ -199,6 +211,14 @@ fn vertex(vertex: TerrainVertex) -> TerrainVarying {
     out.color = vertex.color;
     out.splat_a = vertex.splat_a;
     out.splat_b = vertex.splat_b;
+    // Taken per vertex, so it blends across a cell exactly as the normal
+    // does. The far ring's vertices grow too sparse to hold the ridges, so
+    // there it fades out past the edge of the map.
+    let map = terrain.site.route_rect;
+    let past = max(max(map.xy - out.world_position.xz, out.world_position.xz - map.xy - map.zw),
+        vec2<f32>(0.0));
+    out.ridge = ridge_slope(out.world_position.xz) * out.world_normal.y
+        * (1.0 - smoothstep(40.0, 160.0, length(past)));
 @if(VERTEX_OUTPUT_INSTANCE_INDEX) {
     out.instance_index = vertex.instance_index;
 }
@@ -733,10 +753,14 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
     // Large-scale variation so no layer tiles visibly across the map.
     base *= 1.0 + ((macro_a.x - 0.5) * 1.2 + (macro_b.z - 0.5) * 0.5) * terrain.look.blend.w;
 
+    // Snow shades as if the grid of ridges under it were level, so only the
+    // broad ground and the drifts below shape it.
+    let level_xz = ng.xz + in.ridge * b[SNOW] * (1.0 - steep);
+
     // Drift flutes on snow: long waves running down the slope (across the
     // wind on flats), with their phase wandered by broad noise so they read
     // as sculpted drifts, not a single tiled frequency.
-    let slope_xz = ng.xz;
+    let slope_xz = level_xz;
     let slope_len = length(slope_xz);
     let flute_dir = mix(wind, slope_xz / max(slope_len, 1e-4), smoothstep(0.05, 0.25, slope_len));
     let wander = textureSample(macro_noise, macro_noise_sampler, wp.xz / 260.0).x * 9.0;
@@ -762,7 +786,7 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
     let lip = (1.0 - smoothstep(0.0, terrain.look.snow_rim.z, snow_m)) * step(0.0, snow_m)
         * snow_gate * b[SNOW];
     t_top += snow_out / max(length(snow_out), 1e-6) * lip * terrain.look.snow_rim.w;
-    let n_top = normalize(vec3<f32>(t_top.x + ng.x, ng.y, t_top.y + ng.z));
+    let n_top = normalize(vec3<f32>(t_top.x + level_xz.x, ng.y, t_top.y + level_xz.y));
     let n_x = normalize(vec3<f32>(ng.x, t_x.y + ng.y, t_x.x + ng.z));
     let n_z = normalize(vec3<f32>(t_z.x + ng.x, t_z.y + ng.y, ng.z));
     // Rock and steep ice shade on their facet planes; snow lying over

@@ -239,11 +239,7 @@ pub fn consume_messages(
     power_status: Option<Res<PowerStatus>>,
     places: Query<(&AgentId, &Position, Option<&PerceptionRange>)>,
 ) {
-    let quarantined = |agent: u32| {
-        program
-            .as_ref()
-            .is_some_and(|p| p.configured && p.is_quarantined(agent))
-    };
+    let quarantined = |agent: u32| program.as_ref().is_some_and(|p| p.is_quarantined(agent));
     let agent_ids: std::collections::BTreeSet<u32> =
         agents.iter().map(|(aid, _, _, _)| aid.0).collect();
     for (agent_id, mut outbox, mut budget, mut msgs_sent) in agents.iter_mut() {
@@ -669,6 +665,7 @@ pub fn inject_corrupt_messages(
         (&ResourceNodeId, &Position, &ResourceNodeType),
         (With<ResourceNodeId>, Without<AgentId>, Without<ZoneBounds>),
     >,
+    program: Option<Res<crate::corruption_program::CorruptionProgram>>,
 ) {
     use crate::ecs::components::{Message, MessagePayload, MessageTarget, ResourceType};
     use rand::Rng;
@@ -690,6 +687,13 @@ pub fn inject_corrupt_messages(
             CorruptionState::Assimilated => 1.0,
             CorruptionState::Clean => continue,
         };
+        // A quarantined scientist sends nothing, false messages included.
+        if program
+            .as_ref()
+            .is_some_and(|p| p.is_quarantined(agent_id.0))
+        {
+            continue;
+        }
 
         if ratio >= corruption_cfg.sabotage_ceiling {
             // Overt phase: go silent, no injected messages

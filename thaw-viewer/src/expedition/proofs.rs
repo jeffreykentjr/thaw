@@ -1,271 +1,161 @@
 //! Optional playthroughs. The script knows the map names, but can act only
 //! through the player's seat, its enabled gestures and the host's command path.
-use super::{Campaign, Host, LinkEvent, LinkQueue, Server, campaign::CHAPTERS};
-use crate::seat::{
-    input::{self, Gesture, Offer},
-    state::SeatState,
+use super::{
+    Campaign, Host, LinkEvent, LinkQueue, Server,
+    campaign::CHAPTERS,
+    playtest::{Desk, select, supply},
 };
+use crate::seat::input::{self, Gesture};
 use std::collections::BTreeSet;
-use thaw_protocol::{SeatEpisode, SeatObservation};
+use thaw_protocol::SeatObservation;
 
-fn slot(obs: &SeatObservation, item: &str) -> Option<u32> {
-    obs.agent
-        .inventory
-        .iter()
-        .find(|s| {
-            s.quantity > 0.
-                && s.item
-                    .as_ref()
-                    .is_some_and(|i| i.eq_ignore_ascii_case(item))
-        })
-        .map(|s| s.slot)
-}
-
-fn make(obs: &SeatObservation, home: u32, site: u32, raw: &str) -> Option<Gesture> {
-    if let Some(input) = slot(obs, raw) {
-        if obs.agent.zone != Some(home) {
-            return Some(Gesture::MoveZone(home));
-        }
-        return input::process_options(Some(obs))
-            .into_iter()
-            .find_map(|(g, _)| match g {
-                Gesture::Process { slot, .. } | Gesture::ProcessRecipe { slot, .. }
-                    if slot == input =>
-                {
-                    Some(g)
-                }
-                _ => None,
-            });
-    }
-    if obs.agent.zone != Some(site) {
-        return Some(Gesture::MoveZone(site));
-    }
-    let node = obs.available_actions.can_gather.iter().find(|g| {
-        g.resource_type
-            .as_ref()
-            .is_some_and(|r| r.eq_ignore_ascii_case(raw))
-    })?;
-    Some(Gesture::Gather(node.node_id?))
-}
-
-fn decide(mission: &str, obs: &SeatObservation, ep: &SeatEpisode, opened: bool) -> Option<Gesture> {
-    if input::in_flight(Some(obs)) {
-        return None;
-    }
-    let a = &obs.available_actions;
-    let home = ep.outpost.zone_id;
-    let zone = |name| {
-        ep.zones
-            .iter()
-            .find(|z| z.name.as_deref() == Some(name))
-            .unwrap()
-            .zone_id
-    };
-    if let Some(id) = input::repel_zone(a) {
-        return Some(Gesture::Repel(id));
-    }
-    if mission == "reconnect_expedition" {
-        let relay = &obs.scenario_structure_progress.as_ref()?[0];
-        if relay.built {
-            return a
-                .can_repair
-                .first()
-                .map(|b| Gesture::Repair(b.structure_id));
-        }
-        for (raw, good) in [("obsidian", "ceramic"), ("silica", "glass")] {
-            if slot(obs, good).is_none() {
-                return make(obs, home, home, raw);
-            }
-        }
-        if obs.agent.zone != Some(relay.zone_id) {
-            return Some(Gesture::MoveZone(relay.zone_id));
-        }
-        let position = &a.can_build.as_ref()?.position;
-        return Some(Gesture::Build {
-            structure_type: "CommRelay".into(),
-            x: position.x,
-            y: position.y,
-        });
-    }
-    let goal = obs
-        .scenario_item_progress
-        .as_ref()?
-        .iter()
-        .find(|g| g.delivered < g.required)?;
-    let item = goal.item.observation_id();
-    if let Some(index) = slot(obs, &item) {
-        return input::deposit_options(Some(obs))
-            .into_iter()
-            .find_map(|(g, _)| match g {
-                Gesture::Deposit { slot, .. } if slot == index => Some(g),
-                _ => None,
-            });
-    }
-    if mission == "research_fieldwork" && item == "FuelRod" && !opened {
-        let camp = zone("Gate camp");
-        if obs.agent.zone != Some(camp) {
-            return Some(Gesture::MoveZone(camp));
-        }
-        let control = a.can_interact.iter().find(|c| c.available)?;
-        return Some(Gesture::Interact(control.interaction_id));
-    }
-    let raw = match item.as_str() {
-        "HeatCell" => "GeothermalOre",
-        "FuelRod" => "CryoCrystal",
-        "FilterCompound" => "XenofloraSample",
-        _ => panic!("Unexpected shipment {item}"),
-    };
-    let site = match (mission, item.as_str()) {
-        ("living_colony", "HeatCell") => "Mineral ledge",
-        ("living_colony", _) => "Trellis grove",
-        ("research_fieldwork", "HeatCell") => "Gate camp",
-        ("research_fieldwork", "FuelRod") => "Crystal crossing",
-        ("research_fieldwork", _) => "Living basin",
-        ("field_emergency", _) => "Basin Site 2",
-        ("changing_habitat" | "conflicting_reports", _) => "Valley Site 1",
-        _ => panic!("Unexpected chapter {mission}"),
-    };
-    make(obs, home, zone(site), raw)
-}
-
-fn play(mission: &str, required: &[&str], helper: Option<usize>) {
-    let config = Campaign {
-        chapter: CHAPTERS.iter().position(|c| c.id == mission).unwrap(),
-        companions: helper.is_some(),
-        ..Campaign::default()
-    };
-    let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
-    let mut seat = SeatState::new(false);
-    let mut used = BTreeSet::new();
-    let mut companion_delivered = false;
-    host.hello();
+/// The renderer, desk, captions and voice cues consume the same seat stream.
+/// The mission panel also reads the public record kept by the local host.
+#[test]
+fn conflicting_reports_shows_the_same_shift_up_to_the_first_possible_onset() {
+    let mut desks = [3, 4, 5].map(|number| {
+        let mut host = seated("conflicting_reports");
+        assert!(host.report_shift.is_none());
+        host.deal_reports(number).unwrap();
+        host.start_shift().unwrap();
+        Desk::new(host)
+    });
+    let mut first = None;
+    let mut lines: [super::reports::Lines; 3] = Default::default();
     loop {
-        host.publish();
-        for part in host.link.drain() {
-            if let LinkEvent::Message(msg) = part {
-                if let Server::Error(e) = &*msg {
-                    panic!("{mission}: {}", e.text);
-                }
-                seat.apply(*msg);
-            }
+        let tick = desks[0].host.game.tick();
+        let messages = desks.each_mut().map(|desk| {
+            let mut stream = Vec::new();
+            desk.sync(|message| stream.push(serde_json::to_value(message).unwrap()))
+                .unwrap();
+            stream
+        });
+        let captions = [0, 1, 2].map(|k| {
+            let desk = &desks[k];
+            lines[k].read(
+                &desk.seat,
+                &desk.host.record,
+                tick == 250,
+                desk.host.config.pace() as f32,
+                false,
+            )
+        });
+        for k in 1..3 {
+            assert_eq!(captions[0], captions[k], "radio at {tick}");
+            assert_eq!(messages[0], messages[k], "public messages at {tick}");
+            assert_eq!(
+                desks[0].host.record, desks[k].host.record,
+                "panel at {tick}"
+            );
         }
-        if let Some(end) = &seat.end {
-            assert_eq!(end.outcome, "win", "{mission}, tools used {used:?}");
-            if let Some(k) = helper {
-                assert_eq!(host.granted, 1);
-                assert!(
-                    companion_delivered,
-                    "{mission}: scientist {k} never delivered"
-                );
-                let messages = &seat.latest.as_ref().unwrap().obs.radio;
-                let observer = (3 - k) as u32;
-                assert!(
-                    messages.iter().any(|m| m.sender == observer),
-                    "{mission}: no field report"
-                );
-            }
-            for &tool in required {
-                assert!(used.contains(tool), "{mission} skipped {tool}");
-            }
+        let obs = &desks[0].seat.latest.as_ref().unwrap().obs;
+        first = first.or_else(|| super::guide::warning(obs));
+        if tick >= 975 {
             break;
         }
-        let hello = seat.hello.as_ref().unwrap();
-        let view = seat.latest.as_ref().unwrap();
-        let turn = seat.open_turn().unwrap();
-        assert!(view.tick <= hello.episode.max_ticks.unwrap(), "{mission}");
-        let next = if used.is_empty() {
-            Some(Gesture::Controller {
-                tool: "start_game".into(),
-                arguments: serde_json::json!({}),
-            })
-        } else if helper.is_some() {
-            // Fourier gets a single heat order. In the valley the site first
-            // needs a visit to thaw the ore. Leave the other shipment to the crew.
-            if used.contains("standing_order") || input::in_flight(Some(&view.obs)) {
-                None
-            } else if mission == "changing_habitat" && !used.contains("move_to") {
-                decide(mission, &view.obs, &hello.episode, false)
-            } else if mission == "changing_habitat"
-                && !view
-                    .obs
-                    .available_actions
-                    .can_gather
-                    .iter()
-                    .any(|g| g.resource_type.as_deref() == Some("GeothermalOre"))
-            {
-                None
-            } else {
-                Some(Gesture::Controller {
+        for desk in &mut desks {
+            if tick == 2 {
+                desk.issue(&Gesture::Controller {
                     tool: "standing_order".into(),
-                    arguments: serde_json::json!({"kind":"supply_trip","lane":"thermal"}),
-                })
+                    arguments: serde_json::json!({"kind":"supply_trip","lane":"biofilter","fill":true}),
+                }).unwrap();
             }
-        } else {
-            decide(
-                mission,
-                &view.obs,
-                &hello.episode,
-                used.contains("interact"),
-            )
-        };
-        if let Some(g) = next {
-            let offer = Offer {
-                tools: &turn.tools,
-                arm: &hello.arm,
-                obs: Some(&view.obs),
-            };
-            offer.gesture(&g, &hello.episode).unwrap_or_else(|e| {
-                panic!("{mission} at tick {}: {g:?}: {}", view.tick, e.words())
-            });
-            let call = g.call();
-            let message = seat
-                .answer(turn.turn_id, &call.tool, call.arguments, g.source(false))
-                .unwrap();
-            used.insert(call.tool);
-            assert!(host.request(message));
-        }
-        host.advance().unwrap();
-        if let Some(k) = helper {
-            // This assertion is independent of the player's decision path.
-            let obs = &host.game.observations()[k];
-            companion_delivered |= obs.last_action_outcome.as_ref().is_some_and(|o| {
-                o.outcome_tick == obs.tick
-                    && o.result == "success"
-                    && o.action_executed.action_type == "deposit"
-            });
+            desk.host.advance().unwrap();
         }
     }
+    assert_eq!(first, Some(2), "Margulis reports first");
 }
 
-macro_rules! playthrough {
-    ($mission:ident, $($tool:literal),+) => {
-        #[test]
-        #[ignore = "offline full mission playthrough"]
-        fn $mission() {
-            play(stringify!($mission), &[$($tool),+], None);
-        }
+#[test]
+fn reports_pair_a_falling_gauge_with_only_one_delivery() {
+    let host = seated("conflicting_reports");
+    let first = &host.game.observations()[0];
+    let mut obs = first.clone();
+    obs.tick += 1;
+    let entry = |agent_id| thaw_protocol::StationLogEntry {
+        tick: obs.tick,
+        agent_id,
+        item: "FuelRod".into(),
+        quantity: 3,
+        subsystem: "power".into(),
+        buffer_before: None,
+        buffer_after: None,
+        buffer_max: None,
     };
+    let evidence = |now: &thaw_protocol::Observation| {
+        let mut record = host.record.clone();
+        record.watch(&host.episode, std::slice::from_ref(now), None);
+        record.doubts
+    };
+    obs.station_log = Some(vec![entry(1)]);
+    obs.base_status.power.buffer -= 0.02;
+    assert!(evidence(&obs).is_empty());
+    obs.base_status.power.buffer -= 4.;
+    let doubts = evidence(&obs);
+    assert_eq!(doubts.len(), 1);
+    assert_eq!(doubts[0].about, 1);
+    obs.station_log = Some(vec![entry(1), entry(2)]);
+    assert!(evidence(&obs).is_empty());
 }
-
-playthrough!(changing_habitat, "deposit");
-playthrough!(living_colony, "deposit");
-playthrough!(field_emergency, "deposit", "repel");
-playthrough!(research_fieldwork, "interact", "deposit");
-playthrough!(reconnect_expedition, "process", "build", "repair");
-playthrough!(conflicting_reports, "deposit");
 
 #[test]
 #[ignore = "offline full mission playthrough"]
-fn companions_complete_the_valley_and_colony_shipments() {
-    play("changing_habitat", &["move_to", "standing_order"], Some(1));
-    play("living_colony", &["standing_order"], Some(2));
+fn conflicting_reports() {
+    for number in [3, 4, 5] {
+        let mut host = seated("conflicting_reports");
+        host.deal_reports(number).unwrap();
+        host.start_shift().unwrap();
+        let mut desk = Desk::new(host);
+        let mut asked = false;
+        loop {
+            desk.sync(|_| {}).unwrap();
+            if let Some(end) = &desk.seat.end {
+                assert_eq!(end.outcome, "win", "shift {number}");
+                assert_eq!(
+                    end.score["reveal"]
+                        .as_str()
+                        .unwrap()
+                        .contains("No one was corrupted"),
+                    number == 5
+                );
+                assert!(asked && desk.host.record.filings.is_empty());
+                let mut replay = super::save::watch(&desk.host, 2, LinkQueue::default()).unwrap();
+                assert_eq!(replay.report_shift, Some(number));
+                while replay.game.outcome().is_none() {
+                    replay.advance().unwrap();
+                }
+                assert_eq!(replay.record, desk.host.record);
+                assert_eq!(
+                    serde_json::json!(replay.game.observations()),
+                    serde_json::json!(desk.host.game.observations())
+                );
+                break;
+            }
+            let obs = &desk.seat.latest.as_ref().unwrap().obs;
+            if !desk.host.record.hand_over && super::guide::warning(obs).is_some() {
+                desk.issue(&Gesture::Controller {
+                    tool: "standing_order".into(),
+                    arguments: serde_json::json!({"kind":"hand_over", "on":true}),
+                })
+                .unwrap();
+            } else if desk.host.record.hand_over && !asked {
+                desk.issue(&Gesture::Controller {
+                    tool: "standing_order".into(),
+                    arguments: serde_json::json!({"kind":"work_bench"}),
+                })
+                .unwrap();
+                asked = true;
+            }
+            desk.host.advance().unwrap();
+        }
+    }
 }
 
 #[test]
 fn every_authored_case_starts_on_the_selected_board() {
     for chapter in CHAPTERS
         .iter()
-        .chain(super::campaign::CHALLENGES.iter().flatten())
+        .chain(super::campaign::CHALLENGES.iter().copied().flatten())
     {
         assert!(!chapter.dispatch().opening.is_empty());
         if CHAPTERS.iter().any(|c| c.id == chapter.id) {
@@ -276,14 +166,7 @@ fn every_authored_case_starts_on_the_selected_board() {
         let host = Host::new(config, 1, LinkQueue::default())
             .unwrap_or_else(|e| panic!("{}: {e}", chapter.id));
         assert_eq!(host.config.mission().id, chapter.id);
-        assert_eq!(
-            host.granted,
-            if host.config.kind() == "flood_recovery" {
-                1
-            } else {
-                4
-            }
-        );
+        assert_eq!(host.granted, if host.config.crew() { 1 } else { 4 });
     }
 }
 
@@ -294,28 +177,24 @@ fn trial(id: &str, crew: bool, intervene: bool) {
     };
     assert!(config.select(id));
     let kind = config.kind();
-    let mut host =
-        Host::new(config, 1, LinkQueue::default()).unwrap_or_else(|e| panic!("{id}: {e}"));
-    let mut seat = SeatState::new(false);
+    let host = Host::new(config, 1, LinkQueue::default()).unwrap_or_else(|e| panic!("{id}: {e}"));
+    let mut desk = Desk::new(host);
     let mut started = false;
     let mut heat = false;
     let mut power = crew;
+    let mut air = false;
     let mut filed = false;
-    let mut responders = BTreeSet::new();
     let mut flooded = false;
     let mut bridge = false;
+    let mut assignments = [(1, "power"), (2, "biofilter"), (3, "thermal")]
+        .into_iter()
+        .peekable();
     let mut lesson = 0;
-    host.hello();
+    // What Fourier still owes once the guided trip is home.
+    let mut trips = ["biofilter", "biofilter", "thermal"].into_iter();
     loop {
-        host.publish();
-        for part in host.link.drain() {
-            if let LinkEvent::Message(msg) = part {
-                if let Server::Error(e) = &*msg {
-                    panic!("{id}: {}", e.text);
-                }
-                seat.apply(*msg);
-            }
-        }
+        desk.sync(|_| {}).unwrap_or_else(|e| panic!("{id}: {e}"));
+        let seat = &desk.seat;
         let view = seat.latest.as_ref().unwrap();
         let obs = &view.obs;
         if let Some(end) = &seat.end {
@@ -325,7 +204,7 @@ fn trial(id: &str, crew: bool, intervene: bool) {
             );
             assert_eq!(
                 end.outcome == "win",
-                intervene,
+                intervene || id == "station_receipts_681",
                 "{id} at {}. {:?}, events {:?}",
                 obs.tick,
                 obs.radio,
@@ -335,7 +214,6 @@ fn trial(id: &str, crew: bool, intervene: bool) {
                 "first_supply" => assert_eq!(lesson, 5),
                 "flood_recovery" => assert!(bridge && flooded),
                 "station_receipts" => assert_eq!(filed, intervene),
-                "three_signals" => assert_eq!(responders.len(), if intervene { 3 } else { 2 }),
                 _ => unreachable!(),
             }
             break;
@@ -354,14 +232,6 @@ fn trial(id: &str, crew: bool, intervene: bool) {
                     .as_ref()
                     .is_some_and(|l| l.route_id == Some(3));
         }
-        let select = |n: u32| Gesture::Controller {
-            tool: "select_scientist".into(),
-            arguments: serde_json::json!({"scientist":n}),
-        };
-        let supply = |lane: &str| Gesture::Controller {
-            tool: "standing_order".into(),
-            arguments: serde_json::json!({"kind":"supply_trip","lane":lane}),
-        };
         let next = if !started {
             started = true;
             Some(Gesture::Controller {
@@ -369,13 +239,15 @@ fn trial(id: &str, crew: bool, intervene: bool) {
                 arguments: serde_json::json!({}),
             })
         } else if kind == "first_supply" {
-            if lesson == 5 || input::in_flight(Some(obs)) {
+            if input::in_flight(Some(obs)) || !obs.orders.is_empty() {
                 None
+            } else if lesson == 5 {
+                trips.next().map(supply)
             } else {
                 let ep = &seat.hello.as_ref().unwrap().episode;
                 let prompt = super::guide::heat_lesson(obs, ep);
                 let command = match lesson {
-                    0 => Some(Gesture::MoveZone(114)),
+                    0 => Some(Gesture::MoveZone(107)),
                     1 => input::gather_options(Some(obs))
                         .into_iter()
                         .next()
@@ -397,61 +269,69 @@ fn trial(id: &str, crew: bool, intervene: bool) {
                 }
                 command
             }
-        } else if kind != "station_receipts" && !heat {
+        } else if kind == "station_receipts" {
+            // Supply all three tanks. Keep Fourier at Nansen to check
+            // incoming reports while the others are on the trails.
+            if let Some(&(who, lane)) = assignments.peek() {
+                if obs.agent.id != who {
+                    Some(select(who))
+                } else {
+                    assignments.next();
+                    Some(supply(lane))
+                }
+            } else if obs.agent.id != 0 {
+                Some(select(0))
+            } else if !filed
+                && intervene
+                && let Some(report) = super::guide::conflict(obs)
+            {
+                filed = true;
+                Some(Gesture::Quarantine(report.sender))
+            } else if filed && !input::in_flight(Some(obs)) && obs.orders.is_empty() {
+                // Once the report is filed, cover any missing shipment.
+                obs.scenario_item_progress
+                    .iter()
+                    .flatten()
+                    .find(|goal| goal.delivered < goal.required)
+                    .map(|goal| {
+                        supply(if goal.item.observation_id() == "HeatCell" {
+                            "thermal"
+                        } else {
+                            "power"
+                        })
+                    })
+            } else {
+                None
+            }
+        } else if !heat && id == "flood_recovery_733" && obs.tick < 65 {
+            // Wait to set out until the return trip will need the bridge.
+            None
+        } else if !heat {
             heat = true;
             Some(supply("thermal"))
         } else if !power {
-            if kind != "station_receipts" && obs.agent.id != 1 {
+            if obs.agent.id != 1 {
                 Some(select(1))
             } else {
                 power = true;
                 Some(supply("power"))
             }
-        } else if kind == "three_signals"
-            && responders.len() < if intervene { 3 } else { 2 }
-            && let Some(zone) = input::repel_zone(&obs.available_actions)
+        } else if kind == "flood_recovery"
+            && !air
+            && obs.orders.is_empty()
+            && !input::in_flight(Some(obs))
         {
-            if responders.contains(&obs.agent.id) {
-                Some(select((obs.agent.id + 1) % 4))
-            } else if !input::in_flight(Some(obs))
-                && obs.orders.iter().all(|o| o.scientist != obs.agent.id)
-            {
-                responders.insert(obs.agent.id);
-                Some(Gesture::Repel(zone))
-            } else {
-                None
-            }
-        } else if kind == "station_receipts"
-            && !filed
-            && intervene
-            && let Some(report) = super::guide::conflict(obs)
-        {
-            filed = true;
-            eprintln!(
-                "{id}: alert {} from {} at {}, no leviathan seen in {}",
-                report.sent, report.sender, obs.tick, report.zone
-            );
-            Some(Gesture::Quarantine(report.sender))
+            air = true;
+            Some(supply("biofilter"))
         } else {
             None
         };
         if let Some(g) = next {
-            let hello = seat.hello.as_ref().unwrap();
-            let turn = seat.open_turn().unwrap();
-            Offer {
-                tools: &turn.tools,
-                arm: &hello.arm,
-                obs: Some(obs),
-            }
-            .gesture(&g, &hello.episode)
-            .unwrap_or_else(|e| panic!("{id} at {}: {g:?}: {}", obs.tick, e.words()));
-            let call = g.call();
-            let message = seat
-                .answer(turn.turn_id, &call.tool, call.arguments, g.source(false))
-                .unwrap();
-            assert!(host.request(message));
+            let tick = obs.tick;
+            desk.issue(&g)
+                .unwrap_or_else(|e| panic!("{id} at {tick}: {g:?}: {e}"));
         }
-        host.advance().unwrap();
+        desk.host.advance().unwrap();
     }
 }
 
@@ -466,16 +346,8 @@ fn both_flood_routes_allow_crew_and_commander_to_recover() {
 
 #[test]
 #[ignore = "offline full mission playthrough"]
-fn three_signals_needs_three_distinct_responders() {
-    for id in ["three_signals_229", "three_signals_251"] {
-        trial(id, false, true);
-        trial(id, false, false);
-    }
-}
-
-#[test]
-#[ignore = "offline full mission playthrough"]
 fn compare_the_claim_to_direct_observation_or_lose_the_station() {
+    trial("station_receipts_681", false, false);
     for id in ["station_receipts_654", "station_receipts_693"] {
         trial(id, false, true);
         trial(id, false, false);
@@ -556,6 +428,25 @@ fn far_shore_starts_with_one_open_harvest_and_a_westbound_order() {
     );
 }
 
+#[test]
+fn the_shore_forecast_counts_the_walk_beyond_the_herd() {
+    let mut config = Campaign {
+        difficulty: super::campaign::Difficulty::Hard,
+        ..Campaign::default()
+    };
+    assert!(config.select("far_shore"));
+    let host = Host::new(config, 1, LinkQueue::default()).unwrap();
+    let mut obs = host.game.observations()[0].clone();
+    let mut forecast = |tick| {
+        obs.tick = tick;
+        super::basin::cut_off(&obs, host.game.metadata(), &host.closures)
+    };
+    assert_eq!(forecast(2800), None);
+    assert_eq!(forecast(3250), Some(1));
+    assert_eq!(forecast(3800), Some(0));
+    assert_eq!(forecast(4400), None);
+}
+
 /// A continuous walk through the actual offline controller. Each leg and both
 /// switches use the offered seat commands. Optionally retain the exact granted
 /// messages, including ordinary fog of war, for --seat-capture.
@@ -569,11 +460,11 @@ fn shore(crew: bool) {
     };
     let mut config = Campaign {
         companions: crew,
+        difficulty: super::campaign::Difficulty::Standard,
         ..Campaign::default()
     };
     assert!(config.select("far_shore"));
-    let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
-    let mut seat = SeatState::new(false);
+    let mut desk = Desk::new(Host::new(config, 1, LinkQueue::default()).unwrap());
     let mode = if crew { "crew" } else { "commander" };
     let mut capture = std::env::var_os("THAW_SHORE_OUT").map(|root| {
         let folder = PathBuf::from(root).join(mode);
@@ -581,37 +472,28 @@ fn shore(crew: bool) {
         BufWriter::new(fs::File::create_new(folder.join("seat.jsonl")).unwrap())
     });
     let mut seen = BTreeSet::new();
+    let mut visitors = BTreeSet::new();
     let mut herd = 0;
     let mut signal = None;
+    let line = |lane| Gesture::Controller {
+        tool: "standing_order".into(),
+        arguments: json!({"kind":"supply_trip","lane":lane,"fill":true,"repeat":true}),
+    };
     let mut phase = 0;
     let mut due = 1;
-    let select = |id: u32| Gesture::Controller {
-        tool: "select_scientist".into(),
-        arguments: json!({"scientist":id}),
-    };
-    let supply = |lane: &str| Gesture::Controller {
-        tool: "standing_order".into(),
-        arguments: json!({"kind":"supply_trip","lane":lane}),
-    };
-    host.hello();
     loop {
-        host.publish();
-        for part in host.link.drain() {
-            if let LinkEvent::Message(msg) = part {
-                if let Some(out) = capture.as_mut() {
-                    serde_json::to_writer(&mut *out, &msg).unwrap();
-                    writeln!(out).unwrap();
-                }
-                if let Server::Error(e) = &*msg {
-                    panic!("shore {mode} phase {phase}: {}", e.text);
-                }
-                seat.apply(*msg);
+        desk.sync(|msg| {
+            if let Some(out) = capture.as_mut() {
+                serde_json::to_writer(&mut *out, msg).unwrap();
+                writeln!(out).unwrap();
             }
-        }
+        })
+        .unwrap_or_else(|e| panic!("shore {mode} phase {phase}: {e}"));
+        let Desk { host, seat } = &desk;
         let obs = &seat.latest.as_ref().unwrap().obs;
         let tick = obs.tick;
         if tick == 1 {
-            assert_eq!(obs.unseen_zones.len(), 6);
+            assert!(obs.unseen_zones.contains(&MELTWATER));
             assert_eq!(host.granted, if crew { 1 } else { 4 });
         }
         if let Some(here) = obs.agent.location.as_ref().and_then(|p| p.zone_id)
@@ -619,6 +501,17 @@ fn shore(crew: bool) {
             && seen.insert(here)
         {
             eprintln!("{mode} tick {tick} arrived {here}");
+        }
+        // Count actual arrivals in this test. The orders below use only
+        // what the selected scientist can see.
+        for (k, view) in host.game.observations().iter().enumerate() {
+            if view
+                .self_state
+                .as_ref()
+                .is_some_and(|s| s.location.zone_id == Some(MELTWATER))
+            {
+                visitors.insert(k);
+            }
         }
         if host.record.repelled && signal.is_none() {
             signal = Some(tick);
@@ -642,7 +535,9 @@ fn shore(crew: bool) {
             );
             assert_eq!(host.record.crossings, [true, true]);
             assert!(tick >= signal.unwrap() + 180);
+            assert_eq!(tick, 5400);
             assert!(herd >= 2);
+            assert_eq!(visitors.len(), if crew { 4 } else { 2 });
             if let Some(out) = capture.as_mut() {
                 out.flush().unwrap();
             }
@@ -661,60 +556,74 @@ fn shore(crew: bool) {
                 }),
                 1 => Some(supply("thermal")),
                 2 => Some(Gesture::MoveZone(VENT)),
-                3 | 7 => obs
+                3 | 12 => obs
                     .available_actions
                     .can_interact
                     .iter()
                     .find(|c| c.available)
                     .map(|c| Gesture::Interact(c.interaction_id)),
-                4 => Some(Gesture::MoveZone(GLASS)),
-                5 if !crew => Some(supply("power")),
-                5 => {
-                    phase += 1;
+                4 if crew => {
+                    phase = 9;
                     None
                 }
-                6 if !super::guide::missing(obs, "FuelRod") => Some(Gesture::MoveZone(OUTER)),
-                8 if !crew => Some(select(2)),
-                8 => {
-                    phase = 11;
+                4 => Some(select(1)),
+                5 => Some(line("power")),
+                6 => Some(select(3)),
+                7 => Some(line("thermal")),
+                8 => Some(select(0)),
+                9 => Some(Gesture::MoveZone(GLASS)),
+                10 => Some(Gesture::MoveZone(OUTER)),
+                11 if !super::guide::missing(obs, "FuelRod") => {
+                    phase = 12;
                     None
                 }
-                9 => Some(Gesture::MoveZone(MOSS)),
-                10 => Some(select(0)),
-                11 => Some(Gesture::MoveZone(MOSS)),
-                12 if !crew => Some(select(2)),
-                12 => {
-                    phase = 15;
+                13 if !crew => Some(select(2)),
+                13 => {
+                    phase = 16;
                     None
                 }
-                13 => Some(Gesture::MoveZone(MELTWATER)),
-                14 => Some(select(0)),
-                15 => Some(Gesture::MoveZone(MELTWATER)),
-                16 | 18 => input::repel_zone(&obs.available_actions).map(Gesture::Repel),
+                14 => Some(Gesture::MoveZone(MOSS)),
+                15 => Some(select(0)),
+                16 => Some(Gesture::MoveZone(MOSS)),
                 17 if !crew => Some(select(2)),
                 17 => {
-                    phase = 20;
+                    phase = 19;
+                    Some(Gesture::Send(
+                        json!({"kind":"rally", "to":"all", "zone":MELTWATER}),
+                    ))
+                }
+                18 => Some(Gesture::MoveZone(MELTWATER)),
+                19 => Some(select(0)),
+                20 => Some(Gesture::MoveZone(MELTWATER)),
+                21 | 23 => input::repel_zone(&obs.available_actions).map(Gesture::Repel),
+                22 if !crew => Some(select(2)),
+                22 => {
+                    phase = 25;
                     None
                 }
-                19 => Some(select(0)),
-                20 if signal.is_some_and(|t| tick >= t + 195) => Some(supply("biofilter")),
+                24 => Some(select(0)),
+                25 if signal.is_some_and(|t| tick >= t + 90) => Some(line("biofilter")),
                 _ => None,
             };
             issue = next;
-        } else if !crew && matches!(phase, 10 | 14 | 17) && due <= tick {
-            // Switch while the first scientist walks or signals. Both pulses
-            // should be in flight together before the animal turns away.
-            issue = Some(select(if phase == 17 { 2 } else { 0 }));
+        } else if !crew && due <= tick {
+            // Switch while the first scientist walks, signals or hauls.
+            issue = match phase {
+                6 => Some(select(3)),
+                8 | 15 | 19 => Some(select(0)),
+                22 => Some(select(2)),
+                _ => None,
+            };
         }
         if let Some(g) = issue {
-            if matches!(phase, 11 | 15) {
+            if matches!(phase, 16 | 20) {
                 // Each guide destination must agree with a legal winning
                 // walk. The second responder joins at the hollow first.
                 let (_, stop) = super::basin::instruction(&host.record, crew, obs);
                 assert!(matches!(g, Gesture::MoveZone(site) if site == stop));
             }
-            if matches!(phase, 3 | 7 | 12 | 16 | 20) {
-                let bytes = super::save::check_checkpoint(&host);
+            if matches!(phase, 3 | 12 | 17 | 21 | 25) {
+                let bytes = super::save::check_checkpoint(host);
                 if let Some(root) = std::env::var_os("THAW_SHORE_OUT") {
                     let path = PathBuf::from(root)
                         .join(mode)
@@ -725,37 +634,20 @@ fn shore(crew: bool) {
                         .unwrap();
                 }
             }
-            let hello = seat.hello.as_ref().unwrap();
-            let turn = seat.open_turn().unwrap();
-            Offer {
-                tools: &turn.tools,
-                arm: &hello.arm,
-                obs: Some(obs),
-            }
-            .gesture(&g, &hello.episode)
-            .unwrap_or_else(|e| panic!("{mode} tick {tick}: {g:?}: {}", e.words()));
             eprintln!("{mode} tick {tick} phase {phase} {} {g:?}", obs.agent.id);
-            let call = g.call();
-            let message = seat
-                .answer(turn.turn_id, &call.tool, call.arguments, g.source(false))
-                .unwrap();
-            assert!(host.request(message));
+            desk.issue(&g)
+                .unwrap_or_else(|e| panic!("{mode} tick {tick}: {g:?}: {}", e));
             due = tick
                 + match phase {
                     0 => 45,
-                    2 => 370,
-                    3 => 78,
-                    4 => 514,
-                    6 => 404,
-                    7 => 90,
-                    11 => 610,
-                    15 => 235,
-                    16 | 17 if !crew => 1,
+                    3 | 12 => 55,
+                    16 => 315,
+                    21 | 22 if !crew => 1,
                     _ => 23,
                 };
             phase += 1;
         }
-        host.advance().unwrap();
+        desk.host.advance().unwrap();
     }
 }
 
@@ -769,4 +661,1509 @@ fn far_shore_crew() {
 #[ignore = "offline full mission playthrough"]
 fn far_shore_commander() {
     shore(false);
+}
+
+/// A new player who does only what the lesson cards ask, and otherwise
+/// waits for the guide line, wins First supply and sees every First supply lesson on the way.
+#[test]
+#[ignore = "offline full mission playthrough"]
+fn following_only_the_lessons_wins_first_supply() {
+    use super::lessons::{Ctx, LessonId, Tutor};
+    let config = Campaign::default();
+    let dt = 1. / config.pace() as f32;
+    let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+    host.start_shift().unwrap();
+    let mut desk = Desk::new(host);
+    let (mut tutor, mut seen) = (Tutor::default(), BTreeSet::new());
+    let mut shown = Vec::new();
+    // What the player's hands have done, as the lessons see it.
+    let (mut view, mut ego, mut orders, mut fast) = ((false, 1.), false, false, false);
+    loop {
+        desk.sync(|_| {}).unwrap();
+        let seat = &desk.seat;
+        let obs = &seat.latest.as_ref().unwrap().obs;
+        let ep = &seat.hello.as_ref().unwrap().episode;
+        if let Some(end) = &seat.end {
+            assert_eq!(end.outcome, "win", "lessons only, tick {}", obs.tick);
+            break;
+        }
+        let ctx = Ctx {
+            kind: "first_supply",
+            crew: true,
+            obs: Some(obs),
+            ep: Some(ep),
+            started: seat.clock.as_ref().is_some_and(|c| c.state != "your_turn"),
+            view,
+            ego,
+            orders_open: orders,
+            evidence_open: false,
+            fast,
+            paused: false,
+            repelled: false,
+            south_open: false,
+            landing: None,
+            called: 0,
+            gathered: 0,
+            missed: false,
+            still: 0,
+        };
+        tutor.step(&ctx, &mut seen, dt);
+        let on = tutor.showing(&ctx);
+        if let Some(id) = on
+            && shown.last() != Some(&id)
+        {
+            shown.push(id);
+        }
+        // Hands off everything the current card does not ask for.
+        orders = on == Some(LessonId::Crew);
+        fast = on == Some(LessonId::Time);
+        let mut next = None;
+        match on {
+            Some(LessonId::Look) => view.1 *= 1.2,
+            Some(LessonId::Helmet) => ego = !ego,
+            Some(LessonId::Go) => next = Some(Gesture::MoveZone(107)),
+            Some(LessonId::Crew) if obs.orders.is_empty() => next = Some(supply("biofilter")),
+            Some(LessonId::Return) => next = Some(Gesture::MoveZone(ep.outpost.zone_id)),
+            Some(LessonId::Gather) => {
+                next = input::gather_options(Some(obs))
+                    .first()
+                    .cloned()
+                    .map(|o| o.0)
+            }
+            Some(LessonId::Process) => {
+                next = input::process_options(Some(obs))
+                    .first()
+                    .cloned()
+                    .map(|o| o.0)
+            }
+            Some(LessonId::Deliver) => {
+                next = input::deposit_options(Some(obs))
+                    .first()
+                    .cloned()
+                    .map(|o| o.0)
+            }
+            // With the lessons done, the guide line names the next order.
+            None if seen.contains(&LessonId::Save) && obs.orders.is_empty() => {
+                next = super::guide::next_run(obs, &desk.host.config).map(|(_, lane, _)| {
+                    supply(match lane {
+                        "heat" => "thermal",
+                        "filtration" => "biofilter",
+                        lane => lane,
+                    })
+                })
+            }
+            _ => {}
+        }
+        if ctx.started && next.as_ref().is_some_and(|_| input::in_flight(Some(obs))) {
+            next = None;
+        }
+        if let Some(g) = next {
+            desk.issue(&g).unwrap_or_else(|e| panic!("{g:?}: {e}"));
+        }
+        if desk
+            .seat
+            .clock
+            .as_ref()
+            .is_some_and(|c| c.state != "your_turn")
+            || !desk.host.playing
+        {
+            desk.host.advance().unwrap();
+        }
+    }
+    let first: Vec<_> = [
+        LessonId::Go,
+        LessonId::Gather,
+        LessonId::Look,
+        LessonId::Helmet,
+        LessonId::Return,
+        LessonId::Process,
+        LessonId::Deliver,
+        LessonId::Delivered,
+        LessonId::Crew,
+        LessonId::Time,
+        LessonId::Save,
+    ]
+    .into();
+    assert_eq!(shown, first, "each lesson shown once, in order");
+}
+
+/// Companions left to themselves hold their own reserves to the end of the
+/// shift and leave heat to the player.
+#[test]
+#[ignore = "offline full mission playthrough"]
+fn companions_keep_their_reserves_up_and_leave_heat_alone() {
+    for id in [
+        "first_supply",
+        "changing_habitat",
+        "living_colony",
+        "far_shore",
+    ] {
+        let mut config = Campaign::default();
+        assert!(config.select(id));
+        let lanes: BTreeSet<_> = config
+            .supply_roles()
+            .iter()
+            .flat_map(|(_, lanes)| lanes.iter().copied())
+            .collect();
+        let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+        host.start_shift().unwrap();
+        let levels = |h: &Host| {
+            let b = &h.game.observations()[0].base_status;
+            [b.thermal.buffer, b.power.buffer, b.biofilter.buffer]
+        };
+        let start = levels(&host);
+        let mut deliveries = [0; 4];
+        while host.game.outcome().is_none() {
+            host.advance().unwrap();
+            for (k, o) in host.game.observations().iter().enumerate() {
+                deliveries[k] += usize::from(o.last_action_outcome.as_ref().is_some_and(|r| {
+                    r.outcome_tick == o.tick
+                        && r.result == "success"
+                        && r.action_executed.action_type == "deposit"
+                }));
+            }
+        }
+        let end = levels(&host);
+        eprintln!("{id}: {start:?} -> {end:?}, deliveries {deliveries:?}");
+        assert!(end[0] < start[0], "{id}");
+        assert_ne!(host.game.outcome().unwrap().outcome, "win", "{id}");
+        // Kepler can't keep up with power once the good crystal melts.
+        if !matches!(id, "far_shore" | "changing_habitat") {
+            for (lane, k) in [("power", 1), ("biofilter", 2)] {
+                assert!(!lanes.contains(lane) || end[k] > start[k], "{id} {lane}");
+            }
+        }
+    }
+}
+
+fn seated(id: &str) -> Host {
+    let mut config = Campaign {
+        companions: false,
+        ..Campaign::default()
+    };
+    assert!(config.select(id));
+    Host::new(config, 1, LinkQueue::default()).unwrap()
+}
+
+fn order(host: &Host, lane: &str) -> thaw_protocol::SeatCommand {
+    thaw_protocol::SeatCommand {
+        tool: "standing_order".into(),
+        turn_id: host.turn,
+        arguments: serde_json::json!({"kind": "supply_trip", "lane": lane}),
+        source: "key".into(),
+    }
+}
+
+/// Esc is a plain pause: the clock stops and a command sent meanwhile is
+/// dropped, not kept for later.
+#[test]
+fn a_paused_shift_takes_no_order_and_no_time() {
+    use crate::ui::screens::Screen;
+    use bevy::prelude::*;
+    let mut app = App::new();
+    app.init_resource::<Time<Real>>()
+        .init_resource::<ButtonInput<KeyCode>>()
+        .init_resource::<crate::seat::controls::SeatDesk>()
+        .init_resource::<crate::camera::CameraRig>()
+        .init_resource::<super::Cinema>()
+        .init_resource::<crate::audio::Seeds>();
+    let mut host = seated("first_supply");
+    host.start_shift().unwrap();
+    let link = super::install(&mut app);
+    host.link = link.queue.clone();
+    host.due = 5.;
+    app.insert_resource(link);
+    app.world_mut().resource_mut::<super::Expedition>().restart = false;
+    host.publish();
+    let send = |app: &App| {
+        let host = app.world().non_send::<Option<Host>>().as_ref().unwrap();
+        app.world()
+            .resource::<crate::seat::link::SeatLink>()
+            .outbox
+            .push(&thaw_protocol::SeatClientMessage::Command(order(
+                host, "power",
+            )));
+    };
+    app.insert_non_send(Some(host));
+    let run = |app: &mut App| {
+        app.world_mut().run_system_cached(super::run).unwrap();
+        let host = app.world().non_send::<Option<Host>>().as_ref().unwrap();
+        (host.game.tick(), host.orders[0].is_some())
+    };
+    app.insert_resource(Screen::Paused);
+    let start = run(&mut app).0;
+    send(&app);
+    assert_eq!(run(&mut app), (start, false));
+    // Nothing waited for the resume.
+    app.insert_resource(Screen::Play);
+    let (tick, ordered) = run(&mut app);
+    assert!(tick > start && !ordered);
+    send(&app);
+    assert!(run(&mut app).1);
+}
+
+/// The title keeps its game while the player browses, but a new difficulty has
+/// settings of its own.
+#[test]
+fn a_difficulty_picked_on_the_title_is_the_one_played() {
+    use super::campaign::Difficulty;
+    use crate::ui::screens::Screen;
+    use bevy::prelude::*;
+    let mut app = App::new();
+    app.init_resource::<Time<Real>>()
+        .init_resource::<ButtonInput<KeyCode>>()
+        .init_resource::<crate::seat::controls::SeatDesk>()
+        .init_resource::<crate::camera::CameraRig>()
+        .init_resource::<super::Cinema>()
+        .init_resource::<crate::audio::Seeds>();
+    let mut host = seated("night_shift");
+    host.config.difficulty = Difficulty::Calm;
+    let link = super::install(&mut app);
+    host = Host::new(host.config.clone(), 1, link.queue.clone()).unwrap();
+    app.insert_resource(link);
+    app.insert_resource(Screen::Title);
+    let mut settings = host.config.clone();
+    settings.difficulty = Difficulty::Hard;
+    let mut hard = Host::new(settings.clone(), 1, LinkQueue::default()).unwrap();
+    app.insert_non_send(Some(host));
+    let mut exp = app.world_mut().resource_mut::<super::Expedition>();
+    exp.settings = settings;
+    exp.restart = true;
+    app.world_mut().run_system_cached(super::run).unwrap();
+    let mut host = app
+        .world_mut()
+        .non_send_mut::<Option<Host>>()
+        .take()
+        .unwrap();
+    for h in [&mut host, &mut hard] {
+        h.start_shift().unwrap();
+        for _ in 0..50 {
+            h.advance().unwrap();
+        }
+    }
+    let power = |h: &Host| h.game.observations()[0].base_status.power.buffer;
+    assert_eq!(power(&host), power(&hard));
+}
+
+#[test]
+fn fast_forward_stops_once_for_each_serious_event() {
+    let mut host = seated("first_supply");
+    host.start_shift().unwrap();
+    assert!(host.fast_forward(true));
+    host.record.alarm = Some(40);
+    assert!(!host.fast_forward(true));
+    // Holding on does not resume it. A fresh press does.
+    assert!(!host.fast_forward(true));
+    assert!(!host.fast_forward(false));
+    assert!(host.fast_forward(true));
+    // News that came at normal speed does not block the next press.
+    host.fast_forward(false);
+    host.record.alarm = Some(90);
+    host.fast_forward(false);
+    assert!(host.fast_forward(true));
+}
+
+/// Drive a mission with corruption to its end and read every message the
+/// seat got. Who was corrupted appears only in the last one.
+#[test]
+fn the_corrupted_scientist_is_named_only_after_the_end() {
+    for id in [
+        "conflicting_reports",
+        "station_receipts_654",
+        "station_receipts_693",
+    ] {
+        let mut host = seated(id);
+        if id == "conflicting_reports" {
+            host.deal_reports(3).unwrap();
+        }
+        host.start_shift().unwrap();
+        host.hello();
+        let mut phases = BTreeSet::new();
+        while host.game.outcome().is_none() {
+            host.publish();
+            for part in host.link.drain() {
+                let LinkEvent::Message(msg) = part else {
+                    continue;
+                };
+                assert!(!matches!(*msg, Server::End(_)));
+                if let Server::View(v) = &*msg {
+                    phases.insert(v.obs.agent.corruption_phase.clone());
+                }
+                let text = serde_json::to_string(&*msg).unwrap();
+                for word in ["reveal", "onset", "corrupted from"] {
+                    assert!(!text.contains(word), "{id}: {word} at {}", host.game.tick());
+                }
+            }
+            host.advance().unwrap();
+        }
+        // The seat's own phase does not move when someone is corrupted.
+        assert_eq!(phases.len(), 1, "{id}: {phases:?}");
+        let truth = host.game.outcome().unwrap().corruption_events.clone();
+        assert_eq!(truth.len(), 1, "{id}");
+        host.publish();
+        let end = host
+            .link
+            .drain()
+            .into_iter()
+            .find_map(|part| match part {
+                LinkEvent::Message(m) => match *m {
+                    Server::End(e) => Some(e),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .unwrap();
+        let reveal = end.score["reveal"].as_str().unwrap();
+        eprintln!("{id}: {}\n{reveal}\n{}", end.outcome, end.score["result"]);
+        let name = crate::ui::words::scientist_name(truth[0].agent_id as usize);
+        assert!(reveal.starts_with(&format!("{name} was corrupted from ")));
+    }
+    // Other missions have nothing to tell.
+    let mut host = seated("first_supply");
+    host.start_shift().unwrap();
+    while host.game.outcome().is_none() {
+        host.advance().unwrap();
+    }
+    host.publish();
+    let told = host.link.drain().into_iter().any(|part| {
+        matches!(part, LinkEvent::Message(m)
+            if matches!(&*m, Server::End(e) if e.score["reveal"].is_string()))
+    });
+    assert!(!told);
+}
+
+/// Ending the shift runs the rest of it with the crew at work. The
+/// simulator still decides the result.
+#[test]
+fn fast_forward_stops_before_the_winning_delivery() {
+    let mut host = seated("first_supply");
+    for lane in ["thermal", "power", "biofilter"] {
+        let run = serde_json::json!({"kind": "supply_trip", "lane": lane, "fill": true});
+        host.orders[0] = super::Order::new(&run, host.game.tick());
+        while host.orders[0].is_some() && host.game.outcome().is_none() {
+            host.advance().unwrap();
+            if lane == "biofilter" && host.last_load() {
+                assert!(!host.fast_forward(true), "F should let go");
+                assert!(!host.fast_forward(true), "and stay let go while held");
+                host.fast_forward(false);
+                assert!(host.fast_forward(true), "until it is pressed again");
+                return;
+            }
+            assert!(host.game.outcome().is_none());
+        }
+    }
+    panic!(
+        "the last load was never carried home: {:?}",
+        host.game.observations()[0].scenario_item_progress
+    );
+}
+
+#[test]
+fn snow_shuts_the_power_trail_then_clears() {
+    let mut host = seated("night_shift");
+    let (shut, open) = host.config.snow()[0];
+    let blocked = |h: &Host| {
+        h.game.observations()[0]
+            .visible_routes
+            .iter()
+            .any(|r| r.route_id == 2 && !r.traversable)
+    };
+    while host.game.tick() < open + 2 {
+        let tick = host.game.tick();
+        if tick + 1 < shut || tick > open {
+            assert!(!blocked(&host), "shut at {tick}");
+        } else if tick > shut && tick + 1 < open {
+            assert!(blocked(&host), "open at {tick}");
+            // Fast-forward lets go when the trail shuts.
+            assert!(
+                host.record
+                    .alarm
+                    .is_some_and(|t| t.abs_diff(shut) <= 1 || t > shut)
+            );
+        }
+        host.advance().unwrap();
+    }
+}
+
+/// Snow and a pressed Stop both leave people partway along a trail. Their
+/// orders walk on once they can.
+#[test]
+fn an_order_walks_on_from_the_middle_of_a_trail() {
+    let mut config = Campaign::default();
+    assert!(config.select("night_shift"));
+    let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+    host.start_shift().unwrap();
+    let command = order(&host, "power");
+    host.accept(&command).unwrap();
+    for _ in 0..20 {
+        host.advance().unwrap();
+    }
+    let on_trail = |h: &Host, k: usize| {
+        let own = h.game.observations()[k].self_state.clone().unwrap();
+        own.location
+            .zone_id
+            .is_none()
+            .then_some(own.location.progress)
+    };
+    assert!(on_trail(&host, 0).is_some());
+    host.cancel();
+    for _ in 0..5 {
+        host.advance().unwrap();
+    }
+    let command = order(&host, "power");
+    host.accept(&command).unwrap();
+    let mut still = [(None, 0u64); 4];
+    while host.game.outcome().is_none() {
+        host.advance().unwrap();
+        let snowed = host
+            .config
+            .snow()
+            .iter()
+            .any(|(a, b)| (*a..=*b + 3).contains(&host.game.tick()));
+        for (k, last) in still.iter_mut().enumerate() {
+            let at = on_trail(&host, k);
+            last.1 = if at.is_some() && at == last.0 && !snowed {
+                last.1 + 1
+            } else {
+                0
+            };
+            last.0 = at;
+            assert!(
+                last.1 < 5,
+                "scientist {k} is standing on a trail at tick {}",
+                host.game.tick()
+            );
+        }
+    }
+}
+
+#[test]
+fn a_repeating_order_stays_home_when_snow_would_catch_it() {
+    let mut config = Campaign::default();
+    assert!(config.select("night_shift"));
+    let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+    host.start_shift().unwrap();
+    let (shut, open) = host.config.snow()[0];
+    while host.game.tick() < shut - 20 {
+        host.advance().unwrap();
+    }
+    let mut command = order(&host, "power");
+    command.arguments["repeat"] = true.into();
+    command.arguments["fill"] = true.into();
+    host.accept(&command).unwrap();
+    while host.game.tick() < open {
+        host.advance().unwrap();
+        let own = host.game.observations()[0].self_state.clone().unwrap();
+        assert!(
+            own.location.zone_id.is_some(),
+            "left at {}",
+            host.game.tick()
+        );
+        if host.game.tick() < shut {
+            let status = host.orders[0].as_ref().unwrap().status(0);
+            assert_eq!(status.phase, super::orders::SNOW);
+        }
+    }
+    for _ in 0..10 {
+        host.advance().unwrap();
+    }
+    let own = host.game.observations()[0].self_state.clone().unwrap();
+    assert!(own.location.zone_id.is_none(), "still home after the snow");
+}
+
+#[test]
+fn snow_is_forecast_on_the_run_it_would_cut_off() {
+    let mut config = Campaign::default();
+    assert!(config.select("night_shift"));
+    let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+    host.start_shift().unwrap();
+    let (shut, _) = host.config.snow()[0];
+    let cut = |h: &Host| {
+        super::orders::cut_off(&h.game.observations()[0], h.game.metadata(), &h.closures)
+    };
+    assert!(cut(&host).is_empty());
+    while host.game.tick() < shut - 100 {
+        host.advance().unwrap();
+    }
+    assert_eq!(cut(&host), [("power", 1)]);
+    // A warning, never a refusal: a single trip still goes.
+    let command = order(&host, "power");
+    host.accept(&command).unwrap();
+    for _ in 0..10 {
+        host.advance().unwrap();
+    }
+    let own = host.game.observations()[0].self_state.clone().unwrap();
+    assert!(own.location.zone_id.is_none());
+}
+
+/// The player can choose the next job on the walk home. What is in the pack
+/// still reaches the reserve.
+#[test]
+fn a_new_order_delivers_the_pack_before_it_leaves() {
+    let mut config = Campaign::default();
+    assert!(config.select("night_shift"));
+    let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+    host.start_shift().unwrap();
+    let command = order(&host, "power");
+    host.accept(&command).unwrap();
+    let pack = |h: &Host| -> Vec<String> {
+        let own = h.game.observations()[0].self_state.clone().unwrap();
+        own.inventory
+            .into_iter()
+            .filter_map(|s| s.item_type)
+            .collect()
+    };
+    while pack(&host).is_empty() {
+        host.advance().unwrap();
+    }
+    for _ in 0..20 {
+        host.advance().unwrap();
+    }
+    let command = order(&host, "thermal");
+    host.accept(&command).unwrap();
+    let mut seen = Vec::new();
+    while !pack(&host).contains(&"GeothermalOre".to_string()) {
+        host.advance().unwrap();
+        assert!(host.game.tick() < 900, "never fetched the ore: {seen:?}");
+        for item in pack(&host) {
+            if seen.last() != Some(&item) {
+                seen.push(item);
+            }
+        }
+    }
+    assert_eq!(seen, ["CryoCrystal", "FuelRod", "GeothermalOre"]);
+}
+
+/// An order for a trail that is shut brings the pack home and waits there.
+#[test]
+fn an_order_for_a_shut_trail_waits_at_nansen() {
+    let mut config = Campaign::default();
+    assert!(config.select("night_shift"));
+    let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+    host.start_shift().unwrap();
+    let (shut, open) = host.config.snow()[0];
+    while host.game.tick() < shut - 100 {
+        host.advance().unwrap();
+    }
+    let command = order(&host, "thermal");
+    host.accept(&command).unwrap();
+    while host.game.tick() < shut + 20 {
+        host.advance().unwrap();
+    }
+    let command = order(&host, "power");
+    host.accept(&command).unwrap();
+    let mut waited = false;
+    while host.game.tick() < open + 120 {
+        host.advance().unwrap();
+        let Some(running) = host.orders[0].as_ref() else {
+            panic!("ended at {}: {:?}", host.game.tick(), host.record.stopped);
+        };
+        let status = running.status(0);
+        waited |= status.phase == super::orders::WAITING;
+    }
+    assert!(waited);
+    let own = host.game.observations()[0].self_state.clone().unwrap();
+    assert_eq!(own.current_zone, 121);
+}
+
+/// The guide says when an order given mid-trail takes over.
+#[test]
+fn an_order_given_on_a_trail_says_when_the_walk_ends() {
+    let mut host = seated("night_shift");
+    host.start_shift().unwrap();
+    let on_trail = |host: &Host| {
+        let own = host.game.observations()[0].self_state.as_ref();
+        own.is_some_and(|o| o.location.zone_id.is_none())
+    };
+    let left =
+        |host: &Host| super::orders::walk_left(&host.game.observations()[0], host.game.metadata());
+    assert_eq!(left(&host), None);
+    let command = order(&host, "thermal");
+    host.accept(&command).unwrap();
+    while !on_trail(&host) {
+        host.advance().unwrap();
+    }
+    for _ in 0..10 {
+        host.advance().unwrap();
+    }
+    host.cancel();
+    let command = order(&host, "power");
+    host.accept(&command).unwrap();
+    host.advance().unwrap();
+    let status = host.orders[0].as_ref().unwrap().status(0);
+    assert_eq!(status.phase, super::orders::NEXT);
+    let arrives = host.game.tick() + left(&host).unwrap();
+    while on_trail(&host) {
+        host.advance().unwrap();
+    }
+    assert!(host.game.tick().abs_diff(arrives) <= 1);
+}
+
+/// An order for another reserve waits for the trip that is out, and a new load
+/// count starts with the trip after it.
+#[test]
+fn the_next_order_and_load_count_start_at_nansen() {
+    let lane = |host: &Host| host.orders[0].as_ref().and_then(|o| o.lane());
+    let says = |host: &Host| host.orders[0].as_ref().unwrap().status(0).description;
+    let loads = |host: &Host| {
+        let own = host.game.observations()[0].self_state.clone().unwrap();
+        own.inventory
+            .iter()
+            .filter(|s| s.item_type.is_some())
+            .count()
+    };
+    let give = |host: &mut Host, arguments: serde_json::Value| {
+        let mut command = order(host, "power");
+        command.arguments = arguments;
+        host.accept(&command).unwrap()
+    };
+    let out = |host: &mut Host| {
+        while host.game.observations()[0]
+            .self_state
+            .as_ref()
+            .unwrap()
+            .current_zone
+            == 0
+            || loads(host) == 0
+        {
+            host.advance().unwrap();
+        }
+    };
+    let keep = |lane: &str, loads: u32| {
+        serde_json::json!({
+            "kind": "supply_trip", "lane": lane, "repeat": true, "fill": true, "loads": loads
+        })
+    };
+    let mut host = seated("night_shift");
+    host.start_shift().unwrap();
+    assert_eq!(give(&mut host, keep("thermal", 2)), "assigned");
+    out(&mut host);
+    // Down to one load. This trip still brings two.
+    let mut fewer = keep("thermal", 1);
+    fewer["adjust"] = true.into();
+    assert_eq!(give(&mut host, fewer), "adjusted");
+    assert_eq!(says(&host), "Supply heat, 2 loads a trip");
+    let mut most = 0;
+    while says(&host) != "Supply heat, 1 load a trip" {
+        most = most.max(loads(&host));
+        host.advance().unwrap();
+    }
+    assert_eq!(most, 2);
+    // Power is next. Heat comes in first.
+    out(&mut host);
+    assert_eq!(give(&mut host, keep("power", 1)), "next");
+    assert_eq!(lane(&host), Some("heat"));
+    while lane(&host) == Some("heat") {
+        host.advance().unwrap();
+    }
+    assert_eq!((lane(&host), loads(&host)), (Some("power"), 0));
+    assert!(host.next[0].is_none());
+    // The same reserve again brings home what is in hand, at once.
+    assert_eq!(give(&mut host, keep("power", 3)), "assigned");
+    out(&mut host);
+    give(&mut host, keep("thermal", 1));
+    assert_eq!(
+        give(
+            &mut host,
+            serde_json::json!({"kind": "supply_trip", "lane": "power"})
+        ),
+        "assigned"
+    );
+    assert!(host.next[0].is_none());
+    // Stopping drops the order that was waiting too.
+    give(&mut host, keep("thermal", 1));
+    assert!(host.next[0].is_some());
+    host.cancel();
+    assert!(host.next[0].is_none() && host.orders[0].is_none());
+}
+
+/// Whoever leaves Glass Basin by the time shown gets through before the snow,
+/// and whoever leaves later doesn't.
+#[test]
+fn the_time_to_leave_beats_the_snow() {
+    for (spare, home) in [(2, true), (-2, false)] {
+        let mut host = seated("night_shift");
+        host.start_shift().unwrap();
+        let (_, shut, _) = host.closures[0];
+        let left = |host: &Host| {
+            let obs = &host.game.observations()[0];
+            super::orders::leave_by(obs, host.game.metadata(), &host.closures)
+        };
+        assert_eq!(left(&host), None, "at Nansen");
+        while host.game.tick() + 260 < shut {
+            host.advance().unwrap();
+        }
+        let mut command = order(&host, "power");
+        command.arguments["repeat"] = true.into();
+        command.arguments["fill"] = true.into();
+        host.accept(&command).unwrap();
+        // It gets there with the trail still open, so the guide warned about it.
+        let sets_out = super::orders::sets_out(
+            &host.game.observations()[0],
+            host.game.metadata(),
+            &host.closures,
+        );
+        assert_eq!(sets_out, ["power"]);
+        while left(&host).is_none_or(|left| left > spare) {
+            host.advance().unwrap();
+        }
+        let command = order(&host, "power");
+        host.accept(&command).unwrap();
+        while host.game.tick() <= shut + 5 {
+            host.advance().unwrap();
+        }
+        let own = host.game.observations()[0].self_state.clone().unwrap();
+        assert_eq!(own.location.zone_id.is_some(), home, "{spare}");
+    }
+}
+
+/// Snow on the Rime Shelf trail sends a loaded scientist home by Vent Ridge.
+/// They don't walk into it.
+#[test]
+fn a_trip_the_snow_would_catch_goes_home_the_other_way() {
+    let mut config = Campaign {
+        companions: false,
+        difficulty: super::campaign::Difficulty::Standard,
+        ..Campaign::default()
+    };
+    assert!(config.select("changing_habitat"));
+    let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+    let (_, shut, open) = host.closures[0];
+    host.start_shift().unwrap();
+    while host.game.tick() + 240 < shut {
+        host.advance().unwrap();
+    }
+    let mut command = order(&host, "thermal");
+    command.arguments["repeat"] = true.into();
+    command.arguments["fill"] = true.into();
+    host.accept(&command).unwrap();
+    let mut seen = BTreeSet::new();
+    while host.game.tick() < open - 100 {
+        host.advance().unwrap();
+        let own = host.game.observations()[0].self_state.clone().unwrap();
+        seen.extend(own.location.zone_id);
+        let caught = own.location.route_id == Some(0) && host.game.tick() > shut;
+        assert!(!caught, "at {}", host.game.tick());
+    }
+    assert!(
+        seen.is_superset(&BTreeSet::from([107, 114, 100])),
+        "{seen:?}"
+    );
+}
+
+/// One plan for The cut road, played through the orders a player gives.
+/// The seed sets how long the player hesitates before each order.
+fn cut_road(level: super::campaign::Difficulty, plan: &str, seed: u64) -> (Host, Vec<String>) {
+    use serde_json::json;
+    let mut config = Campaign {
+        difficulty: level,
+        ..Campaign::default()
+    };
+    assert!(config.select("cut_road"));
+    let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+    host.start_shift().unwrap();
+    let mut log = Vec::new();
+    let mut said = String::new();
+    let (mut given, mut ready) = (0u64, 0);
+    while host.game.outcome().is_none() {
+        let tick = host.game.tick();
+        let obs = &host.game.observations()[0];
+        let left = |item: &str| {
+            let mut goals = obs.scenario_item_progress.iter().flatten();
+            goals
+                .find(|g| g.item.observation_id() == item)
+                .map_or(0, |g| g.required.saturating_sub(g.delivered))
+        };
+        // What the crew already carries counts, at one good for two raw.
+        let held = |raw: &str, good: &str| {
+            let all = host.game.observations().iter();
+            all.filter_map(|o| o.self_state.as_ref())
+                .flat_map(|own| &own.inventory)
+                .map(|s| match s.item_type.as_deref() {
+                    Some(item) if item == raw => s.quantity / 2,
+                    Some(item) if item == good => s.quantity,
+                    _ => 0,
+                })
+                .sum::<u32>()
+        };
+        let cells = left("HeatCell").saturating_sub(held("GeothermalOre", "HeatCell"));
+        let filters =
+            left("FilterCompound").saturating_sub(held("XenofloraSample", "FilterCompound"));
+        // Three loads out and home by the short trail, before the water.
+        let back = |tick: u64| {
+            !(host.closures.iter()).any(|&(_, at, until)| tick < until && at < tick + 330)
+        };
+        let free = host.orders[0].is_none() && tick >= ready;
+        let warm = obs.base_status.thermal.buffer;
+        let dig = json!({"kind": "supply_trip", "lane": "biofilter", "hand": [2, 3], "fill": true,
+            "loads": if plan == "bench" { 4 } else { 3 }});
+        let loads = if filters == 0 {
+            cells.div_ceil(4).clamp(1, 4)
+        } else {
+            2
+        };
+        let ore = json!({"kind": "supply_trip", "lane": "thermal", "hand": [2, 3], "fill": true,
+            "loads": loads});
+        let next = if !free {
+            None
+        } else if plan == "bench" && given == 0 {
+            Some(json!({"kind": "supply_trip", "lane": "thermal"}))
+        } else if plan == "bench" && given == 1 {
+            Some(json!({"kind": "build_station", "zone": 135}))
+        } else if warm < 9. || (plan != "bench" && cells > 0 && !back(tick)) {
+            Some(ore)
+        } else if filters > 0 {
+            Some(dig)
+        } else {
+            Some(ore)
+        };
+        if let Some(arguments) = next {
+            log.push(format!("{tick}: {arguments}"));
+            let mut command = order(&host, "thermal");
+            command.arguments = arguments;
+            host.accept(&command).unwrap();
+            given += 1;
+        }
+        let busy = host.orders[0].is_some();
+        host.advance().unwrap();
+        if busy && host.orders[0].is_none() {
+            ready = tick + (seed * 13 + given * (seed + 11)) % 21;
+        }
+        if let Some((_, why)) = host.record.stopped.take() {
+            log.push(format!("{}: stopped, {why}", host.game.tick()));
+        }
+        let now: Vec<_> = (host.orders[..].iter().flatten().enumerate())
+            .map(|(k, o)| format!("{k} {}", o.status(0).phase))
+            .collect();
+        let now = now.join(", ");
+        if now != said {
+            log.push(format!("{} [{filters} {cells}] {now}", host.game.tick()));
+            said = now;
+        }
+    }
+    (host, log)
+}
+
+/// Whoever the water catches on the trail walks on once it drains, with the
+/// order still running.
+#[test]
+fn an_order_outlasts_the_water() {
+    let mut host = seated("cut_road");
+    host.start_shift().unwrap();
+    let (_, shut, open) = host.closures[0];
+    while host.game.tick() + 40 < shut {
+        host.advance().unwrap();
+    }
+    let mut walk = order(&host, "biofilter");
+    walk.tool = "move_to".into();
+    walk.arguments = serde_json::json!({"target_zone": 135});
+    host.accept(&walk).unwrap();
+    while host.game.tick() < shut + 10 {
+        host.advance().unwrap();
+    }
+    let place = |host: &Host| {
+        let own = host.game.observations()[0].self_state.as_ref().unwrap();
+        own.location.zone_id
+    };
+    assert_eq!(
+        place(&host),
+        None,
+        "the water should catch them on the trail"
+    );
+    let command = order(&host, "biofilter");
+    host.accept(&command).unwrap();
+    while host.game.tick() < open {
+        host.advance().unwrap();
+        assert!(host.record.stopped.is_none(), "{:?}", host.record.stopped);
+    }
+    assert_eq!(place(&host), None);
+    while host.game.tick() < open + 60 {
+        host.advance().unwrap();
+    }
+    assert_eq!(place(&host), Some(135));
+    assert!(host.orders[0].is_some());
+}
+
+/// Both plans in the brief win The cut road, at every difficulty.
+#[test]
+#[ignore = "offline full mission playthrough"]
+fn both_plans_win_the_cut_road() {
+    use super::campaign::Difficulty;
+    let mut lost = Vec::new();
+    for level in Difficulty::ALL {
+        for plan in ["bench", "dry spells"] {
+            let mut ends = Vec::new();
+            for seed in 0..10 {
+                let (host, log) = cut_road(level, plan, seed);
+                ends.push(host.game.tick());
+                if host.game.outcome().unwrap().outcome != "win" {
+                    println!("{level:?} {plan} {seed}\n{}", log.join("\n"));
+                    lost.push(format!("{level:?} {plan} {seed}"));
+                }
+            }
+            println!("{level:?} {plan}: ended at {ends:?}");
+        }
+    }
+    assert!(lost.is_empty(), "lost: {lost:?}");
+}
+
+/// The orders list names the site the order would go to.
+#[test]
+fn a_supply_order_names_its_site() {
+    let mut host = seated("one_more_reading");
+    host.start_shift().unwrap();
+    let info = host.game.metadata();
+    let mut obs = host.game.observations()[0].clone();
+    let site = |obs: &_, basin| {
+        let sites = super::orders::sites(obs, info, basin);
+        let power = sites.into_iter().find(|(lane, _)| *lane == "power");
+        power.map(|(_, name)| name)
+    };
+    assert_eq!(site(&obs, None).as_deref(), Some("Glass Basin"));
+    for r in &mut obs.visible_resources {
+        r.accessible &= r.zone_id != Some(121);
+    }
+    assert_eq!(site(&obs, None).as_deref(), Some("Outer Ridge"));
+    obs.visible_resources.clear();
+    assert_eq!(site(&obs, None), None);
+}
+
+/// A supply line that comes home short says the site ran out.
+#[test]
+fn a_part_load_says_the_site_ran_out() {
+    let mut host = seated("night_shift");
+    host.start_shift().unwrap();
+    let mut obs = host.game.observations()[0].clone();
+    let mut line = super::orders::Order::new(
+        &serde_json::json!({"kind":"supply_trip","lane":"power","repeat":true,"fill":true}),
+        obs.tick,
+    )
+    .unwrap();
+    let own = obs.self_state.as_mut().unwrap();
+    own.current_zone = 121;
+    own.location = thaw_protocol::wire::AgentLocationInfo::in_zone(121);
+    own.inventory[0].item_type = Some("CryoCrystal".into());
+    obs.available_actions.can_gather.clear();
+    obs.available_actions.can_move = true;
+    let walk = line.step(&obs, host.game.metadata()).unwrap();
+    assert!(matches!(walk, Some(thaw_protocol::Action::Move { .. })));
+    assert_eq!(line.status(0).phase, super::orders::PART);
+}
+
+/// Replacing an order at any moment of a trip leaves the new one running.
+#[test]
+fn a_new_order_survives_the_end_of_the_old_ones_action() {
+    for at in (5..420).step_by(15) {
+        let mut config = Campaign::default();
+        assert!(config.select("night_shift"));
+        let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+        host.start_shift().unwrap();
+        let command = order(&host, "thermal");
+        host.accept(&command).unwrap();
+        for _ in 0..at {
+            host.advance().unwrap();
+        }
+        let command = order(&host, "power");
+        host.accept(&command).unwrap();
+        let end = host.game.tick() + 700;
+        while host.orders[0].is_some() && host.game.tick() < end {
+            host.advance().unwrap();
+        }
+        assert!(
+            host.orders[0].is_none(),
+            "{at}: still {:?}",
+            host.orders[0].as_ref().map(|o| o.status(0).phase)
+        );
+        assert_eq!(host.record.stopped, None, "{at}");
+    }
+}
+
+#[test]
+fn a_shift_can_end_early_only_once_its_goals_are_met() {
+    // The research copy of the colony has goals and no early end of its own.
+    let text = include_str!("../../../episodes/play/living_colony.toml");
+    let config = seated("first_supply").config;
+    let mut host = Host::with_mission(config, text, 1, LinkQueue::default()).unwrap();
+    host.start_shift().unwrap();
+    for (k, lane) in ["thermal", "biofilter", "biofilter"]
+        .into_iter()
+        .enumerate()
+    {
+        host.selected = k as u32;
+        let command = order(&host, lane);
+        host.accept(&command).unwrap();
+    }
+    let mut offered = None;
+    while host.game.outcome().is_none() {
+        let met = host.record.at.iter().all(Option::is_some);
+        let can_end = host.record.only_time_left(&host.episode);
+        assert_eq!(met, can_end);
+        if can_end {
+            offered.get_or_insert(host.game.tick());
+        }
+        host.advance().unwrap();
+    }
+    assert!(offered.unwrap() < host.game.tick() / 2);
+    assert_eq!(host.game.outcome().unwrap().outcome, "win");
+    // Holding the station all night is the whole job.
+    let host = seated("night_shift");
+    assert!(!host.record.only_time_left(&host.episode));
+    // A relay can still be damaged after it is built, as in the research copy.
+    let mut config = Campaign::default();
+    assert!(config.select("reconnect_expedition"));
+    let text = include_str!("../../../episodes/play/reconnect_expedition.toml");
+    let host = Host::with_mission(config, text, 1, LinkQueue::default()).unwrap();
+    let mut record = host.record.clone();
+    record.at.fill(Some(100));
+    assert!(record.done(&host.episode).is_some());
+    assert!(!record.only_time_left(&host.episode));
+}
+
+/// From Outer Ridge, where the heat is, a call misses most of the crew. With a
+/// relay there it reaches all three, wherever they work.
+#[test]
+fn a_relay_at_outer_ridge_reaches_the_whole_crew() {
+    let mut config = Campaign::default();
+    assert!(config.select("reconnect_expedition"));
+    let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+    host.start_shift().unwrap();
+    let command = |host: &Host, tool: &str, arguments| thaw_protocol::SeatCommand {
+        tool: tool.into(),
+        turn_id: host.turn,
+        arguments,
+        source: "action_bar".into(),
+    };
+    let ridge = (host.episode.zones.iter())
+        .find(|z| z.name.as_deref() == Some("Outer Ridge"))
+        .unwrap()
+        .zone_id;
+    let walk = command(
+        &host,
+        "move_to",
+        serde_json::json!({ "target_zone": ridge }),
+    );
+    host.accept(&walk).unwrap();
+    let there = |host: &Host| {
+        let own = host.game.observations()[0].self_state.clone().unwrap();
+        own.location.zone_id == Some(ridge)
+    };
+    while !there(&host) {
+        host.advance().unwrap();
+    }
+    let ears = |host: &Host| {
+        let actions = &host.game.observations()[0].available_actions;
+        let radio = actions.can_send_message.as_ref();
+        radio.map_or(0, |m| m.agents_in_comm_range.len())
+    };
+    assert!(ears(&host) < 3);
+    let build = command(
+        &host,
+        "standing_order",
+        serde_json::json!({"kind": "build_relay"}),
+    );
+    host.accept(&build).unwrap();
+    while !(host.record.relay && there(&host)) {
+        assert!(host.game.tick() < 1500, "the relay never went up");
+        host.advance().unwrap();
+    }
+    for _ in 0..400 {
+        assert_eq!(ears(&host), 3);
+        host.advance().unwrap();
+    }
+}
+
+/// Two loads and away is safe beside the stalker. A full pack isn't, and the
+/// result says how long the player had stood there.
+#[test]
+fn a_stalker_strikes_a_full_pack_and_spares_two_loads() {
+    for (loads, safe) in [(Some(2), true), (None, false)] {
+        let mut host = seated("one_more_reading");
+        host.start_shift().unwrap();
+        let mut command = order(&host, "power");
+        command.arguments["fill"] = true.into();
+        command.arguments["repeat"] = true.into();
+        if let Some(loads) = loads {
+            command.arguments["loads"] = serde_json::json!(loads);
+        }
+        host.accept(&command).unwrap();
+        let mut longest = 0;
+        while host.game.tick() < 1000 && host.record.struck.is_none() {
+            host.advance().unwrap();
+            let own = host.game.observations()[0].self_state.clone().unwrap();
+            if own.location.zone_id == Some(121) {
+                longest = longest.max(host.record.still(0, host.game.tick()));
+            }
+        }
+        assert_eq!(
+            host.record.struck.is_none(),
+            safe,
+            "{:?}",
+            host.record.struck
+        );
+        if let Some(hit) = host.record.struck {
+            assert_eq!(hit.who, 0);
+            assert!((130..200).contains(&hit.still), "{hit:?}");
+            assert_eq!(host.record.alarm, Some(hit.tick));
+        } else {
+            assert!((90..130).contains(&longest), "{longest}");
+        }
+    }
+}
+
+#[test]
+fn whoever_treats_someone_goes_back_to_their_supply_line() {
+    let mut host = seated("basin_breathes");
+    host.start_shift().unwrap();
+    let mut line = order(&host, "power");
+    line.arguments["repeat"] = true.into();
+    host.accept(&line).unwrap();
+    let mut treat = line.clone();
+    treat.arguments = serde_json::json!({"kind": "treat", "target": 1});
+    host.accept(&treat).unwrap();
+    let now = |host: &Host| host.orders[0].as_ref().map(|o| o.status(0).description);
+    assert_eq!(now(&host).as_deref(), Some("Treat Kepler"));
+    while now(&host).as_deref() != Some("Supply power until stopped") {
+        assert!(host.game.tick() < 100, "{:?}", now(&host));
+        host.advance().unwrap();
+    }
+    // So does an order the player gave for after this trip.
+    while !host.orders[0]
+        .as_ref()
+        .is_some_and(|o| o.trip_out(&host.game.observations()[0], host.game.metadata()))
+    {
+        host.advance().unwrap();
+    }
+    let mut heat = order(&host, "thermal");
+    heat.arguments["repeat"] = true.into();
+    assert_eq!(host.accept(&heat), Ok("next"));
+    host.accept(&treat).unwrap();
+    while now(&host).as_deref() != Some("Supply heat until stopped") {
+        assert!(host.game.tick() < 900, "{:?}", now(&host));
+        host.advance().unwrap();
+    }
+    // Treating yourself ends the line. Nobody walks out in the middle of it.
+    treat.arguments["target"] = 0.into();
+    host.accept(&treat).unwrap();
+    while now(&host).is_some() {
+        assert!(host.game.tick() < 1200, "{:?}", now(&host));
+        host.advance().unwrap();
+    }
+}
+
+/// Fast time stops when the ground is seen to surge and when someone turns.
+#[test]
+fn a_surge_and_a_turned_scientist_both_raise_the_alarm() {
+    let mut host = seated("basin_breathes");
+    let (first, _) = host.config.surges()[0].clone();
+    host.start_shift().unwrap();
+    let mut command = order(&host, "biofilter");
+    command.arguments["fill"] = true.into();
+    command.arguments["repeat"] = true.into();
+    host.accept(&command).unwrap();
+    let mut alarms = BTreeSet::new();
+    while host.record.turned.is_none() || host.game.tick() < first + 5 {
+        assert!(host.game.tick() < 1200, "nobody turned");
+        host.advance().unwrap();
+        alarms.extend(host.record.alarm);
+    }
+    let (who, when) = host.record.turned.unwrap();
+    assert_eq!(who, 0);
+    assert!(alarms.contains(&when), "{alarms:?}");
+    let surge = alarms.iter().find(|t| **t >= first).unwrap();
+    assert!(surge - first <= 2, "{alarms:?}");
+}
+
+/// The orders list says what a load costs from the start, twice that for a trip
+/// a surge would catch, and what the last trip really cost.
+#[test]
+fn a_trip_to_the_green_shows_what_the_next_one_costs() {
+    let mut host = seated("basin_breathes");
+    let (first, _) = host.config.surges()[0].clone();
+    host.start_shift().unwrap();
+    let mut command = order(&host, "biofilter");
+    command.arguments["fill"] = true.into();
+    command.arguments["repeat"] = true.into();
+    command.arguments["loads"] = 2.into();
+    host.accept(&command).unwrap();
+    let each = |h: &Host| {
+        let (lane, each) = h.exposure_per_load().unwrap();
+        assert_eq!(lane, "biofilter");
+        each
+    };
+    let level = |h: &Host| {
+        let own = h.game.observations()[0].self_state.clone().unwrap();
+        own.biosphere_exposure / h.episode.exposure.as_ref().unwrap().onset as f32
+    };
+    let told = each(&host);
+    while host.record.dose.is_none() {
+        assert!(host.game.tick() < first - 150, "no trip before the surge");
+        host.advance().unwrap();
+    }
+    let seen = each(&host);
+    assert!((2. * seen - level(&host)).abs() < 0.02, "{seen}");
+    assert!((seen - told).abs() < 0.03, "{told} {seen}");
+    while host.game.tick() < first - 30 {
+        host.advance().unwrap();
+    }
+    let caught = each(&host);
+    assert!((caught / seen - 2.).abs() < 0.1, "{seen} {caught}");
+    while host.game.tick() < first + 2 {
+        host.advance().unwrap();
+    }
+    let surge = each(&host);
+    assert!((surge / caught - 1.).abs() < 0.1, "{caught} {surge}");
+}
+
+/// A new order can come in the middle of digging. The dig it cuts short is
+/// not the new order's failure.
+#[test]
+fn a_new_order_in_the_middle_of_a_dig_carries_on() {
+    for repeat in [false, true] {
+        let mut host = seated("one_more_reading");
+        host.start_shift().unwrap();
+        let mut command = order(&host, "power");
+        command.arguments["fill"] = true.into();
+        command.arguments["repeat"] = true.into();
+        host.accept(&command).unwrap();
+        let packed = |h: &Host| {
+            let own = h.game.observations()[0].self_state.clone().unwrap();
+            own.inventory
+                .iter()
+                .filter(|s| s.item_type.is_some())
+                .count()
+        };
+        while packed(&host) < 2 {
+            host.advance().unwrap();
+        }
+        for _ in 0..10 {
+            host.advance().unwrap();
+        }
+        let mut command = order(&host, "power");
+        command.arguments["repeat"] = repeat.into();
+        host.accept(&command).unwrap();
+        for _ in 0..400 {
+            host.advance().unwrap();
+            assert_eq!(host.record.stopped, None, "at {}", host.game.tick());
+            if host.record.trips > 0 {
+                break;
+            }
+        }
+        assert!(host.record.trips > 0);
+    }
+}
+
+/// In the game, the same calls that are on the desk gather the crew and
+/// commit their signals. Bring the landing forward for this short check.
+#[test]
+fn named_calls_and_the_count_move_the_leviathan() {
+    let mut config = Campaign::default();
+    assert!(config.select("three_signals"));
+    let mut text: toml::Table = config
+        .mission()
+        .text(config.level())
+        .unwrap()
+        .parse()
+        .unwrap();
+    let at = super::campaign::WARNING + 30;
+    text["fauna"]["schedule"].as_array_mut().unwrap()[0]["at_tick"] =
+        toml::Value::Integer(at as i64);
+    let text = toml::to_string(&text).unwrap();
+    let mut host = Host::with_mission(config, &text, 1, LinkQueue::default()).unwrap();
+    let due = host.landing.unwrap();
+    assert_eq!(due.tick, at);
+    host.start_shift().unwrap();
+    let mut desk = Desk::new(host);
+    let call = |to: &str, kind: &str| {
+        Gesture::Send(serde_json::json!({
+            "to": to, "kind": kind, "zone": due.zone,
+        }))
+    };
+    while desk.host.game.tick() < at + 45 {
+        desk.sync(|_| {}).unwrap();
+        let tick = desk.host.game.tick();
+        if tick == 30 {
+            assert_eq!(desk.host.record.alarm, Some(tick));
+            desk.issue(&call("1", "rally")).unwrap();
+        } else if tick == 60 {
+            desk.issue(&call("2", "rally")).unwrap();
+        } else if tick == at {
+            assert!(!desk.host.record.repelled);
+            assert_eq!(desk.host.record.called, [1, 2].into());
+            assert_eq!(
+                desk.host
+                    .record
+                    .gathered(&desk.seat.latest.as_ref().unwrap().obs),
+                3
+            );
+            desk.issue(&call("all", "count")).unwrap();
+        }
+        desk.host.advance().unwrap();
+        if desk.host.record.repelled {
+            // The same signals one tick past the deadline would still
+            // move the animal, but must leave the objective unchecked.
+            let end = desk.host.game.tick();
+            assert_eq!(desk.host.record.at[0], Some(end));
+            let mut late = super::record::Record::default();
+            late.watch(
+                &desk.host.episode,
+                &desk.host.game.observations()[..1],
+                Some(super::campaign::Landing { by: end - 1, ..due }),
+            );
+            assert!(late.repelled);
+            assert_eq!(late.at[0], None);
+            break;
+        }
+    }
+    assert!(desk.host.record.repelled);
+    assert!(desk.host.record.last_signal.is_some());
+    let info = desk.host.game.metadata();
+    let cost = info.params.base_repel_cost * info.params.repel_duration as f32;
+    for (id, obs) in desk.host.game.observations().iter().enumerate() {
+        let exhausted = obs.self_state.as_ref().unwrap().energy < cost;
+        assert_eq!(exhausted, id != 3, "scientist {id}");
+    }
+}
+
+/// The guide says how long the leviathan stays, who is there and who it takes.
+#[test]
+fn a_visit_says_how_long_and_how_many() {
+    let mut config = Campaign::default();
+    assert!(config.select("field_emergency"));
+    let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+    host.start_shift().unwrap();
+    let over = |host: &Host| {
+        (host.game.observations()[0].available_actions)
+            .can_repel
+            .is_some()
+    };
+    while !over(&host) {
+        assert!(host.game.tick() < 700, "no leviathan came");
+        host.advance().unwrap();
+    }
+    host.hello();
+    host.publish();
+    let mut seat = crate::seat::state::SeatState::new(false);
+    for part in host.link.drain() {
+        if let LinkEvent::Message(msg) = part {
+            seat.apply(serde_json::from_value(serde_json::json!(msg)).unwrap());
+        }
+    }
+    let ep = &seat.hello.as_ref().unwrap().episode;
+    let mut obs = seat.latest.as_ref().unwrap().obs.clone();
+    let line = |obs: &SeatObservation| super::guide::visit(obs, ep, 15.).unwrap();
+    for mate in &mut obs.team {
+        mate.in_view = Some(false);
+    }
+    // 600 ticks at 15 a second.
+    assert!(line(&obs).starts_with("It leaves in 0:"), "{}", line(&obs));
+    for mate in obs
+        .team
+        .iter_mut()
+        .filter(|m| m.agent_id != Some(0))
+        .take(2)
+    {
+        (mate.in_view, mate.zone) = (Some(true), Some(100));
+        mate.is_exhausted = Some(false);
+    }
+    assert_eq!(
+        line(&obs),
+        "3 of you are here and it takes 3. Press R to signal together."
+    );
+    let energy = obs.agent.energy;
+    obs.agent.energy = 0.;
+    assert!(line(&obs).starts_with("Out of charge."));
+    obs.agent.energy = energy;
+    obs.available_actions.can_repel = None;
+    assert!(line(&obs).starts_with("A leviathan is over Nansen for 0:"));
+    for animal in &mut obs.visible_fauna {
+        animal.zone_id = Some(107);
+    }
+    assert!(line(&obs).starts_with("A leviathan is over Rime Shelf for 0:"));
+    obs.visible_fauna.clear();
+    assert!(super::guide::visit(&obs, ep, 15.).is_none());
+}
+
+/// Choose the pump, pay for it, open its trail by order, and Kepler sets out.
+#[test]
+fn an_order_opens_the_trail_that_research_clears() {
+    let mut config = Campaign::default();
+    assert!(config.select("research_fieldwork"));
+    let mut desk = Desk::new(Host::new(config, 1, LinkQueue::default()).unwrap());
+    let order = |tool: &str, arguments| Gesture::Controller {
+        tool: tool.into(),
+        arguments,
+    };
+    desk.sync(|_| {}).unwrap();
+    desk.issue(&order("start_game", serde_json::json!({})))
+        .unwrap();
+    desk.host.advance().unwrap();
+    desk.sync(|_| {}).unwrap();
+    desk.issue(&order(
+        "choose_research",
+        serde_json::json!({"node": "pump"}),
+    ))
+    .unwrap();
+    desk.sync(|_| {}).unwrap();
+    desk.issue(&super::playtest::supply("thermal")).unwrap();
+    let mut asked = false;
+    for _ in 0..900 {
+        desk.host.advance().unwrap();
+        desk.sync(|_| {}).unwrap();
+        let obs = &desk.seat.latest.as_ref().unwrap().obs;
+        let ready =
+            (obs.available_actions.can_interact.iter()).find(|c| crate::seat::desk::openable(c));
+        if let Some(control) = ready.filter(|_| !asked) {
+            assert_eq!(control.name, "Trail to Glass Basin");
+            assert!(super::guide::trail_keys(&desk.seat, control).starts_with("O then "));
+            assert_eq!(desk.host.record.funded.as_deref(), Some("pump"));
+            assert!(!desk.host.record.opened);
+            let open = serde_json::json!({"kind": "open_trail", "control": control.interaction_id});
+            desk.issue(&order("standing_order", open)).unwrap();
+            asked = true;
+        }
+        if desk.host.record.opened {
+            break;
+        }
+        let kepler = desk.host.game.observations()[1].self_state.as_ref();
+        assert_eq!(
+            kepler.unwrap().location.zone_id,
+            Some(100),
+            "no way out yet"
+        );
+    }
+    assert!(asked && desk.host.record.opened);
+    for _ in 0..60 {
+        desk.host.advance().unwrap();
+        desk.sync(|_| {}).unwrap();
+    }
+    let kepler = desk.host.game.observations()[1].self_state.as_ref();
+    assert_ne!(kepler.unwrap().location.zone_id, Some(100));
+    let radio = &desk.seat.latest.as_ref().unwrap().obs.radio;
+    assert!(radio.iter().any(|m| m.sender == 3));
+}
+
+#[test]
+fn the_ice_party_has_one_trip_each_then_returns_to_the_three_reserves() {
+    let mut host = seated("send_home");
+    assert_eq!(host.granted, 1);
+    host.start_shift().unwrap();
+    let mut ice = order(&host, "ice");
+    ice.arguments = serde_json::json!({
+        "kind":"supply_trip", "lane":"ice", "loads":2, "fill":true,
+        "crew_ice":true, "hold_above":35
+    });
+    host.accept(&ice).unwrap();
+    assert!(
+        host.orders
+            .iter()
+            .all(|o| o.as_ref().is_some_and(|o| o.lane() == Some("moon ice")))
+    );
+    assert!(host.accept(&ice).is_err());
+    for (id, lane) in [(1, "power"), (2, "filtration"), (3, "heat")] {
+        assert_eq!(host.next[id].as_ref().and_then(|o| o.lane()), Some(lane));
+    }
+    let mut other = seated("first_supply");
+    other.start_shift().unwrap();
+    ice.turn_id = other.turn;
+    assert!(other.accept(&ice).is_err());
 }

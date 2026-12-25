@@ -32,6 +32,19 @@ fn latest_alert(obs: &SeatObservation) -> Option<Alert> {
     })
 }
 
+/// In Conflicting reports the only companion messages are sightings.
+/// A garbled transmission is just as much reason to open the log.
+pub(super) fn warning(obs: &SeatObservation) -> Option<u32> {
+    obs.radio.iter().find_map(|m| {
+        let payload = serde_json::from_value::<MessagePayload>(m.payload.clone()).ok()?;
+        matches!(
+            payload,
+            MessagePayload::FaunaAlert { .. } | MessagePayload::Garbled
+        )
+        .then_some(m.sender)
+    })
+}
+
 pub(super) fn conflict(obs: &SeatObservation) -> Option<Alert> {
     latest_alert(obs).filter(|a| a.seen == Some(false))
 }
@@ -70,6 +83,30 @@ pub(super) fn missing(obs: &SeatObservation, item: &str) -> bool {
         .iter()
         .flatten()
         .any(|g| g.item.observation_id() == item && g.delivered < g.required)
+}
+
+/// Don't ask for ore to be processed once the station has all the heat it
+/// ordered. A mission without delivery goals wants everything.
+fn wanted(obs: &SeatObservation) -> bool {
+    let packed: Vec<_> = [
+        ("GeothermalOre", "HeatCell"),
+        ("CryoCrystal", "FuelRod"),
+        ("XenofloraSample", "FilterCompound"),
+    ]
+    .into_iter()
+    .filter(|(raw, _)| cargo(obs, raw))
+    .collect();
+    obs.scenario_item_progress.iter().flatten().next().is_none()
+        || packed.is_empty()
+        || packed.iter().any(|(_, good)| missing(obs, good))
+}
+
+/// Some of this good has reached the station, though maybe not all of it.
+pub(super) fn begun(obs: &SeatObservation, item: &str) -> bool {
+    obs.scenario_item_progress
+        .iter()
+        .flatten()
+        .any(|g| g.item.observation_id() == item && g.delivered > 0)
 }
 
 fn heat_step(obs: &SeatObservation, ep: &SeatEpisode) -> (Option<ActionKind>, &'static str) {
@@ -116,13 +153,22 @@ fn heat_step(obs: &SeatObservation, ep: &SeatEpisode) -> (Option<ActionKind>, &'
     } else {
         (
             Some(ActionKind::Move),
-            "1 / 5    Click Basin Site 2 or press M, type 114 and hit Enter.",
+            "1 / 5    Click Rime Shelf or press M, type 107 and hit Enter.",
         )
     }
 }
 
 pub(super) fn heat_lesson(obs: &SeatObservation, ep: &SeatEpisode) -> &'static str {
     heat_step(obs, ep).1
+}
+
+fn evidence_time(tick: u64, pace: f32) -> String {
+    format!("{} elapsed", words::mission_clock(tick as f64, pace))
+}
+
+fn sighting(alert: &Alert, ep: &SeatEpisode) -> String {
+    let name = words::scientist_name(alert.sender as usize);
+    format!("{name} reported a leviathan at {}.", site(ep, alert.zone))
 }
 
 impl Expedition {
@@ -136,12 +182,16 @@ impl Expedition {
     ) -> Option<String> {
         let obs = &seat.latest.as_ref()?.obs;
         let ep = &seat.hello.as_ref()?.episode;
-        let at = |tick: u64| words::mission_clock(tick as f64, self.settings.pace() as f32);
+        let at = |tick| evidence_time(tick, self.settings.pace() as f32);
         let mut lines = Vec::new();
         if confinement {
             for q in obs.quarantined_until.iter().flatten() {
                 let status = if let Some(t) = q.until_tick.filter(|t| *t > obs.tick) {
-                    format!("isolated until {}", at(t))
+                    if ep.max_ticks.is_some_and(|end| t >= end) {
+                        "isolated until the shift ends".into()
+                    } else {
+                        format!("isolated until {}", at(t))
+                    }
                 } else {
                     "clear to work".into()
                 };
@@ -170,36 +220,59 @@ impl Expedition {
                         "{} reserve     {before:.1} to {after:.1}",
                         crate::seat::state::resource_words(&r.subsystem)
                     ));
+                } else if self.settings.kind() == "conflicting_reports" {
+                    lines.push("Watch the gauge when a load arrives.".into());
                 }
             } else {
                 lines.push("No deliveries recorded yet.".into());
             }
             if let Some(alert) = latest_alert(obs) {
+                let place = site(ep, alert.zone);
                 let finding = match alert.seen {
-                    Some(false) => "No leviathan in sight",
-                    Some(true) => "Leviathan in sight",
-                    None => "Outside the crew’s sight",
+                    Some(false) => format!("No leviathan in sight at {place}."),
+                    Some(true) => format!("Leviathan in sight at {place}."),
+                    None => format!("{place} is outside the crew’s sight."),
                 };
-                lines.push(format!(
-                    "{}    {} reported a leviathan at {}.",
-                    at(alert.sent),
-                    seat.name(alert.sender),
-                    site(ep, alert.zone)
-                ));
-                lines.push(format!("{}    {finding} at that site.", at(obs.tick)));
+                lines.push(format!("{}    {}", at(alert.sent), sighting(&alert, ep)));
+                lines.push(format!("{}    {finding}", at(obs.tick)));
             }
         }
         Some(lines.join("\n"))
+    }
+
+    /// The guide line is asking for the relay to be built where they stand.
+    pub(crate) fn relay_here(&self, seat: &SeatRes) -> bool {
+        self.settings.guided
+            && self.settings.kind() == "reconnect_expedition"
+            && seat.latest.as_ref().is_some_and(|v| can_raise(&v.obs))
+    }
+
+    /// The guide line is saying the relay is up and heat comes next.
+    pub(crate) fn relay_done(&self, seat: &SeatRes) -> bool {
+        let crew = |h: &thaw_protocol::SeatHello| h.episode.agent_count.saturating_sub(1) as usize;
+        self.settings.guided
+            && self.settings.kind() == "reconnect_expedition"
+            && (seat.latest.as_ref().zip(seat.hello.as_ref()))
+                .is_some_and(|(v, h)| !cargo(&v.obs, "obsidian") && raised(&v.obs, crew(h)))
     }
 
     /// Keep the amber key synchronized with the current lesson. While the
     /// scientist is working, pressing a different key would cancel that work.
     pub(crate) fn lesson_key(&self, seat: &SeatRes) -> Option<ActionKind> {
         let obs = &seat.latest.as_ref()?.obs;
+        // Ceramic also fits the heat tank, and the relay needs it more.
+        if self.settings.guided
+            && self.settings.kind() == "reconnect_expedition"
+            && cargo(obs, "ceramic")
+            && !relayed(obs)
+            && obs.agent.zone == Some(seat.hello.as_ref()?.episode.outpost.zone_id)
+        {
+            return Some(ActionKind::Move);
+        }
         if !self.settings.guided
             || !self.settings.crew()
             || self.settings.kind() != "first_supply"
-            || !missing(obs, "HeatCell")
+            || begun(obs, "HeatCell")
         {
             return None;
         }
@@ -222,6 +295,38 @@ fn radio(
             .is_some_and(|o| o["action_executed"]["action_type"] == "quarantine")
     {
         return Some("Filing the quarantine. Stay at Nansen until the station confirms it.".into());
+    }
+    if exp.settings.kind() == "conflicting_reports" {
+        if let Some(&(id, _)) = exp.record.filings.last() {
+            let lane = match id {
+                1 => "power",
+                2 => "filters",
+                _ => "heat",
+            };
+            return Some(format!(
+                "{} is off shift. Cover {lane} with O and watch the other reserves.",
+                seat.name(id)
+            ));
+        }
+        if obs.orders.iter().any(|o| o.description == "Work the bench") {
+            return Some(
+                "The crew brings raw loads to you. Keep working the bench at Nansen.".into(),
+            );
+        }
+        if exp.record.hand_over {
+            return Some("Raw loads are coming to you. Press O then 8 to process everyone's loads at Nansen.".into());
+        }
+        if warning(obs).is_some() {
+            let report = latest_alert(obs)
+                .map(|alert| sighting(&alert, ep))
+                .unwrap_or_else(|| "The radio broke up.".into());
+            return Some(format!(
+                "{report} Check J. If a delivery lowers a gauge, file with B at Nansen or take raw loads with O."
+            ));
+        }
+        return Some(
+            "Help Margulis fill the filter order with O. Check each delivery with J.".into(),
+        );
     }
     if let Some(c) = conflict(obs) {
         let name = seat.name(c.sender);
@@ -264,69 +369,342 @@ fn radio(
     None
 }
 
-fn relay(obs: &SeatObservation, ep: &SeatEpisode) -> String {
-    let Some(goal) = obs.scenario_structure_progress.iter().flatten().next() else {
-        return String::new();
-    };
-    if goal.built {
-        if !obs.available_actions.can_repair.is_empty() {
-            return "Relay damaged. Press B and select Repair to fit the glass.".into();
-        }
-        if obs
-            .scenario_structure_health_progress
-            .iter()
-            .flatten()
-            .any(|g| g.health_fraction < g.required_fraction)
-        {
-            return "The relay needs glass. Process silica at Nansen, then return to the relay."
-                .into();
-        }
-        return if obs.tick < 1600 {
-            "Stay at the relay with glass. Hold F to advance toward the quake."
-        } else {
-            "Relay above the repair limit. Hold F to finish the shift."
-        }
-        .into();
+/// Where a leviathan is in sight.
+pub(super) fn leviathan(obs: &SeatObservation) -> Option<u32> {
+    obs.world
+        .iter()
+        .find(|z| z.has_leviathan == Some(true))
+        .and_then(|z| z.zone_id)
+}
+
+/// How many of the crew would hear a call made now.
+pub(super) fn hearing(obs: &SeatObservation) -> usize {
+    obs.available_actions
+        .can_send_message
+        .as_ref()
+        .map_or(0, |m| m.agents_in_comm_range.len())
+}
+
+pub(super) fn relayed(obs: &SeatObservation) -> bool {
+    obs.visible_structures
+        .iter()
+        .any(|s| s.structure_type == "CommRelay")
+}
+
+fn offers(obs: &SeatObservation, item: &str) -> bool {
+    obs.available_actions.can_gather.iter().any(|g| {
+        g.resource_type
+            .as_deref()
+            .is_some_and(|r| r.eq_ignore_ascii_case(item))
+    })
+}
+
+/// Standing at Outer Ridge with ceramic and no relay yet. Building is what
+/// lets the crew hear a call from here.
+pub(super) fn can_raise(obs: &SeatObservation) -> bool {
+    !relayed(obs) && cargo(obs, "ceramic") && offers(obs, "GeothermalOre")
+}
+
+/// Standing where the heat is, with a relay that lets everyone hear.
+fn raised(obs: &SeatObservation, crew: usize) -> bool {
+    relayed(obs) && offers(obs, "GeothermalOre") && hearing(obs) >= crew
+}
+
+/// How long the crew goes to a call before they give it up, in ticks.
+const ANSWER: u64 = 600;
+
+/// Someone called the crew to this site is on the way.
+fn coming(obs: &SeatObservation, zone: u32) -> bool {
+    obs.radio.iter().any(|m| {
+        let ping = &m.payload["Ping"];
+        obs.tick < m.received_tick + ANSWER
+            && ping["zone_id"] == zone
+            && matches!(
+                serde_json::from_value(ping["kind"].clone()),
+                Ok(thaw_protocol::PingKind::Go)
+            )
+    })
+}
+
+/// Where the leviathan is and how long it stays, on the night the crew has to
+/// decide whether to drive it off.
+pub(super) fn visit(obs: &SeatObservation, ep: &SeatEpisode, pace: f32) -> Option<String> {
+    let animal =
+        (obs.visible_fauna.iter()).find(|f| f.fauna_type.as_deref() == Some("leviathan"))?;
+    let (zone, home) = (animal.zone_id?, ep.outpost.zone_id);
+    let left = crate::ui::words::mission_clock(animal.departs_in_ticks? as f64, pace);
+    if zone != home {
+        return Some(format!(
+            "A leviathan is over {} for {left} more. Nansen is clear.",
+            site(ep, zone)
+        ));
     }
-    for (raw, good) in [("obsidian", "ceramic"), ("silica", "glass")] {
-        if !cargo(obs, good) {
-            if obs.agent.zone != Some(ep.outpost.zone_id) {
-                return format!("Return to Nansen. Take {good} with you to the relay site.");
-            }
-            return if cargo(obs, raw) {
-                format!("Press P and choose {good} from {raw}.")
+    if obs.agent.energy <= 0. {
+        return Some(format!(
+            "Out of charge. Rest before signaling. It leaves in {left}."
+        ));
+    }
+    let need = animal.repel_threshold.unwrap_or_default() as usize;
+    if input::repel_zone(&obs.available_actions).is_some() {
+        let able = |a: &&thaw_protocol::SeatTeamEntry| {
+            a.in_view == Some(true) && a.zone == Some(home) && a.is_exhausted != Some(true)
+        };
+        let here = 1 + obs.team.iter().filter(able).count();
+        return Some(
+            if here >= need || animal.repel_points.is_some_and(|n| n > 0) {
+                format!("{here} of you are here and it takes {need}. Press R to signal together.")
+            } else if coming(obs, home) {
+                format!("{here} of the {need} you need are here. Check the map for the others.")
             } else {
-                format!("Press G at Nansen and choose {raw} for {good}.")
-            };
-        }
+                format!(
+                    "It leaves in {left}. Press C to call the crew home, or get out from under it."
+                )
+            },
+        );
     }
-    if obs.agent.zone == Some(goal.zone_id) {
-        "Press B to build the comm relay. Save the glass for repairs.".into()
+    Some(if coming(obs, home) {
+        "Nansen was called recently. Check who is home before signaling.".into()
     } else {
-        format!("Carry ceramic and glass to {}.", site(ep, goal.zone_id))
+        format!(
+            "A leviathan is over Nansen for {left} more. Wait it out, or press C to call the crew."
+        )
+    })
+}
+
+/// Ticks to bring a full pack of heat from Outer Ridge and deliver it.
+const HEAT_TRIP: u64 = 950;
+
+/// Being heard, on the night the heat is past everyone's hearing.
+fn reach(obs: &SeatObservation, ep: &SeatEpisode) -> String {
+    let home = obs.agent.zone == Some(ep.outpost.zone_id);
+    let crew = ep.agent_count.saturating_sub(1) as usize;
+    let there = !relayed(obs) && offers(obs, "GeothermalOre");
+    let build = can_raise(obs);
+    if let Some(zone) = leviathan(obs).filter(|_| !build) {
+        let place = site(ep, zone);
+        if input::repel_zone(&obs.available_actions).is_some() {
+            return "Wait for all four of you, then press R together.".into();
+        }
+        if coming(obs, zone) {
+            return format!("They're on their way. Meet them at {place}.");
+        }
+        let ears = hearing(obs);
+        if ears >= crew {
+            return format!("Everyone can hear you. Press C, rally them at {place} and go there.");
+        }
+        let near = if relayed(obs) {
+            "Nansen or the relay"
+        } else {
+            "Nansen"
+        };
+        return format!("{ears} of {crew} can hear you. Call from {near}.");
+    }
+    if cargo(obs, "obsidian") {
+        return if home {
+            "Press P to make ceramic for the relay.".into()
+        } else {
+            "Take the obsidian to Nansen and make ceramic for the relay.".into()
+        };
+    }
+    if cargo(obs, "ceramic") {
+        return if there {
+            "Press B and choose the relay to build it here.".into()
+        } else {
+            "Take the ceramic to Outer Ridge and press B to build the relay.".into()
+        };
+    }
+    if !home {
+        return if raised(obs, crew) {
+            "The relay is up. Everyone hears you. O then 4 for heat.".into()
+        } else {
+            String::new()
+        };
+    }
+    // Which reserve to send someone for is the player's to decide.
+    if let Some(line) = low(obs) {
+        return line;
+    }
+    if ep.max_ticks.is_some_and(|end| obs.tick + HEAT_TRIP > end) {
+        return String::new();
+    }
+    if !relayed(obs) && offers(obs, "obsidian") {
+        return "Press G for obsidian to build a relay, or O then 4 for heat.".into();
+    }
+    "Press O then 4 for a full pack of heat.".into()
+}
+
+/// The reserves that are nearly out, if any are.
+fn low(obs: &SeatObservation) -> Option<String> {
+    let base = &obs.base.subsystems;
+    let low: Vec<_> = [
+        ("Heat", &base.thermal),
+        ("Power", &base.power),
+        ("Air", &base.biofilter),
+    ]
+    .into_iter()
+    .filter(|(_, r)| r.buffer < 0.25 * r.buffer_max)
+    .map(|(name, _)| name)
+    .collect();
+    match low.as_slice() {
+        [] => None,
+        [one] => Some(format!(
+            "{one} is low. If it runs dry the walls start to crack."
+        )),
+        _ => Some(format!(
+            "{} are low. Two empty at once and the walls go fast.",
+            low.join(" and ")
+        )),
     }
 }
 
-fn waiting(obs: &SeatObservation, exp: &Expedition) -> String {
-    let kind = exp.settings.kind();
-    if matches!(kind, "field_emergency" | "three_signals") {
-        if exp.record.repelled {
-            return "Leviathan gone. Hold F to finish the shift.".into();
-        }
-        return if kind == "three_signals" {
-            "Keep three scientists at Nansen. Press R with each one when the leviathan arrives."
-        } else {
-            "Stay at Nansen. Press R when the leviathan arrives."
-        }
-        .into();
+/// With no regrowth, the filters still owed are more than the banks and the
+/// pack can make. Five from a bank make four filters, and four make three. It only judges a
+/// scientist with no order or work under way, whose pack holds all there is.
+fn hopeless(obs: &SeatObservation, banks: impl Iterator<Item = f64>) -> bool {
+    if input::in_flight(Some(obs)) || !obs.orders.iter().all(|o| o.scientist != obs.agent.id) {
+        return false;
     }
-    if kind == "changing_habitat" {
-        let Some(g) = obs.scenario_pollution_progress.iter().flatten().next() else {
-            return "Check the air at Valley Site 1 before you leave.".into();
-        };
-        if g.current_level > g.max_level {
-            return "Stop harvesting. Wait for the weather to clear the valley air.".into();
+    let owed: f64 = obs
+        .scenario_item_progress
+        .iter()
+        .flatten()
+        .filter(|g| g.item.observation_id() == "FilterCompound")
+        .map(|g| f64::from(g.required.saturating_sub(g.delivered)))
+        .sum();
+    // A slot of samples or of filters makes at most four.
+    let held = obs.agent.inventory.iter().filter(|s| s.quantity > 0.);
+    owed > banks.map(|q| (q * 0.8).floor()).sum::<f64>() + 4. * held.count() as f64
+}
+
+/// What is left in each living patch, and what it needs to seed the other.
+fn patches(obs: &SeatObservation, exp: &Expedition, ep: &SeatEpisode) -> Option<String> {
+    let keep = exp.seeds.values().copied().next()?;
+    let left: Vec<(String, f64)> = exp
+        .seeds
+        .keys()
+        .filter_map(|id| {
+            let zone = ep.zones.iter().find(|z| z.zone_id == *id)?;
+            let node = obs.known_nodes.iter().find(|n| n.zone == Some(*id))?;
+            let name = words::zone_name(zone.name.as_deref(), *id, ep.outpost.zone_id);
+            Some((name, node.quantity))
+        })
+        .collect();
+    let counts: Vec<_> = left.iter().map(|(n, q)| format!("{n} {q:.0}")).collect();
+    // The seeds pass at a whole number, and the count is shown as one.
+    let spent: Vec<_> = left.iter().filter(|(_, q)| q.round() < keep).collect();
+    let rule = match spent.as_slice() {
+        [_, _] if hopeless(obs, left.iter().map(|(_, q)| *q)) => {
+            "There isn't enough left to fill the order. Esc to start again.".into()
         }
+        [_, _] => format!("Both are under {keep:.0}, so neither grows back."),
+        [(name, _)] if *name == left[0].0 => format!("Under {keep:.0}, {name} seeds nothing."),
+        _ => format!("Each seeds the other from {keep:.0} up. A load takes 5."),
+    };
+    Some(format!("{}. {rule}", counts.join(", ")))
+}
+
+/// A count goes out over the radio, so Fourier may still be on the
+/// trail if enough companions are already at Nansen.
+pub(super) fn signaling(obs: &SeatObservation) -> bool {
+    obs.team
+        .iter()
+        .any(|a| a.in_view == Some(true) && a.action.as_deref() == Some("repelling"))
+}
+
+/// Until the landing, help Fourier decide whether to head home.
+/// Then show how long the team has to finish the signals.
+fn landing(exp: &Expedition, obs: &SeatObservation) -> Option<String> {
+    let due = exp.landing?;
+    let pace = exp.settings.pace() as f32;
+    let clock = |until: u64| words::mission_clock((until - obs.tick) as f64, pace);
+    if exp.record.repelled {
+        return None;
+    }
+    let need = due.signals as usize;
+    let here = exp.record.gathered(obs);
+    let called = exp.record.called.len();
+    let needed_home =
+        called < need && obs.agent.location.as_ref().and_then(|l| l.zone_id) != Some(due.zone);
+    if obs.tick < due.tick {
+        if due.tick - obs.tick > super::campaign::WARNING {
+            return None;
+        }
+        let left = clock(due.tick);
+        return Some(if here >= need {
+            format!("{here} ready at Nansen. Give the count when it lands in {left}.")
+        } else if called + 1 < need {
+            format!("It lands in {left}. Press C to call the crew home.")
+        } else if needed_home {
+            format!("It lands in {left}. Head home to give your signal.")
+        } else {
+            format!("{here} of {need} ready at Nansen. It lands in {left}.")
+        });
+    }
+    if obs.tick > due.by {
+        return Some("Time ran out. Start again and call the farthest person earlier.".into());
+    }
+    if let Some((at, heard)) = exp.record.missed
+        && ((obs.tick - at) as f64) < NEWS * exp.settings.pace()
+    {
+        return Some(format!(
+            "Too far apart. It heard {heard} of the {need} signals it takes."
+        ));
+    }
+    let left = clock(due.by);
+    if signaling(obs) {
+        return Some(format!("The crew is signaling. {left} left."));
+    }
+    let points = obs
+        .visible_fauna
+        .iter()
+        .find(|f| f.zone_id == Some(due.zone) && f.fauna_type.as_deref() == Some("leviathan"))
+        .and_then(|f| f.repel_points)
+        .unwrap_or_default();
+    if points > 0 {
+        return Some(format!(
+            "{points} of {need} signals. Signal before the first one fades."
+        ));
+    }
+    if here >= need {
+        return Some(format!(
+            "{here} ready. Press C and give the count. {left} left."
+        ));
+    }
+    if input::repel_zone(&obs.available_actions).is_some()
+        && obs.agent.energy < exp.record.signal_cost
+    {
+        return Some("Too little energy to signal. Get clear of the leviathan.".into());
+    }
+    let step = if called + 1 < need {
+        "Press C to call the crew home."
+    } else if needed_home {
+        "Head home to signal."
+    } else {
+        "Watch for the last arrival."
+    };
+    Some(format!("{here} of {need} here. {step} {left} left."))
+}
+
+fn waiting(obs: &SeatObservation, kind: &str, repelled: bool) -> String {
+    if kind == "three_signals" {
+        if repelled {
+            return low(obs)
+                .unwrap_or_else(|| "Leviathan gone. Keep the heat up until 0:00.".into());
+        }
+        return "Keep Nansen warm. Press O then 1 for a heat trip to Rime Shelf.".into();
+    }
+    if matches!(
+        kind,
+        "night_shift"
+            | "one_more_reading"
+            | "basin_breathes"
+            | "field_emergency"
+            | "research_fieldwork"
+    ) {
+        return low(obs).unwrap_or_else(|| {
+            "Press O for an order. 1 to 3 bring one load, 4 to 6 fill the pack and keep going."
+                .into()
+        });
     }
     if obs
         .scenario_item_progress
@@ -340,24 +718,377 @@ fn waiting(obs: &SeatObservation, exp: &Expedition) -> String {
     "All deliveries in. Keep Nansen running to 0:00. Hold F to speed up.".into()
 }
 
-fn next_run(obs: &SeatObservation, exp: &Expedition) -> Option<(&'static str, &'static str, u32)> {
+/// The trail order can be on the second page when snow or a running
+/// supply line adds choices. Read the same numbered pages as the player.
+pub(super) fn trail_keys(
+    seat: &crate::seat::state::SeatState,
+    control: &thaw_protocol::SeatInteractionOffer,
+) -> String {
+    use crate::seat::desk::{Choice, orders_options};
+    let mut keys = "O".to_string();
+    let Some(hello) = &seat.hello else {
+        return keys;
+    };
+    let mut page = 0;
+    loop {
+        let options = orders_options(seat, hello, page);
+        if let Some(i) = options.iter().position(|(choice, _)| {
+            matches!(choice, Choice::Do(input::Gesture::Controller { arguments, .. })
+                if arguments["kind"] == "open_trail" && arguments["control"] == control.interaction_id)
+        }) {
+            return format!("{keys} then {}", i + 1);
+        }
+        let Some((Choice::Page(next), _)) = options.last() else {
+            return "O".into();
+        };
+        if *next <= page {
+            return "O".into();
+        }
+        keys.push_str(&format!(" then {}", options.len()));
+        page = *next;
+    }
+}
+
+/// The next thing to do about the research and the trail it clears.
+fn branches(ep: &SeatEpisode, obs: &SeatObservation, exp: &Expedition, seat: &SeatRes) -> String {
+    if obs.research_chosen.is_empty() && exp.record.funded.is_none() {
+        return "Press L and choose the pump or the culture bench. Nansen can't take heat or filters until you do.".into();
+    }
+    if exp.record.funded.is_none() {
+        return if obs.research_chosen.iter().any(|id| id == "pump") {
+            "Press O then 1. The first heat delivered pays for the pump."
+        } else {
+            "Margulis is bringing the filters that pay for the bench. Press O then 1 for heat."
+        }
+        .into();
+    }
+    if let Some(control) =
+        (obs.available_actions.can_interact.iter()).find(|c| crate::seat::desk::openable(c))
+    {
+        let mut line = format!(
+            "Press {} to {}.",
+            trail_keys(seat, control),
+            crate::seat::desk::opening(control, ep)
+        );
+        if let Some((shut, _)) = exp.snow.iter().find(|(shut, _)| obs.tick < *shut) {
+            let left = words::mission_clock((shut - obs.tick) as f64, exp.settings.pace() as f32);
+            line += &format!(" Snow shuts it in {left}.");
+        }
+        return line;
+    }
+    if let Some(line) = low(obs) {
+        return line;
+    }
+    if missing(obs, "FuelRod") {
+        return "The trail is open. Press O then 2 to haul power beside Kepler.".into();
+    }
+    waiting(obs, exp.settings.kind(), exp.record.repelled)
+}
+
+/// The supply trip the guide line suggests: the good, the lane and its key.
+pub(super) fn next_run(
+    obs: &SeatObservation,
+    settings: &super::Campaign,
+) -> Option<(&'static str, &'static str, u32)> {
     [
         ("HeatCell", "heat", 1),
         ("FuelRod", "power", 2),
         ("FilterCompound", "filtration", 3),
     ]
     .into_iter()
-    .find(|&(item, lane, _)| {
+    .filter(|&(item, lane, _)| {
         if !missing(obs, item)
             || obs
                 .orders
                 .iter()
-                .any(|o| o.description == format!("Supply {lane}"))
+                .any(|o| o.description.starts_with(&format!("Supply {lane}")))
         {
             return false;
         }
-        !exp.settings.crew() || item == "HeatCell" || obs.tick > 800
+        let kept = if lane == "filtration" {
+            "biofilter"
+        } else {
+            lane
+        };
+        let companion = settings.crew()
+            && settings
+                .supply_roles()
+                .iter()
+                .any(|(_, lanes)| lanes.contains(&kept));
+        !companion || (settings.kind() != "three_signals" && obs.tick > 1200)
     })
+    // These two have only the reserves to go by. The others have an order
+    // their sites and events set.
+    .min_by(|a, b| {
+        let level = |key: u32| match key {
+            _ if !matches!(settings.kind(), "first_supply" | "changing_habitat") => 0.,
+            1 => obs.base.subsystems.thermal.buffer,
+            2 => obs.base.subsystems.power.buffer,
+            _ => obs.base.subsystems.biofilter.buffer,
+        };
+        level(a.2).total_cmp(&level(b.2))
+    })
+}
+
+/// The power still owed in Changing habitat, and where the crystal for it is.
+/// Which reserve to send someone for is the player's to decide, so it gives
+/// way once heat or air is nearly out.
+fn owed_power(obs: &SeatObservation) -> Option<String> {
+    let base = &obs.base.subsystems;
+    if [&base.thermal, &base.biofilter]
+        .iter()
+        .any(|r| r.buffer < 0.2 * r.buffer_max)
+    {
+        return None;
+    }
+    let owed = obs
+        .scenario_item_progress
+        .iter()
+        .flatten()
+        .find(|g| g.item.observation_id() == "FuelRod")
+        .map(|g| g.required.saturating_sub(g.delivered))
+        .filter(|n| *n > 0)?;
+    let owed = match owed {
+        1 => "1 fuel rod is".to_string(),
+        n => format!("{n} fuel rods are"),
+    };
+    let melted = obs.world.iter().any(|z| {
+        z.resources.iter().any(|r| {
+            r.melts_at_thaw
+                .is_some_and(|mark| z.thaw_level.is_some_and(|level| level >= mark))
+        })
+    });
+    Some(if melted {
+        format!("The good crystal is gone and {owed} still owed. Outer Ridge has what’s left.")
+    } else {
+        format!("{owed} still owed, and the good crystal is melting. Press O for an order.")
+    })
+}
+
+/// How long before the snow the coach starts to warn: a trip and a bit.
+const FORECAST: u64 = 450;
+
+/// The forecast for the trail that snow shuts, then how long it stays shut.
+fn snow(exp: &Expedition, tick: u64) -> Option<String> {
+    let &(shut, open) = exp.snow.iter().find(|(_, open)| tick < *open)?;
+    let clock =
+        |until: u64| words::mission_clock((until - tick) as f64, exp.settings.pace() as f32);
+    let research = exp.settings.kind() == "research_fieldwork";
+    // Snow on a trail nobody has opened changes nothing.
+    if research && !exp.record.opened {
+        return None;
+    }
+    let trail = if research {
+        "new"
+    } else {
+        exp.snow_site.as_deref().unwrap_or("supply")
+    };
+    let enough = match exp.settings.kind() {
+        "changing_habitat" => "Is there enough heat in?",
+        "cut_road" | "far_shore" => "Are there enough filters in?",
+        _ => "Is there enough power in?",
+    };
+    let (shuts, has_shut) = if exp.settings.water() {
+        ("Water covers", "Water covers")
+    } else {
+        ("Snow shuts", "Snow has shut")
+    };
+    let over = open >= exp.duration;
+    if tick < shut {
+        (shut - tick <= FORECAST).then(|| {
+            let shut = clock(shut);
+            let good = if over { " for good" } else { "" };
+            format!("{shuts} the {trail} trail{good} in {shut}. {enough}")
+        })
+    } else if over {
+        Some(format!(
+            "{has_shut} the {trail} trail for the rest of the shift."
+        ))
+    } else {
+        Some(format!(
+            "{has_shut} the {trail} trail. It opens again in {}.",
+            clock(open)
+        ))
+    }
+}
+
+/// The loads a repeating supply order brings home. None for a single trip.
+fn loads_a_trip(description: &str) -> Option<usize> {
+    if description.ends_with(" until stopped") {
+        return Some(usize::MAX);
+    }
+    let (_, loads) = description.split_once(", ")?;
+    loads.split(' ').next()?.parse().ok()
+}
+
+fn supply_name(lane: &str) -> &'static str {
+    match lane {
+        "thermal" => "Supply heat",
+        "power" => "Supply power",
+        _ => "Supply filtration",
+    }
+}
+
+/// A repeating order whose shipment is complete while others are still owed.
+fn filled(obs: &SeatObservation) -> Option<String> {
+    let order = obs.orders.iter().find(|o| o.scientist == obs.agent.id)?;
+    loads_a_trip(&order.description)?;
+    let goals = obs.scenario_item_progress.as_deref()?;
+    let base = &obs.base.subsystems;
+    let (_, item, goods, tank) = [
+        ("thermal", "HeatCell", "heat cells", &base.thermal),
+        ("power", "FuelRod", "fuel rods", &base.power),
+        ("biofilter", "FilterCompound", "filters", &base.biofilter),
+    ]
+    .into_iter()
+    .find(|(lane, ..)| order.description.starts_with(supply_name(lane)))?;
+    let done = |g: &thaw_protocol::wire::ScenarioItemProgress| g.delivered >= g.required;
+    let mine = goals
+        .iter()
+        .any(|g| g.item.observation_id() == item && done(g));
+    // A tank running down still needs the trips.
+    let safe = tank.buffer >= 0.5 * tank.buffer_max;
+    (mine && safe && goals.iter().any(|g| !done(g))).then(|| {
+        let name = words::scientist_name(obs.agent.id as usize);
+        format!("All the {goods} owed are in. O gives {name} another job.")
+    })
+}
+
+/// Seconds a strike stays on the guide line.
+const NEWS: f64 = 8.;
+
+/// A stalker's strike on one of the player's scientists, while it is news.
+fn strike(exp: &Expedition, tick: u64) -> Option<String> {
+    let pace = exp.settings.pace();
+    let hit = exp.record.struck?;
+    (((tick - hit.tick) as f64) < NEWS * pace).then(|| {
+        format!(
+            "A stalker struck {} after {} standing still. {:.0} energy lost.",
+            words::scientist_name(hit.who as usize),
+            words::span(hit.still, pace as f32),
+            hit.lost
+        )
+    })
+}
+
+/// The selected scientist can see a stalker where they stand.
+pub(super) fn stalked(obs: &SeatObservation) -> bool {
+    obs.agent.zone.is_some()
+        && obs
+            .visible_fauna
+            .iter()
+            .any(|f| f.fauna_type.as_deref() == Some("stalker") && f.zone_id == obs.agent.zone)
+}
+
+/// How long the selected scientist has stood in front of a stalker. The
+/// animal is named only while they can see it.
+fn standing(exp: &Expedition, obs: &SeatObservation) -> Option<String> {
+    let pace = exp.settings.pace() as f32;
+    let still = exp.record.still(obs.agent.id, obs.tick);
+    (stalked(obs) && still as f32 >= pace).then(|| {
+        let line = format!(
+            "Stalker in sight. {} has stood still for {}.",
+            words::scientist_name(obs.agent.id as usize),
+            words::span(still, pace)
+        );
+        // The crew knows the limit once someone has found it.
+        match exp.record.struck {
+            Some(hit) => format!("{line} It struck after {}.", words::span(hit.still, pace)),
+            None => line,
+        }
+    })
+}
+
+/// The selected scientist stands partway along an open trail with nothing to
+/// do, as they do after I.
+fn halted(obs: &SeatObservation) -> bool {
+    let Some(at) = obs.agent.location.as_ref().filter(|l| l.kind == "on_route") else {
+        return false;
+    };
+    let result = obs.agent.last_action_outcome.as_ref();
+    let moving =
+        result.is_some_and(|o| matches!(o["result"].as_str(), Some("started" | "pending")));
+    let open = obs
+        .visible_routes
+        .iter()
+        .any(|r| r.route_id == at.route_id && r.traversable);
+    !moving && open
+}
+
+/// The selected scientist's order is waiting, or someone's has stopped.
+fn held_up(
+    obs: &SeatObservation,
+    record: &super::record::Record,
+    snow: Option<String>,
+    left: Option<String>,
+) -> Option<String> {
+    let own = obs.orders.iter().find(|o| o.scientist == obs.agent.id);
+    if let Some(order) = own.filter(|o| o.phase == super::orders::NEXT) {
+        let name = order.description.trim_end_matches(" until stopped");
+        // The countdown to the snow matters more than why.
+        let why = snow.unwrap_or("No one can turn back on a trail.".into());
+        return Some(match left {
+            Some(left) => format!("{name} starts in {left}. {why}"),
+            None => format!("{name} starts when this walk ends. {why}"),
+        });
+    }
+    if own.is_some_and(|o| o.phase == super::orders::PART) {
+        let loads = obs.agent.inventory.iter().filter(|s| s.item.is_some());
+        let loads = match loads.count() {
+            1 => "1 load".into(),
+            n => format!("{n} loads"),
+        };
+        let name = words::scientist_name(obs.agent.id as usize);
+        return Some(format!(
+            "Nothing left to gather there. {name} is bringing home {loads}."
+        ));
+    }
+    let waiting = obs
+        .orders
+        .iter()
+        .find(|o| o.scientist == obs.agent.id && o.phase.starts_with("waiting"));
+    if let Some(order) = waiting {
+        let name = order.description.trim_end_matches(" until stopped");
+        // The countdown matters more than a full reserve or a closed trail.
+        if let Some(line) = snow {
+            return Some(if order.phase == super::orders::SNOW {
+                format!("{name} is {}. {line}", order.phase)
+            } else {
+                line
+            });
+        }
+        if order.phase == super::orders::FULL
+            && let Some(line) = filled(obs)
+        {
+            return Some(line);
+        }
+        return Some(format!("{name} is {}.", order.phase));
+    }
+    let (id, reason) = record.stopped.as_ref()?;
+    let name = crate::ui::words::scientist_name(*id as usize);
+    // Exposure or its treatment ended the order.
+    let one = obs
+        .controlled_scientists
+        .iter()
+        .find(|s| s.scientist == *id);
+    if let Some(phase) = one.and_then(|s| s.corruption_phase.as_deref())
+        && ["biosphere", "interrupted", "quarantined"]
+            .iter()
+            .any(|w| reason.contains(w))
+    {
+        return match phase {
+            _ if crate::seat::treatment::away(obs, *id) => None,
+            "clean" => Some(format!("{name} is ready for a new order.")),
+            "blending" => Some(format!(
+                "{name}'s order went astray. Anyone else at Nansen can treat them."
+            )),
+            _ => Some(format!(
+                "{name} has stopped following orders. Anyone else at Nansen can treat them."
+            )),
+        };
+    }
+    let reason = reason.trim_end_matches('.');
+    Some(format!("{name}'s order stopped. {reason}."))
 }
 
 pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
@@ -372,38 +1103,191 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
         return String::new();
     }
     if seat.clock.as_ref().is_none_or(|c| c.state == "your_turn") {
-        return "Enter starts the shift. V switches to the helmet. Esc pauses.".into();
+        return "Enter starts the shift. V switches between helmet and map. Esc pauses.".into();
     }
     let obs = &v.obs;
     let ep = &hello.episode;
     let kind = exp.settings.kind();
+    if exp.watching {
+        return "Watching your shift. Hold F to fast-forward. Esc pauses.".into();
+    }
+    if kind == "long_watch" {
+        let (phase, remaining) = super::campaign::season(obs.tick);
+        let (season, advice) = match phase {
+            "dormancy" => (
+                "Dormancy",
+                "No new samples at Moss Hollow. Stock up on crystal.",
+            ),
+            "recovery" => ("Recovery", "Bring crystal in before the next season."),
+            "peak_growth" => ("Peak growth", "No new crystal. Fill the filter tanks now."),
+            _ => ("Slowdown", "Collect samples before dormancy."),
+        };
+        let left = words::mission_clock(remaining as f64, exp.settings.pace() as f32);
+        return format!("{season} for {left}. {advice}");
+    }
+    if kind == "blight" && obs.tick >= 305 {
+        return "Kepler: Blight took the crystal at Glass Basin. There's more at Outer Ridge. Watch for grazers in the new growth.".into();
+    }
     if exp.fast {
         return "Advancing time. Release F to return to your chosen pace.".into();
     }
+    if let Some(line) = strike(exp, obs.tick) {
+        return line;
+    }
+    if kind == "send_home" {
+        let hold = crate::seat::hud::hold_counts(obs);
+        let ice = hold.iter().find(|(item, ..)| item == "Frostglass");
+        let worn = obs
+            .controlled_scientists
+            .iter()
+            .any(|c| c.exposure.is_some_and(|level| level > 0.6));
+        return if seat.ice_melted && ice.is_some_and(|(_, have, need)| have < need) {
+            "The ridge has thawed. Only ice already collected can still go aboard. Process it at Nansen.".into()
+        } else if !exp.record.dispatched {
+            "O opens Orders. Set Deliver to for everyone, then send all four to the ice or take two full packs yourself.".into()
+        } else if let Some(next) = &exp.next {
+            let job = next
+                .trim_end_matches(" until stopped")
+                .replacen('S', "s", 1);
+            format!("After this trip, {job}. Press I to cancel both orders.")
+        } else if worn && obs.agent.zone == Some(ep.outpost.zone_id) {
+            "Curie: Twice in one shift. Choose treatment in Orders before you go back out.".into()
+        } else if hold.iter().all(|(_, have, need)| have >= need) {
+            "Dewar: Hold’s full. The rest is ours. Keep the reserves up until departure.".into()
+        } else if seat.hold.is_none() {
+            "Only frostglass goes aboard. In Orders, change Deliver to so the crew can load other goods.".into()
+        } else if let Some((_, have, need)) = ice
+            && have < need
+        {
+            format!(
+                "Frostglass {have}/{need}. Every load needs processing at Nansen. Keep an eye on the reserves."
+            )
+        } else if let Some(low) = low(obs) {
+            format!("Dewar: {low} Check the split in Orders.")
+        } else {
+            "The ice is aboard. Check what’s still missing from the hold and help that supply run."
+                .into()
+        };
+    }
+    // At a site the snow will cut off, how long is left matters most.
+    if let Some(left) = exp.leave_by
+        && let Some((shut, open)) = exp.snow.iter().find(|(shut, _)| obs.tick < *shut)
+        && shut - obs.tick <= FORECAST
+    {
+        let name = |id: Option<u32>| {
+            let zone = ep.zones.iter().find(|z| Some(z.zone_id) == id)?;
+            let name = zone.name.as_deref();
+            Some(words::zone_name(name, zone.zone_id, ep.outpost.zone_id))
+        };
+        let site = name(obs.agent.zone).unwrap_or("this site".into());
+        let round = name(exp.way_round);
+        let weather = if exp.settings.water() {
+            "water"
+        } else {
+            "snow"
+        };
+        let pace = exp.settings.pace() as f32;
+        return if left >= 0 {
+            let left = words::mission_clock(left as f64, pace);
+            let other = match round {
+                Some(by) => format!(" to beat the {weather}, or walk home by {by}."),
+                None if *open >= exp.duration => {
+                    format!(". The trail won't open again after the {weather}.")
+                }
+                None => format!(" to beat the {weather}, or stay until the trail opens."),
+            };
+            format!("Leave {site} within {left}{other}")
+        } else if let Some(by) = round {
+            format!("Too late to beat the {weather}. The way home is by {by}.")
+        } else {
+            let shut = words::mission_clock((shut - obs.tick) as f64, pace);
+            format!(
+                "Too late to beat the {weather}. The trail shuts in {shut} and holds anyone on it."
+            )
+        };
+    }
+    // A repeating order sets off again by itself. Say so while there is time
+    // to give another.
+    let home = Some(ep.outpost.zone_id);
+    let location = obs.agent.location.as_ref();
+    if (obs.agent.zone == home || location.is_some_and(|l| l.heading_to_zone == home))
+        && let Some(order) = obs.orders.iter().find(|o| o.scientist == obs.agent.id)
+        && ![super::orders::SNOW, super::orders::WATER].contains(&order.phase.as_str())
+        && exp.next.is_none()
+        && let Some(loads) = loads_a_trip(&order.description)
+        && let Some((lane, _)) = exp.cut_off.iter().find(|(lane, fewest)| {
+            (1..=loads).contains(fewest)
+                && exp.sets_out.contains(lane)
+                && order.description.starts_with(supply_name(lane))
+        })
+        && let Some((shut, _)) = exp.snow.iter().find(|(shut, _)| obs.tick < *shut)
+    {
+        let left = words::mission_clock((shut - obs.tick) as f64, exp.settings.pace() as f32);
+        return format!(
+            "{} the {} trail in {left}. {} may have to wait out there until it opens. Order something else to avoid that.",
+            if exp.settings.water() {
+                "Water covers"
+            } else {
+                "Snow shuts"
+            },
+            exp.snow_site.as_deref().unwrap_or("supply"),
+            supply_name(lane)
+        );
+    }
+    // Until it is gone, a leviathan matters more than what an order waits for.
+    if matches!(mode, Mode::Idle)
+        && let Some(line) = landing(exp, obs)
+    {
+        return line;
+    }
+    let left = exp
+        .walk_left
+        .map(|ticks| words::span(ticks, exp.settings.pace() as f32));
+    if let Some(next) = &exp.next {
+        let name = next.trim_end_matches(" until stopped");
+        let snow = snow(exp, obs.tick).map_or(String::new(), |line| format!(" {line}"));
+        return format!(
+            "Next: {}, once this trip is in.{snow}",
+            name.replacen('S', "s", 1)
+        );
+    }
+    // An order that is held up is news, so it shows with the guide off too.
+    if let Some(line) = held_up(obs, &exp.record, snow(exp, obs.tick), left) {
+        return line;
+    }
+    if matches!(mode, Mode::Idle)
+        && let Some(line) = snow(exp, obs.tick)
+    {
+        return line;
+    }
+    if matches!(mode, Mode::Idle)
+        && let Some(line) = standing(exp, obs)
+    {
+        return line;
+    }
     if !exp.settings.guided {
-        return String::new();
+        return patches(obs, exp, ep).unwrap_or_default();
+    }
+    if kind == "field_emergency"
+        && let Some(line) = visit(obs, ep, exp.settings.pace() as f32)
+    {
+        return line;
     }
     let busy = input::in_flight(Some(obs));
-    if input::repel_zone(&obs.available_actions).is_some() && !exp.record.repelled {
+    if exp.landing.is_none()
+        && input::repel_zone(&obs.available_actions).is_some()
+        && !exp.record.repelled
+    {
+        let signaling = busy
+            && obs.agent.last_action_outcome.as_ref().is_some_and(|o| {
+                o["action_executed"]["action_type"] == "repel"
+                    || o["action_submitted"]["action_type"] == "repel"
+            });
+        if kind == "reconnect_expedition" && !signaling {
+            return reach(obs, ep);
+        }
         if kind == "far_shore" {
             return super::basin::signal(exp, obs);
-        }
-        if kind == "three_signals" {
-            let points = obs
-                .available_actions
-                .can_repel
-                .as_ref()
-                .and_then(|a| a["current_repel_points"].as_u64())
-                .unwrap_or_default();
-            return if exp.record.responders.contains(&obs.agent.id) || busy {
-                format!(
-                    "{points} / 3    Use Tab to switch scientists, then R to add another signal."
-                )
-            } else {
-                format!(
-                    "{points} / 3    Press R now. Three scientists at Nansen must answer together."
-                )
-            };
         }
         return if busy {
             "Hold position while your signal goes out."
@@ -425,11 +1309,15 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
         return line;
     }
     let active = obs.orders.iter().find(|o| o.scientist == obs.agent.id);
-    let run = next_run(obs, exp);
+    let run = next_run(obs, &exp.settings);
     match mode {
         Mode::Pick(None, _) if desk.orders_open => {
+            if let Some(line) = patches(obs, exp, ep) {
+                return line;
+            }
             if active.is_some() {
-                return "A new order replaces this one. Press Esc to keep it.".into();
+                return "A new order starts when this trip is in. To switch at once, stop this one first."
+                    .into();
             }
             if kind == "first_supply"
                 && let Some((_, lane, key)) = run
@@ -441,7 +1329,16 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
                     return "Press 1 for the heat trip to Rime Shelf.".into();
                 }
                 if exp.record.repelled {
-                    return "Press 3 for the filtration trip to Meltwater Basin.".into();
+                    return if missing(obs, "FilterCompound") {
+                        "Press 6 for full packs of filters, or 3 for one load."
+                    } else {
+                        "The shipment is in. Choose a trip for the lowest reserve."
+                    }
+                    .into();
+                }
+                if seat.field_site.is_some() {
+                    return "Choose Build a field station to process filters at Moss Hollow."
+                        .into();
                 }
                 if !exp.settings.crew() && exp.record.crossings[0] && missing(obs, "FuelRod") {
                     return "Press 2 for the fuel trip to Glass Basin.".into();
@@ -452,18 +1349,18 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
         Mode::Pick(Some(ActionKind::Process), _)
             if kind == "first_supply" && cargo(obs, "GeothermalOre") =>
         {
-            return "Choose the heat cell recipe.".into();
+            return "Choose the ore. One load makes four heat cells.".into();
         }
         Mode::Pick(Some(_), _) => {
             return "Choose an item by number or click. Esc closes this list.".into();
         }
         Mode::Target
-            if kind == "first_supply" && exp.settings.crew() && missing(obs, "HeatCell") =>
+            if kind == "first_supply" && exp.settings.crew() && !begun(obs, "HeatCell") =>
         {
             return if cargo(obs, "GeothermalOre") || cargo(obs, "HeatCell") {
-                "Type 100 and press Enter for Station Nansen."
+                "Click Station Nansen, or type 100 and press Enter."
             } else {
-                "Type 114 and press Enter for Basin Site 2."
+                "Click Rime Shelf, or type 107 and press Enter."
             }
             .into();
         }
@@ -472,19 +1369,29 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
     if active.is_some() && run.is_some() && !exp.settings.crew() {
         return "Order underway. Press Tab to switch to a free scientist.".into();
     }
-    if let Some(order) = active {
+    if active.is_some() {
         if kind == "flood_recovery" && obs.visible_routes.iter().any(|r| !r.traversable) {
             return "Causeway flooded. The order follows the detour over Ice bridge and the spur."
                 .into();
         }
-        return format!(
-            "{}   ·   {}. V switches to the helmet.",
-            order.description, order.phase
-        );
+        if let Some(line) = filled(obs) {
+            return line;
+        }
+        // The scientist's card names an order that runs normally.
+        return patches(obs, exp, ep).unwrap_or_default();
     }
     if busy {
+        if let Some(line) = patches(obs, exp, ep) {
+            return line;
+        }
+        if halted(obs) {
+            return "Stopped on the trail. Press M to walk on.".into();
+        }
         if let Some(id) = obs.agent.location.as_ref().and_then(|l| l.heading_to_zone) {
-            return format!("Walking to {}. V switches to the helmet.", site(ep, id));
+            return format!(
+                "Walking to {}. V switches between helmet and map.",
+                site(ep, id)
+            );
         }
         return match obs
             .agent
@@ -496,8 +1403,8 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
                 "Gathering. Wait for the sample to appear in your cargo before moving."
             }
             Some("process") => "Processing. Wait for the finished item before you deliver.",
-            Some("build") => "Assembling the relay. Keep the glass for repairs.",
-            Some("repair") => "Fitting the replacement glass. Watch the relay health.",
+            Some("build") if seat.field_site.is_some() => "Building the field station.",
+            Some("build") => "Assembling the relay.",
             _ => "Work underway. Wait for it to finish before the next command.",
         }
         .into();
@@ -506,56 +1413,30 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
         return super::basin::coach(exp, obs, mode);
     }
     if kind == "reconnect_expedition" {
-        return relay(obs, ep);
+        return reach(obs, ep);
     }
-    if kind == "research_fieldwork"
-        && !missing(obs, "HeatCell")
-        && missing(obs, "FuelRod")
-        && !obs
-            .visible_routes
-            .iter()
-            .any(|r| r.route_id == Some(26) && r.traversable)
-    {
-        return if obs
-            .available_actions
-            .can_interact
-            .iter()
-            .any(|i| i.available)
-        {
-            "Press B and release the field crossing."
-        } else {
-            "Research funded. Return to Gate camp for the field control."
-        }
-        .into();
+    if kind == "research_fieldwork" {
+        return branches(ep, obs, exp, seat);
     }
     let Some((item, lane, key)) = run else {
-        return waiting(obs, exp);
+        return patches(obs, exp, ep)
+            .unwrap_or_else(|| waiting(obs, exp.settings.kind(), exp.record.repelled));
     };
-    if kind == "first_supply" && item == "HeatCell" && exp.settings.crew() {
+    if kind == "first_supply" && !begun(obs, "HeatCell") && exp.settings.crew() {
         return heat_lesson(obs, ep).into();
     }
-    if kind == "changing_habitat"
-        && item == "HeatCell"
-        && !cargo(obs, "HeatCell")
-        && !cargo(obs, "GeothermalOre")
-    {
-        if obs.agent.zone != Some(107) {
-            return "Click Valley Site 1. Your visit warms the ore deposit.".into();
-        }
-        if !obs
-            .available_actions
-            .can_gather
-            .iter()
-            .any(|g| g.resource_type.as_deref() == Some("GeothermalOre"))
-        {
-            return "Stay here until the ice thaws and the ore becomes available.".into();
-        }
+    // The card says how long treatment lasts.
+    if kind == "basin_breathes" && crate::seat::treatment::away(obs, obs.agent.id) {
+        return "Tab to someone who can work.".into();
     }
     if !input::deposit_options(Some(obs)).is_empty() {
         return "Press D to deliver the finished shipment.".into();
     }
-    if !input::process_options(Some(obs)).is_empty() {
+    if !input::process_options(Some(obs)).is_empty() && wanted(obs) {
         return "Press P to process your cargo at Nansen.".into();
+    }
+    if let Some(line) = patches(obs, exp, ep) {
+        return line;
     }
     if obs
         .agent
@@ -566,14 +1447,226 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
     {
         return "Return your sample to Station Nansen for processing.".into();
     }
+    if kind == "changing_habitat"
+        && let Some(line) = owed_power(obs)
+    {
+        return line;
+    }
+    // Who goes out next, and for what, is the mission.
+    if kind == "basin_breathes" {
+        return waiting(obs, exp.settings.kind(), exp.record.repelled);
+    }
     let trip = match (kind, item) {
-        ("living_colony", "HeatCell") => "The grazers are feeding. ",
         ("flood_recovery", _) if obs.visible_routes.iter().any(|r| !r.traversable) => {
             "Use the high route. "
         }
         ("flood_recovery", _) => "Send supplies before the flood. ",
-        ("three_signals", _) => "Keep the other scientists at Nansen. ",
         _ => "",
     };
     format!("{trip}Press O then {key} to assign a {lane} trip.")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn evidence_uses_elapsed_time_and_names_the_reported_site() {
+        let mut ep = crate::seat::fixtures::session()
+            .into_iter()
+            .find_map(|m| match m {
+                thaw_protocol::SeatServerMessage::Hello(h) => Some(h.episode),
+                _ => None,
+            })
+            .unwrap();
+        ep.zones[0].name = Some("Rime Shelf".into());
+        let warning = Alert {
+            sender: 3,
+            zone: ep.zones[0].zone_id,
+            sent: 1860,
+            seen: None,
+        };
+        assert_eq!(evidence_time(warning.sent, 30.), "1:02 elapsed");
+        assert_eq!(
+            sighting(&warning, &ep),
+            "Wegener reported a leviathan at Rime Shelf."
+        );
+    }
+
+    /// A cold player was told to fetch heat with the power nearly out, and
+    /// again six seconds before the end.
+    #[test]
+    fn the_heat_hint_gives_way_to_a_low_reserve_and_to_the_clock() {
+        let (mut ep, mut obs) = (None, None);
+        for m in crate::seat::fixtures::session() {
+            match m {
+                thaw_protocol::SeatServerMessage::Hello(h) => ep = Some(h.episode),
+                thaw_protocol::SeatServerMessage::View(v) => obs = Some(v.obs),
+                _ => {}
+            }
+        }
+        let (mut ep, mut obs) = (ep.unwrap(), obs.unwrap());
+        obs.agent.zone = Some(ep.outpost.zone_id);
+        obs.agent.inventory.clear();
+        obs.world.clear();
+        let base = &mut obs.base.subsystems;
+        for r in [&mut base.thermal, &mut base.power, &mut base.biofilter] {
+            r.buffer = r.buffer_max;
+        }
+        ep.max_ticks = Some(obs.tick + HEAT_TRIP);
+        assert_eq!(reach(&obs, &ep), "Press O then 4 for a full pack of heat.");
+        ep.max_ticks = Some(obs.tick + HEAT_TRIP - 1);
+        assert_eq!(reach(&obs, &ep), "");
+        obs.base.subsystems.power.buffer = 0.;
+        assert_eq!(
+            reach(&obs, &ep),
+            "Power is low. If it runs dry the walls start to crack."
+        );
+    }
+
+    #[test]
+    fn a_shipment_is_out_of_reach_only_when_the_banks_and_the_pack_fall_short() {
+        let mut obs = crate::seat::fixtures::session()
+            .into_iter()
+            .find_map(|m| match m {
+                thaw_protocol::SeatServerMessage::View(v) => Some(v.obs),
+                _ => None,
+            })
+            .unwrap();
+        obs.orders.clear();
+        obs.agent.inventory.clear();
+        obs.agent.last_action_outcome = None;
+        obs.scenario_item_progress = serde_json::from_value(serde_json::json!([
+            {"item": "FilterCompound", "delivered": 16, "required": 24}
+        ]))
+        .unwrap();
+        assert!(!input::in_flight(Some(&obs)));
+        // Two full loads make the eight still owed. Four samples make three.
+        assert!(!hopeless(&obs, [5., 5.].into_iter()));
+        assert!(hopeless(&obs, [4., 4.].into_iter()));
+    }
+
+    #[test]
+    fn three_signals_opens_with_heat_even_though_only_the_crew_owe_shipments() {
+        let mut obs = crate::seat::fixtures::session()
+            .into_iter()
+            .find_map(|m| match m {
+                thaw_protocol::SeatServerMessage::View(v) => Some(v.obs),
+                _ => None,
+            })
+            .unwrap();
+        obs.scenario_item_progress = serde_json::from_value(serde_json::json!([
+            {"item": "FuelRod", "delivered": 0, "required": 16},
+            {"item": "FilterCompound", "delivered": 0, "required": 16}
+        ]))
+        .unwrap();
+        let mut settings = crate::expedition::Campaign::default();
+        assert!(settings.select("three_signals"));
+        for tick in [0, 1500] {
+            obs.tick = tick;
+            assert!(next_run(&obs, &settings).is_none());
+        }
+        assert!(waiting(&obs, settings.kind(), false).contains("heat trip"));
+    }
+
+    #[test]
+    fn a_repeating_order_says_when_its_shipment_is_in() {
+        let mut obs = crate::seat::fixtures::session()
+            .into_iter()
+            .find_map(|m| match m {
+                thaw_protocol::SeatServerMessage::View(v) => Some(v.obs),
+                _ => None,
+            })
+            .unwrap();
+        obs.orders = vec![thaw_protocol::SeatOrder {
+            scientist: obs.agent.id,
+            description: "Supply power until stopped".into(),
+            phase: "traveling".into(),
+            started_tick: 0,
+        }];
+        let mut owed = |fuel, heat, tank: f64| {
+            obs.scenario_item_progress = serde_json::from_value(serde_json::json!([
+                {"item": "FuelRod", "delivered": fuel, "required": 24},
+                {"item": "HeatCell", "delivered": heat, "required": 16}
+            ]))
+            .unwrap();
+            let power = &mut obs.base.subsystems.power;
+            power.buffer = tank * power.buffer_max;
+            filled(&obs)
+        };
+        assert_eq!(owed(21, 0, 1.), None);
+        assert!(
+            owed(24, 0, 1.)
+                .unwrap()
+                .starts_with("All the fuel rods owed are in.")
+        );
+        assert_eq!(owed(24, 0, 0.3), None);
+        assert_eq!(owed(24, 16, 1.), None);
+        obs.orders[0].description = "Supply power".into();
+        assert_eq!(filled(&obs), None);
+    }
+
+    #[test]
+    fn an_order_speaks_up_only_when_it_is_held_up() {
+        let mut obs = crate::seat::fixtures::session()
+            .into_iter()
+            .find_map(|m| match m {
+                thaw_protocol::SeatServerMessage::View(v) => Some(v.obs),
+                _ => None,
+            })
+            .unwrap();
+        let mut record = super::super::record::Record::default();
+        let order = |phase: &str| thaw_protocol::SeatOrder {
+            scientist: obs.agent.id,
+            description: "Supply heat until stopped".into(),
+            phase: phase.into(),
+            started_tick: 0,
+        };
+        let (running, waiting) = (order("traveling"), order("waiting for an open route"));
+        obs.orders = vec![running];
+        assert_eq!(held_up(&obs, &record, None, None), None);
+        obs.orders = vec![waiting];
+        assert_eq!(
+            held_up(&obs, &record, None, None).as_deref(),
+            Some("Supply heat is waiting for an open route.")
+        );
+        // The countdown to the snow outranks a full reserve.
+        let snow = || Some("Snow shuts the trail in 0:05. Is there enough power in?".into());
+        obs.orders[0].phase = "waiting while the reserve is full".into();
+        assert_eq!(held_up(&obs, &record, snow(), None), snow());
+        // An order given partway along a trail says when it takes over.
+        obs.orders[0].phase = super::super::orders::NEXT.into();
+        assert_eq!(
+            held_up(&obs, &record, None, Some("6 s".into())).as_deref(),
+            Some("Supply heat starts in 6 s. No one can turn back on a trail.")
+        );
+        obs.orders.clear();
+        record.stopped = Some((1, "No open route".into()));
+        assert_eq!(
+            held_up(&obs, &record, None, None).as_deref(),
+            Some("Kepler's order stopped. No open route.")
+        );
+        // The ground, or the treatment for it, can end an order too.
+        record.stopped = Some((1, "action overridden by biosphere".into()));
+        obs.controlled_scientists = serde_json::from_value(serde_json::json!([{
+            "scientist": 1, "position": {"x": 0, "y": 0}, "zone": 100, "energy": 260,
+            "action": "Idle", "exposure": 1, "corruption_phase": "blending",
+        }]))
+        .unwrap();
+        obs.quarantined_until = None;
+        assert_eq!(
+            held_up(&obs, &record, None, None).as_deref(),
+            Some("Kepler's order went astray. Anyone else at Nansen can treat them.")
+        );
+        obs.controlled_scientists[0].corruption_phase = Some("assimilated".into());
+        assert_eq!(
+            held_up(&obs, &record, None, None).as_deref(),
+            Some("Kepler has stopped following orders. Anyone else at Nansen can treat them.")
+        );
+        obs.controlled_scientists[0].corruption_phase = Some("clean".into());
+        assert_eq!(
+            held_up(&obs, &record, None, None).as_deref(),
+            Some("Kepler is ready for a new order.")
+        );
+    }
 }

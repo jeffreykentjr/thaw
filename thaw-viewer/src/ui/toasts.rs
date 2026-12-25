@@ -61,32 +61,40 @@ impl Toast {
 pub fn cue_toast(cue: Cue) -> Option<Toast> {
     use Tone::*;
     Some(match cue {
-        Cue::Deposit(lane) => {
+        Cue::Deposit(None) => Toast::new(UiIcon::Deposit, "Delivery recorded", "", Info),
+        Cue::Deposit(Some(lane)) => {
             let lane = ["thermal", "power", "biofilter"][(lane as usize).min(2)];
             Toast::new(
                 UiIcon::lane(lane),
                 "Supplies delivered",
-                &format!("{} reserve topped up", super::words::lane(lane)),
+                &format!("{} reserve rose", super::words::reserve(lane)),
                 Good,
             )
         }
-        Cue::ProcessStart | Cue::RepelCharge => return None,
+        // The seat's own notice names the reserve that ran low.
+        Cue::ProcessStart | Cue::RepelCharge | Cue::Low => return None,
         Cue::Process => Toast::new(UiIcon::Process, "Cargo processed", "Ready to deposit", Info),
         Cue::Gather | Cue::GatherCrystal | Cue::GatherOre | Cue::GatherBiological => {
             Toast::new(UiIcon::Gather, "Sample gathered", "Stowed in cargo", Info)
         }
-        Cue::Critical => Toast::new(
-            UiIcon::Alert,
-            "Reserve critical",
-            "A station reserve is nearly empty",
-            Critical,
-        ),
-        Cue::Failed => Toast::new(
-            UiIcon::Alert,
-            "System failure",
-            "A station system has gone down",
-            Critical,
-        ),
+        Cue::Critical(lane) => {
+            let lane = ["thermal", "power", "biofilter"][(lane as usize).min(2)];
+            Toast::new(
+                UiIcon::lane(lane),
+                &format!("{} nearly out", super::words::reserve(lane)),
+                "Bring supplies to the station",
+                Critical,
+            )
+        }
+        Cue::Failed(lane) => {
+            let lane = ["thermal", "power", "biofilter"][(lane as usize).min(2)];
+            Toast::new(
+                UiIcon::lane(lane),
+                &format!("{} ran out", super::words::reserve(lane)),
+                "The hull is losing integrity",
+                Critical,
+            )
+        }
         Cue::PowerDown => Toast::new(UiIcon::Power, "Power lost", "The station is dark", Critical),
         Cue::Ice => Toast::new(
             UiIcon::Thermal,
@@ -113,6 +121,12 @@ pub fn cue_toast(cue: Cue) -> Option<Toast> {
             "Watch the food supply",
             Info,
         ),
+        Cue::OreMite => Toast::new(
+            UiIcon::Grazer,
+            "Ore mites sighted",
+            "They feed on the mineral sites",
+            Info,
+        ),
         Cue::Stalker => Toast::new(
             UiIcon::Stalker,
             "Stalker sighted",
@@ -122,7 +136,7 @@ pub fn cue_toast(cue: Cue) -> Option<Toast> {
         Cue::Leviathan => Toast::new(
             UiIcon::Leviathan,
             "Leviathan sighted",
-            "Check the signal window",
+            "It drains everyone at its site",
             Critical,
         ),
         Cue::Repel => Toast::new(UiIcon::Repel, "Repeller activated", "Pulse delivered", Info),
@@ -147,7 +161,8 @@ pub fn cue_toast(cue: Cue) -> Option<Toast> {
             "Held at the station",
             Warn,
         ),
-        Cue::Win | Cue::Loss => return None,
+        // The guide line reports a strike and its cost.
+        Cue::Struck | Cue::Win | Cue::Loss => return None,
     })
 }
 
@@ -229,12 +244,65 @@ pub fn counted_title(title: &str, count: u32) -> String {
 /// Toasts on screen at once by default; older ones leave early.
 pub const MAX_TOASTS: usize = 3;
 
+/// Match the receipt to its own pair of public hold readings. The seat
+/// may already have newer views by the time the sound reaches the HUD.
+fn shipment(frames: &crate::seat::SeatFrames, tick: u64) -> Option<Toast> {
+    let i = frames.0.binary_search_by_key(&tick, |f| f.tick).ok()?;
+    let before = frames.0[i.checked_sub(1)?].depot.as_ref()?;
+    let after = frames.0[i].depot.as_ref()?;
+    let mut loaded = after.iter().filter_map(|(good, count, _)| {
+        let (_, old, _) = before.iter().find(|(name, ..)| good == name)?;
+        (count > old).then(|| (good, count - old))
+    });
+    let (good, added) = loaded.next()?;
+    let body = if loaded.next().is_some() {
+        "Several goods added to the hold".into()
+    } else {
+        let name = match good.as_str() {
+            "heat_cell" => "heat".into(),
+            "fuel_rod" => "fuel".into(),
+            "filter_compound" => "filters".into(),
+            item => crate::seat::state::resource_words(item),
+        };
+        format!("Added {added} {name} to the hold")
+    };
+    Some(Toast::new(
+        UiIcon::Cargo,
+        "Transport loaded",
+        &body,
+        Tone::Good,
+    ))
+}
+
 /// Queue a toast for every cue the audio heard this frame. `audio`
 /// emits `Heard` only as playback passes a cue at an ordinary speed (none
-/// on a seek) and, in seat mode, only for the seat's own action results.
-pub fn feed_from_heard(mut heard: MessageReader<Heard>, mut queue: ResMut<ToastQueue>) {
+/// on a seek) and, in seat mode, only for what the seat's own views show.
+pub fn feed_from_heard(
+    mut heard: MessageReader<Heard>,
+    mut queue: ResMut<ToastQueue>,
+    seat: Option<Res<crate::seat::SeatRes>>,
+    frames: Option<Res<crate::seat::SeatFrames>>,
+) {
+    let treats = seat.is_some_and(|s| {
+        s.latest
+            .as_ref()
+            .is_some_and(|v| crate::seat::treatment::treats(&v.obs))
+    });
     for h in heard.read() {
-        if let Some(toast) = cue_toast(h.cue) {
+        let toast = match h.cue {
+            Cue::Deposit(_) => frames
+                .as_ref()
+                .and_then(|f| shipment(f, h.tick))
+                .or_else(|| cue_toast(h.cue)),
+            Cue::Quarantine if treats => Some(Toast::new(
+                UiIcon::Biofilter,
+                "Treatment started",
+                "No deliveries or radio until it ends",
+                Tone::Info,
+            )),
+            cue => cue_toast(cue),
+        };
+        if let Some(toast) = toast {
             queue.push(toast);
         }
     }
@@ -478,17 +546,18 @@ mod tests {
     #[test]
     fn every_world_cue_has_words_and_the_ending_has_none() {
         for cue in [
-            Cue::Deposit(2),
+            Cue::Deposit(Some(2)),
             Cue::Process,
             Cue::Gather,
-            Cue::Critical,
-            Cue::Failed,
+            Cue::Critical(0),
+            Cue::Failed(0),
             Cue::PowerDown,
             Cue::Ice,
             Cue::Front,
             Cue::Flood,
             Cue::Plague,
             Cue::Grazer,
+            Cue::OreMite,
             Cue::Stalker,
             Cue::Leviathan,
             Cue::Repel,
@@ -502,9 +571,44 @@ mod tests {
         }
         assert_eq!(cue_toast(Cue::Win), None);
         assert_eq!(
-            cue_toast(Cue::Deposit(2)).unwrap().body,
-            "Biofilter reserve topped up"
+            cue_toast(Cue::Deposit(Some(2))).unwrap().body,
+            "Filter reserve rose"
         );
+    }
+
+    #[test]
+    fn a_shipment_uses_the_hold_at_the_receipt_tick_even_if_a_reserve_also_rose() {
+        use crate::seat::model::{SeatFrame, SeatFrames};
+        let view = |tick, loaded| SeatFrame {
+            tick,
+            depot: Some(vec![("frostglass".into(), loaded, 24)]),
+            ..default()
+        };
+        let mut app = App::new();
+        app.add_message::<Heard>()
+            .init_resource::<ToastQueue>()
+            .insert_resource(SeatFrames(vec![
+                view(9, 8),
+                view(12, 12),
+                view(13, 24),
+                view(14, 24),
+            ]))
+            .add_systems(Update, feed_from_heard);
+        for (tick, lane) in [(12, None), (13, Some(0)), (14, None)] {
+            app.world_mut().write_message(Heard {
+                tick,
+                cue: Cue::Deposit(lane),
+                at: None,
+            });
+        }
+        app.update();
+        let notices = &app.world().resource::<ToastQueue>().pending;
+        assert_eq!(notices.len(), 3);
+        assert_eq!(notices[0].title, "Transport loaded");
+        assert_eq!(notices[0].body, "Added 4 frostglass to the hold");
+        assert_eq!(notices[1].body, "Added 12 frostglass to the hold");
+        assert_eq!(notices[2].title, "Delivery recorded");
+        assert_eq!(notices[2].tone, Tone::Info);
     }
 
     #[test]

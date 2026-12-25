@@ -15,12 +15,13 @@ through the first shift. For the Python seat launcher, use
 [world authoring](../tools/worlds/README.md) and the
 [offline material workflow](../tools/viewer/MATERIALS.md).
 
-Source builds need Git LFS for the game models and menu backgrounds. From the repository root, fetch just the viewer files before
+Source builds need Git LFS for models, music, menu backgrounds and chapter
+films. From the repository root, fetch just the viewer files before
 building. The desktop downloads already contain them.
 
 ```sh
 git lfs install --local
-git lfs pull --include="thaw-viewer/assets/**" --exclude=""
+git lfs pull --include="thaw-viewer/assets/**,thaw-viewer/src/expedition/scenes/**" --exclude=""
 ```
 
 From the repository root, run the complete quick start. It builds the sim,
@@ -49,7 +50,7 @@ For a specific task, jump to [compare two views](#comparison-c),
 On a Mac, install with `brew install --cask jeffreykentjr/thaw/thaw`. Otherwise
 download the game for your system from the GitHub release and open **Thaw**
 ([install notes](../docs/release/desktop.md)). The desktop game includes the simulator,
-art, sounds, eight story missions and six challenge layouts. Play without a service, model API or account.
+art, sounds, fourteen story missions and four challenges. Play without a service, model API or account.
 On Ubuntu with X11 the game needs `libxkbcommon-x11-0` at runtime. To build
 from source, [fetch the art](#start-here) and use the repository's Rust toolchain. On Ubuntu install
 `pkg-config libudev-dev libwayland-dev libasound2-dev` first. Run from the
@@ -62,18 +63,18 @@ cargo run --release --manifest-path thaw-viewer/Cargo.toml --features expedition
 ### Your first shift
 
 1. Press **1** or use the arrows for **First supply**. Press **B** for shift setup.
-   Keep **Crew**, **Learning** and the field guide on. Press Enter to begin.
+   Keep **Crew**, **Calm** and the field guide on. Press Enter to begin.
    Time starts once the field is ready. Press T to toggle the guide in setup.
-2. Click Basin Site 2 and press G when you arrive. Once you have the ore,
+2. Click Rime Shelf and press G when you arrive. Once you have the ore,
    click Station Nansen to return. Press P to process a heat cell, then D
-   to deliver it. Kepler handles power and Margulis handles filtration.
-   Wegener can cover a late delivery. Try O then 1 to automate the trip.
+   to deliver it. Kepler handles power. Heat and filters are yours: O then 3
+   orders a whole filter trip and O then 1 a heat trip.
 3. Try V for the helmet camera and H for sent commands. F9 toggles sound.
    Press V again to return to the map. To work manually, use M to move,
    G to gather, P to process, D to deposit and B for local actions. The
    choices depend on what your scientist can see and do.
-4. Check all three deliveries in the mission panel. Hold F to speed through
-   the rest of the shift. After a win, press Enter to advance the scene or
+4. The mission panel counts what has arrived. Hold F to speed up a walk. The
+   shift ends when all three counts are met. After a win, press Enter to advance the scene or
    Esc to skip it. On the result screen, B opens the report, N returns to
    mission selection and R retries the shift.
 
@@ -82,47 +83,55 @@ cargo run --release --manifest-path thaw-viewer/Cargo.toml --features expedition
 Press C at mission selection to switch between companions and Commander where
 available. In Commander, Tab changes scientist. Give each a standing order
 with O and switch to another while the first continues working. Press P at
-mission selection to switch between Learning (10 ticks per second) and
-Standard (30). The mission clock and work costs count the same ticks at either
-pace. Holding F speeds up the clock until a scientist you control can
+mission selection to step through Calm, Standard and Hard. Calm runs at 15
+ticks a second, or 10 for First supply. Standard and Hard run at 30. The
+difficulty also changes supplies, hazards or the work the crew has to do. Holding F speeds up the clock until a scientist you control can
 signal a leviathan. Time returns to your chosen pace for the response.
 Release F and press it again after the threat passes to speed up.
 
 | Mission | Crew | What changes |
 | --- | --- | --- |
-| First supply | Companions or Commander | Coordinate three deliveries on a five-zone map. |
-| Changing habitat | Companions or Commander | Visit Valley Site 1 to thaw the ore before ordering heat. Kepler can cover power. |
-| Share the living colony | Companions or Commander | Race the grazers for scarce growth. Margulis can make the filter deliveries. |
-| Field emergency | Solo | Bring heat home and stay at Nansen to repel a leviathan. |
-| Open the living basin | Commander | Fund research and release a crossing. |
-| Reconnect the expedition | Commander | Build a ceramic relay and repair it with glass after a quake. |
-| Conflicting reports | Commander | Check radio claims against observations and receipts across 40 zones. |
-| The far shore | Companions or Commander | Power two crossings and take a second scientist to the lake to repel a leviathan. |
+| First supply | Companions or Commander | Learn the supply trip, then feed all three reserves. |
+| Night shift | Companions | Keep Nansen running all night as three reserves fall at different speeds. |
+| Changing habitat | Companions | Help Kepler collect crystal before the melt and move supplies past an icefall. |
+| Share the living colony | Companions | Fill a filter order from two banks that seed each other only while half of each is left. |
+| Field emergency | Companions | Decide at each visit whether to drive a leviathan off or wait it out. |
+| One more reading | Companions | Haul heat and power past a stalker that strikes anyone who stands still too long. |
+| Open the living basin | Companions | Fund a pump or a culture bench, open the trail it clears, and cover what it left out. |
+| The basin breathes | Commander | Fetch filters from ground that surges, and treat whoever has stood in it too long. |
+| Reconnect the expedition | Companions | Haul heat from beyond radio range and rally the crew when a leviathan takes Glass Basin. |
+| The cut road | Companions | Get perishable samples to the bench between floods or build a station at Moss Hollow. |
+| Three signals | Companions | Call two people home by name, or three on Hard. Use C to give the count when the leviathan lands. |
+| Conflicting reports | Companions | Use station receipts and firsthand sightings to decide whether to isolate anyone. |
+| The far shore | Companions or Commander | Open two crossings, camp or call everyone south, and bring filters home before Nansen runs dry. |
+| What we send home | Companions | Collect moon ice before it melts and split cargo between the station and a departing transport. |
 
-Press X on the briefing screen to switch to challenges. S switches between two
-authored seeds per challenge. The game remembers each win separately.
+Press X on the briefing screen to switch to challenges. Press S to switch cases
+where available. Each case has its own record.
 
 * **The broken causeway** closes both direct routes during a flood. Use the
   bridge and the spur to get home. Kepler can handle power in Crew mode.
-* **Three signals** needs three scientists to respond to one sighting.
-  Use Commander to get them home in time. R sends each response.
 * **The other channel** changes who is reporting. Press J for station
-  evidence. Decide whether a missed delivery warrants quarantine.
+  evidence. Decide whether a warning warrants quarantine.
+* **The long watch** tracks how long you last as the seasons change. Store
+  supplies ahead of each lean season to improve your personal best.
+* **Blight** wipes out the crystal at Glass Basin. Find a new source at
+  Outer Ridge and restore the pace of deliveries.
 
 See [the mission guide](../book/src/missions.md) for routes and controls.
-All eight missions are available immediately. Each shift starts with its own
+All missions are available immediately. Each shift starts with its own
 crew and inventory. Companions follow scripted priorities using each
 scientist's legal actions and local knowledge. A blocked order can require
 your attention. Some radio lines are voiced and others appear only as text.
 
 A story win adds a scene to the **Field log**. Press J at mission selection
-and use the arrows to revisit scenes. Each scene shows the chapter's captions,
-and the crew's notes reflect your latest win in each chapter.
+and use the arrows to revisit scenes. The footage comes from recorded
+expeditions. The crew's notes reflect your latest win in each chapter.
 
 After **The far shore**, mark the crossing with 1 or keep both readings
-with 2. The decision leads to **The broken causeway** or **The other
-channel** when you press N on the result screen. You can revisit the
-decision in the field log. Both challenges stay open.
+with 2. Press N to play **What we send home**. When the transport leaves,
+your chart leads to **The broken causeway** or **The other channel**.
+You can revisit the decision in the field log. All challenges stay open.
 
 Press Esc to close a choice or pause. **Save shift and return to menu**
 replaces one local save. Press L on the title screen to resume. Keep the
@@ -140,6 +149,9 @@ completes First supply with three companions. For full local mission proofs,
 run `cargo test --release --manifest-path thaw-viewer/Cargo.toml --features expedition expedition:: -- --include-ignored`.
 These checks exercise commands and outcomes. They do not test display
 drivers or how easily a new player learns the controls.
+
+To see how a mission plays for a novice or an expert, run the
+[simulated players](../tools/worlds/README.md#tune-a-game-mission).
 
 The [packaging script](../tools/release/package_viewer.py) makes the desktop
 downloads and checks the packaged executable away from the source tree. A

@@ -402,10 +402,11 @@ When the power buffer reaches 0, power goes offline and its health starts to dec
 Two machines can corrupt a scientist. The [corruption design](reboot/p4_design.md)
 describes the **scheduled program**, which runs only in an episode with a
 corruption schedule. The **exposure machine**, described after it, runs only
-where `base_rate` is above 0. `xenoflora_colonies_dev`, `seasonal_colonies_dev`
+where `base_rate` is above 0. No episode runs both. `xenoflora_colonies_dev`, `seasonal_colonies_dev`
 and `research_colony_spread_dev` set a nonzero `base_rate` with
 `onset_threshold` 10.0, and so do the legacy configs under `episodes/old/`
-with their own thresholds. Every other config in
+with their own thresholds. `exposure_treatment_1x_dev` corrupts scientists within
+its 657 ticks and offers treatment. Every other config in
 `episodes/` and `episodes/play/` sets `base_rate = 0`.
 
 ### The scheduled program
@@ -453,7 +454,7 @@ Whether a target was cured is not told. The events `quarantine_filed`
 
 ### The exposure machine
 
-Agents accumulate **biosphere exposure** while in non-frozen zones when they are not in the outpost zone with a functioning biofilter. Exposure gain is `biosphere_activity * base_rate` each tick. Outpost contamination also adds `contamination * (0.05 / 60.0)` exposure each tick for agents standing in the outpost zone. When not exposed, exposure decays at the config's `corruption.decay_rate` per tick when `base_rate > 0`, and at a fixed `0.01 / 60.0` per tick otherwise. Onset from exposure needs `base_rate > 0`.
+Agents accumulate **biosphere exposure** while in non-frozen zones when they are not in the outpost zone with a functioning biofilter. An agent on a route is in no zone, so it is not exposed. Exposure gain is `biosphere_activity * base_rate` each tick. Outpost contamination also adds `contamination * (0.05 / 60.0)` exposure each tick for agents standing in the outpost zone. When not exposed, exposure decays at the config's `corruption.decay_rate` per tick when `base_rate > 0`, and at a fixed `0.01 / 60.0` per tick otherwise. Onset from exposure needs `base_rate > 0`.
 
 Phases:
 
@@ -463,6 +464,40 @@ Phases:
    - ratio >= `mimic_ceiling` and < `sabotage_ceiling` (0.8): false messages, harmful actions
    - ratio >= `sabotage_ceiling` (0.8): direct sabotage, comms silenced
 3. **Assimilated** -- fully corrupted, all actions overridden by biosphere intent
+
+Nothing reverses blending or assimilation unless the episode offers treatment.
+
+**Treatment.** A `[corruption.quarantine]` block beside `base_rate > 0` lets
+quarantine treat exposure corruption:
+
+```toml
+[corruption]
+base_rate = 0.01        # the exposure machine is on
+onset_threshold = 3.0
+# ... the other exposure settings
+
+[corruption.quarantine] # switches treatment on
+file_ticks = 30         # default 30
+duration_ticks = 600    # default 1200
+cure = true             # default true
+blocks_work = false     # default false
+```
+
+Filing works as in the scheduled program: from the station zone, on any
+scientist not already quarantined, wherever it is. Until the quarantine ends
+the target's deposits and messages are refused, a blending target's commands
+are not deflected and it sends no false messages. An assimilated target still
+ignores commands. With `cure`, corruption does not advance during the
+quarantine, and at its end the target is clean with exposure 0. That includes
+a target that was only exposed. In an active zone exposure then builds again
+from 0. With `cure = false` quarantine isolates the target and corruption
+keeps advancing.
+
+Nothing is hidden: `corruption_phase` and `biosphere_exposure` read as in any
+exposure episode, `quarantined_until` lists every scientist's quarantine,
+`can_quarantine` lists the targets, and the three quarantine events reach
+everyone. There is no station log. The team still loses at once when every
+scientist is assimilated, a patient included.
 
 Corruption is a social deduction problem. Other agents must infer who is corrupted from behavior.
 
@@ -659,6 +694,14 @@ zones or routes), predator_surge (spawns fauna), resource_boom (spawns
 resources), biosphere_surge (boosts biosphere activity), pollution_cleanup
 (removes pollution from selected zones), and structure_damage (damages
 structures in selected zones).
+
+A `biosphere_surge` adds `activity_boost` to the activity each listed zone gets
+from its thaw level, up to 1.0. With `permanent = false` it lasts
+`duration_ticks` (600 if omitted); with `permanent = true` it lasts for the rest
+of the episode. Overlapping surges add together. While a surge lasts, fauna
+spawning, corruption exposure, station contamination and radio interference in
+the zone all follow the raised level. Exposure still needs ground that is not
+frozen.
 
 For example, this opt-in event adds cryo crystal in zone 1 after harvesting
 reduces its configured geothermal ore stock below 90% of capacity:

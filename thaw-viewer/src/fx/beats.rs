@@ -349,6 +349,13 @@ impl BeatTable {
         });
     }
 
+    /// Whether the gather an agent finished at `event_tick` has a hand contact
+    /// to show and sound.
+    pub fn has_contact(&self, agent: usize, event_tick: u64) -> bool {
+        self.gather_contacts(f32::NEG_INFINITY, f32::INFINITY)
+            .any(|c| c.agent == agent && c.beat.event_tick == event_tick)
+    }
+
     /// Contacts crossed by ordinary playback. Empty on pause or a backward
     /// interval; each contact is first known at its authorizing frame.
     pub fn gather_contacts(
@@ -1729,6 +1736,10 @@ pub(super) fn play_beats(
             }
             let first = buffer.particles.len();
             emit(&mut buffer, beat, k, u, hand, target);
+            if eye.is_some() && beat.kind == BeatKind::Deposit && u < IMPACT {
+                // The glove itself carries the goods to the door.
+                buffer.particles.truncate(first);
+            }
             // Effects grow with the actors as the camera pulls back; in
             // first person they are sized for the eye.
             let grow = if eye.is_some() {
@@ -3325,53 +3336,33 @@ mod first_person {
         assert!(ego.is_empty(), "no event burst before the beat's impact");
     }
 
-    /// A deposit away from the station: in first person the cargo leaves
-    /// from the view-model at the eye toward a point ahead in view, not
-    /// from the hidden body's hand by its feet.
+    /// A deposit away from the station: the follow camera's cargo leaves
+    /// the suit's hand. In first person the glove itself carries the goods,
+    /// so nothing flies, and the ring lands ahead of the eye.
     #[test]
-    fn own_deposit_starts_at_the_view_model() {
-        // At the beat's start the cargo sits 2 units over where it leaves
-        // (the first frame, at tick 100, shows the first deposit).
-        let tick = 100.0;
-        let follow = emitted(&mut world("deposit", CameraMode::Follow, tick));
-        let mut w = world("deposit", CameraMode::Ego, tick);
-        let ego = emitted(&mut w);
-        assert_eq!((follow.len(), ego.len()), (1, 1));
+    fn own_deposit_flies_nothing_and_lands_in_view() {
+        // The first frame, at tick 100, shows the first deposit.
+        let follow = emitted(&mut world("deposit", CameraMode::Follow, 100.0));
+        assert_eq!(follow.len(), 1);
         assert!(
             Vec2::new(follow[0].x, follow[0].z).length() < 1.0,
             "follow: from the suit's hand {}",
             follow[0]
         );
-        let replay = w.resource::<ReplayRes>();
-        let eye = crate::ego::eye_pose(
-            replay,
-            Some(&FogView::default()),
-            crate::ego::FogHistory::Off,
-            None,
-            0,
-            tick,
-            tick / 60.0,
-        )
-        .unwrap();
-        let aspect = 1280.0 / 720.0;
-        let local = crate::ego::view_model_pose(
-            BeatKind::Deposit,
-            0.0,
-            crate::ego::vertical_fov(aspect),
-            aspect,
-        );
-        // A deposit leaves from the glove, which holds the cargo.
-        let tip = eye
-            .transform_point(local.transform_point(crate::ego::contact_point(BeatKind::Deposit)));
-        assert!(
-            (ego[0] - (tip + Vec3::Y * 2.0)).length() < 1e-3,
-            "first person: from the view-model {} not {tip}",
-            ego[0]
-        );
+        let at = |u: f32| {
+            let tick = 100.0 + u * BeatKind::Deposit.seconds() * 60.0;
+            emitted(&mut world("deposit", CameraMode::Ego, tick))
+        };
+        for u in [0.0, IMPACT * 0.5, IMPACT - 0.01] {
+            assert!(at(u).is_empty(), "cargo in the air at {u}");
+        }
         // The landing point is ahead of the eye, not beside the feet.
-        let tick = 100.0 + (IMPACT - 0.01) * BeatKind::Deposit.seconds() * 60.0;
-        let landing = emitted(&mut world("deposit", CameraMode::Ego, tick))[0];
-        assert!(Vec2::new(landing.x, landing.z).length() > 6.0, "{landing}");
+        let tick = 100.0 + (IMPACT + 0.05) * BeatKind::Deposit.seconds() * 60.0;
+        let mut w = world("deposit", CameraMode::Ego, tick);
+        assert!(emitted(&mut w).is_empty());
+        let rings = &w.resource::<FxBuffer>().decals;
+        assert_eq!(rings.len(), 1);
+        assert!(rings[0].center.length() > 6.0, "{}", rings[0].center);
     }
 }
 

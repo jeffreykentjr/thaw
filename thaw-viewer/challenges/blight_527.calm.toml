@@ -1,0 +1,3 @@
+[outpost]
+thermal = { initial_buffer = 21.0 }
+biofilter = { initial_buffer = 25.0 }

@@ -654,9 +654,25 @@ impl EyeScale {
 pub const EYE_CRYSTAL_SCALE: f32 = 0.65;
 
 /// Apply each `EyeScale` for the current camera.
-pub fn apply_eye_scale(rig: Res<CameraRig>, mut pieces: Query<(&mut EyeScale, &mut Transform)>) {
+/// Dressing at a site whose crystal is melting slumps with it.
+pub fn apply_eye_scale(
+    rig: Res<CameraRig>,
+    melting: Option<Res<super::melt::Melting>>,
+    mut pieces: Query<(
+        &mut EyeScale,
+        &mut Transform,
+        Option<&super::iso_dressing::DressingZone>,
+        Option<&super::iso_resource_site::CryoOutcrop>,
+    )>,
+) {
     let ego = rig.mode.is_ego();
-    for (mut rule, mut t) in &mut pieces {
+    for (mut rule, mut t, dressing, outcrop) in &mut pieces {
+        let zone = dressing
+            .map(|d| d.zone())
+            .or_else(|| outcrop.map(|face| face.zone()));
+        let left = zone
+            .zip(melting.as_ref())
+            .map_or(1.0, |(zone, melting)| melting.left(zone));
         if rule.written != Some(t.scale) {
             // First seen, or another system set the scale since.
             rule.base = t.scale;
@@ -665,7 +681,7 @@ pub fn apply_eye_scale(rig: Res<CameraRig>, mut pieces: Query<(&mut EyeScale, &m
             rule.base * rule.factor
         } else {
             rule.base
-        };
+        } * super::melt::slump(left);
         if t.scale != want {
             t.scale = want;
         }

@@ -148,6 +148,10 @@
       "integrity_state": "ok",
       "n_offline": 0,
       "power_recovery_window": false,
+      "processing": {
+        "busy": 1,
+        "slots": 2
+      },
       "subsystems": {
         "biofilter": {
           "buffer": 42.0,
@@ -178,7 +182,9 @@
     "controlled_scientists": [
       {
         "action": "move",
+        "corruption_phase": "clean",
         "energy": 88.5,
+        "exposure": 0.25,
         "position": {
           "x": 45.0,
           "y": 10.0
@@ -274,6 +280,21 @@
         }
       ]
     },
+    "research_chosen": [
+      "power_focus"
+    ],
+    "research_revealed_effects": [
+      {
+        "effects": [
+          {
+            "multiplier": 0.5,
+            "subsystem": "power",
+            "type": "drain_multiplier"
+          }
+        ],
+        "node_id": "power_focus"
+      }
+    ],
     "research_unlocked": [
       "survey",
       "power_focus"
@@ -415,7 +436,9 @@
           {
             "accessible": true,
             "gathered_by": 1,
+            "melts_at_thaw": 0.75,
             "node_id": 4,
+            "opens_at_thaw": 0.25,
             "quality": 0.8,
             "quantity": 35.0,
             "quantity_max": 80.0,

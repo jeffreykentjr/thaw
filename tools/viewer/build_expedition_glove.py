@@ -1,8 +1,9 @@
 """Build the hinged Nansen expedition gauntlet and sample probe.
 
 Run with the repository environment. Loft profiles in viewer space (ten
-units per meter). The origin is the wrist, and the sampler's contact and
-the sleeve flex pivot agree with the reach solver in ego.rs.
+units per meter). The origin is on the barrel's axis and the wrist sits below
+and behind it, as on a pistol grip. The contact, wrist and forearm agree with
+the reach solver in ego.rs.
 """
 
 from collections import defaultdict
@@ -28,7 +29,6 @@ def unit(v):
 A = unit(TIP)
 R = unit(np.cross(A, Y))
 U = np.cross(R, A)
-ARM = unit(np.array([1.1, -0.45, 0.55]))
 # Linear pigments, including occlusion at seams and inside the cup.
 rubber = (0.017, 0.025, 0.036)
 ink = (0.005, 0.011, 0.017)
@@ -292,10 +292,17 @@ class Kit:
 
 # The handle rises from the heel to the contact head. A is the
 # instrument axis, H the shaft under the fingers, B the back of the
-# grip toward the viewer. Keep H and CENTER in sync with ego.rs.
-H = 0.76 * A + np.sqrt(1 - 0.76**2) * U
+# grip toward the viewer, so the hand points along -B. A near-upright
+# handle keeps the hand, and so the forearm, close to the barrel's line.
+# Keep H, CENTER, WRIST and ARM in sync with ego.rs.
+RAKE = 0.30
+H = RAKE * A + np.sqrt(1 - RAKE**2) * U
 B = np.cross(R, H)
-CENTER = 0.310 * A - 0.291 * U
+CENTER = 0.50 * A - 0.62 * U
+# The wrist joint, and the forearm from it to the elbow with the wrist at
+# rest: a little ulnar deviation and extension, as a hand holds a drill.
+WRIST = CENTER + 0.225 * R + 0.60 * B
+ARM = unit(B - 0.20 * H + 0.16 * R)
 GRIP = 0.159
 buckskin = (0.39, 0.222, 0.098)
 suede = (0.266, 0.113, 0.047)
@@ -330,7 +337,7 @@ def gauntlet(k):
     # Compressible concertina under the outer ring. The spherical end
     # stays inside the pivot when the elbow turns under the working hand.
     k.loft(
-        ORIGIN,
+        WRIST,
         ARM,
         [
             (-0.023, 0.001),
@@ -626,24 +633,25 @@ def digit(k, index, t, r, end):
 def thumb(k):
     # A broad opposing thumb rides over the middle finger, with its own
     # flex crease, nail guard, and a double line of waxed topstitching.
+    # It lies across the shaft beside the index, as a thumb closes a grip.
     centers = np.array(
         [
             CENTER + R * x + B * y + H * z
             for x, y, z in [
                 (0.235, 0.445, 0.214),
-                (0.174, 0.444, 0.217),
-                (0.086, 0.403, 0.21),
-                (-0.01, 0.383, 0.207),
-                (-0.102, 0.354, 0.19),
-                (-0.18, 0.327, 0.168),
-                (-0.241, 0.315, 0.118),
-                (-0.288, 0.285, 0.044),
-                (-0.324, 0.241, -0.014),
-                (-0.349, 0.196, -0.066),
-                (-0.36, 0.153, -0.113),
-                (-0.359, 0.124, -0.147),
-                (-0.35, 0.107, -0.167),
-                (-0.342, 0.098, -0.178),
+                (0.174, 0.444, 0.22),
+                (0.086, 0.403, 0.228),
+                (-0.01, 0.383, 0.237),
+                (-0.102, 0.354, 0.246),
+                (-0.18, 0.327, 0.253),
+                (-0.241, 0.315, 0.257),
+                (-0.288, 0.285, 0.257),
+                (-0.324, 0.241, 0.253),
+                (-0.349, 0.196, 0.247),
+                (-0.36, 0.153, 0.241),
+                (-0.359, 0.124, 0.236),
+                (-0.35, 0.107, 0.233),
+                (-0.342, 0.098, 0.232),
             ]
         ]
     )
@@ -785,7 +793,8 @@ def glove():
         seam = np.exp(-(((np.cos(theta * 2) - 0.5) / 0.12) ** 2))
         crinkle = np.sin(7 * theta + t * 2) * 0.006 + np.cos(theta * 3 - t) * 0.009
         rings.append(
-            (t + 0.064 * fold)[:, None] * ARM
+            WRIST
+            + (t + 0.064 * fold)[:, None] * ARM
             + d * (r + crinkle - 0.011 * seam)[:, None]
         )
         val = np.clip(1 - 1.85 * max(0, 0.37 - r) - seam * 0.27, 0.4, 1.0)
@@ -802,7 +811,7 @@ def glove():
     # sloped bevels on the lock. Sleeve and cuff pivot as one unit.
     k.node("sealed wrist cuff")
     k.loft(
-        ORIGIN,
+        WRIST,
         ARM,
         [
             (0.245, 0.16),
@@ -815,10 +824,10 @@ def glove():
         ],
         rubber,
     )
-    k.band(ARM * 0.372, ARM, 0.301, 0.021, steel, metal, sides=32)
+    k.band(WRIST + ARM * 0.372, ARM, 0.301, 0.021, steel, metal, sides=32)
     k.node("panel seam closure")
     k.loft(
-        ORIGIN,
+        WRIST,
         ARM,
         [
             (0.323, 0.192),
@@ -837,12 +846,12 @@ def glove():
         (0.64, 0.318, 0.073, signal, paint),
         (0.71, 0.333, 0.042, rubber, paint),
     ]:
-        k.band(ARM * t, ARM, r, w, c, m, sides=32)
+        k.band(WRIST + ARM * t, ARM, r, w, c, m, sides=32)
     for i in range(14):
         a = tau * i / 14
         q = top * cos(a) + side * sin(a)
         k.band(
-            ARM * 0.495 + q * 0.317,
+            WRIST + ARM * 0.495 + q * 0.317,
             q,
             0.044,
             0.024,
@@ -862,7 +871,7 @@ def glove():
         (1.155, 1.19, 0.373, tape),
     ]:
         k.loft(
-            ORIGIN,
+            WRIST,
             ARM,
             [
                 (lo, r - 0.017, 0.65),

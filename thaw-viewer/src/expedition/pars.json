@@ -1,0 +1,14 @@
+{
+  "first_supply/crew/calm": 1190,
+  "first_supply/crew/standard": 1440,
+  "first_supply/crew/hard": 1570,
+  "first_supply/commander/calm": 630,
+  "first_supply/commander/standard": 720,
+  "first_supply/commander/hard": 720,
+  "changing_habitat/crew/calm": 2140,
+  "changing_habitat/crew/standard": 2660,
+  "changing_habitat/crew/hard": 3000,
+  "living_colony/crew/calm": 1970,
+  "living_colony/crew/standard": 2190,
+  "living_colony/crew/hard": 2540
+}

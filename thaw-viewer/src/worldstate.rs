@@ -666,6 +666,42 @@ impl<'a> View<'a> {
         })
     }
 
+    /// How far `zone`'s observed activity stands above what its observed thaw
+    /// alone gives: a biosphere surge, 0 to 1. None when unobserved then.
+    fn surge_seen(&self, zone: u32, tick: f32) -> Option<f32> {
+        if !self.zone_seen_at(zone, tick) {
+            return None;
+        }
+        let i = self
+            .replay
+            .frames
+            .partition_point(|f| f.tick as f32 <= tick)
+            .checked_sub(1)?;
+        let seen = self.replay.frames[i]
+            .zones
+            .iter()
+            .flatten()
+            .find(|z| z.id == zone)?;
+        Some(surging(seen.bio, seen.thaw))
+    }
+
+    /// The surge in `zone` as this view sees it, 0 to 1, building and fading
+    /// over the `RAMP` ticks behind the playhead.
+    pub fn surge(&self, zone: u32, tick: f32) -> f32 {
+        if !self.zone_in_view(zone) {
+            return 0.0;
+        }
+        const STEPS: usize = 6;
+        let now = self.surge_seen(zone, tick).unwrap_or(0.0);
+        (0..STEPS)
+            .map(|i| {
+                let t = (tick - RAMP * i as f32 / (STEPS - 1) as f32).max(0.0);
+                self.surge_seen(zone, t).unwrap_or(now)
+            })
+            .sum::<f32>()
+            / STEPS as f32
+    }
+
     /// The movement multiplier of a slowed route in view, below 1. A seat
     /// reads its own observation of the route.
     pub fn route_slow(&self, route: u32, ends_in_view: bool, tick: f32) -> Option<f32> {
@@ -766,6 +802,24 @@ impl<'a> View<'a> {
 
 /// Ticks a weather cue takes to build and to clear.
 pub const RAMP: f32 = 90.0;
+
+/// How much more active a zone is than its thaw explains, or 0.
+pub(crate) fn surging(activity: f32, thaw: f32) -> f32 {
+    let extra = activity - thaw_activity(thaw);
+    if extra > 0.03 { extra.min(1.0) } else { 0.0 }
+}
+
+/// The activity a thaw level gives by itself, as the simulator computes it
+/// (`thaw_activity` in thaw-sim's simulation.rs).
+pub(crate) fn thaw_activity(thaw: f32) -> f32 {
+    if thaw >= 0.7 {
+        ((thaw - 0.7) / 0.3).min(1.0)
+    } else if thaw >= 0.3 {
+        (thaw - 0.3) * 0.1
+    } else {
+        0.0
+    }
+}
 
 /// The eased share of the last `RAMP` ticks a cue was active. A sample the
 /// view did not observe counts as `now`.

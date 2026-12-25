@@ -1334,8 +1334,9 @@ fn validate_interactions(config: &EpisodeConfig) -> Result<(), String> {
 /// The corruption schedule and program (`p4_design.md` section 4.1): at
 /// most one onset (fixed or drawn), never both kinds, the victim among the
 /// scientists, every tick inside `[1, max_ticks)`, no schedule beside a
-/// running exposure machine (`base_rate > 0`), and no program or
-/// quarantine block without a schedule.
+/// running exposure machine (`base_rate > 0`), no program block without a
+/// schedule, and no quarantine block without a schedule or the exposure
+/// machine it treats.
 pub fn validate_corruption_schedule(config: &EpisodeConfig) -> Result<(), String> {
     let corruption = &config.corruption;
     let agents = config.agents.count;
@@ -1402,11 +1403,13 @@ pub fn validate_corruption_schedule(config: &EpisodeConfig) -> Result<(), String
                 .to_string(),
         );
     }
-    if !corruption.has_schedule()
-        && (corruption.program.is_some() || corruption.quarantine.is_some())
-    {
+    if !corruption.has_schedule() && corruption.program.is_some() {
+        return Err("corruption: a program block needs a schedule or schedule_draw".to_string());
+    }
+    if corruption.quarantine.is_some() && !corruption.has_quarantine() {
         return Err(
-            "corruption: a program or quarantine block needs a schedule or schedule_draw"
+            "corruption: a quarantine block needs a schedule or schedule_draw, or the exposure \
+             machine on (base_rate above 0)"
                 .to_string(),
         );
     }
@@ -3966,6 +3969,33 @@ multiplier = 1.5
         assert!(corruption.program.is_none() && corruption.quarantine.is_none());
     }
 
+    /// A quarantine block beside a running exposure machine is treatment. A
+    /// program block still needs a schedule.
+    #[test]
+    fn a_quarantine_block_can_treat_exposure() {
+        let load = |blocks: &str| {
+            let mut tmpfile = NamedTempFile::new().unwrap();
+            write!(tmpfile, "{}{blocks}", minimal_config_toml()).unwrap();
+            load_episode_config(tmpfile.path())
+        };
+        let plain = load("").unwrap();
+        assert!(plain.corruption.base_rate > 0.0);
+        assert!(!plain.corruption.has_quarantine());
+        let treated = load("[corruption.quarantine]\nduration_ticks = 600\n").unwrap();
+        assert!(treated.corruption.treats_exposure() && treated.corruption.has_quarantine());
+        assert!(!treated.corruption.has_schedule());
+        assert_eq!(treated.corruption.quarantine_or_default().file_ticks, 30);
+        let error = load("[corruption.program]\nmimic_ticks = 600\n").unwrap_err();
+        assert!(
+            error.contains("a program block needs a schedule"),
+            "{error}"
+        );
+        let error = load("[corruption.quarantine]\nduration_ticks = 0\n").unwrap_err();
+        assert!(error.contains("must be at least 1"), "{error}");
+        let scheduled = load_with_corruption(DRAW).unwrap();
+        assert!(scheduled.corruption.has_quarantine() && !scheduled.corruption.treats_exposure());
+    }
+
     #[test]
     fn the_three_blocks_load_with_their_defaults() {
         let config = load_with_corruption(DRAW).unwrap();
@@ -4465,8 +4495,8 @@ quality = 0.8
 
     /// Every committed episode file parses with no unknown or misspelled
     /// key. Each config table denies unknown fields, so a stale key fails
-    /// here instead of being dropped silently at load. The viewer challenges
-    /// and the viewer fixtures are episodes too; their directories also hold
+    /// here instead of being dropped silently at load. The viewer missions,
+    /// challenges and fixtures are episodes too; their directories also hold
     /// other TOML, so there only files with `seed` and `map` are checked.
     #[test]
     fn committed_episode_files_have_no_unknown_keys() {
@@ -4474,6 +4504,7 @@ quality = 0.8
         let roots = [
             ("../episodes", true),
             ("../thaw-viewer/challenges", false),
+            ("../thaw-viewer/missions", false),
             ("../tools/viewer/fixtures", false),
         ];
         let mut failures = Vec::new();

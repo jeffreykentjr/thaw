@@ -1,0 +1,139 @@
+{
+  "last_trail": {
+    "speaker": "Dewar",
+    "line": "That’s the last trail there is. Before anyone goes down it, look at the gauges with me.",
+    "prompt": "A camp leaves two people to look after Nansen."
+  },
+  "go": {
+    "speaker": "Wegener",
+    "line": "Nansen is cooling. There is ore at Rime Shelf.",
+    "prompt": "then click Rime Shelf",
+    "mouse": "Click Rime Shelf",
+    "fix": "The ore is at Rime Shelf."
+  },
+  "look": {
+    "speaker": "Wegener",
+    "line": "While that runs, have a look around.",
+    "prompt": "Drag to pan, scroll to zoom, Z for the whole map"
+  },
+  "helmet": {
+    "speaker": "Wegener",
+    "line": "Now look through your helmet.",
+    "in_helmet": "Now switch back to the map.",
+    "prompt": "Change view"
+  },
+  "gather": {
+    "speaker": "Wegener",
+    "line": "This is the shelf. Pack some ore.",
+    "prompt": "Gather",
+    "fix": "Wrong ore. Pack geothermal ore at Rime Shelf."
+  },
+  "return": {
+    "speaker": "Wegener",
+    "line": "Bring it home to Nansen.",
+    "prompt": "then click Station Nansen",
+    "mouse": "Click Station Nansen"
+  },
+  "process": {
+    "speaker": "Wegener",
+    "line": "Into the furnace. One load of ore makes four heat cells.",
+    "prompt": "Process",
+    "fix": "Process at Nansen, with the ore in your pack."
+  },
+  "deliver": {
+    "speaker": "Wegener",
+    "line": "Feed the cell to the station.",
+    "prompt": "Deposit"
+  },
+  "delivered": {
+    "speaker": "Wegener",
+    "line": "Heat is climbing. Nansen needs one more load of that and two of filters. Kepler has the power."
+  },
+  "crew": {
+    "speaker": "Wegener",
+    "line": "You can walk every step, or give an order for the whole trip.",
+    "prompt": "Orders, then 3 for filters"
+  },
+  "time": {
+    "speaker": "Wegener",
+    "line": "The order runs itself. No need to stand and watch.",
+    "prompt": "Hold to speed up time"
+  },
+  "save": {
+    "speaker": "Wegener",
+    "line": "Need to stop? Pause and save the shift.",
+    "prompt": "Pause"
+  },
+  "commander": {
+    "speaker": "Wegener",
+    "line": "No one moves unless you say so.",
+    "prompt": "Orders. Tab switches scientist."
+  },
+  "reserves": {
+    "speaker": "Dewar",
+    "line": "Desk here. Let one tank run dry and you've time for one trip. Let two go and you haven't."
+  },
+  "weather": {
+    "speaker": "Wegener",
+    "line": "Icefall’s due on the east trail once that ice goes. If you want the good crystal, go now or go slowly."
+  },
+  "colony": {
+    "speaker": "Margulis",
+    "line": "Moss Hollow is yours to pick. Leave half. That’s not kindness, it’s next week.",
+    "prompt": "Orders. Set the loads for repeating trips, then keep supplying filters."
+  },
+  "leviathan": {
+    "speaker": "Wegener",
+    "line": "It is right overhead. One of us can’t shift it. Signal together, or get out from under it.",
+    "prompt": "Signal the leviathan"
+  },
+  "landing": {
+    "speaker": "Dewar",
+    "line": "It’s passed the last marker. Who’s farthest out?",
+    "prompt": "Call people home by name."
+  },
+  "count": {
+    "speaker": "Dewar",
+    "line": "On my count. Three. Two.",
+    "prompt": "Give the count to signal together."
+  },
+  "missed": {
+    "speaker": "Dewar",
+    "line": "Too far apart. It heard you one after the other."
+  },
+  "funding": {
+    "speaker": "Dewar",
+    "line": "I can pay for one of you. Whoever it is, the other one’s bill still comes to me.",
+    "prompt": "Choose the pump or the culture bench"
+  },
+  "relay": {
+    "speaker": "Wegener",
+    "line": "We can’t all hear you from there. Come back toward Nansen, or call from a relay.",
+    "prompt": "Message, once everyone is in range"
+  },
+  "evidence": {
+    "speaker": "Wegener",
+    "line": "The radio can be late. Check the log and the gauges before you quarantine.",
+    "prompt": "Check the evidence"
+  },
+  "linger": {
+    "speaker": "Dewar",
+    "line": "You’ve been standing a while.",
+    "prompt": "Orders. Set how many loads to bring."
+  },
+  "treat": {
+    "speaker": "Curie",
+    "line": "You’ve brought some of it home with you. It won’t wear off by itself. Sit down and let me look.",
+    "prompt": "Orders. Treat whoever has had the most."
+  },
+  "loads": {
+    "speaker": "Curie",
+    "line": "It was the last loads that did it. Leave sooner and it has less time to get in.",
+    "prompt": "Orders. Set how many loads to bring."
+  },
+  "next": {
+    "speaker": "Dewar",
+    "line": "Tell me what’s next while a trip is out. It starts when that trip is in.",
+    "prompt": "Orders. You can also change how many loads to bring."
+  }
+}

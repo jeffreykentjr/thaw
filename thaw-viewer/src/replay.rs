@@ -35,6 +35,10 @@ pub struct Replay {
     /// Bumped whenever the model is replaced, so views can rebuild.
     #[serde(skip)]
     pub generation: u64,
+    /// How many of those generations only added a discovered resource to the
+    /// shift in progress.
+    #[serde(skip)]
+    pub discoveries: u64,
     /// Bumped by every `push_frame`, and `rewinds` by every one that cut
     /// the timeline back, so a cache of values worked out from the frames
     /// knows what may have changed (`iso_world::ClipMemo`).
@@ -167,6 +171,9 @@ pub struct EpisodeInfo {
     pub outcome: Option<String>,
     #[serde(default)]
     pub tick_rate: Option<f32>,
+    /// Ticks shown in a second of real time, when a live seat states it.
+    #[serde(default)]
+    pub pace: Option<f32>,
     /// Spectator header `run_id` of a live stream: which sim process.
     #[serde(default)]
     pub run_id: Option<String>,
@@ -660,6 +667,12 @@ impl Replay {
         *self = Replay::default();
         self.generation = generation;
         self.derived = derived;
+    }
+
+    /// Changes when the clock starts over, and not when the shift in progress
+    /// reveals a resource. Sound follows this one.
+    pub fn timeline(&self) -> u64 {
+        self.generation - self.discoveries
     }
 
     pub fn from_json(text: &str) -> Result<Self, String> {

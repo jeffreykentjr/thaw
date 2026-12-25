@@ -1,0 +1,4 @@
+# Hard: the settings that differ from Standard.
+[outpost]
+thermal = { initial_buffer = 45.0, buffer_max = 45.0, drain_rate = 0.0188 }
+power = { initial_buffer = 38.0, buffer_max = 45.0, drain_rate = 0.0191 }

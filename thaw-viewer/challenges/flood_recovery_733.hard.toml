@@ -1,0 +1,4 @@
+[[disasters]]
+id = 0
+trigger = { type = "at_tick", tick = 135 }
+effect = { type = "flood", routes = [0, 1], zones = [], temporary = true, duration_ticks = 370 }

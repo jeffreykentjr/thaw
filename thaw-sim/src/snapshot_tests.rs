@@ -21,7 +21,9 @@ use thaw_sim::net::protocol::Observation;
 use thaw_sim::snapshot::{Shape, WorldSnapshot, load_world, save_world};
 use thaw_sim::tech_tree::{TechEffect, TechNode, TechState, TechTrigger};
 
+mod biosphere_surge_tests;
 mod combined_event_trigger_tests;
+mod exposure_treatment_tests;
 mod pollution_threshold_event_tests;
 mod research_event_tests;
 mod scenario_goal_tests;
@@ -8414,13 +8416,22 @@ fn survival_witness_action(sim: &mut Sim, agent_id: u32) -> Option<Action> {
     }
 
     let target_kind = critical_survival_resource(world)?;
+    // Work the calmest zone that has the resource: a surged zone draws
+    // stalkers and corrupts whoever stays in it.
     let (node_zone, node_position, node_id) = {
+        let mut zones = world.query::<(&ZoneId, &BiosphereActivity)>();
+        let activity: BTreeMap<u32, f32> = zones
+            .iter(world)
+            .map(|(zone, activity)| (zone.0, activity.level))
+            .collect();
         let mut nodes =
             world.query::<(&ResourceNodeId, &CurrentZone, &Position, &ResourceNodeType)>();
         nodes
             .iter(world)
-            .find_map(|(id, node_zone, node_position, kind)| {
-                (kind.0 == target_kind).then_some((node_zone.0.0, node_position.0, id.0 as u64))
+            .filter(|(_, _, _, kind)| kind.0 == target_kind)
+            .min_by(|a, b| activity[&a.1.0.0].total_cmp(&activity[&b.1.0.0]))
+            .map(|(id, node_zone, node_position, _)| {
+                (node_zone.0.0, node_position.0, id.0 as u64)
             })?
     };
     if at_home || zone != node_zone {

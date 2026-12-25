@@ -6,6 +6,15 @@ use crate::replay::Replay;
 
 use super::regions::{Biome, Region};
 
+/// The transect's equipment: its scene, share of the way from the camp,
+/// distance off the road and the radius its deck covers.
+pub(super) const PROPS: [(&str, f32, f32, f32); 4] = [
+    ("thaw_transect_hub.glb", 0.55, 32.0, 11.0),
+    ("thaw_transect_crawler.glb", 0.90, 35.0, 15.0),
+    ("thaw_transect_pylon.glb", 0.69, 12.7, 5.0),
+    ("thaw_transect_sampler.glb", 0.86, 13.4, 11.0),
+];
+
 #[derive(Clone, Copy)]
 pub(super) struct TransectPlacement {
     pub camp: Vec2,
@@ -43,6 +52,14 @@ pub(super) fn public_transect(replay: &Replay, regions: &[Region]) -> Option<Tra
 }
 
 impl TransectPlacement {
+    /// Whether anything `reach` wide at `at` would touch the equipment.
+    pub(super) fn touches(self, at: Vec2, reach: f32) -> bool {
+        PROPS.iter().any(|(_, t, shoulder, radius)| {
+            let prop = self.camp.lerp(self.frontier, *t) + self.side * *shoulder;
+            at.distance(prop) < radius + reach
+        })
+    }
+
     /// Include the full traced hull, track width, arm sweep, and frond radius.
     /// This is a scenery gap only; actors and public roads keep their positions.
     pub(super) fn clears_crawler(self, at: Vec2) -> bool {

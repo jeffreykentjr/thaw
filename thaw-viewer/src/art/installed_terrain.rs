@@ -60,6 +60,14 @@ pub(crate) fn register(mut replay: ResMut<ReplayRes>) {
     replay.register::<InstalledTerrain>();
 }
 
+/// Stand in for newly drawn terrain.
+#[cfg(test)]
+pub(crate) fn redraw(replay: &mut Replay) {
+    replay.register::<InstalledTerrain>();
+    let table = replay.table::<InstalledTerrain>().unwrap();
+    table.0.lock().unwrap().revision += 1;
+}
+
 /// A read-only copy of the actual installed map and applied known-region
 /// inputs. None before a primary drawable is installed and after reset.
 pub(crate) fn inputs(replay: &Replay) -> Option<InstalledInputs> {
@@ -804,6 +812,8 @@ mod receipt_contact_regression {
                 regen_rate: None,
                 accessible: true,
                 gathered_by: None,
+                opens_at_thaw: None,
+                melts_at_thaw: None,
             });
         obs.agent.last_action_outcome = Some(
             serde_json::json!({"action_executed":{"action_type":"gather","target":1001},"outcome_tick":110,"result":"success"}),

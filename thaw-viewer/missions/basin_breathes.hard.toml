@@ -1,0 +1,23 @@
+# Hard: the settings that differ from Standard.
+[outpost]
+thermal = { initial_buffer = 20.0, buffer_max = 40.0, drain_rate = 0.0085 }
+power = { initial_buffer = 24.0, buffer_max = 40.0, drain_rate = 0.0105 }
+biofilter = { initial_buffer = 17.5, buffer_max = 40.0, drain_rate = 0.0208 }
+
+[[disasters]]
+id = 0
+trigger = { type = "at_tick", tick = 400 }
+effect = { type = "biosphere_surge", zones = [100, 135], activity_boost = 0.5, permanent = false, duration_ticks = 500 }
+
+[[disasters]]
+id = 1
+trigger = { type = "at_tick", tick = 1400 }
+effect = { type = "biosphere_surge", zones = [100, 135], activity_boost = 0.5, permanent = false, duration_ticks = 800 }
+
+[scenario]
+success_criteria = [
+    { type = "survive_ticks", ticks = 2700 },
+    { type = "deliver_item_quantity", item = "HeatCell", quantity = 4 },
+    { type = "deliver_item_quantity", item = "FuelRod", quantity = 6 },
+    { type = "deliver_item_quantity", item = "FilterCompound", quantity = 24 },
+]

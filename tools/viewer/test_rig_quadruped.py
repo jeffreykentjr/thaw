@@ -141,11 +141,18 @@ def test_feeding_lowers_the_head_without_rotating_the_shell_or_feet(generated):
             np.testing.assert_allclose(values, np.tile([0., 0., 0., 1.], (len(values), 1)), atol=1e-6)
 
 
-@pytest.mark.parametrize("kind,work,front,stance", [
-    ("grazer", "Feed", .25, .60),
-    ("stalker", "Attack", .575, .575),
+def quadruped(front):
+    return dict(RL=0, FL=front, RR=.5, FR=(.5 + front) % 1)
+
+
+@pytest.mark.parametrize("kind,work,legs,stance,lift", [
+    ("grazer", "Feed", quadruped(.25), .60, 1.),
+    ("grazer_striking", "Attack", quadruped(.25), .60, 1.),
+    ("stalker", "Attack", quadruped(.575), .575, 1.),
+    ("seed_carrier", "Feed", quadruped(.25), .70, 1.2),
+    ("ore_mite", "Feed", dict(FL=0, MR=0, RL=0, FR=.5, ML=.5, RR=.5), .62, .8),
 ])
-def test_bundled_quadrupeds_plant_their_feet(kind, work, front, stance):
+def test_bundled_animals_plant_their_feet(kind, work, legs, stance, lift):
     """Measure the shipped skin in model units after its rig and clips load."""
     doc, binary = unpack_glb((ROOT / f"thaw-viewer/assets/mesh/thaw_{kind}.glb").read_bytes())
     mesh = doc["meshes"][0]
@@ -192,7 +199,7 @@ def test_bundled_quadrupeds_plant_their_feet(kind, work, front, stance):
                 node = parent.get(node)
             return path
 
-        for leg, offset in (("RL", 0), ("FL", front), ("RR", .5), ("FR", (.5 + front) % 1)):
+        for leg, offset in legs.items():
             soles = rigid_part("Foot" + leg, position[:, 1] < .001)
             assert soles[..., 1].min() > -.0001
             if mode == "Walk":
@@ -200,11 +207,11 @@ def test_bundled_quadrupeds_plant_their_feet(kind, work, front, stance):
                 # must stay fixed from contact to toe-off, even over a loop.
                 elapsed = np.mod(phase - offset, 1)
                 soles[..., 2] += motion["walk_stride"] * elapsed[:, None]
-                assert soles[..., 1].min(axis=1).max() > 1.
+                assert soles[..., 1].min(axis=1).max() > lift
                 soles = soles[elapsed <= stance + .00001]
             assert np.abs(soles[..., 1]).max() < .0001
             assert np.ptp(soles, axis=0).max() < .0001
-        if mode == "Feed":
+        if mode == "Feed" and kind == "grazer":
             for side in ("L", "R"):
                 comb = rigid_part("Rake" + side, position[:, 1] < 3.5)
                 assert 0 <= comb[..., 1].min() < .05

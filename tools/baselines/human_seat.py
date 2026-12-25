@@ -41,6 +41,7 @@ import math
 import os
 import queue
 import secrets
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -387,15 +388,19 @@ class SeatServer:
 
 
 def write_endpoints_file(path, payload):
-    """Write the endpoints file with owner-only permissions (it holds the
-    relay key)."""
+    """Publish the complete file at once. Its appearance tells readers to
+    connect, and only the owner should see the relay key."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as fh:
-        json.dump(payload, fh, indent=2, sort_keys=True)
-        fh.write("\n")
-    os.chmod(str(path), 0o600)
+    fd, temporary = tempfile.mkstemp(dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as fh:
+            json.dump(payload, fh, indent=2, sort_keys=True)
+            fh.write("\n")
+        os.replace(temporary, path)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
 
 
 # -- the session --------------------------------------------------------------

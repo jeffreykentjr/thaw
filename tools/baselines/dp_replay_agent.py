@@ -1033,6 +1033,25 @@ def schedule_pings(schedule_path: Path | None) -> list[dict]:
     return sorted(pings, key=lambda p: p["tick"])
 
 
+def schedule_quarantines(schedule_path: Path | None) -> list[dict]:
+    """The scripted quarantines a schedule lists, sorted by tick: each
+    {"tick", "agent", "target"}. Filing is a blocking action, so the filer must
+    be a scientist the rounds leave idle at the station. A witness condition
+    uses them to put treatment under the determinism witness; a schedule
+    without the key has none."""
+    if schedule_path is None:
+        return []
+    raw = json.loads(Path(schedule_path).read_text()).get("quarantines") or []
+    return sorted(
+        ({
+            "tick": int(entry["tick"]),
+            "agent": int(entry["agent"]),
+            "action": {"Quarantine": {"target": int(entry["target"])}},
+        } for entry in raw),
+        key=lambda q: q["tick"],
+    )
+
+
 def snapshot_requests(snapshot_at_tick, snapshot_out) -> list[tuple[int, str]]:
     """(tick, path) pairs of the requested world snapshots, sorted by tick.
     Each argument is None, one value, or a list; the n-th tick pairs with
@@ -1091,6 +1110,7 @@ def run(
     run_wall_start = _time.monotonic()
     snapshot_plan = snapshot_requests(snapshot_at_tick, snapshot_out)
     ping_plan = schedule_pings(schedule_path)
+    quarantine_plan = schedule_quarantines(schedule_path)
     if snapshot_plan and not synchronous:
         raise ValueError("--snapshot-at-tick needs --synchronous")
     if guided_mantle:
@@ -1541,6 +1561,11 @@ def run(
                 print(f"PING tick={cur_tick} agent={ping['agent']} "
                       f"{json.dumps(ping['action'])}", flush=True)
             ping_plan = [p for p in ping_plan if cur_tick < p["tick"]]
+            for filing in [q for q in quarantine_plan if cur_tick >= q["tick"]]:
+                env.bridge.send_action(filing["agent"], filing["action"])
+                print(f"QUARANTINE tick={cur_tick} agent={filing['agent']} "
+                      f"{json.dumps(filing['action'])}", flush=True)
+            quarantine_plan = [q for q in quarantine_plan if cur_tick < q["tick"]]
 
             # --- Dispatch at most one action ---
             dispatched_aid = None
@@ -1948,6 +1973,10 @@ def run(
                 # Stop a skip on the next scripted ping's tick, as for a
                 # snapshot.
                 ahead = ping_plan[0]["tick"] - cur_tick
+                if ahead > 0:
+                    advance_n = min(advance_n, ahead)
+            if quarantine_plan and advance_n > 1:
+                ahead = quarantine_plan[0]["tick"] - cur_tick
                 if ahead > 0:
                     advance_n = min(advance_n, ahead)
             if snapshot_plan and advance_n > 1:

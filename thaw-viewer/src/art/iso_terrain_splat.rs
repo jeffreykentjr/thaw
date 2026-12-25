@@ -407,7 +407,11 @@ pub(crate) fn weights(
                 _ => paint(&mut w, LAYER_WET, reach * 0.70),
             },
             3 => paint(&mut w, LAYER_WET, reach * 0.95),
-            4 => paint(&mut w, LAYER_MOSS, reach * 0.90),
+            // Dark wet soil with some moss: the folds stand on it.
+            4 => {
+                paint(&mut w, LAYER_MOSS, reach * 0.55);
+                paint(&mut w, LAYER_WET, reach * 0.55);
+            }
             _ => {}
         }
     }

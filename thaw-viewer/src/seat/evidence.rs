@@ -32,8 +32,8 @@ impl Plugin for SeatEvidencePlugin {
 }
 
 #[derive(Resource, Default)]
-struct Drawer {
-    open: bool,
+pub(crate) struct Drawer {
+    pub(crate) open: bool,
     // None follows the newest public receipt. Paging selects an older one.
     receipt: Option<usize>,
     confinement: bool,
@@ -56,10 +56,12 @@ enum EvidenceButton {
 #[derive(Component)]
 struct EvidenceButtonText(EvidenceButton);
 
-fn offered(seat: &SeatState) -> bool {
-    seat.latest
-        .as_ref()
-        .is_some_and(|v| v.obs.station_log.is_some() || v.obs.quarantined_until.is_some())
+/// Treatment is nothing to investigate: the gauges show who is in it.
+pub(super) fn offered(seat: &SeatState) -> bool {
+    seat.latest.as_ref().is_some_and(|v| {
+        !super::treatment::treats(&v.obs)
+            && (v.obs.station_log.is_some() || v.obs.quarantined_until.is_some())
+    })
 }
 
 fn allowed(seat: &SeatState, desk: &SeatDesk, screen: Option<&crate::ui::screens::Screen>) -> bool {

@@ -375,11 +375,12 @@ pub(crate) fn ring_mesh(lo: Vec2, hi: Vec2, replay: &ReplayRes) -> Mesh {
             normals.push(normal.to_array());
         }
     }
-    // The wall: a row over the inner one, facing away from the map.
+    // End the wall exactly at the highest possible edge. Any extra height
+    // leaves a dotted ridge in the map view even where both surfaces agree.
     for (&p, &(_, high)) in edge.iter().zip(&seams) {
         let outward = (p - middle).normalize_or_zero();
         sources.push(p);
-        positions.push([p.x, high + 0.5, p.y]);
+        positions.push([p.x, high, p.y]);
         normals.push(Vec3::new(outward.x, 0.0, outward.y).to_array());
     }
     let height = |p: Vec2| ring_height_with(p, lo, hi, map, &ranges);
@@ -549,7 +550,7 @@ impl RingBuilder {
                     let p = self.edge[i];
                     let outward = (p - middle).normalize_or_zero();
                     self.sources.push(p);
-                    self.positions.push([p.x, self.seams[i].1 + 0.5, p.y]);
+                    self.positions.push([p.x, self.seams[i].1, p.y]);
                     self.normals
                         .push(Vec3::new(outward.x, 0.0, outward.y).to_array());
                 }
@@ -1145,7 +1146,7 @@ mod tests {
             let (low, high) = seam_range_on_map(p, &replay.map, &patches);
             // The inner row is at the lowest, the wall reaches the highest.
             assert_eq!(positions[i][1], low);
-            assert!(positions[wall + i][1] > high);
+            assert_eq!(positions[wall + i][1], high);
             for known in &views {
                 let drawn = visible_ground_height(p, known, &replay);
                 assert!(

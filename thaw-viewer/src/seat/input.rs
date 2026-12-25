@@ -608,6 +608,7 @@ impl<'a> Offer<'a> {
                 "standing_order" => "standing_order",
                 "cancel_order" => "cancel_order",
                 "start_game" => "start_game",
+                super::research::TOOL => super::research::TOOL,
                 _ => return Err(Off::Unavailable("unsupported controller command".into())),
             }),
             Gesture::MoveZone(z) => {
@@ -743,6 +744,27 @@ impl<'a> Offer<'a> {
                     })
                 {
                     Ok(())
+                } else if self.obs.is_some_and(super::treatment::treats) {
+                    Err(Off::Unavailable("scientist cannot be treated now".into()))
+                } else if let Some(obs) = self
+                    .obs
+                    .filter(|o| o.agent.zone != Some(ep.outpost.zone_id))
+                {
+                    // The picker can still be open when a repeating trip leaves home.
+                    let home = ep.outpost.zone_id;
+                    let name = ep
+                        .zones
+                        .iter()
+                        .find(|z| z.zone_id == home)
+                        .and_then(|z| z.name.as_deref());
+                    let place = crate::ui::words::zone_name(name, home, home);
+                    let filer = crate::ui::words::scientist_name(obs.agent.id as usize);
+                    let mut why = format!("{filer} must file at {place}.");
+                    if *target != obs.agent.id {
+                        let other = crate::ui::words::scientist_name(*target as usize);
+                        why.push_str(&format!(" {other} can be away."));
+                    }
+                    Err(Off::Unavailable(why))
                 } else {
                     Err(Off::Unavailable(
                         "scientist cannot be quarantined now".into(),
@@ -1430,6 +1452,44 @@ mod tests {
 
     fn turn(tools: &[&str]) -> Vec<String> {
         tools.iter().map(|t| t.to_string()).collect()
+    }
+
+    #[test]
+    fn quarantine_needs_the_filer_at_home_even_if_the_picker_is_still_open() {
+        let (mut hello, views) = session();
+        let ep = &mut hello.episode;
+        let home = ep.outpost.zone_id;
+        ep.zones
+            .iter_mut()
+            .find(|z| z.zone_id == home)
+            .unwrap()
+            .name = Some("Nansen".into());
+        let mut obs = views[0].obs.clone();
+        obs.agent.id = 0;
+        obs.agent.zone = None;
+        obs.available_actions.can_quarantine = None;
+        let tools = turn(&["quarantine"]);
+        let file = |obs: &SeatObservation, id| {
+            Offer {
+                tools: &tools,
+                obs: Some(obs),
+                arm: &hello.arm,
+            }
+            .gesture(&Gesture::Quarantine(id), ep)
+        };
+        assert_eq!(
+            file(&obs, 1),
+            Err(Off::Unavailable(
+                "Fourier must file at Nansen. Kepler can be away.".into()
+            ))
+        );
+        assert_eq!(
+            file(&obs, 0),
+            Err(Off::Unavailable("Fourier must file at Nansen.".into()))
+        );
+        obs.agent.zone = Some(home);
+        obs.available_actions.can_quarantine = Some(json!({"targets": [1]}));
+        assert_eq!(file(&obs, 1), Ok(()));
     }
 
     #[test]

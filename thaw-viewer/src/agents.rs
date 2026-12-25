@@ -26,9 +26,13 @@ const TRAIL_SPACING: f32 = 5.0;
 /// Pixel spread between scientists, so markers at the same spot stay apart.
 const SPREAD_PX: f32 = 20.0;
 const COLLOCATED_SPREAD: f32 = 8.0;
+/// The stands round the compact station (`compact_apron_position`), and how
+/// near the camp's center a scientist is put fully on its own.
+const STANDS: usize = 4;
+const STAND_REACH: f32 = 12.0;
 
 fn apron_weight(p: Vec2, center: Vec2) -> f32 {
-    (1.0 - ((p.distance(center) - 12.0) / 42.0).clamp(0.0, 1.0)).powi(2)
+    (1.0 - ((p.distance(center) - STAND_REACH) / 42.0).clamp(0.0, 1.0)).powi(2)
 }
 
 /// The outpost position in a replay is a single zone center. Place visible
@@ -53,7 +57,7 @@ pub(crate) fn compact_apron_position(replay: &Replay, agent: usize, p: Vec2) -> 
     };
     let center = Vec2::new(outpost.x, outpost.y);
     let blend = apron_weight(p, center);
-    let offset = match agent % 4 {
+    let offset = match agent % STANDS {
         0 => Vec2::new(-18.0, 18.0),
         1 => Vec2::new(-45.0, 8.0),
         2 => Vec2::new(-18.0, -18.0),
@@ -531,6 +535,19 @@ fn eased_spread(replay: &Replay, fog: &FogView, agent: usize, tick: f32, p: Vec2
     let seen: Vec<bool> = (0..replay.episode.agent_count)
         .map(|k| fog.agent_alpha(k) > 0.2)
         .collect();
+    // At the camp of a live game, scientists on different stands are apart
+    // already. Only those sharing one make room, so the player's helmet does
+    // not slide each time a teammate comes home or leaves.
+    let camp = replay
+        .episode
+        .pace
+        .and_then(|_| replay.map.zones.iter().find(|zone| zone.is_outpost))
+        .map(|zone| Vec2::new(zone.x, zone.y));
+    let neighbors: Vec<bool> = seen
+        .iter()
+        .enumerate()
+        .map(|(other, seen)| *seen && other % STANDS == agent % STANDS)
+        .collect();
     let here = replay.agent_position(agent, tick);
     let mut sum = Vec2::ZERO;
     let mut weight = 0.0;
@@ -547,7 +564,9 @@ fn eased_spread(replay: &Replay, fog: &FogView, agent: usize, tick: f32, p: Vec2
             _ => p,
         };
         let w = (SPREAD_EASE_SAMPLES + 1 - k) as f32;
-        sum += spread_offset(&seen, &positions, agent, q) * w;
+        let at_camp = camp.is_some_and(|camp| q.distance(camp) < STAND_REACH);
+        let near = if at_camp { &neighbors } else { &seen };
+        sum += spread_offset(near, &positions, agent, q) * w;
         weight += w;
     }
     sum / weight
@@ -1651,6 +1670,46 @@ mod tests {
                 (now - last).length()
             );
             last = now;
+        }
+    }
+
+    #[test]
+    fn a_live_camp_holds_still_when_a_teammate_on_another_stand_comes_home() {
+        // The visitor takes another stand, then the same one.
+        for (visitor, shares) in [(1, false), (4, true)] {
+            let mut r = Replay::default();
+            r.episode.agent_count = 5;
+            r.episode.pace = Some(30.0);
+            r.map.zones.push(crate::replay::Zone {
+                id: 0,
+                name: "Outpost".into(),
+                x: 0.0,
+                y: 0.0,
+                is_outpost: true,
+                terrain: None,
+            });
+            for tick in 0..=140u64 {
+                let agents = (0..5)
+                    .map(|k| {
+                        let home = k == 0 || (k == visitor && (30..90).contains(&tick));
+                        crate::replay::AgentFrame {
+                            x: Some(if home { 0.0 } else { 200.0 * (k + 1) as f32 }),
+                            y: Some(0.0),
+                            snap: true,
+                            ..default()
+                        }
+                    })
+                    .collect();
+                r.push_frame(crate::replay::Frame {
+                    tick,
+                    agents,
+                    ..default()
+                });
+            }
+            let fog = FogView::default();
+            let shown = |tick: f32| visual_position(&r, &fog, 0, tick, Vec2::ZERO);
+            let moved = shown(80.0).distance(shown(20.0));
+            assert_eq!(moved > 2.0, shares, "visitor {visitor}: moved {moved}");
         }
     }
 

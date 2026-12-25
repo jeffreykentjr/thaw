@@ -74,7 +74,7 @@ impl IsoAgent {
 }
 
 #[derive(Clone, Copy)]
-enum AgentPartKind {
+pub(super) enum AgentPartKind {
     Shell,
     GroundRing,
     FocusRingDark,
@@ -88,8 +88,8 @@ enum AgentPartKind {
 
 #[derive(Component)]
 pub(crate) struct IsoAgentPart {
-    agent: usize,
-    kind: AgentPartKind,
+    pub(super) agent: usize,
+    pub(super) kind: AgentPartKind,
 }
 
 impl IsoAgentPart {
@@ -164,6 +164,8 @@ pub(crate) struct FaunaRigAnimation {
     graph: Handle<AnimationGraph>,
     nodes: [AnimationNodeIndex; 3],
     clips: [Handle<AnimationClip>; 3],
+    /// A held build toward a strike, for an animal that gives a warning.
+    threat: Option<(AnimationNodeIndex, Handle<AnimationClip>)>,
     stride: Option<f32>,
     positive_forward: bool,
     feed_clip: bool,
@@ -328,8 +330,8 @@ fn crawler_track_marks(
 
 #[derive(Clone)]
 pub(super) struct TerrainField {
-    region: Region,
-    state: u8,
+    pub(super) region: Region,
+    pub(super) state: u8,
     thaw_step: u8,
     pollution_step: u8,
 }
@@ -1388,12 +1390,7 @@ fn region_scenery(
         );
         // The hub stands behind the station tanks; the station modules
         // cover its earlier spot beside the camp.
-        for (scene, t, shoulder) in [
-            ("thaw_transect_hub.glb", 0.55, 32.0),
-            ("thaw_transect_crawler.glb", 0.90, 35.0),
-            ("thaw_transect_pylon.glb", 0.69, 12.7),
-            ("thaw_transect_sampler.glb", 0.86, 13.4),
-        ] {
+        for (scene, t, shoulder, _) in super::iso_transect::PROPS {
             let p = a.lerp(b, t) + side * shoulder;
             let (ground, pitch, roll) = if scene == "thaw_transect_crawler.glb" {
                 // Fit the rigid chassis to the two scaled tread footprints.
@@ -2222,6 +2219,13 @@ pub fn spawn_world(
         }
         crew_root.with_children(|parent| {
             parent.spawn((
+                LookPointLight::Suit,
+                LookPointLight::Suit.light(&look.look),
+                RenderLayers::layer(0),
+                Transform::default(),
+                Visibility::Hidden,
+            ));
+            parent.spawn((
                 IsoAgentPart {
                     agent: k,
                     kind: AgentPartKind::Shell,
@@ -2302,8 +2306,8 @@ pub fn spawn_world(
             // A common carrier stays tied to the visible inventory. The
             // four detachable pieces below correspond to occupied slots.
             for (position, size) in [
-                (Vec3::new(0.0, 1.57, -0.42), Vec3::new(0.58, 0.06, 0.10)),
-                (Vec3::new(0.0, 0.92, -0.42), Vec3::new(0.66, 0.07, 0.11)),
+                (Vec3::new(0.0, 1.30, -0.42), Vec3::new(0.66, 0.07, 0.11)),
+                (Vec3::new(0.0, 0.87, -0.42), Vec3::new(0.66, 0.07, 0.11)),
             ] {
                 parent.spawn((
                     IsoAgentPart {
@@ -2320,18 +2324,15 @@ pub fn spawn_world(
             for slot in 0..4 {
                 let side = if slot % 2 == 0 { -1.0 } else { 1.0 };
                 let upper = slot >= 2;
-                let x = side * 0.34;
+                let x = side * 0.31;
                 let y = if upper {
-                    1.47 - (slot % 2) as f32 * 0.07
+                    1.53 - (slot % 2) as f32 * 0.07
                 } else {
-                    1.08 - (slot % 2) as f32 * 0.06
+                    1.04 - (slot % 2) as f32 * 0.06
                 };
                 let base = Vec3::new(x, y, -0.43);
-                let scene = if upper {
-                    "embedded://mesh/thaw_cargo_vessel.glb#Scene0"
-                } else {
-                    "embedded://mesh/thaw_cargo_pannier.glb#Scene0"
-                };
+                // `cargo::dress` swaps in the model of what is carried.
+                let scene = "embedded://mesh/thaw_cargo.glb#Scene0";
                 parent.spawn((
                     IsoAgentPart {
                         agent: k,
@@ -2400,7 +2401,7 @@ pub fn spawn_world(
                 for (kind, scene) in [
                     ("leviathan", "embedded://mesh/thaw_leviathan.glb#Scene0"),
                     ("stalker", "embedded://mesh/thaw_stalker.glb#Scene0"),
-                    ("grazer", "embedded://mesh/thaw_grazer.glb#Scene0"),
+                    ("grazer", "embedded://mesh/thaw_grazer_striking.glb#Scene0"),
                 ] {
                     let (scene, scale) = super::presentation::fauna_scene(kind, scene);
                     let mut entity = parent.spawn((
@@ -2530,10 +2531,15 @@ pub fn attach_authored_fauna_rigs(
                 let nodes = clips
                     .each_ref()
                     .map(|clip| graph.add_clip(clip.clone(), 1.0, graph.root));
+                let threat = gltf
+                    .named_animations
+                    .get("Threat")
+                    .map(|clip| (graph.add_clip(clip.clone(), 1.0, graph.root), clip.clone()));
                 Some(FaunaRigAnimation {
                     graph: graphs.add(graph),
                     nodes,
                     clips,
+                    threat,
                     stride: metadata.map(|p| p.0),
                     positive_forward: metadata.is_some_and(|p| p.1),
                     feed_clip: gltf.named_animations.contains_key("Feed"),
@@ -2633,7 +2639,7 @@ pub(crate) fn mount_cargo_on_spine(
 }
 
 #[derive(Resource)]
-pub(crate) struct IsoRouteMaterials(Vec<(Option<u32>, Handle<StandardMaterial>)>);
+pub(crate) struct IsoRouteMaterials(pub(super) Vec<(Option<u32>, Handle<StandardMaterial>)>);
 
 impl IsoTerrain {
     /// Consume the worker's constructor inputs without recomputing the
@@ -3253,11 +3259,7 @@ pub fn update_fauna_rig_animations(
         .map(|old| fog_view_at(&replay, old.tick as f32, *focus, &layers));
     let seconds = pb.tick / replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
     for (shell, model, rig, ready) in &rigs {
-        let Some(animal) = frame
-            .fauna
-            .get(model.slot)
-            .filter(|f| super::presentation::fauna_kind(&f.kind) == model.kind)
-        else {
+        let Some(animal) = frame.fauna.get(model.slot).filter(|f| f.kind == model.kind) else {
             continue;
         };
         if fog.fauna_hidden(animal.id) {
@@ -3307,7 +3309,14 @@ pub fn update_fauna_rig_animations(
         };
         let weights = blend
             .unwrap_or_else(|| std::array::from_fn(|i| if i == clip_index { 1.0 } else { 0.0 }));
-        let weights = model.feeding.blend(weights);
+        // The warning takes over from the idle early, then only its pose moves.
+        let build = if rig.threat.is_some() && seat_frames.is_some() {
+            super::threat::build(&replay, animal.id, pb.tick)
+        } else {
+            0.0
+        };
+        let warning = (build / 0.12).clamp(0.0, 1.0);
+        let weights = model.feeding.blend(weights).map(|w| w * (1.0 - warning));
         for entity in children.iter_descendants(shell) {
             let Ok((player_entity, mut player, graph)) = players.get_mut(entity) else {
                 continue;
@@ -3316,6 +3325,21 @@ pub fn update_fauna_rig_animations(
                 commands
                     .entity(player_entity)
                     .insert(AnimationGraphHandle(rig.graph.clone()));
+            }
+            if let Some((node, clip)) = &rig.threat {
+                if warning <= 0.0 {
+                    player.stop(*node);
+                } else if let Some(clip) = clips.get(clip) {
+                    if !player.is_playing_animation(*node) {
+                        player.play(*node).repeat().set_speed(0.0);
+                    }
+                    if let Some(active) = player.animation_mut(*node) {
+                        let pose = super::threat::pose(build, seconds);
+                        active
+                            .set_weight(warning)
+                            .set_seek_time(pose * clip.duration());
+                    }
+                }
             }
             for (index, weight) in weights.iter().enumerate() {
                 let node = rig.nodes[index];
@@ -3709,12 +3733,7 @@ pub fn update_world(
         (Without<IsoRegion>, Without<IsoFauna>, Without<IsoAgentPart>),
     >,
     mut agent_parts: Query<
-        (
-            &IsoAgentPart,
-            &mut Transform,
-            &mut Visibility,
-            Option<&MeshMaterial3d<StandardMaterial>>,
-        ),
+        (&IsoAgentPart, &mut Transform, &mut Visibility),
         (
             Without<IsoAgent>,
             Without<IsoRegion>,
@@ -4048,7 +4067,7 @@ pub fn update_world(
     // creatures on the ground step back from these.
     let mut drawn_scientists = Vec::new();
     let mut carrying = vec![0usize; replay.episode.agent_count];
-    let mut cargo_colors = vec![[palette::TEXT_MUTED; 4]; replay.episode.agent_count];
+    let mut sealed = vec![[false; 4]; replay.episode.agent_count];
     // A spectator's suits move on a centered window; a seat's never read a
     // later frame (`motion_plan`).
     let ahead = super::motion_plan::may_look_ahead(&fog);
@@ -4065,26 +4084,9 @@ pub fn update_world(
             let cargo = super::motion_plan::shown_cargo(&replay, agent.0, pb.tick)
                 .unwrap_or(&state.carrying);
             if !fog.on || !fog.dimmed_agents.contains(&agent.0) {
-                for item in cargo {
-                    let resource = item.split_whitespace().next().unwrap_or("");
-                    let lane = match resource {
-                        "heat_cell" => "thermal",
-                        "fuel_rod" => "power",
-                        "filter_compound" => "biofilter",
-                        _ => palette::resource_lane(resource),
-                    };
-                    let quantity = item
-                        .rsplit_once(" x")
-                        .and_then(|(_, count)| count.parse::<usize>().ok())
-                        .unwrap_or(1)
-                        .min(4 - carrying[agent.0]);
-                    for _ in 0..quantity {
-                        cargo_colors[agent.0][carrying[agent.0]] = palette::lane_color(lane);
-                        carrying[agent.0] += 1;
-                    }
-                    if carrying[agent.0] == 4 {
-                        break;
-                    }
+                for (slot, good) in super::cargo::packed(cargo).enumerate() {
+                    sealed[agent.0][slot] = good == super::cargo::Cargo::Sealed;
+                    carrying[agent.0] += 1;
                 }
             }
         }
@@ -4120,7 +4122,7 @@ pub fn update_world(
             *vis = Visibility::Hidden;
         }
     }
-    for (part, mut t, mut vis, mat) in &mut agent_parts {
+    for (part, mut t, mut vis) in &mut agent_parts {
         let mode = motions
             .get(part.agent)
             .copied()
@@ -4190,12 +4192,10 @@ pub fn update_world(
                     seat_frames.is_some(),
                 );
                 if matches!(part.kind, AgentPartKind::CargoSignal(_))
-                    && let Some(mut mat) = mat.and_then(|handle| materials.get_mut(&handle.0))
+                    && !sealed.get(part.agent).is_some_and(|s| s[slot])
                 {
-                    let color = cargo_colors[part.agent][slot];
-                    if mat.base_color != color {
-                        mat.base_color = color;
-                    }
+                    // A good with a model of its own needs no colored tab.
+                    *vis = Visibility::Hidden;
                 }
             }
         }
@@ -4233,7 +4233,7 @@ pub fn update_world(
             && frame
                 .fauna
                 .get(model.slot)
-                .is_some_and(|f| super::presentation::fauna_kind(&f.kind) == model.kind)
+                .is_some_and(|f| f.kind == model.kind)
         {
             hoof_scale[model.slot] = model.pack_scale * fauna_scale(&model.kind);
         }
@@ -4271,7 +4271,7 @@ pub fn update_world(
             .map(|f| f.id)
             .collect();
         super::fauna_spacing::steps(&replay, pb.tick, &visible, |kind| {
-            let radius = footprints.radius(super::presentation::fauna_kind(kind));
+            let radius = footprints.radius(kind);
             let scale = fauna_scale(kind);
             radius * scale
         })
@@ -4320,7 +4320,7 @@ pub fn update_world(
         let mut stalk = None;
         let offset = {
             let scale = fauna_scale(&f.kind);
-            let radius = footprints.radius(super::presentation::fauna_kind(&f.kind)) * scale;
+            let radius = footprints.radius(&f.kind) * scale;
             let samples = creature_samples.get_or_insert_with(|| {
                 super::avoidance::CreatureSamples::new(
                     &replay,
@@ -4332,7 +4332,10 @@ pub fn update_world(
                 )
             });
             if f.kind == "stalker" {
-                stalk = samples.ridgeback(shown, radius);
+                let side = seat_frames
+                    .as_ref()
+                    .map_or(Vec2::ZERO, |_| super::threat::side(&replay, f.id, pb.tick));
+                stalk = samples.ridgeback(shown, radius, side);
                 stalk.map_or(Vec2::ZERO, |(offset, _)| offset)
             } else {
                 samples.push(f.id, p, shown, radius)
@@ -4384,11 +4387,18 @@ pub fn update_world(
         } else {
             0.01
         };
-        t.rotation = if heading.length_squared() > heading_floor {
-            Quat::from_rotation_y((-heading.x).atan2(-heading.y))
+        let heading = if heading.length_squared() > heading_floor {
+            heading
         } else {
-            Quat::from_rotation_y((f.id as f32 * 2.399_963).sin() * 0.35)
+            let yaw = (f.id as f32 * 2.399_963).sin() * 0.35;
+            -Vec2::new(yaw.sin(), yaw.cos())
         };
+        let heading = if f.kind == "stalker" && seat_frames.is_some() {
+            super::threat::facing(&replay, f.id, pb.tick, shown, heading)
+        } else {
+            heading
+        };
+        t.rotation = Quat::from_rotation_y((-heading.x).atan2(-heading.y));
         if hoof_scale[slot.0] > 0.0 {
             let contacts = hoof_rectangle(&f.kind) * hoof_scale[slot.0];
             let (y, tilt) = hoof_plane(shown, t.rotation, contacts, |p| {
@@ -4401,8 +4411,7 @@ pub fn update_world(
         *vis = Visibility::Inherited;
     }
     for (mut model, mut t, mut vis, rig, pending, ready) in &mut fauna_models {
-        let shown =
-            active[model.slot].filter(|f| super::presentation::fauna_kind(&f.kind) == model.kind);
+        let shown = active[model.slot].filter(|f| f.kind == model.kind);
         *vis = if shown.is_some() && pending.is_none() && (rig.is_none() || ready.is_some()) {
             Visibility::Inherited
         } else {
@@ -4454,15 +4463,23 @@ fn hoof_plane(at: Vec2, yaw: Quat, contacts: Vec2, height: impl Fn(Vec2) -> f32)
         + fore * ((a + b - c - d) / (4. * length)))
         .clamp_length_max(0.38);
     let up = Vec3::new(-slope.x, 1., -slope.y).normalize();
-    ((a + b + c + d) * 0.25, Quat::from_rotation_arc(Vec3::Y, up))
+    // On ground that bends under the animal the four feet cannot all touch.
+    // Settle until none hangs clear, but never past the ankles.
+    let mean = (a + b + c + d) * 0.25;
+    let gap = [(a, -1., 1.), (b, 1., 1.), (c, -1., -1.), (d, 1., -1.)]
+        .map(|(ground, x, z)| mean + slope.dot(side * x * width + fore * z * length) - ground)
+        .into_iter()
+        .fold(0., f32::max);
+    (mean - gap.min(0.6), Quat::from_rotation_arc(Vec3::Y, up))
 }
 
 /// Half-extents of the four planted pads before presentation scaling.
 fn hoof_rectangle(kind: &str) -> Vec2 {
-    if kind == "stalker" {
-        Vec2::new(2.43, 4.95)
-    } else {
-        Vec2::new(3.64, 4.97)
+    match kind {
+        "stalker" => Vec2::new(2.43, 4.95),
+        "ore_mite" => Vec2::new(4.75, 4.70),
+        "seed_carrier" => Vec2::new(3.55, 3.60),
+        _ => Vec2::new(3.64, 4.97),
     }
 }
 
@@ -4477,6 +4494,31 @@ fn fauna_scale(kind: &str) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The snow shader takes the regular ridges back out of the normal. Its
+    /// numbers have to stay the ones the ground is built with.
+    #[test]
+    fn the_snow_shader_levels_the_ridges_the_ground_is_built_with() {
+        let shader = include_str!("iso_thermal_material.wesl");
+        assert!(shader.contains("let k = vec2<f32>(0.077, 0.063);"));
+        assert!(shader.contains("return side * 2.4 * k * vec2<f32>(c.x * s.y, s.x * c.y);"));
+        for step in 0..400 {
+            let p = Vec2::new(step as f32 * 3.7 - 700.0, step as f32 * -2.9 + 500.0);
+            let k = Vec2::new(0.077, 0.063);
+            let (sx, cx) = (p.x * k.x).sin_cos();
+            let (sy, cy) = (p.y * k.y).sin_cos();
+            let side = if (sx < 0.0) == (sy < 0.0) { 1.0 } else { -1.0 };
+            let ridge = Vec2::new(cx * sy, sx * cy) * k * side * 2.4;
+            let normal = terrain_normal(p);
+            let level = Vec2::new(normal.x, normal.z) / normal.y + ridge;
+            // What is left is the broad swell alone: no creases.
+            let broad = Vec2::new(
+                (p.x * 0.018).cos() * 0.018 * (p.y * 0.025).cos() * 3.2,
+                -(p.x * 0.018).sin() * (p.y * 0.025).sin() * 0.025 * 3.2,
+            );
+            assert!((level + broad).length() < 1e-4, "{p}: {level} {broad}");
+        }
+    }
     use crate::replay::{EventFrame, Frame};
 
     #[test]
@@ -4484,7 +4526,7 @@ mod tests {
         let ground = |p: Vec2| 0.14 * p.x - 0.08 * p.y + 1.2;
         let p = Vec2::new(5.0, -2.0);
         let yaw = Quat::from_rotation_y(1.3);
-        for kind in ["grazer", "stalker"] {
+        for kind in ["grazer", "stalker", "ore_mite", "seed_carrier"] {
             let contacts = hoof_rectangle(kind) * fauna_scale(kind);
             let (y, tilt) = hoof_plane(p, yaw, contacts, ground);
             for x in [-contacts.x, contacts.x] {

@@ -1,18 +1,31 @@
-"""Blender render of the bundled grazer GLB for the restricted wildlife card.
+"""Blender renders of the ground animals for the restricted wildlife card.
 
-    blender -b --factory-startup -t 2 --python tools/viewer/render_grazer_portrait.py
+    blender -b --factory-startup -t 2 --python tools/viewer/render_grazer_portrait.py \\
+        -- [grazer | grazer_striking | ore_mite | seed_carrier]
 
-Writes thaw-viewer/assets/ui/fauna_grazer_close.png (480 by 300, transparent).
+Writes thaw-viewer/assets/ui/fauna_NAME_close.png (480 by 300, transparent)
+from mesh/thaw_NAME.glb. The default is the herd grazer.
 The corner colors multiply the pigment texture, as they do in the viewer.
 """
+import sys
 from pathlib import Path
 
 import bpy
 from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
+# Frame width and the point the camera looks at, by animal.
+FRAMES = {
+    "grazer": (27, (0, -1.8, 4.6)),
+    "grazer_striking": (30, (0, -2.4, 5.2)),
+    "ore_mite": (18.5, (0, -0.9, 2.2)),
+    "seed_carrier": (20, (0, -1.2, 4.6)),
+}
+NAME = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "grazer"
+WIDTH, FOCUS = FRAMES[NAME]
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath=str(ROOT / "thaw-viewer/assets/mesh/thaw_grazer.glb"))
+bpy.ops.import_scene.gltf(filepath=str(ROOT / f"thaw-viewer/assets/mesh/thaw_{NAME}.glb"))
 scene = bpy.context.scene
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
@@ -74,9 +87,9 @@ camera = bpy.data.objects.new("portrait camera", camera_data)
 bpy.context.collection.objects.link(camera)
 scene.camera = camera
 camera_data.type = "ORTHO"
-camera_data.ortho_scale = 27
+camera_data.ortho_scale = WIDTH
 camera.location = (34, -32, 17)
-camera.rotation_euler = (Vector((0, -1.8, 4.6)) - camera.location).to_track_quat("-Z", "Y").to_euler()
+camera.rotation_euler = (Vector(FOCUS) - camera.location).to_track_quat("-Z", "Y").to_euler()
 scene.frame_set(0)
-scene.render.filepath = str(ROOT / "thaw-viewer/assets/ui/fauna_grazer_close.png")
+scene.render.filepath = str(ROOT / f"thaw-viewer/assets/ui/fauna_{NAME}_close.png")
 bpy.ops.render.render(write_still=True)

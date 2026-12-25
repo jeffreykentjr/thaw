@@ -1,0 +1,24 @@
+# Calm drains slower, owes less heat and has a longer dry spell.
+[[disasters]]
+id = 0
+trigger = { type = "at_tick", tick = 850 }
+effect = { type = "flood", routes = [4], zones = [], temporary = true, duration_ticks = 370 }
+
+[[disasters]]
+id = 1
+trigger = { type = "at_tick", tick = 2110 }
+effect = { type = "flood", routes = [4], zones = [], temporary = true, duration_ticks = 690 }
+
+[params]
+gather_duration = 34
+
+[outpost]
+thermal = { initial_buffer = 30.0, drain_rate = 0.009 }
+power = { drain_rate = 0.009 }
+biofilter = { initial_buffer = 20.0, drain_rate = 0.010 }
+
+[scenario]
+success_criteria = [
+    { type = "deliver_item_quantity", item = "FilterCompound", quantity = 17 },
+    { type = "deliver_item_quantity", item = "HeatCell", quantity = 8 },
+]

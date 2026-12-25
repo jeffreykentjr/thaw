@@ -72,6 +72,14 @@ def animate(bones, mode, times):
     # Weight gathers over the rear paws. A fast jaw opening and reach
     # follow the recoil, then release. Don't pitch the entire animal.
     snap = (0.5 - 0.5 * cos(a)) ** 5 if strike else np.zeros_like(a)
+    # The threat is one held build and never loops: the head drops, the
+    # body follows it down, then the haunches load and the tail comes up.
+    low = crouch = coil = np.zeros_like(a)
+    if mode == "Threat":
+        low = smooth(0.0, 0.38, times)
+        crouch = smooth(0.24, 0.68, times)
+        coil = smooth(0.58, 0.90, times)
+        a = np.zeros_like(a)
     if walk:
         pitch = -0.023 * cos(2 * a + 0.4)
         roll = 0.036 * sin(a)
@@ -93,15 +101,22 @@ def animate(bones, mode, times):
         shift = [0.037 * sin(a), 0.065 * sin(a + 0.4), 0.062 * cos(a)]
         nod = -0.025 + 0.049 * sin(a + 0.44)
         turn = 0.149 * sin(a)
+    pitch = pitch + 0.02 * low + 0.03 * crouch + 0.03 * coil
+    shift[1] = shift[1] - 0.30 * low - 1.45 * crouch - 0.30 * coil
+    shift[2] = shift[2] + 0.50 * low - 0.40 * crouch - 1.40 * coil
+    nod = nod + 0.26 * low - 0.27 * crouch - 0.42 * coil
+    aim = 0.10 * crouch + 0.52 * coil
+    lift = 0.12 * low + 0.38 * crouch + 0.50 * coil
+    curl = 0.24 * crouch + 0.72 * coil
     root = mul(quat(Z, roll), mul(quat(X, pitch), quat(Y, yaw)))
     delta = np.column_stack(shift)
     q = {
         "Body": root,
         "Neck": mul(quat(X, nod), quat(Y, turn)),
-        "Head": mul(quat(Z, -0.56 * roll), quat(X, -0.62 * nod + 0.019 * cos(a) - 0.084 * snap)),
-        "Jaw": quat(X, 0.017 + 0.016 * sin(2 * a) + 0.347 * snap),
-        "Tail": mul(quat(Y, -0.273 * sin(a - 0.31)), quat(X, 0.10 * sin(2 * a + 0.6) - 0.17 * snap)),
-        "Fan": mul(quat(Y, -0.432 * sin(a - 1.10)), quat(X, 0.19 * sin(2 * a - 0.37))),
+        "Head": mul(quat(Z, -0.56 * roll), quat(X, -0.62 * nod + 0.019 * cos(a) - 0.084 * snap - aim)),
+        "Jaw": quat(X, 0.017 + 0.016 * sin(2 * a) + 0.347 * snap + 0.52 * coil),
+        "Tail": mul(quat(Y, -0.273 * sin(a - 0.31)), quat(X, 0.10 * sin(2 * a + 0.6) - 0.17 * snap + lift)),
+        "Fan": mul(quat(Y, -0.432 * sin(a - 1.10)), quat(X, 0.19 * sin(2 * a - 0.37) + curl)),
     }
     blink = smooth(0.64, 0.68, times) * (1 - smooth(0.68, 0.76, times)) if not walk else 0.0
     for side, suffix in ((-1, "L"), (1, "R")):
@@ -453,11 +468,11 @@ def face(s):
     s.sweep(jaw, "77553e", "Jaw", n=20, detail=3, swatch=2)
     s.sweep(
         [
-            (0, 4.24, 9.46, 0.81, 0.28),
-            (0, 4.27, 10.61, 0.88, 0.218),
-            (0, 4.18, 11.2, 0.74, 0.178),
-            (0, 3.9, 12.37, 0.5, 0.146),
-            (0, 3.615, 13.62, 0.22, 0.068),
+            (0, 4.52, 9.46, 0.56, 0.3),
+            (0, 4.5, 10.61, 0.6, 0.24),
+            (0, 4.36, 11.2, 0.5, 0.21),
+            (0, 4.06, 12.37, 0.3, 0.17),
+            (0, 3.84, 12.95, 0.1, 0.08),
         ],
         "7a3832",
         "Jaw",
@@ -582,7 +597,8 @@ def export():
         s,
         animate,
         STRIDE,
-        (("Idle", 3.13), ("Walk", 1.0), ("Attack", 0.92)),
+        (("Idle", 3.13), ("Walk", 1.0), ("Attack", 0.92), ("Threat", 1.0)),
+        held=("Threat",),
     )
 
 

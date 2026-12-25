@@ -563,8 +563,135 @@ pub fn tag_named(ego: bool, seat: Option<usize>, k: usize) -> bool {
     ego || seat.is_some_and(|own| own != k)
 }
 
+/// Labels and panels that suit tags and speech captions must leave clear.
+#[derive(bevy::ecs::system::SystemParam)]
+struct MapLabels<'w, 's> {
+    station: Option<Res<'w, crate::fx::station::StationAnchors>>,
+    window: Query<'w, 's, &'static Window, With<bevy::window::PrimaryWindow>>,
+    cameras: Query<'w, 's, (&'static Camera, &'static GlobalTransform), With<Camera2d>>,
+    labels: Query<
+        'w,
+        's,
+        (
+            &'static GlobalTransform,
+            &'static bevy::text::TextLayoutInfo,
+            Option<&'static bevy::sprite::Anchor>,
+            &'static InheritedVisibility,
+        ),
+        With<crate::map::ChipBehind>,
+    >,
+    panels: Query<
+        'w,
+        's,
+        (
+            &'static ComputedNode,
+            &'static bevy::ui::UiGlobalTransform,
+            &'static InheritedVisibility,
+        ),
+        With<crate::seat::controls::Blocks>,
+    >,
+}
+
+impl MapLabels<'_, '_> {
+    fn helmet_obstacles(&self, camera: &Camera, eye: &GlobalTransform, ui: f32) -> Vec<Rect> {
+        let mut taken = self.panels();
+        taken.extend(self.nameboard(camera, eye, ui));
+        taken
+    }
+
+    /// The plate over the airlock, projected from the door on both bundled
+    /// station models. The measurements follow pressure_dome in polar_station.py.
+    fn nameboard(&self, camera: &Camera, eye: &GlobalTransform, ui: f32) -> Option<Rect> {
+        let door = self.station.as_ref()?.door?;
+        if (eye.translation() - door).dot(Vec3::Z - Vec3::X) <= 0.0 {
+            return None;
+        }
+        let center = door + Vec3::Y * (18.09 - 3.0);
+        let side = (Vec3::X + Vec3::Z).normalize() * 5.9;
+        let top = Vec3::Y * 1.89;
+        let offset = camera.logical_viewport_rect()?.min;
+        let project = |p| Some((camera.world_to_viewport(eye, p).ok()? + offset) / ui);
+        let mut rect = Rect::from_center_size(project(center)?, Vec2::ZERO);
+        for corner in [side + top, side - top, -side + top, -side - top] {
+            rect = rect.union_point(project(center + corner)?);
+        }
+        Some(rect.inflate(LABEL_PLATE))
+    }
+
+    /// The HUD's panels, in node units.
+    fn panels(&self) -> Vec<Rect> {
+        self.panels
+            .iter()
+            .filter(|(node, _, seen)| seen.get() && !node.is_empty())
+            .map(|(node, at, _)| {
+                let inverse = node.inverse_scale_factor();
+                Rect::from_center_size(at.translation * inverse, node.size() * inverse)
+            })
+            .collect()
+    }
+
+    /// Their boxes with the plate around the text, in node units.
+    fn boxes(&self, ui: f32) -> Vec<Rect> {
+        let scale = self.window.iter().next().map_or(1.0, Window::scale_factor);
+        let Some((camera, camera_at)) = self.cameras.iter().find(|(c, _)| c.is_active) else {
+            return Vec::new();
+        };
+        self.labels
+            .iter()
+            .filter(|(_, layout, _, seen)| seen.get() && layout.size.min_element() > 0.0)
+            .filter_map(|(at, layout, anchor, _)| {
+                let p = camera.world_to_viewport(camera_at, at.translation()).ok()?;
+                let anchor = anchor.map_or(Vec2::ZERO, |a| a.0);
+                let text = crate::ui::cull::label_rect(p, layout.size / scale.max(0.1), anchor);
+                let plate = text.inflate(LABEL_PLATE);
+                Some(Rect::from_corners(plate.min / ui, plate.max / ui))
+            })
+            .collect()
+    }
+}
+
+/// How far a map label's plate reaches past its text, in pixels.
+const LABEL_PLATE: f32 = 4.0;
+
+/// `rect` moved down until it covers none of `placed`.
+fn clear_below(rect: Rect, placed: &[Rect]) -> Rect {
+    let flip = |r: Rect| Rect::new(r.min.x, -r.max.y, r.max.x, -r.min.y);
+    let placed: Vec<Rect> = placed.iter().map(|r| flip(*r)).collect();
+    flip(clear_above(flip(rect), &placed))
+}
+
+/// `rect` moved up until it covers none of `placed`.
+fn clear_above(mut rect: Rect, placed: &[Rect]) -> Rect {
+    // Each step clears one box for good, so it ends within their number.
+    for _ in placed {
+        let Some(r) = placed.iter().find(|r| !r.intersect(rect).is_empty()) else {
+            break;
+        };
+        let up = rect.max.y - r.min.y + 2.0;
+        rect = Rect::from_corners(rect.min - Vec2::Y * up, rect.max - Vec2::Y * up);
+    }
+    rect
+}
+
+/// Keep a helmet caption near its subject. If clearing the panel above it
+/// would push the caption off the top of the window, tuck it below instead.
+fn helmet_label(start: Rect, taken: &[Rect]) -> Rect {
+    let above = clear_above(start, taken);
+    if above.min.y < 0.0 {
+        let down = Vec2::Y * (-start.min.y).max(0.0);
+        clear_below(
+            Rect::from_corners(start.min + down, start.max + down),
+            taken,
+        )
+    } else {
+        above
+    }
+}
+
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn place_tags(
+    map_labels: MapLabels,
+    ui_scale: Option<Res<UiScale>>,
     rig: Res<CameraRig>,
     replay: Res<ReplayRes>,
     pb: Res<Playback>,
@@ -582,7 +709,6 @@ fn place_tags(
     mut verbs: Query<(&IntentVerb, &mut TextSpan, &mut TextColor), Without<IntentName>>,
     mut tracks: Query<(&IntentTrack, &mut Node), Without<IntentTag>>,
     mut fills: Query<(&IntentBar, &mut Node), (Without<IntentTag>, Without<IntentTrack>)>,
-    ui_scale: Option<Res<UiScale>>,
 ) {
     let ego = rig.mode.is_ego();
     // The isometric art camera without the analysis layer: the flat
@@ -649,7 +775,14 @@ fn place_tags(
     }
     // In node units (logical pixels over the UI scale). Chip sizes are
     // estimated from the text, so the stacking is a function of the text.
-    let mut placed: Vec<Rect> = Vec::new();
+    let mut placed = if ego {
+        world_camera(&camera)
+            .map(|(cam, at)| map_labels.helmet_obstacles(cam, &at, ui))
+            .unwrap_or_default()
+    } else {
+        map_labels.boxes(ui)
+    };
+    let panels = if ego { Vec::new() } else { map_labels.panels() };
     for w in &wanted {
         let chars = (w.name.chars().count() + w.phrase.chars().count()) as f32;
         let size = Vec2::new(
@@ -657,17 +790,20 @@ fn place_tags(
             TAG_ROW + if w.progress.is_some() { TAG_BAR } else { 0.0 },
         );
         let p = w.at / ui;
-        let mut rect = Rect::from_center_size(p - Vec2::Y * size.y * 0.5, size);
-        // A tag that would cover a nearer one moves up above it.
-        for _ in 0..4 {
-            match placed.iter().find(|r| !r.intersect(rect).is_empty()) {
-                Some(r) => {
-                    let up = rect.max.y - r.min.y + 2.0;
-                    rect = Rect::from_corners(rect.min - Vec2::Y * up, rect.max - Vec2::Y * up);
-                }
-                None => break,
-            }
-        }
+        // A tag that would cover a nearer one or a map label moves above it,
+        // or below when a panel of the HUD is in the way up there.
+        let start = Rect::from_center_size(p - Vec2::Y * size.y * 0.5, size);
+        let above = if ego {
+            helmet_label(start, &placed)
+        } else {
+            clear_above(start, &placed)
+        };
+        let rect = if panels.iter().any(|r| !r.intersect(above).is_empty()) {
+            let taken: Vec<Rect> = placed.iter().chain(&panels).copied().collect();
+            clear_below(start, &taken)
+        } else {
+            above
+        };
         placed.push(rect);
         let bottom = Vec2::new(rect.center().x, rect.max.y);
         for (tag, mut node, mut vis) in &mut tags {
@@ -721,6 +857,7 @@ fn place_tags(
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn draw_arcs(
+    map_labels: MapLabels,
     rig: Res<CameraRig>,
     replay: Res<ReplayRes>,
     pb: Res<Playback>,
@@ -825,17 +962,22 @@ fn draw_arcs(
             let p = [0.5, 0.35, 0.65, 0.2, 0.8, 0.95]
                 .into_iter()
                 .find_map(|s| on_screen(cam, &at, arc_point(*a, *b, s * grow)))?;
-            Some((p, said, *alpha))
+            let chars = said.chars().count().min(CAPTION_CHARS + 3) as f32;
+            let size = Vec2::new(chars * TAG_CHAR + TAG_PAD, TAG_ROW);
+            let center = p / ui - Vec2::Y * (6.0 + size.y * 0.5);
+            let taken = map_labels.helmet_obstacles(cam, &at, ui);
+            let rect = helmet_label(Rect::from_center_size(center, size), &taken);
+            Some((rect, said, *alpha))
         });
     for (mut node, mut vis) in &mut caption {
-        let Some((p, _, _)) = &shown else {
+        let Some((rect, _, _)) = &shown else {
             if *vis != Visibility::Hidden {
                 *vis = Visibility::Hidden;
             }
             continue;
         };
-        node.left = Val::Px(p.x / ui - BOX.x * 0.5);
-        node.top = Val::Px(p.y / ui - 6.0 - BOX.y);
+        node.left = Val::Px(rect.center().x - BOX.x * 0.5);
+        node.top = Val::Px(rect.max.y - BOX.y);
         *vis = Visibility::Inherited;
     }
     if let Some((_, said, alpha)) = shown {
@@ -1251,6 +1393,39 @@ mod tests {
         assert!(own_ping_arcs(&r, 0, &sends, 11 + LINE_TICKS).is_empty());
         sends[0].ping_receipts[0].content["status"] = serde_json::json!("channel_closed");
         assert!(own_ping_arcs(&r, 0, &sends, 12).is_empty());
+    }
+
+    #[test]
+    fn helmet_captions_clear_the_crew_panel_and_the_station_sign() {
+        let crew = Rect::new(23., 580., 319., 697.);
+        let sign = Rect::new(580., 193., 743., 307.);
+        let top = Rect::new(23., 22., 322., 114.);
+        let taken = [crew, sign, top];
+        let caption = |x, y| {
+            helmet_label(
+                Rect::from_center_size(Vec2::new(x, y), Vec2::new(140., TAG_ROW)),
+                &taken,
+            )
+        };
+        assert!(caption(222., 610.).max.y < crew.min.y);
+        assert!(caption(635., 240.).max.y < sign.min.y);
+        assert!(caption(182., 50.).min.y > top.max.y);
+        assert_eq!(caption(412., -10.).min.y, 0.0);
+        assert_eq!(caption(412., 380.).center(), Vec2::new(412., 380.));
+    }
+
+    #[test]
+    fn a_tag_rises_above_every_label_it_would_cover() {
+        let row = |x: f32, y: f32| Rect::from_center_size(Vec2::new(x, y), Vec2::new(80.0, 20.0));
+        let placed = [row(0.0, 0.0), row(30.0, -22.0), row(300.0, 0.0)];
+        let up = clear_above(row(10.0, 5.0), &placed);
+        assert!(placed.iter().all(|r| r.intersect(up).is_empty()));
+        assert_eq!((up.center().x, up.max.y), (10.0, -34.0));
+        let down = clear_below(row(10.0, 5.0), &placed);
+        assert!(placed.iter().all(|r| r.intersect(down).is_empty()));
+        assert!(down.min.y > 10.0);
+        // One in the clear stays where its scientist is.
+        assert_eq!(clear_above(row(150.0, 0.0), &placed), row(150.0, 0.0));
     }
 
     #[test]

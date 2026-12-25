@@ -158,13 +158,19 @@ pub struct Filing {
     pub started_tick: u64,
 }
 
-/// The program's state. Default (and left out of a snapshot) on a config
-/// with no corruption schedule.
+/// The program's state and the quarantines. Default (and left out of a
+/// snapshot) on a config with no corruption schedule and no treatment for
+/// exposure.
 #[derive(Resource, Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CorruptionProgram {
     /// The config has a corruption schedule (a member or a null twin).
     #[serde(default, skip_serializing_if = "is_false")]
     pub configured: bool,
+    /// No schedule: quarantine treats the exposure machine's corruption
+    /// (`CorruptionConfig::treats_exposure`). Only `quarantines` and
+    /// `filings` are used.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub treats_exposure: bool,
     /// A null twin: the schedule is drawn and nothing is applied.
     #[serde(default, skip_serializing_if = "is_false")]
     pub dry_run: bool,
@@ -195,6 +201,7 @@ impl CorruptionProgram {
     pub fn new(corruption: &CorruptionConfig, rng: &mut ChaCha8Rng) -> Self {
         Self {
             configured: corruption.has_schedule(),
+            treats_exposure: corruption.treats_exposure(),
             dry_run: corruption.dry_run(),
             onsets: realize(corruption, rng),
             ..Default::default()
@@ -274,10 +281,16 @@ impl CorruptionProgram {
         self.victims.get(&agent).is_some_and(|v| !v.cured)
     }
 
-    /// True when the config has no corruption schedule: nothing runs and
-    /// nothing is saved.
+    /// True when scientists can file quarantines: a schedule, or treatment
+    /// for exposure.
+    pub fn quarantine_on(&self) -> bool {
+        self.configured || self.treats_exposure
+    }
+
+    /// True when the config has no corruption schedule and no treatment for
+    /// exposure: nothing runs and nothing is saved.
     pub fn is_off(&self) -> bool {
-        !self.configured
+        !self.quarantine_on()
     }
 
     /// Append a deposit, dropping the oldest past `STATION_LOG_LEN`.

@@ -67,6 +67,7 @@ SIM: Rules = (
 # checked through the selected behavioral suites, without rebuilding unrelated
 # native rendering dependencies.
 RUST: Rules = (
+    (('thaw-viewer/missions/*', 'thaw-viewer/challenges/*'), True),  # config loader test
     (('thaw-sim/*', 'thaw-protocol/*', 'thaw-bridge/*', 'episodes/*', 'thaw-rules.json'), True),
     (('Cargo.toml', 'Cargo.lock', '.cargo/*', 'rust-toolchain*'), True),
 )

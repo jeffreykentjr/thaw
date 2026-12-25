@@ -194,6 +194,24 @@ pub enum Change {
     None,
 }
 
+/// How to approach a trail the forecast says will close.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SnowRoute {
+    #[default]
+    Auto,
+    Wait,
+    Detour,
+}
+
+impl SnowRoute {
+    pub fn apply(self, args: &mut serde_json::Value) {
+        if self != Self::Auto {
+            args["snow_route"] = serde_json::json!(self);
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct SeatState {
     pub hello: Option<SeatHello>,
@@ -234,6 +252,39 @@ pub struct SeatState {
     pub sends: Vec<SentCall>,
     /// Messages the state wants sent (a queue resync).
     pub outgoing: Vec<SeatClientMessage>,
+    /// Loads a repeating supply order brings home each trip, or a full pack.
+    pub loads: Option<u32>,
+    /// Only desktop missions with a snow forecast offer this choice.
+    pub snow_route: Option<SnowRoute>,
+    /// Supply lanes that snow stops, for the orders list: the fewest loads
+    /// whose trip it catches, or 0 when the trail is shut now.
+    pub cut_off: Vec<(&'static str, usize)>,
+    /// The site each supply lane's orders would go to, for the orders list.
+    pub sites: Vec<(&'static str, String)>,
+    /// Water shuts the trails here, not snow.
+    pub water: bool,
+    /// Load the transport while the reserve is over this percentage. None
+    /// feeds the reserves alone.
+    pub hold: Option<u32>,
+    /// The departure crew already set out.
+    pub dispatched: bool,
+    /// The announced melt time has passed on the departure shift.
+    pub ice_melted: bool,
+    /// Where people can be called to by name, on a mission with that call.
+    pub calls: Option<u32>,
+    /// Who works a bench and takes raw loads.
+    pub benches: Vec<u32>,
+    /// This shift lets the player take every raw delivery.
+    pub take_loads: Option<bool>,
+    /// Where a field station can still go up.
+    pub field_site: Option<(u32, String)>,
+    /// A supply lane whose site gets into people, and the share of a gauge
+    /// each load costs there now.
+    pub dose: Option<(&'static str, f32)>,
+    /// The surges the briefing gave a time for: when each starts, and where.
+    pub surges: Vec<(u64, Vec<u32>)>,
+    /// When and where a leviathan lands, if the briefing gave a time for it.
+    pub landing: Option<(u64, u32)>,
 }
 
 impl SeatState {
@@ -453,7 +504,7 @@ impl SeatState {
                         text: format!(
                             "{}: {}",
                             self.name(radio.sender),
-                            ping_words_in(&radio.payload, self.hello.as_ref().map(|h| &h.episode))
+                            call_words(&radio.payload, self.hello.as_ref().map(|h| &h.episode))
                                 .unwrap_or_else(|| crate::adapter::message_text(&radio.payload))
                         ),
                         warn: false,
@@ -907,6 +958,32 @@ fn ping_words_in(
         )
     });
     Some(crate::pings::ping_words(&kind, place.as_deref()))
+}
+
+/// A typed call in player words, with the place named: a ping, a warning
+/// about an animal, a claim or a rally. `None` for anything else.
+pub fn call_words(
+    payload: &Value,
+    episode: Option<&thaw_protocol::seat::SeatEpisode>,
+) -> Option<String> {
+    if let Some(words) = ping_words_in(payload, episode) {
+        return Some(words);
+    }
+    let (kind, body) = payload.as_object()?.iter().next()?;
+    let episode = episode?;
+    let id = body.get("zone_id")?.as_u64()? as u32;
+    let zone = episode.zones.iter().find(|z| z.zone_id == id)?;
+    let place = crate::ui::words::zone_name(zone.name.as_deref(), id, episode.outpost.zone_id);
+    let text = |key: &str| body.get(key).and_then(Value::as_str);
+    Some(match kind.as_str() {
+        "FaunaAlert" => format!("{} at {place}", text("fauna_type")?.to_lowercase()),
+        "Rally" => format!("meet at {place}"),
+        "Intent" => match text("resource_type") {
+            Some(raw) => format!("taking the {} at {place}", resource_words(raw)),
+            None => format!("taking {place}"),
+        },
+        _ => return None,
+    })
 }
 
 /// Match only actual ping receipts to a send with the same tick and target.

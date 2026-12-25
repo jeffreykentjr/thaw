@@ -218,6 +218,9 @@ pub struct Composer {
     pub point: Option<(f64, f64)>,
     pub ping_cost: u32,
     pub note_open: bool,
+    /// The person gives a claim's arrival and a rally's time. Off where the
+    /// tool states a default for them.
+    pub timed: bool,
     /// None, then the three raw types.
     pub resource: usize,
     pub fauna: usize,
@@ -292,6 +295,12 @@ impl Composer {
             point: None,
             ping_cost: hello.episode.bandwidth_budget.ping_cost.unwrap_or(1),
             note_open: channel_open(hello, "note"),
+            timed: !hello.tools.iter().any(|t| {
+                t.name == "send_message"
+                    && t.parameters
+                        .pointer("/properties/at_tick/default")
+                        .is_some()
+            }),
             resource: 0,
             fauna: 0,
             quantity: String::new(),
@@ -324,6 +333,7 @@ impl Composer {
             point: None,
             ping_cost: 0,
             note_open: true,
+            timed: true,
             resource: 0,
             fauna: 0,
             quantity: String::new(),
@@ -433,6 +443,9 @@ impl Composer {
         let mut out = fields(self.kind_name());
         if !self.note_open {
             out.retain(|f| *f != Field::Note);
+        }
+        if !self.timed {
+            out.retain(|f| !matches!(f, Field::Eta | Field::AtTick));
         }
         out
     }
@@ -645,7 +658,9 @@ impl Composer {
                         json!(RESOURCE_TYPES[self.resource - 1]),
                     );
                 }
-                if let Ok(t) = self.eta.parse::<f64>() {
+                if let Ok(t) = self.eta.parse::<f64>()
+                    && self.timed
+                {
                     a.insert("eta_ticks".into(), json!(t as u64));
                 }
             }
@@ -659,7 +674,9 @@ impl Composer {
                 if let Some(z) = zone {
                     a.insert("zone".into(), json!(z));
                 }
-                if let Ok(t) = self.at_tick.parse::<f64>() {
+                if let Ok(t) = self.at_tick.parse::<f64>()
+                    && self.timed
+                {
                     a.insert("at_tick".into(), json!(t as u64));
                 }
             }
@@ -756,7 +773,7 @@ impl Composer {
                 if self.zones.get(self.zone).is_none() {
                     out.push("a rally needs a zone".into());
                 }
-                if self.at_tick.parse::<f64>().is_err() {
+                if self.timed && self.at_tick.parse::<f64>().is_err() {
                     out.push("a rally needs the tick to meet".into());
                 }
             }

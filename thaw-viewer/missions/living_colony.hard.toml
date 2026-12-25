@@ -1,0 +1,17 @@
+# Hard: the settings that differ from Standard.
+max_ticks = 2600
+
+resources = [
+    { zone_id = 107, resource_type = "geothermal_ore", quantity_max = 40.0, quality = 1.0, regen_rate = 0.1, requires_thaw_level = 0.0, harvest_noise = 0.0 },
+    { zone_id = 121, resource_type = "cryo_crystal", quantity_max = 40.0, quality = 1.0, regen_rate = 0.1, requires_thaw_level = 0.0, harvest_noise = 0.0 },
+    { zone_id = 135, resource_type = "xenoflora_sample", quantity_max = 30.0, initial_quantity = 30.0, quality = 1.0, regen_rate = 0.0, requires_thaw_level = 0.0, harvest_noise = 0.0, spread = { interval_ticks = 80, source_threshold = 15.0, amount = 1.0 } },
+    { zone_id = 142, resource_type = "xenoflora_sample", quantity_max = 30.0, initial_quantity = 0.0, quality = 1.0, regen_rate = 0.0, requires_thaw_level = 0.0, harvest_noise = 0.0, spread = { interval_ticks = 20, source_threshold = 15.0, amount = 1.0 } },
+]
+
+[outpost]
+power = { initial_buffer = 14.0, buffer_max = 40.0, drain_rate = 0.012 }
+
+[scenario]
+success_criteria = [
+    { type = "deliver_item_quantity", item = "FilterCompound", quantity = 36 },
+]

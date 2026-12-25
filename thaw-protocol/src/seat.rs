@@ -161,6 +161,48 @@ pub struct SeatEpisode {
     /// is limited to objectives that the seat can explain from its filtered view.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scenario_goal_groups: Vec<SeatScenarioGoalGroup>,
+    /// The public exposure rules, from the `rules` answer. Absent when the
+    /// episode has no exposure machine, so also in every episode whose
+    /// corruption is scheduled and hidden.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exposure: Option<SeatExposure>,
+    /// The research graph exactly as agents get it at registration, with
+    /// hidden effects already left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tech_tree: Option<serde_json::Value>,
+    /// The thaw centers, as in the registration answer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub thaw_centers: Vec<SeatThawCenter>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeatThawCenter {
+    pub position: SeatPoint,
+    pub intensity: f32,
+}
+
+/// When exposure turns into corruption, and what treatment does.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeatExposure {
+    /// The exposure level at which a scientist becomes corrupted.
+    pub onset: f64,
+    /// Present when quarantine treats exposure in this episode.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub treatment: Option<SeatTreatment>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeatTreatment {
+    pub file_ticks: u32,
+    pub duration_ticks: u64,
+    /// The patient ends clean, with no exposure.
+    pub cure: bool,
+    /// The patient can neither gather nor process meanwhile. Deliveries and
+    /// messages are always refused.
+    pub blocks_work: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -351,7 +393,7 @@ pub struct SeatObservation {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub station_log: Option<Vec<SeatStationLogEntry>>,
     /// Every scientist's quarantine (P4, 0.10.0): only on configs with a
-    /// corruption schedule.
+    /// corruption schedule or where quarantine treats exposure corruption.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quarantined_until: Option<Vec<SeatQuarantinedUntil>>,
     /// Opt-in team board copied from this scientist's filtered observation.
@@ -371,6 +413,13 @@ pub struct SeatObservation {
     /// Team-public research choices already committed in this episode.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub research_unlocked: Option<Vec<String>>,
+    /// Hidden effects of committed research, revealed to the team.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub research_revealed_effects: Option<Vec<crate::wire::ResearchEffectReveal>>,
+    /// Branches the player has chosen, committed or not. Only a host that
+    /// holds deliveries until a choice is made fills it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub research_chosen: Vec<String>,
     /// Pollution goal progress for target zones visible in this scientist's
     /// already filtered observation. Hidden target zones are omitted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -414,6 +463,12 @@ pub struct SeatControlledScientist {
     pub zone: Option<u32>,
     pub energy: f64,
     pub action: String,
+    /// This scientist's own exposure and phase, only in an episode with
+    /// `SeatEpisode::exposure`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exposure: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corruption_phase: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -539,7 +594,8 @@ pub struct SeatAvailableActions {
     /// Messaging arms: the budget left and the teammates in comm range.
     pub can_send_message: Option<SeatSendInfo>,
     /// The sim's own quarantine option (P4, 0.10.0): only on configs with a
-    /// corruption schedule, when the scientist can file one now.
+    /// corruption schedule or where quarantine treats exposure corruption,
+    /// when the scientist can file one now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub can_quarantine: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -657,6 +713,16 @@ pub struct SeatBase {
     pub integrity_drain_floor_when_offline_per_tick: Option<f64>,
     pub integrity_drain_floor_is_lower_bound: bool,
     pub power_recovery_window: bool,
+    /// How many processing lines the station has and how many are in use.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub processing: Option<SeatProcessing>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeatProcessing {
+    pub slots: u32,
+    pub busy: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -739,6 +805,12 @@ pub struct SeatNodeView {
     pub regen_rate: Option<f64>,
     pub accessible: bool,
     pub gathered_by: Option<u32>,
+    /// The zone thaw level at which this deposit opens, when it needs one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opens_at_thaw: Option<f64>,
+    /// The zone thaw level at which this deposit melts away.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub melts_at_thaw: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

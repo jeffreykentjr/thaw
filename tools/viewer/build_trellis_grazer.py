@@ -42,14 +42,14 @@ def mix(a, b, amount):
     return a + (b - a) * np.asarray(amount)[..., None]
 
 
-def atlas():
+def atlas(tile=TILE):
     """Four padded swatches, each with its own color, roughness and relief.
 
     The first coordinate wraps a limb or a plate. The second runs along it.
     The half-lapped scales vary within and among rows. The shells have radial
     growth lines, polished crests and a darker worn edge near each joint.
     """
-    size = TILE
+    size = tile
     rng = np.random.default_rng(1627)
     u, v = np.meshgrid(np.arange(size) / size, np.arange(size) / size)
 
@@ -145,8 +145,9 @@ def interpolate(points, subdivisions):
 class Surface:
     """A continuous ring loft carries color, tangent space and up to four bones."""
 
-    def __init__(self, joints):
+    def __init__(self, joints, tile=TILE):
         self.joints = joints
+        self.tile = tile
         self.count = 0
         self.chunks = []
         self.triangles = []
@@ -164,8 +165,8 @@ class Surface:
             color = pigment(color)
         colors = np.broadcast_to(color, p.shape)
         u, v = np.meshgrid(np.linspace(0, width, cols), np.linspace(start, start + length, rows))
-        atlas_size = 2 * (TILE + 2 * GUTTER)
-        uv = (np.stack((u, v), -1) * TILE + GUTTER) / atlas_size + 0.5 * np.array([swatch % 2, swatch // 2])
+        atlas_size = 2 * (self.tile + 2 * GUTTER)
+        uv = (np.stack((u, v), -1) * self.tile + GUTTER) / atlas_size + 0.5 * np.array([swatch % 2, swatch // 2])
         if isinstance(part, str):
             part = [influence(part)] * rows
         joints = np.zeros((rows, cols, 4), dtype=np.uint16)
@@ -1050,8 +1051,10 @@ def horns(mesh, side, suffix):
     )
 
 
-def model(bones):
-    mesh = Surface(list(bones))
+def model(bones, surface=Surface, crown=horns):
+    """The whole animal. The striking grazer reuses it with its own surface
+    pigments and horns (`build_striking_grazer.py`)."""
+    mesh = surface(list(bones))
     barrel(mesh)
     shell(mesh)
     tail(mesh)
@@ -1060,7 +1063,7 @@ def model(bones):
     snout(mesh)
     for side, suffix in [(-1, "L"), (1, "R")]:
         eye(mesh, side)
-        horns(mesh, side, suffix)
+        crown(mesh, side, suffix)
     # A central ridge continues from the brows down the long nasal bridge.
     mesh.sweep(
         [
@@ -1089,8 +1092,11 @@ def export():
                        (("Idle", 2.85), ("Walk", 1.0), ("Feed", 1.90)))
 
 
-def pack_animal(label, skin, bones, animal, sample, stride, clips):
-    """Pack a quadruped's body, skin, tactile atlas and clips into a GLB."""
+def pack_animal(label, skin, bones, animal, sample, stride, clips, held=()):
+    """Pack a quadruped's body, skin, tactile atlas and clips into a GLB.
+
+    A clip named in `held` ends in its own last pose. The others loop.
+    """
     doc = {
         "asset": {"version": "2.0", "generator": "Thaw " + label.lower()},
         "scene": 0,
@@ -1161,7 +1167,7 @@ def pack_animal(label, skin, bones, animal, sample, stride, clips):
             "extras": {"thaw_motion": {"walk_stride": stride, "forward": "+Z"}},
         }
     ]
-    for i, pixels in enumerate(atlas()):
+    for i, pixels in enumerate(atlas(animal.tile)):
         doc["textures"].append({"sampler": 0, "source": i})
         doc["images"].append({"bufferView": view(pixels), "mimeType": "image/png"})
 
@@ -1190,7 +1196,8 @@ def pack_animal(label, skin, bones, animal, sample, stride, clips):
         channels = []
         samplers = []
         for joint, values in [("Body", shift), *rotations.items()]:
-            values[-1] = values[0]
+            if name not in held:
+                values[-1] = values[0]
             path = "translation" if values.shape[1] == 3 else "rotation"
             channels.append({"sampler": len(samplers), "target": {"node": node[joint], "path": path}})
             samplers.append({"input": track, "output": put(values), "interpolation": "LINEAR"})

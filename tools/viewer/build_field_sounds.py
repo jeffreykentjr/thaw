@@ -1,5 +1,8 @@
 """Cut the station effects from CC0 props and Yellowstone field recordings.
 
+Crystal, processing, footsteps, weather and work come from
+build_world_sounds.py.
+
     .venv/bin/python tools/viewer/build_field_sounds.py [CACHE]
 
 The first run retrieves the source recordings. The same cache works offline.
@@ -133,7 +136,7 @@ class Cue:
         y *= np.minimum(1, t / attack) * np.minimum(1, (t[-1] - t) / fade)
         self.mix[first : first + len(y)] += gain * y / np.max(np.abs(y))
 
-    def write(self, name, db, *, contact=False, space=0.0):
+    def write(self, name, db, *, contact=False, space=0.0, trim=()):
         x = self.mix.copy()
         if space:
             # Separate the direct sound from the first scattered reflections.
@@ -153,6 +156,9 @@ class Cue:
             x *= np.exp(-np.maximum(t - 0.062, 0) / 0.104)
         x[-882:] *= np.linspace(1, 0, 882)
         x *= min(0.65 / np.max(abs(x)), 10 ** ((db - short_term_db(x)) / 20))
+        if trim:
+            # Set by ear against the finished level: (second, dB) points.
+            x *= 10 ** (np.interp(np.arange(len(x)) / RATE, *zip(*trim)) / 20)
         path = OUT / f"{name}.ogg"
         encode(x, path)
         audio = decode(path.read_bytes(), None)
@@ -220,43 +226,51 @@ def wildlife(cache):
     c.add(0.74, "chew", 0.22, 1.44, start=27.69, attack=0.012, fade=0.22)
     c.write("stalker", -17, space=0.32)
 
+    # A blow to the body, a claw through the suit and the snarl behind it.
+    c = Cue(cache, 1.35)
+    c.add(0, "i/impactPunch_heavy_004", 1, 0.62, high=5200)
+    c.add(0, "i/impactSoft_heavy_001", 0.8, 0.6)
+    c.add(0.004, "r/chop", 0.55, 0.9)
+    c.add(0.018, "r/knifeSlice", 0.62, 0.72, low=500, high=9000)
+    c.add(0.05, "r/cloth4", 0.5, 0.8, low=300)
+    c.add(0.03, "huff", 0.62, 0.96, start=66.38, attack=0.012, fade=0.22, length=0.46)
+    c.write("struck", -13, space=0.2)
+
 
 def contacts(cache):
     for i, suffix in enumerate(["", "_2", "_3"]):
-        # Glass gives a narrow bright fracture. The aftershock is lake ice.
-        c = Cue(cache, 0.461)
-        c.add(0, f"i/impactGlass_light_00{i}", 0.91, (0.85, 1.07, 0.94)[i], low=330)
-        c.add(
-            0.012,
-            "lake",
-            0.55,
-            2.6,
-            start=(2.34, 7.82, 78.26)[i],
-            attack=0.012,
-            fade=0.24,
-        )
-        c.add(0.07 + i * 0.017, f"i/impactGlass_medium_00{i}", 0.29, 1.22)
-        c.write("gather_crystal" + suffix, -19, contact=True)
-
         c = Cue(cache, 0.432)
         c.add(0, f"i/impactMining_00{i}", 0.92, 0.76)
         c.add(0.013, f"i/impactMetal_heavy_00{i}", 0.52, 0.65, high=1900)
         c.add(0.108 + i * 0.014, f"i/footstep_concrete_00{i}", 0.54, 1.15, low=340)
         c.write("gather_ore" + suffix, -19, contact=True)
 
-        c = Cue(cache, 0.486)
-        c.add(0, f"i/footstep_grass_00{i}", 0.93, 1.21)
+        # A leafy pull that builds and lets go. The hard onset of a contact
+        # sound made it a shot or a blow.
+        c = Cue(cache, 0.4)
         c.add(
-            0.012,
-            "chew",
-            0.64,
-            1.15,
-            start=(24.39, 27.77, 39.01)[i],
-            low=240,
-            fade=0.21,
+            0,
+            f"r/bookFlip{i + 1}",
+            0.9,
+            1.0,
+            start=(0.09, 0.02, 0)[i],
+            length=0.24,
+            low=500,
+            high=3600,
+            attack=0.06,
+            fade=0.12,
         )
-        c.add(0.064 + i * 0.016, "spring", 0.31, 1.8, start=19.35 + i * 0.3, fade=0.21)
-        c.write("gather_biological" + suffix, -19, contact=True)
+        c.add(
+            0.05 + i * 0.01,
+            f"i/footstep_grass_00{i}",
+            0.42,
+            1.2,
+            low=1800,
+            high=11000,
+            attack=0.05,
+            fade=0.15,
+        )
+        c.write("gather_biological" + suffix, -22, contact=True)
 
         c = Cue(cache, 0.4)
         c.add(0, f"i/footstep_snow_00{i}", 1, 0.83)
@@ -266,10 +280,10 @@ def contacts(cache):
 
 def equipment(cache):
     c = Cue(cache, 0.87)
-    c.add(0, "r/metalLatch", 0.9, 0.78, length=0.28)
+    c.add(0, "r/metalLatch", 0.6, 0.78, length=0.28, attack=0.05)
     c.add(0.072, "jet", 0.56, 1.7, start=153.42, attack=0.028, fade=0.66, low=1540)
     c.add(0.123, "i/impactMetal_medium_002", 0.53, 0.59, high=2470)
-    c.write("deposit_thermal", -18, space=0.15)
+    c.write("deposit_thermal", -18, space=0.15, trim=((0, -27), (0.04, -7), (0.1, -6)))
 
     c = Cue(cache, 0.52)
     c.add(0, "p/metal-small1", 0.6, 0.83)
@@ -282,15 +296,6 @@ def equipment(cache):
     c.add(0.042, "spring", 0.55, 1.37, start=16.55, attack=0.025, fade=0.4, high=2500)
     c.add(0.22, "p/bubble3", 0.54, 0.89)
     c.write("deposit_bio", -19, space=0.13)
-
-    # The output tray slides on rails, catches, then settles against a stop.
-    for i, suffix in enumerate(["", "_2", "_3"]):
-        c = Cue(cache, 0.83)
-        c.add(0, f"r/beltHandle{i % 2 + 1}", 0.57, 0.64, length=0.24)
-        c.add(0.026, f"s/doorOpen_00{i}", 0.42, 0.77, length=0.42, high=1750, fade=0.15)
-        c.add(0.18 + i * 0.026, f"i/impactMetal_medium_00{i}", 1, 0.62, high=4100)
-        c.add(0.29 + i * 0.03, f"i/impactTin_medium_00{i}", 0.38, 0.8, low=410)
-        c.write("process" + suffix, -17, space=0.35)
 
     # The emitter snaps open first. A column of steam and an ice return
     # carry the rest of the motion without a pitched electronic sweep.
@@ -344,11 +349,6 @@ def instruments(cache):
     c.add(0, "u/tick_004", 1, 0.85, high=3500)
     c.write("ui_hover", -34)
 
-    c = Cue(cache, 0.31)
-    c.add(0, "r/clothBelt2", 0.6, 1.24, low=380)
-    c.add(0.092, "u/switch_002", 0.91, 1.05)
-    c.write("ui_open", -26)
-
     c = Cue(cache, 0.26)
     c.add(0, "r/cloth3", 0.54, 1.54)
     c.add(0.038, "i/impactSoft_heavy_001", 0.9, 0.85, high=2300)
@@ -370,10 +370,13 @@ def instruments(cache):
     c.add(0.018, "u/toggle_001", 0.64, 1.4)
     c.write("ui_toast", -29)
 
-    c = Cue(cache, 0.33)
-    c.add(0, "u/switch_004", 0.71, 0.89)
-    c.add(0.008, "jet", 0.65, 1.36, start=147.1, low=1840, high=4100, fade=0.27)
-    c.write("message", -26)
+    # A headset keying open, then two muted taps: it repeats, so no tune.
+    c = Cue(cache, 0.62)
+    c.add(0, "u/switch_004", 0.2, 0.89)
+    c.add(0.008, "jet", 0.2, 1.36, start=147.1, low=1840, high=4100, fade=0.2, length=0.25)
+    c.add(0.08, "i/impactBell_heavy_002", 0.9, 1.7, low=500, high=5200, length=0.2, fade=0.12)
+    c.add(0.2, "i/impactBell_heavy_002", 1, 2.14, low=500, high=5200, fade=0.3)
+    c.write("message", -20)
 
     c = Cue(cache, 0.38)
     c.add(0, "u/switch_001", 0.61, 0.75)
@@ -383,12 +386,6 @@ def instruments(cache):
 
 
 def station(cache):
-    c = Cue(cache, 1.36)
-    c.add(0, "i/impactPlate_light_004", 0.74, 0.76)
-    c.add(0.084, "s/doorClose_001", 0.7, 0.7, high=1600)
-    c.add(0.32, "jet", 0.45, 1.02, start=160, low=1120, attack=0.06, fade=0.62)
-    c.write("quarantine", -19, space=0.33)
-
     c = Cue(cache, 1.16)
     c.add(0, "i/impactGlass_heavy_002", 0.83, 0.55)
     c.add(0.05, "lake", 0.73, 0.67, start=2.36, attack=0.012, fade=0.51)
@@ -416,11 +413,12 @@ def station(cache):
     c.add(0.266, "i/impactBell_heavy_001", 0.67, 0.64, high=1820)
     c.write("critical", -16, space=0.42)
 
-    c = Cue(cache, 1.26)
-    c.add(0, "i/impactMetal_heavy_004", 1, 0.53)
-    c.add(0.037, "i/impactGlass_medium_003", 0.43, 0.87)
-    c.add(0.179, "jet", 0.51, 0.95, start=119.2, low=710, fade=0.86)
-    c.write("failed", -16, space=0.53)
+    # The red line: the same bell, three quick strokes, called twice.
+    c = Cue(cache, 3.3)
+    for call in (0, 2):
+        for stroke in range(3):
+            c.add(call + 0.18 * stroke, "i/impactBell_heavy_003", 1, 0.86, high=2900)
+    c.write("alarm", -16, space=0.3)
 
     c = Cue(cache, 1.6)
     c.add(0, "u/switch_007", 0.78, 0.58)
@@ -432,7 +430,9 @@ def station(cache):
     c.add(0, "r/bookClose", 0.8, 0.74)
     c.add(0.087, "p/beads", 0.51, 1.12)
     c.add(0.183, "i/impactBell_heavy_002", 0.58, 1.25, low=520, high=3300)
-    c.write("win", -18, space=0.53)
+    # Quieter knock before the bell, and no click on its first reflection.
+    dip = ((0.08, -9), (0.16, -5), (0.22, -5), (0.235, -11), (0.255, -11), (0.28, -5), (0.4, -5), (0.45, 0))
+    c.write("win", -18, space=0.53, trim=dip)
 
     c = Cue(cache, 1.72)
     c.add(0, "r/doorClose_3", 1, 0.64, high=900)
@@ -444,7 +444,6 @@ def chapters(cache):
     # Short, quiet scene changes. Each cue has a near sound and a
     # receding field layer. The mixer places the pair as one source.
     c = Cue(cache, 2.4)
-    c.add(0.08, "r/metalLatch", 0.61, 0.77, high=2250)
     c.add(0.16, "jet", 0.41, 0.78, start=132, low=940, attack=0.09, fade=1.7)
     c.add(0.29, "s/spaceEngineLow_000", 0.64, 0.92, high=430, attack=0.41, fade=0.83)
     c.write("field_warmth", -21, space=0.23)

@@ -667,8 +667,8 @@ def test_field_glove_closes_as_a_right_hand_around_the_sampler():
               for node in doc["nodes"] if "translation" in node}
     # The index sits nearest the head. With the thumb pointing that way,
     # each proximal finger curls in the positive sense around the shaft.
-    axis = np.array([-0.30, 0.42, -1.90])
-    axis /= np.linalg.norm(axis)
+    # `GRIP_AXIS` in ego.rs: the shaft under the fingers.
+    axis = np.array([-0.013974, 0.995978, -0.088502])
     assert np.dot(pivots["finger 3"] - pivots["finger 0"], axis) > 0.5
     for i in range(4):
         base = pivots[f"finger {i}"]

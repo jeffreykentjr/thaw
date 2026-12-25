@@ -284,9 +284,27 @@ pub fn spawn_world(
 
 // -- Thaw progression --
 
+/// Biosphere activity from a zone's thaw level alone: none while frozen,
+/// minor while thawing, then rising to 1.0 at full thaw.
+fn thaw_activity(thaw_level: f32) -> f32 {
+    if thaw_level >= 0.7 {
+        ((thaw_level - 0.7) / 0.3).min(1.0)
+    } else if thaw_level >= 0.3 {
+        (thaw_level - 0.3) * 0.1
+    } else {
+        0.0
+    }
+}
+
+/// A zone's biosphere activity: its thaw activity plus active surges.
+fn zone_activity(thaw_level: f32, surge_boost: f32) -> f32 {
+    (thaw_activity(thaw_level) + surge_boost).clamp(0.0, 1.0)
+}
+
 pub fn advance_thaw(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
+    disasters: Res<DisasterTracker>,
     mut event_log: ResMut<EventLog>,
     mut zones: Query<(
         &ZoneId,
@@ -354,17 +372,10 @@ pub fn advance_thaw(
             *terrain = new_terrain;
         }
 
-        // BiosphereActivity scales with thaw level in thawed zones
-        if thaw_state.level >= 0.7 {
-            // Activity grows proportionally to how far past 0.7 we are
-            let activity_factor = (thaw_state.level - 0.7) / 0.3; // 0.0 at 0.7, 1.0 at 1.0
-            bio_activity.level = activity_factor.min(1.0);
-        } else if thaw_state.level >= 0.3 {
-            // Minor activity during thawing
-            bio_activity.level = (thaw_state.level - 0.3) * 0.1;
-        } else {
-            bio_activity.level = 0.0;
-        }
+        bio_activity.level = zone_activity(
+            thaw_state.level,
+            disasters.biosphere_boost(zone_id.0, clock.tick),
+        );
 
         // CommInterference scales with BiosphereActivity
         comm_interference.factor = bio_activity.level * 0.8; // max 80% signal degradation
@@ -5393,7 +5404,7 @@ pub fn apply_deposit(
         // are refused.
         if program
             .as_ref()
-            .is_some_and(|p| p.configured && p.is_quarantined(agent_id.0))
+            .is_some_and(|p| p.is_quarantined(agent_id.0))
         {
             action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
@@ -8166,16 +8177,19 @@ pub fn update_stationarity(
 
 // -- Corruption system (Phase 9a) --
 
+#[allow(clippy::type_complexity)]
 pub fn tick_corruption(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
     mut corruption_tracker: ResMut<CorruptionTracker>,
     zones: Query<(&ZoneId, &Terrain, &BiosphereActivity), With<ZoneBounds>>,
     outpost: Query<(&CurrentZone, &Biofilter), With<Outpost>>,
+    program: Option<Res<crate::corruption_program::CorruptionProgram>>,
     mut agents: Query<
         (
             &AgentId,
             &CurrentZone,
+            Option<&AgentLocation>,
             &mut BiosphereExposure,
             &mut CorruptionState,
         ),
@@ -8197,15 +8211,32 @@ pub fn tick_corruption(
         .map(|(cz, bf)| (cz.0.0, bf.health > 0.0 && bf.buffer > 0.0))
         .unwrap_or((u32::MAX, false));
 
-    for (agent_id, current_zone, mut exposure, mut corruption) in agents.iter_mut() {
-        let (terrain, bio_activity) = zone_data
-            .get(&current_zone.0.0)
-            .copied()
+    // Treatment holds the patient where it was: neither exposure nor
+    // corruption advances until the quarantine ends and clears both.
+    let treating = program
+        .as_ref()
+        .filter(|p| p.treats_exposure && corruption_cfg.quarantine_or_default().cure);
+
+    for (agent_id, current_zone, location, mut exposure, mut corruption) in agents.iter_mut() {
+        if treating.is_some_and(|p| p.is_quarantined(agent_id.0)) {
+            continue;
+        }
+        // Exposure follows the occupied zone: a scientist on a route is in no
+        // zone and is not exposed. With base_rate 0 it keeps reading
+        // CurrentZone, for the reason given at the decay below.
+        let zone = if corruption_cfg.base_rate > 0.0 {
+            occupied_zone(location, current_zone)
+        } else {
+            Some(current_zone.0)
+        };
+        let (terrain, bio_activity) = zone
+            .and_then(|zone| zone_data.get(&zone.0).copied())
             .unwrap_or((Terrain::Frozen, 0.0));
 
         // Exposure accumulation when in non-frozen zones with biosphere activity
         let in_frozen = terrain == Terrain::Frozen;
-        let at_outpost_with_biofilter = current_zone.0.0 == outpost_zone_id && biofilter_ok;
+        let at_outpost_with_biofilter =
+            zone.is_some_and(|zone| zone.0 == outpost_zone_id) && biofilter_ok;
 
         if !in_frozen
             && !at_outpost_with_biofilter
@@ -8214,7 +8245,8 @@ pub fn tick_corruption(
             // Accumulate exposure based on biosphere activity
             exposure.level += bio_activity * corruption_cfg.base_rate;
         } else {
-            // Decay when in frozen zones or at outpost with functional biofilter.
+            // Decay in frozen or calm zones, on a route, or at the outpost with
+            // a functional biofilter.
             // C1 (p4_design.md section 2.8, review R7): the config's decay
             // applies only with the machine on; with base_rate 0 the fixed
             // component rate stays, so no switched-off config changes.
@@ -9014,13 +9046,8 @@ pub fn tick_disasters(
                             Terrain::Frozen
                         };
                     }
-                    biosphere.level = if thaw.level >= 0.7 {
-                        ((thaw.level - 0.7) / 0.3).min(1.0)
-                    } else if thaw.level >= 0.3 {
-                        (thaw.level - 0.3) * 0.1
-                    } else {
-                        0.0
-                    };
+                    biosphere.level =
+                        zone_activity(thaw.level, tracker.biosphere_boost(zone_id.0, clock.tick));
                 }
 
                 events.events_this_tick.push((
@@ -9040,14 +9067,17 @@ pub fn tick_disasters(
                 permanent,
                 duration_ticks,
             } => {
-                // Boost biosphere activity in affected zones
-                for (zid, _, _, _, mut bio, _) in zones.iter_mut() {
-                    if affected_zones.contains(&zid.0) {
-                        bio.level = (bio.level + activity_boost).min(1.0);
+                // Record the surge; advance_thaw adds it every tick while it
+                // lasts. Zones already updated this tick take it now.
+                if *permanent {
+                    for zone in affected_zones
+                        .iter()
+                        .collect::<std::collections::BTreeSet<_>>()
+                    {
+                        *tracker.permanent_biosphere_boost.entry(*zone).or_default() +=
+                            *activity_boost;
                     }
-                }
-
-                if !permanent {
+                } else {
                     let end_tick = clock.tick + duration_ticks.unwrap_or(600);
                     tracker.active_temporary.push(TemporaryDisaster {
                         effect_type: "biosphere_surge".to_string(),
@@ -9056,6 +9086,12 @@ pub fn tick_disasters(
                         end_tick,
                         biosphere_boost: *activity_boost,
                     });
+                }
+                for (zid, _, _, thaw, mut bio, _) in zones.iter_mut() {
+                    if affected_zones.contains(&zid.0) {
+                        bio.level =
+                            zone_activity(thaw.level, tracker.biosphere_boost(zid.0, clock.tick));
+                    }
                 }
 
                 events.events_this_tick.push((
@@ -9203,10 +9239,7 @@ pub fn update_throughput_tracker(
 pub fn revert_temporary_disasters(
     clock: Res<SimClock>,
     mut tracker: ResMut<DisasterTracker>,
-    mut zone_terrain: Query<
-        (&ZoneId, &ThawState, &mut Terrain, &mut BiosphereActivity),
-        With<ZoneBounds>,
-    >,
+    mut zone_terrain: Query<(&ZoneId, &ThawState, &mut Terrain), With<ZoneBounds>>,
     mut routes: Query<
         (&RouteId, &mut Traversable, &mut Terrain, &RouteThawState),
         (With<RouteId>, Without<ZoneBounds>),
@@ -9227,7 +9260,7 @@ pub fn revert_temporary_disasters(
         match temp.effect_type.as_str() {
             "flood" => {
                 // Restore terrain from flooded based on thaw level
-                for (zid, thaw, mut terrain, _) in zone_terrain.iter_mut() {
+                for (zid, thaw, mut terrain) in zone_terrain.iter_mut() {
                     if temp.zones.contains(&zid.0) && *terrain == Terrain::Flooded {
                         *terrain = if thaw.level >= 0.7 {
                             Terrain::Thawed
@@ -9256,12 +9289,7 @@ pub fn revert_temporary_disasters(
                 println!("thaw: temporary flood expired for zones {:?}", temp.zones);
             }
             "biosphere_surge" => {
-                // Revert biosphere boost
-                for (zid, _, _, mut bio) in zone_terrain.iter_mut() {
-                    if temp.zones.contains(&zid.0) {
-                        bio.level = (bio.level - temp.biosphere_boost).max(0.0);
-                    }
-                }
+                // advance_thaw already left it out of this tick's activity.
                 println!(
                     "thaw: temporary biosphere surge expired for zones {:?}",
                     temp.zones
@@ -12746,6 +12774,7 @@ mod regression_tests {
         world.insert_resource(SimClock::new(60.0, false));
         world.insert_resource(EventLog::default());
         world.insert_resource(PowerStatus::default());
+        world.insert_resource(DisasterTracker::default());
 
         let mut startup = Schedule::default();
         startup.add_systems(spawn_world);

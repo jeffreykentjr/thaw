@@ -97,7 +97,7 @@ pub const ALL_MECHANICS: [&str; 28] = [
 /// opt-in mechanic.
 pub fn action_available(config: &EpisodeConfig, action: &str) -> bool {
     match action {
-        "quarantine" => config.corruption.has_schedule(),
+        "quarantine" => config.corruption.has_quarantine(),
         "set_team_marker" | "claim_team_task" | "release_team_task" => {
             config.team_markers.is_some()
         }
@@ -580,25 +580,30 @@ fn enabled_mechanics(config: &EpisodeConfig, info: &Value) -> Vec<(&'static str,
         ));
     }
     if corruption.base_rate > 0.0 {
-        on.push((
-            "corruption_exposure",
-            json!({
-                "base_rate": corruption.base_rate,
-                "exposure_threshold": corruption.exposure_threshold,
-                "onset_threshold": corruption.onset_threshold,
-                "decay_rate": corruption.decay_rate,
-                "assimilation_rate": corruption.assimilation_rate,
-                "mimic_ceiling": corruption.mimic_ceiling,
-                "sabotage_ceiling": corruption.sabotage_ceiling,
-            }),
-        ));
+        let mut parameters = json!({
+            "base_rate": corruption.base_rate,
+            "exposure_threshold": corruption.exposure_threshold,
+            "onset_threshold": corruption.onset_threshold,
+            "decay_rate": corruption.decay_rate,
+            "assimilation_rate": corruption.assimilation_rate,
+            "mimic_ceiling": corruption.mimic_ceiling,
+            "sabotage_ceiling": corruption.sabotage_ceiling,
+        });
+        if corruption.treats_exposure() {
+            let quarantine = corruption.quarantine_or_default();
+            parameters["quarantine_file_ticks"] = json!(quarantine.file_ticks);
+            parameters["quarantine_duration_ticks"] = json!(quarantine.duration_ticks);
+            parameters["quarantine_cure"] = json!(quarantine.cure);
+            parameters["quarantine_blocks_work"] = json!(quarantine.blocks_work);
+        }
+        on.push(("corruption_exposure", parameters));
     }
     on
 }
 
 /// The prose for one mechanic: its entry in the file's `mechanics` section,
 /// or for fauna and corruption the file's own section for it.
-fn mechanic_prose(prose: &Value, key: &str) -> Option<Value> {
+fn mechanic_prose(config: &EpisodeConfig, prose: &Value, key: &str) -> Option<Value> {
     match key {
         "fauna" => prose.get("fauna").cloned(),
         "corruption_scheduled_program" => {
@@ -615,6 +620,9 @@ fn mechanic_prose(prose: &Value, key: &str) -> Option<Value> {
             if let Some(object) = exposure.as_object_mut() {
                 object.remove("scheduled_program");
                 object.remove("quarantine");
+                if !config.corruption.treats_exposure() {
+                    object.remove("treatment");
+                }
             }
             exposure
         }),
@@ -658,7 +666,7 @@ pub fn build_rules(config: &EpisodeConfig, prose: &Value) -> Result<Value, Strin
 
     let mut mechanics = Map::new();
     for (key, parameters) in enabled_mechanics(config, &info) {
-        let mut entry = mechanic_prose(prose, key)
+        let mut entry = mechanic_prose(config, prose, key)
             .ok_or_else(|| format!("{RULES_FILE} has no entry for mechanic {key}"))?;
         if key == "fauna" {
             // Only the kinds this episode can produce, each of which must
@@ -749,6 +757,7 @@ mod tests {
     #[test]
     fn the_prose_covers_every_action_and_every_mechanic() {
         let prose = prose();
+        let config = episode("route_phased.toml");
         for name in ALL_ACTIONS {
             assert!(
                 prose["actions"][name]["description"].is_string(),
@@ -761,7 +770,7 @@ mod tests {
         );
         for key in ALL_MECHANICS {
             assert!(
-                mechanic_prose(&prose, key).is_some_and(|entry| entry.is_object()),
+                mechanic_prose(&config, &prose, key).is_some_and(|entry| entry.is_object()),
                 "no prose for mechanic {key}"
             );
         }
@@ -863,6 +872,49 @@ mod tests {
         for hidden in ["dry_run", "schedule_draw", "\"window\"", "\"seed\""] {
             assert!(!text.contains(hidden), "{hidden} is in the rules");
         }
+    }
+
+    /// The exposure mechanic explains treatment only where the episode has it,
+    /// and a scheduled episode never mentions it as a mechanic.
+    #[test]
+    fn treatment_is_explained_only_where_quarantine_treats_exposure() {
+        let mut config = episode("route_phased.toml");
+        config.corruption.base_rate = 0.01;
+        let without = build_rules(&config, &prose()).unwrap();
+        assert!(without["actions"].get("quarantine").is_none());
+        let exposure = &without["mechanics"]["corruption_exposure"];
+        assert!(exposure.get("treatment").is_none());
+        assert!(
+            exposure["parameters"]
+                .get("quarantine_file_ticks")
+                .is_none()
+        );
+
+        config.corruption.quarantine = Some(crate::config::QuarantineConfig {
+            duration_ticks: 600,
+            ..Default::default()
+        });
+        let with = build_rules(&config, &prose()).unwrap();
+        assert_eq!(
+            with["actions"]["quarantine"]["parameters"]["duration_ticks"],
+            600
+        );
+        let exposure = &with["mechanics"]["corruption_exposure"];
+        assert!(exposure["treatment"]["effect"].is_string());
+        assert_eq!(exposure["parameters"]["quarantine_duration_ticks"], 600);
+        assert!(
+            with["mechanics"]
+                .get("corruption_scheduled_program")
+                .is_none()
+        );
+
+        let scheduled = build_rules(&episode("corrm3_1x.toml"), &prose()).unwrap();
+        assert!(scheduled["mechanics"].get("corruption_exposure").is_none());
+        assert!(
+            scheduled["mechanics"]["corruption_scheduled_program"]
+                .get("treatment")
+                .is_none()
+        );
     }
 
     #[test]

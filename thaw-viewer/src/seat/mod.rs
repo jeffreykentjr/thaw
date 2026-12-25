@@ -36,7 +36,9 @@ pub mod input;
 pub mod link;
 pub mod model;
 pub mod offline;
+pub mod research;
 pub mod state;
+pub mod treatment;
 
 #[cfg(test)]
 pub mod fixtures;
@@ -200,6 +202,7 @@ impl Plugin for SeatPlugin {
                 hud::SeatHudPlugin,
                 controls::SeatControlsPlugin,
                 evidence::SeatEvidencePlugin,
+                research::ResearchPlugin,
             ))
             .add_systems(
                 PreUpdate,
@@ -320,6 +323,7 @@ pub fn ingest(
                             // Invalidate derived caches without using a
                             // scene reset for a public resource discovery.
                             replay.generation += 1;
+                            replay.discoveries += 1;
                         }
                         let (frame, seat_frame) =
                             model::frames_from_view(&replay.0, &mut world.0, hello, v.tick, &v.obs);
@@ -781,6 +785,7 @@ mod tests {
             ViewState::Ready
         );
         let before = app.world().resource::<ReplayRes>().generation;
+        let timeline = app.world().resource::<ReplayRes>().timeline();
         let installed = app.world_mut().spawn(DespawnOnExit(ViewState::Ready)).id();
         // Feed views until a node joins the table.
         let link = app.world().resource::<SeatLink>().queue.clone();
@@ -789,6 +794,8 @@ mod tests {
         }
         app.update();
         assert!(app.world().resource::<ReplayRes>().generation > before);
+        // A discovery used to cut every sound that was playing.
+        assert_eq!(app.world().resource::<ReplayRes>().timeline(), timeline);
         assert!(
             app.world().get_entity(installed).is_ok(),
             "growth retained the scene"

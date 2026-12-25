@@ -391,7 +391,7 @@ pub fn serialize_observation(
 ) -> Vec<u8> {
     if use_json {
         serialize_json(value)
-    } else if value.station_log.is_some()
+    } else if value.quarantined_until.is_some()
         || value.raw_cache.is_some()
         || value.research_unlocked.is_some()
         || maintenance_enabled

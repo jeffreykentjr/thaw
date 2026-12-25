@@ -1,0 +1,30 @@
+# Calm: the settings that differ from Standard.
+max_ticks = 3600
+
+[outpost]
+thermal = { initial_buffer = 30.0, buffer_max = 40.0, drain_rate = 0.008 }
+power = { initial_buffer = 30.0, buffer_max = 40.0, drain_rate = 0.009 }
+biofilter = { initial_buffer = 26.0, buffer_max = 40.0, drain_rate = 0.013 }
+
+[corruption]
+base_rate = 0.011
+decay_rate = 0.0005
+
+[[disasters]]
+id = 0
+trigger = { type = "at_tick", tick = 400 }
+effect = { type = "biosphere_surge", zones = [100, 135], activity_boost = 0.5, permanent = false, duration_ticks = 400 }
+
+[[disasters]]
+id = 1
+trigger = { type = "at_tick", tick = 1000 }
+effect = { type = "biosphere_surge", zones = [100, 135], activity_boost = 0.5, permanent = false, duration_ticks = 500 }
+
+[scenario]
+end_on_success = true
+success_criteria = [
+    { type = "survive_ticks", ticks = 1500 },
+    { type = "deliver_item_quantity", item = "HeatCell", quantity = 4 },
+    { type = "deliver_item_quantity", item = "FuelRod", quantity = 6 },
+    { type = "deliver_item_quantity", item = "FilterCompound", quantity = 20 },
+]

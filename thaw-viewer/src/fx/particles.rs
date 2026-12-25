@@ -98,6 +98,9 @@ pub struct Decal {
     pub cell: Cell,
     /// Lift above the sampled ground, world units.
     pub lift: f32,
+    /// Only the rim is drawn, close to the ground, so the mark leaves the
+    /// feet of whatever stands inside it alone.
+    pub hollow: bool,
 }
 
 impl Decal {
@@ -110,6 +113,7 @@ impl Decal {
             glow: 0.0,
             cell,
             lift: 0.35,
+            hollow: false,
         }
     }
 }
@@ -163,7 +167,7 @@ fn actor_clearance(p: Vec3, actors: &[Clearance]) -> f32 {
 /// of it from `NEAR_EYE_CLEAR` units. Small ones (sparks, snow) do not.
 const NEAR_EYE_CLEAR: f32 = 14.0;
 const NEAR_EYE_KEEP: f32 = 0.1;
-const NEAR_EYE_BROAD: f32 = 2.0;
+pub(super) const NEAR_EYE_BROAD: f32 = 2.0;
 
 fn near_eye(p: Vec3, size: Vec2, eye: Vec3) -> f32 {
     if size.max_element() < NEAR_EYE_BROAD {
@@ -501,17 +505,27 @@ pub(super) fn build_meshes(
         let base = arrays.positions.len() as u32;
         let (s, c) = d.rotation.sin_cos();
         // Finer grids for wide marks, so they follow ridges and hollows.
-        let n = ((d.radius / 3.0) as usize).clamp(DECAL_GRID, 24);
+        let n = if d.hollow {
+            24
+        } else {
+            ((d.radius / 3.0) as usize).clamp(DECAL_GRID, 24)
+        };
+        let rise = if d.hollow { 0.0 } else { d.radius * 0.03 };
         for row in 0..=n {
             for col in 0..=n {
                 let fu = col as f32 / n as f32;
                 let fv = row as f32 / n as f32;
                 let local = Vec2::new(fu * 2.0 - 1.0, fv * 2.0 - 1.0) * d.radius;
                 let p = d.center + Vec2::new(local.x * c - local.y * s, local.x * s + local.y * c);
-                let h = visible_ground_height(p, &known, &replay) + d.lift + d.radius * 0.03;
+                let h = visible_ground_height(p, &known, &replay) + d.lift + rise;
                 arrays.positions.push([p.x, h, p.y]);
                 arrays.uvs.push([u0 + (u1 - u0) * fu, v0 + (v1 - v0) * fv]);
-                arrays.colors.push(color);
+                let shown = if d.hollow {
+                    ((local.length() / d.radius - 0.62) / 0.12).clamp(0.0, 1.0)
+                } else {
+                    1.0
+                };
+                arrays.colors.push(color.map(|c| c * shown));
             }
         }
         let stride = (n + 1) as u32;

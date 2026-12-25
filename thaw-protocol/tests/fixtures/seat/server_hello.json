@@ -39,6 +39,15 @@
       "refill_every_ticks": 10,
       "refill_per_tick": 1
     },
+    "exposure": {
+      "onset": 0.4,
+      "treatment": {
+        "blocks_work": false,
+        "cure": true,
+        "duration_ticks": 120,
+        "file_ticks": 30
+      }
+    },
     "inventory_slots": 4,
     "max_energy": 100.0,
     "max_ticks": 18000,
@@ -80,6 +89,54 @@
             "type": "complete_research"
           }
         ]
+      }
+    ],
+    "tech_tree": {
+      "nodes": [
+        {
+          "id": "survey",
+          "trigger": {
+            "type": "start"
+          }
+        },
+        {
+          "choice_group": "focus",
+          "effect": {
+            "multiplier": 0.5,
+            "subsystem": "thermal",
+            "type": "drain_multiplier"
+          },
+          "id": "thermal_focus",
+          "prerequisites": [
+            "survey"
+          ],
+          "trigger": {
+            "item": "heat_cell",
+            "type": "station_deposit"
+          }
+        },
+        {
+          "choice_group": "focus",
+          "hide_effect_until_commit": true,
+          "id": "biofilter_focus",
+          "prerequisites": [
+            "survey"
+          ],
+          "trigger": {
+            "item": "filter_compound",
+            "type": "station_deposit"
+          }
+        }
+      ],
+      "schema_version": 1
+    },
+    "thaw_centers": [
+      {
+        "intensity": 1.0,
+        "position": {
+          "x": 40.0,
+          "y": 25.0
+        }
       }
     ],
     "zones": [

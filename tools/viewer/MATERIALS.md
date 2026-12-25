@@ -189,12 +189,8 @@ shared atlas and the tile is painted from the texel's position on the part:
 panel lines, bolts, slats, ribs, glass readouts and worn bevels. It refuses
 a file it has already painted, so run it once, after `paint_suits.py`.
 
-The carried cargo (`thaw_cargo_vessel.glb`, `thaw_cargo_pannier.glb`) goes
-through `paint_surfaces.py` with `materials/cargo_paint.json`, without
-`--match-height`: the builder's parts sit under node transforms, so the
-accessor bounds that option reads are not the mesh's height. The source is
-the flat-colored export of `build_scientist_cargo.py`. The older sections below describe the
-earlier bakes and optional previews.
+Carried goods are described under "Carried goods and the raw cache". The older
+sections below describe the earlier bakes and optional previews.
 
 ## Static authored assets
 
@@ -729,6 +725,76 @@ Bundled resource scenes retain their existing gathering fallback while the
 camera approach is developed separately. Optional points are presentation
 geometry, not a simulation location or a claim about unseen resource state.
 
+## Overgrown ground
+
+`thaw-viewer/src/art/overgrowth.rs` drapes one leaf cover over each overgrown
+zone in sight and stands a few taller clumps in it. Roads and the
+station stay bare, and only scattered flat leaves grow around a resource. Clumps sink under anyone drawn on them, so feet and threat
+rings show. Rebuild the clumps and the two tiling leaf maps together:
+
+```sh
+.venv/bin/python tools/viewer/build_overgrowth.py \
+    thaw-viewer/assets/mesh/thaw_overgrowth.glb \
+    --tissue thaw-viewer/assets/materials
+```
+
+## Biosphere surge
+
+`thaw-viewer/src/art/surge.rs` raises pods and low creep over a zone whose
+observed activity runs above what its thaw explains, and `surges` in
+`thaw-viewer/src/fx/world.rs` adds the ground stain, mist and spores. The creep
+and stain cross roads, because standing on the road is no safer. A fully thawed
+zone is already at the top of the activity scale, so a surge there cannot be
+seen. The observation gives no warning before a surge, so none is drawn.
+
+```sh
+.venv/bin/python tools/viewer/build_surge_pods.py \
+    thaw-viewer/assets/mesh/thaw_surge_pods.glb
+```
+
+## Field control console
+
+The console, its signal arm and its lamps are scenes 16 to 18 of
+`thaw_fieldworks.glb`. One stands by the zone marker for each control the player
+has been offered. The arm is up and the lamps are lit until the control is used.
+The observation gives a control's zone but no position, so the viewer picks the
+spot. Spectator recordings carry no controls and draw no console.
+
+## Carried goods and the raw cache
+
+```sh
+.venv/bin/python tools/viewer/build_cargo.py thaw-viewer/assets/mesh/thaw_cargo.glb
+```
+
+One scene per good, in the order of `Cargo` in `thaw-viewer/src/art/cargo.rs`,
+then the stand. Goods differ in outline first and color second. Raw material
+rides in an open tub. A pack shows one model per occupied slot, and an item
+without a model rides in a closed tub.
+
+The station's cache shows the seat's observed `raw_cache`: one stand per slot
+and one tub per unit, up to six on a stand. The observation gives the cache no
+position, so the viewer picks level ground in the yard. Spectator recordings
+carry no cache and draw none.
+
+## Departure depot
+
+```sh
+.venv/bin/python tools/viewer/build_depot.py thaw-viewer/assets/mesh/thaw_depot.glb
+```
+
+A mission with a departure shows its pod in the yard. Each loaded unit stands on
+a step and each unit still owed is a pale bracket. A good gets its own step when
+it fits. Past 18 units the goods share the places, and a good's last bracket
+fills only when all of it is loaded. `STEPS` and `COLUMNS` in the builder and in
+`thaw-viewer/src/art/cargo.rs` must match. Missions that also ask for custom
+goods show those too; spectator recordings carry only the three standard goods.
+
+## Blighted sites
+
+`thaw-viewer/src/art/blight.rs` turns a site gray over 60 ticks once its blight
+is reported. It copies the site's own materials, so it needs no extra model. An
+empty site that was not blighted still shows bare rock.
+
 ## Crystal dressing growth fields
 
 The shared dressing cluster uses its own static source. The resource outcrop
@@ -777,6 +843,10 @@ blender -b -t 1 --python-exit-code 1 --python tools/viewer/build_scientist_organ
 .venv/bin/python tools/viewer/pressure_helmet.py target/suits/painted.glb thaw-viewer/assets/mesh/thaw_scientist_cartographer.glb --role cartographer
 blender -b -t 1 --python-exit-code 1 --python tools/viewer/render_scientist_portraits.py -- cartographer
 ```
+
+Curie and Dewar have portraits and no suit models. `-- curie dewar` renders the
+surveyor's and engineer's suits with their cloth dyed, so render them again when
+those suits change.
 
 For each original role, run the helmet step on the painted suit before
 rendering the portrait. The shell follows Head. The surveyor's lenses

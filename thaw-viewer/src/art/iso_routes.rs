@@ -38,7 +38,7 @@ pub(crate) fn road_center(a: Vec2, b: Vec2, t: f32, salt: f32) -> Vec2 {
         + side * (std::f32::consts::PI * t).sin() * (std::f32::consts::TAU * t + salt).sin() * 1.8
 }
 
-fn road_side(a: Vec2, b: Vec2, t: f32, salt: f32) -> Vec2 {
+pub(super) fn road_side(a: Vec2, b: Vec2, t: f32, salt: f32) -> Vec2 {
     // Sweep each cross-section perpendicular to the actual curved centerline.
     // A fixed chord normal pinches the outer edge and widens the inner edge
     // through every bend, producing the conspicuous zig-zag in follow view.

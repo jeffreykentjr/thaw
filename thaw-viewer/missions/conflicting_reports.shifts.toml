@@ -1,0 +1,6 @@
+# Changes to the early schedule, picked only when the shift begins.
+[late]
+window = [1225, 1325]
+
+[unaffected]
+dry_run = true

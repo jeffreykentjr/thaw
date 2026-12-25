@@ -56,6 +56,15 @@ pub struct TeamMark {
     pub action: Option<String>,
 }
 
+/// A field control as the seat observes it. The offer names its zone alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SeatControl {
+    pub id: u32,
+    pub zone: u32,
+    /// The offer says it has done its work.
+    pub used: bool,
+}
+
 /// What the seat's fog view shows at one view tick.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SeatFrame {
@@ -66,11 +75,20 @@ pub struct SeatFrame {
     pub visible_fauna: Vec<thaw_protocol::seat::SeatFaunaView>,
     /// Current observed pollution only, without remembered hidden updates.
     pub pollution: HashMap<u32, f32>,
+    /// Zones shown with a deposit that melts, and whether it has.
+    pub melted: HashMap<u32, bool>,
+    /// What each living patch the seat knows of has left.
+    pub patches: HashMap<u32, f32>,
+    /// The trail under the scientist's boots is slowed for a time, as by an
+    /// icefall.
+    pub icefall: bool,
     /// Zones this observation shows under active weather.
     pub weather: std::collections::HashSet<u32>,
     /// Routes this observation lists, and the slowed ones' multipliers.
     pub routes_seen: std::collections::HashSet<u32>,
     pub route_slow: HashMap<u32, f32>,
+    /// Listed routes shut or slowed for a time by snow or an icefall.
+    pub snowed: std::collections::HashSet<u32>,
     /// A leviathan and the noise level in each zone this observation shows.
     pub presence: HashMap<u32, (bool, f32)>,
     /// Quarantines by agent id, from the public quarantine list.
@@ -80,6 +98,20 @@ pub struct SeatFrame {
     pub thermal_ok: Option<bool>,
     /// Team research already reported by this observation at this tick.
     pub research_count: usize,
+    /// The exposure of each scientist the player commands, as a share of the
+    /// level where it takes hold, as on the gauges; empty without gauges.
+    pub exposure: HashMap<u32, f32>,
+    /// The zone the seat's scientist stands in, and its ground.
+    pub zone: Option<u32>,
+    pub terrain: Option<String>,
+    /// Field controls this observation offers.
+    pub controls: Vec<SeatControl>,
+    /// Item and quantity in each slot of the station's raw cache, on episodes
+    /// that have one.
+    pub cache: Option<Vec<(Option<String>, u32)>>,
+    /// Item, loaded and required count of each good the departure depot
+    /// takes, on episodes that have one.
+    pub depot: Option<Vec<(String, u32, u32)>>,
     pub zones: HashMap<u32, FogState>,
     pub nodes: HashMap<u64, NodeFog>,
     pub team: Vec<TeamMark>,
@@ -224,6 +256,7 @@ pub fn replay_from_hello(h: &SeatHello) -> (Replay, SeatWorld) {
             controller: Some(format!("{} clock", h.arm.clock)),
             // The playhead follows at the display pace.
             tick_rate: Some((h.arm.pace_tps as f32).max(60.0)),
+            pace: Some(h.arm.pace_tps as f32).filter(|pace| *pace > 0.0),
             run_id: Some(h.session_id.clone()),
             perception_range: Some(ep.perception_range as f32),
             bandwidth: Some(Bandwidth {
@@ -287,7 +320,15 @@ pub fn place_words(replay: &Replay, obs: &SeatObservation) -> String {
         Some(l) if l.kind == "on_route" => {
             let to = l.heading_to_zone.map(name).unwrap_or_else(|| "?".into());
             let pct = (l.progress.unwrap_or(0.0) * 100.0).round();
-            format!("on the way to {to}, {pct:.0}% along")
+            let shut = obs
+                .visible_routes
+                .iter()
+                .any(|r| r.route_id == l.route_id && !r.traversable);
+            if shut {
+                format!("stuck at {pct:.0}%, trail shut")
+            } else {
+                format!("on the way to {to}, {pct:.0}% along")
+            }
         }
         _ => match loc.and_then(|l| l.zone_id).or(obs.agent.zone) {
             Some(z) => format!("at {}", name(z)),
@@ -531,6 +572,10 @@ pub fn frames_from_view(
             a.snap = true;
         }
         a.action = team_action(mark.action.as_deref().unwrap_or(""));
+        // A move that has arrived is the last action until the next one.
+        if a.action == "move" && matches!(mark.place, TeamPlace::InZone(_)) {
+            a.action = "noop".into();
+        }
         let entry = obs.team.iter().find(|e| e.agent_id == Some(mark.agent));
         a.exhausted = entry.and_then(|e| e.is_exhausted).unwrap_or(false);
     }
@@ -769,6 +814,51 @@ pub fn frames_from_view(
             .iter()
             .filter_map(|z| Some((z.zone_id?, z.extraction_pollution? as f32)))
             .collect(),
+        snowed: obs
+            .visible_routes
+            .iter()
+            .filter(|r| {
+                let slowed = r.slowdown_ends_at_tick.is_some()
+                    && r.movement_speed_multiplier.is_some_and(|s| s < 1.0);
+                slowed
+                    || !r.traversable
+                        && !r
+                            .terrain
+                            .as_deref()
+                            .is_some_and(|t| t.eq_ignore_ascii_case("flooded"))
+            })
+            .filter_map(|r| r.route_id)
+            .collect(),
+        icefall: obs
+            .agent
+            .location
+            .as_ref()
+            .and_then(|l| l.route_id)
+            .and_then(|id| obs.visible_routes.iter().find(|r| r.route_id == Some(id)))
+            .is_some_and(|r| {
+                r.slowdown_ends_at_tick.is_some()
+                    && r.movement_speed_multiplier.is_some_and(|s| s < 1.0)
+            }),
+        patches: obs
+            .known_nodes
+            .iter()
+            .filter(|n| {
+                (n.resource_type.as_deref()).is_some_and(|r| snake_case(r) == "xenoflora_sample")
+            })
+            .filter_map(|n| Some((n.zone?, n.quantity as f32)))
+            .collect(),
+        melted: obs
+            .world
+            .iter()
+            .filter_map(|z| {
+                let mark = z
+                    .resources
+                    .iter()
+                    .filter_map(|r| r.melts_at_thaw)
+                    .reduce(f64::min)?;
+                Some((z.zone_id?, z.thaw_level? >= mark))
+            })
+            .collect(),
         weather: obs
             .world
             .iter()
@@ -806,6 +896,69 @@ pub fn frames_from_view(
             .collect(),
         thermal_ok: Some(obs.base.subsystems.thermal.operational),
         research_count: obs.research_unlocked.as_ref().map_or(0, Vec::len),
+        exposure: hello
+            .episode
+            .exposure
+            .iter()
+            .flat_map(|rules| {
+                obs.controlled_scientists
+                    .iter()
+                    .filter_map(|s| Some((s.scientist, (s.exposure? / rules.onset) as f32)))
+            })
+            .collect(),
+        zone: obs.agent.zone,
+        terrain: match obs.agent.location.as_ref() {
+            // Between zones the scientist walks the route's own ground.
+            Some(l) if l.kind == "on_route" => obs
+                .visible_routes
+                .iter()
+                .find(|r| r.route_id.is_some() && r.route_id == l.route_id)
+                .and_then(|r| r.terrain.as_deref()),
+            _ => obs.agent.zone_terrain.as_deref(),
+        }
+        .map(snake_case),
+        controls: obs
+            .available_actions
+            .can_interact
+            .iter()
+            .map(|offer| SeatControl {
+                id: offer.interaction_id,
+                zone: offer.zone_id,
+                used: matches!(
+                    offer.unavailable_reason.as_deref(),
+                    Some("already used" | "route gate is already open")
+                ),
+            })
+            .collect(),
+        cache: obs.raw_cache.as_ref().map(|cache| {
+            cache
+                .slots
+                .iter()
+                .map(|slot| (slot.item_type.clone(), slot.quantity))
+                .collect()
+        }),
+        depot: obs.extraction.as_ref().map(|depot| {
+            let count = |v: &serde_json::Value, key: &str| {
+                v.get(key)
+                    .and_then(serde_json::Value::as_u64)
+                    .map_or(0, |n| u32::try_from(n).unwrap_or(u32::MAX))
+            };
+            let supplies = [
+                ("heat_cell", &depot.heat_cells),
+                ("fuel_rod", &depot.fuel_rods),
+                ("filter_compound", &depot.filter_compound),
+            ]
+            .into_iter()
+            .filter_map(|(item, v)| {
+                let v = v.as_ref()?;
+                Some((item.to_string(), count(v, "stored"), count(v, "required")))
+            });
+            // An extraction mission lists its custom goods as delivery goals.
+            let custom = obs.scenario_item_progress.iter().flatten();
+            supplies
+                .chain(custom.map(|g| (g.item.observation_id(), g.delivered, g.required)))
+                .collect()
+        }),
         zones: zone_fog,
         nodes: node_fog,
         team,
@@ -934,6 +1087,19 @@ mod tests {
     }
 
     #[test]
+    fn a_live_seat_states_its_real_pace() {
+        let (mut hello, _) = hello_and_views(&fixtures::capture());
+        // Slower than the episode's own clock, as the offline game plays.
+        hello.arm.pace_tps = 10.0;
+        let (replay, _) = replay_from_hello(&hello);
+        assert_eq!(replay.episode.pace, Some(10.0));
+        assert_eq!(replay.episode.tick_rate, Some(60.0));
+        // A turn-based seat has none.
+        hello.arm.pace_tps = 0.0;
+        assert_eq!(replay_from_hello(&hello).0.episode.pace, None);
+    }
+
+    #[test]
     fn keyboard_route_heading_preserves_the_observed_work_destination() {
         let (hello, views) = hello_and_views(&fixtures::capture());
         let (replay, _) = replay_from_hello(&hello);
@@ -959,6 +1125,42 @@ mod tests {
             assert_eq!(me.action, "move");
             assert_eq!(me.target.as_deref(), expected);
         }
+    }
+
+    #[test]
+    fn a_seat_sees_its_own_trail_slowed_and_a_deposit_melt() {
+        let mut fix = ContactFixture::new();
+        fix.node(9, "cryo_crystal");
+        let zone = fix.obs.world[0].zone_id.unwrap();
+        fix.obs.world[0].resources[0].melts_at_thaw = Some(0.5);
+        fix.obs.world[0].thaw_level = Some(0.4);
+        fix.obs.visible_routes = [(1, 0.35), (2, 1.0)]
+            .map(|(id, speed)| thaw_protocol::seat::SeatRouteView {
+                route_id: Some(id),
+                traversable: true,
+                terrain: None,
+                movement_speed_multiplier: Some(speed),
+                slowdown_ends_at_tick: Some(200),
+            })
+            .into();
+        let mut see = |route: Option<u32>, thaw: f64| {
+            fix.obs.world[0].thaw_level = Some(thaw);
+            fix.obs.agent.location = Some(thaw_protocol::seat::SeatLocation {
+                kind: "on_route".into(),
+                zone_id: None,
+                route_id: route,
+                progress: None,
+                heading_to_zone: None,
+                commanded_target_zone: None,
+            });
+            frames_from_view(&fix.replay, &mut fix.world, &fix.hello, 110, &fix.obs).1
+        };
+        let seen = see(Some(1), 0.4);
+        assert!(seen.icefall);
+        assert_eq!(seen.melted.get(&zone), Some(&false));
+        let seen = see(Some(2), 0.5);
+        assert!(!seen.icefall, "another trail is slowed");
+        assert_eq!(seen.melted.get(&zone), Some(&true));
     }
 
     struct ContactFixture {
@@ -1006,6 +1208,8 @@ mod tests {
                     regen_rate: None,
                     accessible: true,
                     gathered_by: None,
+                    opens_at_thaw: None,
+                    melts_at_thaw: None,
                 });
         }
 

@@ -62,7 +62,7 @@ RED = (0.98, 0.075, 0.012)
 class FieldKit(Scene):
     """One file with a shared chart and independently placeable subassemblies."""
 
-    def __init__(self, size=512):
+    def __init__(self, size=512, signs=None):
         self.binary = bytearray()
         self.doc = {
             "asset": {"generator": "Thaw polar fieldworks", "version": "2.0"},
@@ -85,6 +85,8 @@ class FieldKit(Scene):
             (HEAT, "RC", "RESEARCH", (21, 57, 76)),
             (HAB, "08", "FIELD   STOCK", (144, 61, 27)),
         ):
+            # Another file built from this chart can letter its own signs.
+            label, detail, ground = (signs or {}).get(tile, (label, detail, ground))
             j, i = divmod(tile, 4)
             target = albedo[256 * j : 256 * j + 256, 256 * i : 256 * i + 256]
             sign(target[12:-12, 12:-12], label, detail, ground, (246, 237, 197))
@@ -896,6 +898,105 @@ def colony(hull, lit, stocked):
     return 3
 
 
+def console(hull, lit):
+    """A field control: a plinth, a sloped desk facing +Z and a signal mast."""
+    casing(
+        hull,
+        ORIGIN,
+        [
+            (-4, 6.4, 5.2, 0.7, STEEL),
+            (0.35, 6.4, 5.2, 0.7, STEEL),
+            (0.6, 7.6, 6.2, 0.9, ALLOY),
+            (1.0, 7.6, 6.2, 0.9, OXIDE),
+            (1.2, 5.6, 4.2, 0.6, IVORY),
+            (6.6, 5.0, 3.6, 0.6, TEAL),
+            (7.6, 5.6, 4.4, 0.6, NIGHT),
+        ],
+    )
+    hull.plate(Z * 2.05 + UP * 3.9, X * 1.7, UP * 1.7, WHITE, GRILLE)
+    # The desk leans toward whoever stands in front of it.
+    desk = UP * 8.7 + Z * 0.7
+    hull.box(desk, (8.4, 1.3, 5.6), IVORY, tilt=-0.5)
+    hull.box(desk + UP * 0.58 + Z * 0.31, (7.2, 0.5, 4.4), NIGHT, tilt=-0.5)
+    for i in range(3):
+        at = desk + X * (i - 1) * 2.1 + UP * 0.76 + Z * 0.42
+        hull.lathe(
+            at,
+            [(0, 0.66), (0.35, 0.66), (0.5, 0.5)],
+            [ALLOY, (VERMILION, IVORY, TEAL)[i]],
+            n=12,
+            axis=UP * cos(0.5) + Z * sin(0.5),
+        )
+    # A handwheel on the side, big enough to read from the follow camera.
+    hub = X * 3.1 + UP * 5.2
+    hull.pipe(hub - X * 0.6, hub + X * 1.5, 0.34, STEEL, 10, caps=True)
+    rim = [
+        hub + X * 1.4 + (UP * cos(a) + Z * sin(a)) * 1.9
+        for a in np.linspace(0, tau, 13)
+    ]
+    for a, b in itertools.pairwise(rim):
+        hull.pipe(a, b, 0.3, VERMILION, 7)
+    for a in range(3):
+        spoke = UP * cos(a * tau / 3) + Z * sin(a * tau / 3)
+        hull.pipe(hub + X * 1.4, hub + X * 1.4 + spoke * 1.9, 0.2, ALLOY, 6)
+    mast = -Z * 2.3
+    hull.lathe(
+        mast,
+        [(0.8, 0.85), (7.8, 0.72), (8.2, 0.95), (9.0, 0.95), (9.3, 0.55), (19.4, 0.46)],
+        [STEEL, NIGHT, VERMILION, NIGHT, IVORY],
+        n=12,
+    )
+    hull.lathe(
+        mast,
+        [(19.4, 0.95), (19.9, 1.05), (20.1, 0.8)],
+        [STEEL, NIGHT],
+        n=12,
+    )
+    hull.lathe(
+        mast,
+        [(22.0, 0.95), (22.3, 1.05), (22.8, 0.5)],
+        [NIGHT, VERMILION],
+        n=12,
+    )
+    for side in (-1, 1):
+        post = mast + X * side * 0.9
+        hull.pipe(post + UP * 19.7, post + UP * 22.2, 0.11, STEEL, 6)
+    cable(
+        hull,
+        [
+            mast + X * 0.7 + UP * 9.2,
+            mast + X * 1.5 + UP * 5.4,
+            mast + X * 2.6 - Z * 0.6 + UP * 1.6,
+            mast + X * 3.6 - Z * 1.5 - UP * 0.6,
+        ],
+        0.24,
+        SEAL,
+    )
+
+
+def console_arm(hull, lit):
+    """The signal paddle, pivoting on Z. Up means the control is unused."""
+    hull.lathe(
+        ORIGIN,
+        [(-0.9, 0.7), (-0.7, 0.9), (0.7, 0.9), (0.9, 0.7)],
+        [STEEL, NIGHT, STEEL],
+        n=14,
+        axis=Z,
+    )
+    hull.box(X * 1.9, (2.6, 0.55, 0.5), STEEL)
+    hull.box(X * 4.3, (2.6, 2.3, 0.45), VERMILION)
+    hull.box(X * 6.1, (1.0, 2.3, 0.45), WHITE)
+    hull.box(X * 7.5, (1.8, 2.3, 0.45), VERMILION)
+    hull.box(-X * 1.5, (1.6, 1.3, 0.8), NIGHT)
+
+
+def console_ready(hull, lit):
+    """The lamps that burn while the control can still be used."""
+    lit.lathe(-Z * 2.3, [(20.0, 0.72), (22.1, 0.72)], [WHITE], n=12)
+    lit.box(UP * 10.35 - Z * 1.55, (5.6, 0.4, 0.3), WHITE)
+    return 3
+
+
 def main(path):
     kit = FieldKit()
     # Scene numbers are the viewer's Bevy asset labels.
@@ -915,6 +1016,9 @@ def main(path):
     kit.part("Optic wing", optic)
     kit.part("Perennial rhizomes", colony, False)
     kit.part("Fertile cups", colony, True)
+    kit.part("Field console", console)
+    kit.part("Console signal", console_arm)
+    kit.part("Console lamps", console_ready)
     path.mkdir(exist_ok=True, parents=True)
     kit.save(path / "thaw_fieldworks.glb")
     # Custom appearance packs refer to scene zero of a standalone GLB.

@@ -116,7 +116,7 @@
       "mechanic": "A repel counts when it completes: the agent's entry goes into the leviathan's tally with the completion tick, replacing the agent's older entry. Entries count while now - tick < repel_window. When repel_threshold distinct agents have entries inside the window, the leviathan leaves and a leviathan_repelled event names them. The order stays in place, so the agent repels back to back; any other order interrupts a repel in flight with no entry. A repel in flight does not check energy. A repel that completes after its leviathan left fails with no leviathan in zone."
     },
     "quarantine": {
-      "description": "File a quarantine on a scientist (only in an episode with a corruption schedule; see corruption.quarantine).",
+      "description": "File a quarantine on a scientist (only in an episode with a corruption schedule, see corruption.quarantine, or one where quarantine treats exposure, see corruption.treatment).",
       "energy_cost": 2.0,
       "energy_cost_unit": "once, when filed (base_process_cost)",
       "duration_ticks": "file_ticks from the episode config (default 30)",
@@ -412,9 +412,16 @@
       "blending": "Partial corruption. Actions may be deflected by biosphere intent. Ratio increases over time with exposure.",
       "assimilated": "Fully corrupted. All actions overridden by biosphere intent."
     },
-    "exposure": "The exposure machine, which runs only in an episode whose corruption.base_rate is above 0. Accumulates when an agent is in a non-frozen zone and not at the outpost with a functioning biofilter. The engine applies exposure gain as biosphere_activity * base_rate, adds outpost contamination exposure at contamination * (0.05 / 60.0), and decays exposure when not exposed at corruption.decay_rate per tick when base_rate > 0, else at a fixed 0.01 / 60.0.",
+    "exposure": "The exposure machine, which runs only in an episode whose corruption.base_rate is above 0. Accumulates when an agent is in a non-frozen zone and not at the outpost with a functioning biofilter; an agent on a route is in no zone and is not exposed. The engine applies exposure gain as biosphere_activity * base_rate, adds outpost contamination exposure at contamination * (0.05 / 60.0), and decays exposure when not exposed at corruption.decay_rate per tick when base_rate > 0, else at a fixed 0.01 / 60.0.",
     "onset": "When cumulative exposure reaches onset_threshold and base_rate > 0, agent transitions to blending phase.",
-    "progression": "In the current engine, once blending begins the ratio increases at assimilation_rate every tick until assimilation; it does not decay back toward clean.",
+    "progression": "In the current engine, once blending begins the ratio increases at assimilation_rate every tick until assimilation; it does not decay back toward clean, and only treatment, in an episode that has it, reverses it.",
+    "treatment": {
+      "action": "In this episode quarantine treats exposure corruption. Quarantine { target }: filed by a scientist in the station zone that is not quarantined, on any scientist that is not quarantined, itself included, wherever the target is. Filing takes file_ticks (a blocking action, as process is) and costs the process energy.",
+      "effect": "For duration_ticks the target's deposits are refused (failed_precondition, quarantined) and its messages are refused (receipt status quarantined); with blocks_work its gather and process are refused too. It can still move and receive messages. A blending target's commands are not deflected and it sends no false messages; an assimilated target still ignores commands. With cure, exposure does not raise corruption and the blending ratio does not rise while it lasts.",
+      "end": "It ends by itself after duration_ticks. With cure, the target is then clean and its exposure is 0, whether it was corrupted or only exposed. Exposure builds again from 0 if it stays in an active zone.",
+      "visible": "Exposure and corruption_phase are not hidden. Every observation carries quarantined_until for every scientist.",
+      "events": "quarantine_filed (by, target), quarantine_started (target, until_tick) and quarantine_ended (target) reach every scientist."
+    },
     "biosphere_intent": {
       "mimic_phase": "ratio < mimic_ceiling: subtle action modifications, inaccurate messages",
       "sabotage_phase": "ratio >= mimic_ceiling and < sabotage_ceiling: false messages, harmful actions",

@@ -1,0 +1,5 @@
+# Calm: the settings that differ from Standard.
+[outpost]
+thermal = { initial_buffer = 28.0 }
+power = { initial_buffer = 32.0 }
+biofilter = { initial_buffer = 32.0 }

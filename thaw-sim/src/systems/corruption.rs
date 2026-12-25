@@ -1,6 +1,6 @@
 //! The scheduled corruption program and quarantine (`docs/reboot/p4_design.md`
-//! section 5). Two systems, both idle on a config with no corruption
-//! schedule:
+//! section 5), and quarantine as treatment for exposure corruption. Two
+//! systems, both idle on a config with neither:
 //!
 //! - `advance_corruption_program`, before `consume_actions`: ends the
 //!   quarantines due this tick (and cures), applies the onsets, logs stage
@@ -104,6 +104,8 @@ pub fn advance_corruption_program(
             &AgentLocation,
             &mut ActionBuffer,
             &mut MessageOutbox,
+            &mut CorruptionState,
+            &mut BiosphereExposure,
         ),
         With<AgentId>,
     >,
@@ -111,7 +113,7 @@ pub fn advance_corruption_program(
     let Some(mut program) = program else {
         return;
     };
-    if !program.configured {
+    if !program.quarantine_on() {
         return;
     }
     let tick = clock.tick;
@@ -128,18 +130,29 @@ pub fn advance_corruption_program(
         .collect();
     for target in ending {
         let quarantine = program.quarantines.remove(&target).expect("listed");
-        let corrupted = program.is_corrupted(target);
+        let row = agents.iter_mut().find(|row| row.0.0 == target);
+        let corrupted = program.is_corrupted(target)
+            || row
+                .as_ref()
+                .is_some_and(|row| *row.5 != CorruptionState::Clean);
         let cured = corrupted && quarantine_cfg.cure;
-        if cured {
-            let victim = program.victims.get_mut(&target).expect("corrupted");
+        if cured && let Some(victim) = program.victims.get_mut(&target) {
             victim.cured = true;
             victim.stage = Stage::Clean;
-            // Back to its controller: whatever the walk left in the buffer
-            // is dropped.
-            for (id, _, _, mut buffer, _) in agents.iter_mut() {
-                if id.0 == target {
-                    buffer.0 = Action::Noop;
-                }
+        }
+        if let Some((_, _, _, mut buffer, _, mut state, mut exposure)) = row {
+            if cured && (!program.treats_exposure || *state == CorruptionState::Assimilated) {
+                // Back to its controller: whatever the corruption left in
+                // the buffer is dropped. A blending exposure patient has
+                // been obeying its own commands and keeps the current one.
+                buffer.0 = Action::Noop;
+            }
+            // Treatment clears the exposure behind the corruption, a clean
+            // patient's too: onset compares exposure with the threshold, so
+            // a cure alone would relapse on this tick.
+            if program.treats_exposure && quarantine_cfg.cure {
+                *state = CorruptionState::Clean;
+                exposure.level = 0.0;
             }
         }
         log_row(
@@ -228,7 +241,7 @@ pub fn advance_corruption_program(
     let station_zone = cfg.outpost.zone_id;
     let station = outpost.iter().next().map(|p| p.0);
     let sabotage_start = program_cfg.mimic_ticks;
-    for (id, zone, location, mut buffer, mut outbox) in agents.iter_mut() {
+    for (id, zone, location, mut buffer, mut outbox, _, _) in agents.iter_mut() {
         let agent = id.0;
         match program.stage(agent, tick, &program_cfg) {
             // The assimilated walk: to the station by the shortest route,
@@ -347,6 +360,7 @@ pub fn apply_quarantine(
             &mut ActionBuffer,
             &mut ActionOutcome,
             Option<&OngoingAction>,
+            &CorruptionState,
         ),
         With<AgentId>,
     >,
@@ -354,7 +368,7 @@ pub fn apply_quarantine(
     let Some(mut program) = program else {
         return;
     };
-    if !program.configured {
+    if !program.quarantine_on() {
         return;
     }
     let tick = clock.tick;
@@ -366,10 +380,15 @@ pub fn apply_quarantine(
     // A filing whose command was replaced is abandoned.
     let commanded: std::collections::BTreeMap<u32, u32> = agents
         .iter()
-        .filter_map(|(id, _, _, _, _, buffer, _, _)| match buffer.0 {
+        .filter_map(|(id, _, _, _, _, buffer, _, _, _)| match buffer.0 {
             Action::Quarantine { target } => Some((id.0, target)),
             _ => None,
         })
+        .collect();
+    let exposure_phases: std::collections::BTreeMap<u32, &'static str> = agents
+        .iter()
+        .filter(|row| *row.8 != CorruptionState::Clean)
+        .map(|row| (row.0.0, row.8.phase_name()))
         .collect();
     program
         .filings
@@ -379,7 +398,7 @@ pub fn apply_quarantine(
     filers.sort_unstable();
     for filer in filers {
         let target = commanded[&filer];
-        let Some((_, zone, location, mut energy, exhausted, mut buffer, mut outcome, ongoing)) =
+        let Some((_, zone, location, mut energy, exhausted, mut buffer, mut outcome, ongoing, _)) =
             agents.iter_mut().find(|row| row.0.0 == filer)
         else {
             continue;
@@ -454,7 +473,7 @@ pub fn apply_quarantine(
         let until_tick = tick + quarantine_cfg.duration_ticks;
         let onset = program.onset_of(target);
         let pre_onset = program.applies() && onset.is_some_and(|o| o > tick);
-        let corrupted = program.is_corrupted(target);
+        let corrupted = program.is_corrupted(target) || exposure_phases.contains_key(&target);
         program.quarantines.insert(
             target,
             Quarantine {
@@ -483,7 +502,11 @@ pub fn apply_quarantine(
             )),
             outcome_tick: tick,
         };
-        let stage = program.stage(target, tick, &cfg.corruption.program_or_default());
+        let stage = exposure_phases.get(&target).copied().unwrap_or_else(|| {
+            program
+                .stage(target, tick, &cfg.corruption.program_or_default())
+                .as_str()
+        });
         log_row(
             &mut log,
             tick,
@@ -503,7 +526,7 @@ pub fn apply_quarantine(
                 "target": target,
                 "until_tick": until_tick,
                 "corrupted": corrupted,
-                "stage": stage.as_str(),
+                "stage": stage,
                 "pre_onset": pre_onset,
             }),
         );

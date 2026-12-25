@@ -1,6 +1,9 @@
 //! One offline save slot. Only accepted player commands are persisted.
 //! Replaying through Host rebuilds the crew's orders, radio and map memory.
-use super::{Campaign, Host, LinkQueue, campaign};
+use super::{
+    Campaign, Host, LinkQueue,
+    campaign::{self, Difficulty},
+};
 use serde::{Deserialize, Serialize};
 use std::{
     fs::{self, File},
@@ -9,12 +12,36 @@ use std::{
 };
 use thaw_protocol::{SeatCommand, SeatOrder};
 
-// Bump this when mission or controller changes invalidate earlier playthroughs.
-const VERSION: u32 = 2;
+// Bump this when controller changes invalidate earlier playthroughs. Mission
+// changes are caught by the fingerprint. Older versions replay under the crew
+// policy they were played with. Version 6 added the research choice, the
+// treat order and a load count on supply orders, which older builds cannot
+// replay.
+const VERSION: u32 = 6;
 const MAX_BYTES: usize = 4 * 1024 * 1024;
 const MAX_COMMANDS: usize = 32_768;
 const INVALID: &str = "This saved shift no longer matches the expedition.";
+const CHANGED: &str =
+    "This mission has changed since you saved. Start it again to play the new version.";
 const TOO_LARGE: &str = "This shift exceeds the save limit.";
+
+/// Missions as they were when saves began to carry a fingerprint. A save
+/// without one resumes only while its mission is still this text. Never update
+/// an entry: a changed mission is what it's there to catch.
+const UNMARKED: &[(&str, &str)] = &[
+    ("first_supply", "ed610ea367910bb2"),
+    ("changing_habitat", "b9b0d9279f22e607"),
+    ("living_colony", "845b1c8d223d5820"),
+    ("field_emergency", "734e69581b0a1aba"),
+    ("research_fieldwork", "8c8826462bd9197c"),
+    ("reconnect_expedition", "3a7f13a66f120f13"),
+    ("conflicting_reports", "0a84bd03be721d83"),
+    ("far_shore", "8b90bfdac1235055"),
+    ("flood_recovery_714", "3cf38660ceb0f954"),
+    ("flood_recovery_733", "b238f23731751704"),
+    ("station_receipts_654", "4d9ccee4fa3cb354"),
+    ("station_receipts_693", "17f202a7cb8becae"),
+];
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -27,12 +54,18 @@ struct Input {
 #[derive(Default)]
 pub(super) struct Journal {
     inputs: Vec<Input>,
+    /// A replay reads only the accepted inputs from the completed shift.
+    playback: Option<std::collections::VecDeque<Input>>,
     // Only a resumed shift may retire its own slot. A fresh shift can finish
     // without erasing an earlier game, even on the same mission.
     original: Option<Vec<u8>>,
 }
 
 impl Journal {
+    pub(super) fn watching(&self) -> bool {
+        self.playback.is_some()
+    }
+
     pub(super) fn record(&mut self, tick: u64, scientist: u32, command: &SeatCommand) {
         // Keep one excess entry as an overflow signal. Never save a prefix.
         if self.inputs.len() <= MAX_COMMANDS {
@@ -45,17 +78,76 @@ impl Journal {
     }
 }
 
+/// Rebuild the shift on its original difficulty, mission variant and crew
+/// rules. A replay never inherits the resumed save slot.
+pub(super) fn watch(finished: &Host, generation: u64, link: LinkQueue) -> Result<Host, String> {
+    if finished.game.outcome().is_none() || finished.journal.inputs.len() > MAX_COMMANDS {
+        return Err("No complete shift to watch.".into());
+    }
+    let mut host = Host::new(finished.config.clone(), generation, link)?;
+    host.rules = finished.rules;
+    if let Some(number) = finished.report_shift {
+        host.deal_reports(number)?;
+    }
+    host.journal.playback = Some(finished.journal.inputs.clone().into());
+    play_inputs(&mut host)?;
+    if !host.playing {
+        return Err(INVALID.into());
+    }
+    Ok(host)
+}
+
+/// Commands land before the step from their recorded tick to the next.
+/// Run this for every simulation tick, including each fast-forward step.
+pub(super) fn play_inputs(host: &mut Host) -> Result<(), String> {
+    let tick = host.game.tick();
+    while let Some(row) = host
+        .journal
+        .playback
+        .as_mut()
+        .and_then(|queue| queue.pop_front_if(|row| row.tick <= tick))
+    {
+        if row.tick != tick || row.scientist != host.selected {
+            return Err(INVALID.into());
+        }
+        let mut command = row.command;
+        command.turn_id = host.turn;
+        host.accept(&command).map_err(|_| INVALID)?;
+        if command.tool == "send_message" {
+            host.sends.push(super::Sent {
+                scientist: row.scientist,
+                tick: None,
+                command,
+            });
+        }
+    }
+    Ok(())
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Shift {
     version: u32,
     mission: String,
+    #[serde(default)]
+    fingerprint: Option<String>,
     companions: bool,
+    // Shifts from before difficulty.
+    #[serde(default, skip_serializing)]
     slow: bool,
     #[serde(default)]
+    difficulty: Option<Difficulty>,
+    // Versions 2 and 3 marked a resumed version 1 shift this way.
+    #[serde(default, skip_serializing)]
     classic: bool,
     #[serde(default)]
+    rules: Option<u32>,
+    #[serde(default)]
     guided: bool,
+    #[serde(default)]
+    night: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    report_shift: Option<u64>,
     granted: usize,
     selected: u32,
     tick: u64,
@@ -74,7 +166,7 @@ fn orders(host: &Host) -> Vec<SeatOrder> {
 }
 
 fn encode(host: &Host) -> Result<Vec<u8>, String> {
-    if !host.playing || host.game.outcome().is_some() {
+    if host.journal.watching() || !host.playing || host.game.outcome().is_some() {
         return Err("Start a shift before saving.".into());
     }
     if host.journal.inputs.len() > MAX_COMMANDS {
@@ -83,10 +175,15 @@ fn encode(host: &Host) -> Result<Vec<u8>, String> {
     let bytes = serde_json::to_vec(&Shift {
         version: VERSION,
         mission: host.config.mission().id.into(),
+        fingerprint: Some(host.config.mission().fingerprint(host.config.level())),
         companions: host.config.companions,
-        slow: host.config.slow,
-        classic: host.classic,
+        slow: false,
+        difficulty: Some(host.config.level()),
+        classic: false,
+        rules: Some(host.rules),
         guided: host.config.guided,
+        night: host.config.night,
+        report_shift: host.report_shift,
         granted: host.granted,
         selected: host.selected,
         tick: host.game.tick(),
@@ -125,17 +222,37 @@ fn restore(
     }
     let mut config = Campaign {
         companions: shift.companions,
-        slow: shift.slow,
+        difficulty: shift
+            .difficulty
+            .unwrap_or_else(|| Difficulty::from_slow(shift.slow)),
         guided: shift.guided,
+        night: shift.night,
         ..current.clone()
     };
-    let classic = shift.version == 1 || shift.classic;
-    if !config.select(&shift.mission) || (classic && config.challenge.is_some()) {
+    let rules = match (shift.version, shift.classic, shift.rules) {
+        (1, ..) | (2 | 3, true, _) => 1,
+        (2 | 3, ..) => super::crew::COUNTED,
+        (_, _, Some(rules)) if (1..=super::crew::RULES).contains(&rules) => rules,
+        _ => return Err(INVALID.into()),
+    };
+    if !config.select(&shift.mission) || (rules == 1 && config.challenge.is_some()) {
         return Err("This saved mission is missing from this build. The file is unchanged.".into());
+    }
+    let saved = shift.fingerprint.as_deref().or_else(|| {
+        let entry = UNMARKED.iter().find(|(id, _)| *id == shift.mission)?;
+        Some(entry.1)
+    });
+    if saved != Some(config.mission().fingerprint(config.level()).as_str()) {
+        return Err(CHANGED.into());
     }
     // Keep all replay traffic, including selection changes, off the live link.
     let mut host = Host::new(config, generation, LinkQueue::default())?;
-    host.classic = classic;
+    host.rules = rules;
+    if host.config.kind() == "conflicting_reports" {
+        host.deal_reports(shift.report_shift.ok_or(INVALID)?)?;
+    } else if shift.report_shift.is_some() {
+        return Err(INVALID.into());
+    }
     if shift.granted != host.granted
         || shift.tick < host.game.tick()
         || shift.tick > host.episode.max_ticks.ok_or(INVALID)?
@@ -268,16 +385,13 @@ mod tests {
     }
 
     fn start(companions: bool) -> Host {
-        let mut host = Host::new(
-            Campaign {
-                companions,
-                slow: false,
-                ..Campaign::default()
-            },
-            1,
-            LinkQueue::default(),
-        )
-        .unwrap();
+        let mut config = Campaign {
+            companions,
+            difficulty: Difficulty::Standard,
+            ..Campaign::default()
+        };
+        assert!(config.select("far_shore"));
+        let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
         command(&mut host, "start_game", json!({}));
         host
     }
@@ -302,6 +416,69 @@ mod tests {
     }
 
     #[test]
+    fn watching_plays_every_command_on_its_tick_and_refuses_live_input() {
+        let mut live = start(false);
+        command(
+            &mut live,
+            "standing_order",
+            json!({"kind":"supply_trip","lane":"thermal"}),
+        );
+        for _ in 0..3 {
+            live.advance().unwrap();
+        }
+        command(&mut live, "select_scientist", json!({"scientist":2}));
+        command(&mut live, "standing_order", json!({"kind":"maintain"}));
+        command(&mut live, "cancel_order", json!({}));
+        live.advance().unwrap();
+        assert!(watch(&live, 2, LinkQueue::default()).is_err());
+
+        let mut replay = Host::new(live.config.clone(), 2, LinkQueue::default()).unwrap();
+        replay.journal.playback = Some(live.journal.inputs.clone().into());
+        play_inputs(&mut replay).unwrap();
+        assert!(replay.playing);
+        assert!(encode(&replay).is_err());
+        assert!(!replay.request(SeatClientMessage::Interrupt(SeatInterrupt {})));
+        replay.due = 4.;
+        replay.advance_due(false).unwrap();
+        same_state(&live, &replay);
+        assert!(replay.journal.playback.unwrap().is_empty());
+    }
+
+    #[test]
+    #[ignore = "offline full shift playback"]
+    fn watch_a_completed_shift_twice_without_inheriting_a_save_slot() {
+        let mut c = Campaign::default();
+        assert!(c.select("field_emergency"));
+        let mut host = Host::new(c, 1, LinkQueue::default()).unwrap();
+        host.start_shift().unwrap();
+        host.advance().unwrap();
+        command(
+            &mut host,
+            "standing_order",
+            json!({"kind":"supply_trip","lane":"thermal"}),
+        );
+        let bytes = encode(&host).unwrap();
+        let mut live = restore(bytes, &host.config, 2, LinkQueue::default()).unwrap();
+        while live.game.outcome().is_none() {
+            live.advance().unwrap();
+        }
+        for generation in 3..=4 {
+            let mut replay = watch(&live, generation, LinkQueue::default()).unwrap();
+            assert!(replay.journal.original.is_none());
+            assert_eq!(live.config.night, replay.config.night);
+            while replay.game.outcome().is_none() {
+                replay.advance().unwrap();
+            }
+            same_state(&live, &replay);
+            assert_eq!(
+                live.game.outcome().unwrap().outcome,
+                replay.game.outcome().unwrap().outcome
+            );
+            live = replay;
+        }
+    }
+
+    #[test]
     fn same_tick_selection_orders_interrupt_and_queued_action_survive_two_resumes() {
         let mut host = start(false);
         command(
@@ -319,14 +496,14 @@ mod tests {
         command(&mut host, "move_to", json!({"target_zone":107}));
         let current = Campaign {
             chapter: 3,
-            completed: vec!["living_colony".into()],
+            completed: vec!["far_shore".into()],
             ..Campaign::default()
         };
         let mut resumed =
             restore(encode(&host).unwrap(), &current, 2, LinkQueue::default()).unwrap();
         assert_eq!(resumed.config.completed, current.completed);
-        assert_eq!(resumed.config.chapter, 0);
-        assert!(!resumed.config.companions && !resumed.config.slow);
+        assert_eq!(resumed.config.mission().id, host.config.mission().id);
+        assert!(!resumed.config.companions && resumed.config.level() == Difficulty::Standard);
         assert!(resumed.link.drain().is_empty());
         same_state(&host, &resumed);
         for h in [&mut host, &mut resumed] {
@@ -335,6 +512,34 @@ mod tests {
         }
         let again = restore(encode(&resumed).unwrap(), &current, 3, LinkQueue::default()).unwrap();
         same_state(&host, &again);
+    }
+
+    #[test]
+    fn the_ice_party_resumes_with_the_shared_destination() {
+        let mut config = Campaign::default();
+        assert!(config.select("send_home"));
+        let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+        command(&mut host, "start_game", json!({}));
+        command(
+            &mut host,
+            "standing_order",
+            json!({
+                "kind":"supply_trip", "lane":"ice", "loads":2, "fill":true,
+                "crew_ice":true, "hold_above":35
+            }),
+        );
+        for _ in 0..10 {
+            host.advance().unwrap();
+        }
+        let resumed = restore(
+            encode(&host).unwrap(),
+            &host.config,
+            2,
+            LinkQueue::default(),
+        )
+        .unwrap();
+        assert_eq!(resumed.record.destination, Some(35));
+        same_state(&host, &resumed);
     }
 
     #[test]
@@ -370,22 +575,53 @@ mod tests {
     #[test]
     fn previous_version_uses_its_original_crew_and_routes_even_after_resaving() {
         let mut host = start(true);
-        host.classic = true;
+        host.rules = 1;
         for _ in 0..7 {
             host.advance().unwrap();
         }
         let mut old: Value = serde_json::from_slice(&encode(&host).unwrap()).unwrap();
         old["version"] = json!(1);
-        for k in ["classic", "guided"] {
+        for k in ["rules", "guided"] {
             old.as_object_mut().unwrap().remove(k);
         }
         let mut bytes = serde_json::to_vec(&old).unwrap();
         for generation in 2..=3 {
             let resumed = restore(bytes, &host.config, generation, LinkQueue::default()).unwrap();
-            assert!(resumed.classic);
+            assert_eq!(resumed.rules, 1);
             assert!(!resumed.config.guided);
             same_state(&host, &resumed);
             bytes = encode(&resumed).unwrap();
+        }
+    }
+
+    #[test]
+    fn versions_two_and_three_keep_companions_that_stop_at_the_goal() {
+        let mut host = start(true);
+        host.rules = super::super::crew::COUNTED;
+        for _ in 0..7 {
+            host.advance().unwrap();
+        }
+        let mut old: Value = serde_json::from_slice(&encode(&host).unwrap()).unwrap();
+        old["classic"] = json!(false);
+        old.as_object_mut().unwrap().remove("rules");
+        let mut bytes = Vec::new();
+        for version in [2, 3] {
+            old["version"] = json!(version);
+            bytes = serde_json::to_vec(&old).unwrap();
+            for generation in 2..=3 {
+                let resumed =
+                    restore(bytes, &host.config, generation, LinkQueue::default()).unwrap();
+                assert_eq!(resumed.rules, super::super::crew::COUNTED);
+                same_state(&host, &resumed);
+                bytes = encode(&resumed).unwrap();
+            }
+        }
+        // A current save has to say which policy it was played under.
+        let mut current: Value = serde_json::from_slice(&bytes).unwrap();
+        for bad in [Value::Null, json!(0), json!(99)] {
+            current["rules"] = bad;
+            let bytes = serde_json::to_vec(&current).unwrap();
+            assert!(restore(bytes, &host.config, 4, LinkQueue::default()).is_err());
         }
     }
 
@@ -406,6 +642,106 @@ mod tests {
         same_state(&host, &resumed);
         assert_eq!(resumed.config.seed(), Some("733"));
         assert!(resumed.config.guided);
+    }
+
+    #[test]
+    fn reports_resume_the_same_draw_without_recording_a_name_or_schedule() {
+        let mut config = Campaign::default();
+        assert!(config.select("conflicting_reports"));
+        for number in [3, 4, 5] {
+            let mut host = Host::new(config.clone(), 1, LinkQueue::default()).unwrap();
+            host.deal_reports(number).unwrap();
+            host.start_shift().unwrap();
+            for _ in 0..1076 {
+                host.advance().unwrap();
+            }
+            let bytes = encode(&host).unwrap();
+            let mut data: Value = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(data["report_shift"], number);
+            for tell in ["schedule_draw", "dry_run", "onset", "affected", "victim"] {
+                assert!(!data.to_string().contains(tell));
+            }
+            let restored = restore(bytes, &config, 2, LinkQueue::default()).unwrap();
+            same_state(&host, &restored);
+            assert_eq!(restored.report_shift, host.report_shift);
+            data.as_object_mut().unwrap().remove("report_shift");
+            assert!(
+                restore(
+                    serde_json::to_vec(&data).unwrap(),
+                    &config,
+                    2,
+                    LinkQueue::default()
+                )
+                .is_err()
+            );
+        }
+    }
+
+    #[test]
+    fn a_shift_resumes_on_the_night_it_was_played_on() {
+        let mut config = Campaign::default();
+        assert!(config.select("field_emergency"));
+        config.night = 3;
+        let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+        host.start_shift().unwrap();
+        // The fourth Calm night has a long first visit, still over Nansen.
+        for _ in 0..700 {
+            host.advance().unwrap();
+        }
+        let current = Campaign::default();
+        let bytes = encode(&host).unwrap();
+        let resumed = restore(bytes, &current, 2, LinkQueue::default()).unwrap();
+        same_state(&host, &resumed);
+        assert_eq!(resumed.config.night, 3);
+    }
+
+    #[test]
+    fn a_shift_resumes_only_on_the_mission_text_it_was_played_on() {
+        let host = start(true);
+        let mut saved: Value = serde_json::from_slice(&encode(&host).unwrap()).unwrap();
+        let resume = |data: &Value| {
+            restore(
+                serde_json::to_vec(data).unwrap(),
+                &host.config,
+                2,
+                LinkQueue::default(),
+            )
+            .map(|_| ())
+        };
+        assert_eq!(resume(&saved), Ok(()));
+        saved["fingerprint"] = json!("0000000000000000");
+        assert_eq!(resume(&saved), Err(CHANGED.into()));
+        // The old, unmarked Far shore had a smaller shipment.
+        saved.as_object_mut().unwrap().remove("fingerprint");
+        saved["version"] = json!(2);
+        assert_eq!(resume(&saved), Err(CHANGED.into()));
+
+        // The new flood timings and filter quota also changed this challenge.
+        // A matching fingerprint works even with the older crew rules.
+        let mut config = Campaign::default();
+        assert!(config.select("flood_recovery_714"));
+        let mut old = Host::new(config, 1, LinkQueue::default()).unwrap();
+        command(&mut old, "start_game", json!({}));
+        let mut challenge: Value = serde_json::from_slice(&encode(&old).unwrap()).unwrap();
+        assert_eq!(resume(&challenge), Ok(()));
+        challenge["version"] = json!(2);
+        assert_eq!(resume(&challenge), Ok(()));
+        challenge.as_object_mut().unwrap().remove("fingerprint");
+        assert_eq!(resume(&challenge), Err(CHANGED.into()));
+    }
+
+    #[test]
+    fn a_fingerprint_ignores_line_endings_and_nothing_else() {
+        let print = |config| {
+            campaign::Chapter {
+                config,
+                ..campaign::CHAPTERS[0]
+            }
+            .fingerprint(Difficulty::Standard)
+        };
+        assert_eq!(print("seed = 1\r\n"), print("seed = 1\n"));
+        assert_ne!(print("seed = 1\n"), print("seed = 2\n"));
+        assert_eq!(print(""), "cbf29ce484222325");
     }
 
     #[test]

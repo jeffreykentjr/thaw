@@ -20,6 +20,10 @@ use super::regions::{self, Biome, Region};
 #[derive(Component)]
 pub(crate) struct ColonyZone(u32);
 
+/// A plant in a grove, with its scale when the patch is full.
+#[derive(Component)]
+pub(crate) struct Plant(f32);
+
 impl ColonyZone {
     pub(crate) fn zone(&self) -> u32 {
         self.0
@@ -416,6 +420,7 @@ pub fn spawn_richness(
                 (
                     DespawnOnExit(ViewState::Ready),
                     ColonyZone(region.zone),
+                    Plant(scale),
                     WorldAssetRoot(asset_server.load(scene)),
                     RenderLayers::layer(0),
                     Transform::from_xyz(at.x, ground - 0.18, at.y)
@@ -424,6 +429,34 @@ pub fn spawn_richness(
                     Visibility::Hidden,
                 ),
             );
+        }
+    }
+}
+
+/// Size a grove by the patch it grows around. A patch out of sight keeps the
+/// size it was last seen at.
+pub fn update_plants(
+    replay: Res<ReplayRes>,
+    fog: Res<FogView>,
+    playback: Res<crate::playback::Playback>,
+    mut plants: Query<(&ColonyZone, &Plant, &mut Transform)>,
+) {
+    let mut sizes = std::collections::HashMap::new();
+    for node in &replay.map.resources {
+        if node.resource_type == "xenoflora_sample"
+            && super::iso_geothermal_site::node_current(&fog, node.id)
+        {
+            let size = super::iso_geothermal_site::growth(&replay, node.id, playback.tick);
+            let largest = sizes.entry(node.zone_id).or_insert(size);
+            *largest = size.max(*largest);
+        }
+    }
+    for (zone, plant, mut transform) in &mut plants {
+        if let Some(size) = sizes.get(&zone.zone()) {
+            let scale = Vec3::splat(plant.0 * size);
+            if transform.scale != scale {
+                transform.scale = scale;
+            }
         }
     }
 }

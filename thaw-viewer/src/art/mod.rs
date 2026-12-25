@@ -26,7 +26,10 @@ pub mod actors;
 pub mod avoidance;
 pub(crate) mod basin;
 pub mod beasts;
+mod blight;
+pub(crate) mod cargo;
 pub(crate) mod discovery;
+mod drifts;
 pub mod fauna_finish;
 pub(crate) mod fauna_footprint;
 mod fauna_motion;
@@ -62,8 +65,10 @@ pub mod landform_export;
 pub mod landform_patch;
 mod locomotion;
 pub mod look;
+pub(crate) mod melt;
 pub mod mesh_mips;
 pub mod motion_plan;
+pub(crate) mod overgrowth;
 pub mod player_readiness;
 pub mod presentation;
 pub mod props;
@@ -75,9 +80,11 @@ pub(crate) mod station_layout;
 pub mod station_service;
 mod surface_layers;
 mod surface_prepare;
+pub(crate) mod surge;
 mod terrain_bank;
 mod terrain_pipeline;
 mod terrain_prepare;
+pub(crate) mod threat;
 pub mod tokens;
 pub mod water;
 pub mod weather;
@@ -235,12 +242,17 @@ impl Plugin for ArtPlugin {
                     .after(iso_geothermal_site::spawn_sites)
                     .run_if(in_state(ViewState::Ready)),
             );
+            app.init_resource::<melt::Melting>();
             app.add_systems(
                 Startup,
                 (
                     locomotion::register,
                     fauna_motion::register,
+                    threat::register,
                     fieldworks::register,
+                    drifts::register,
+                    blight::register,
+                    cargo::load,
                     installed_terrain::register,
                     station_layout::register,
                 ),
@@ -276,6 +288,7 @@ impl Plugin for ArtPlugin {
                         presentation::update_sites,
                         presentation::update_structure_states,
                         presentation::scorch_damaged,
+                        blight::wither,
                     )
                         .chain()
                         .after(FogCompute),
@@ -289,9 +302,22 @@ impl Plugin for ArtPlugin {
                         .after(iso_world::update_world)
                         .after(iso_world::attach_authored_fauna_rigs),
                     iso_world::update_leviathan_rig_animations.after(iso_world::update_world),
-                    iso_dressing::update_dressing.after(FogCompute),
+                    (iso_dressing::update_dressing, melt::sink_shards).after(FogCompute),
                     ground_swatch::update_ground_swatches.after(iso_world::update_world),
-                    iso_richness::update_richness.after(FogCompute),
+                    (
+                        (
+                            iso_richness::update_richness,
+                            iso_richness::update_plants,
+                            overgrowth::update_overgrowth,
+                        )
+                            .after(FogCompute),
+                        surge::update
+                            .after(FogCompute)
+                            .after(iso_world::update_world),
+                        overgrowth::tread_overgrowth
+                            .after(overgrowth::update_overgrowth)
+                            .after(iso_world::update_world),
+                    ),
                     iso_resource_site::update_sites.after(FogCompute),
                     iso_geothermal_site::update_sites.after(FogCompute),
                     iso_surface::update_surfaces.after(FogCompute),
@@ -309,10 +335,24 @@ impl Plugin for ArtPlugin {
             );
             app.add_systems(
                 Update,
+                (cargo::dress.after(iso_world::update_world), cargo::stock)
+                    .after(FogCompute)
+                    .run_if(in_state(ViewState::Ready)),
+            );
+            app.add_systems(
+                Update,
                 fieldworks::update
                     .after(iso_world::update_world)
                     .after(presentation::update_sites)
                     .run_if(in_state(ViewState::Ready)),
+            );
+            app.add_systems(
+                Update,
+                drifts::update
+                    .after(iso_world::update_world)
+                    .after(FogCompute)
+                    .run_if(in_state(ViewState::Ready))
+                    .run_if(crate::palette::isometric),
             );
             app.add_systems(
                 Update,

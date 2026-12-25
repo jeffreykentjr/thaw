@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild the foreground sounds and three ambient loops.
+"""Rebuild the foreground sounds and the station and vent loops.
 
     .venv/bin/python tools/viewer/build_audio_samples.py [CACHE]
 
@@ -17,7 +17,6 @@ from scipy import signal
 RATE = 44_100
 OUT = Path(__file__).resolve().parents[2] / "thaw-viewer" / "assets" / "audio"
 LOOPS = {
-    "amb_wind": None,
     "amb_hum": ("s/spaceEngineLow_000", "lowpass=f=450,highpass=f=40,bass=g=4:f=110"),
     "amb_vent": (
         "s/thrusterFire_001",
@@ -76,28 +75,6 @@ def loopable(x: np.ndarray) -> np.ndarray:
     return body
 
 
-def wind() -> np.ndarray:
-    rng = np.random.default_rng(7)
-    n = int((LOOP_SECONDS + FADE) * RATE)
-    white = rng.standard_normal(n)
-    # Two gusting bands: a low body and a thin whistle, each with a slow
-    # random swell.
-    t = np.arange(n) / RATE
-    body = signal.sosfilt(
-        signal.butter(2, [120, 700], "bandpass", fs=RATE, output="sos"), white
-    )
-    whistle = signal.sosfilt(
-        signal.butter(4, [900, 1500], "bandpass", fs=RATE, output="sos"), white
-    )
-
-    def swell(seed: int, rate: float) -> np.ndarray:
-        r = np.random.default_rng(seed)
-        knots = r.uniform(0.35, 1.0, int(t[-1] * rate) + 3)
-        return np.interp(t * rate, np.arange(len(knots)), knots)
-
-    return body * swell(11, 0.7) + 0.25 * whistle * np.square(swell(12, 1.3))
-
-
 def encode(x: np.ndarray, path: Path) -> None:
     subprocess.run(
         [
@@ -133,11 +110,7 @@ def main() -> None:
     from build_field_sounds import cached, main as build_field_sounds
 
     for name, spec in LOOPS.items():
-        x = (
-            wind()
-            if spec is None
-            else decode(cached(cache, spec[0]).read_bytes(), spec[1])
-        )
+        x = decode(cached(cache, spec[0]).read_bytes(), spec[1])
         encode(level(loopable(x), LOOP_RMS, rms_db), OUT / f"{name}.ogg")
     build_field_sounds(cache)
     total = sum(p.stat().st_size for p in OUT.glob("*.ogg"))

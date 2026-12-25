@@ -30,12 +30,18 @@
 //!   speed (4x or slower, or following live), whether or not sound is on;
 //!   none on a seek. It carries the `Cue`, its map position when it has one
 //!   (`at`, world units) and the frame tick, so a toast lane can read it with
-//!   `MessageReader<audio::Heard>`. In seat mode only the seat's own action
-//!   results arrive, so a toast built from it stays seat-honest.
+//!   `MessageReader<audio::Heard>`. In seat mode every cue comes from the
+//!   seat's own views: its action results, what it can see, and the station
+//!   gauges. A toast built from it stays seat-honest.
 
 mod bank;
+mod cues;
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+mod device;
 mod engine;
 mod mix;
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+pub mod music;
 pub mod radio;
 
 use bevy::prelude::*;
@@ -55,23 +61,30 @@ use mix::{Class, Duck, Layer, Listener, Shot, Speaker, cue_shot, emitters, layer
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cue {
-    /// A deposit, by the lane that gained most: thermal, power, biofilter.
-    Deposit(u8),
+    /// A successful deposit. Name a reserve only if one visibly rose.
+    Deposit(Option<u8>),
     Process,
     ProcessStart,
     Gather,
     GatherCrystal,
     GatherOre,
     GatherBiological,
-    Critical,
-    Failed,
+    /// A reserve fell below the amber mark on the seat's gauges.
+    Low,
+    /// A reserve nearly empty: 0 thermal, 1 power, 2 biofilter.
+    Critical(u8),
+    /// A reserve ran out, numbered the same way.
+    Failed(u8),
     PowerDown,
     Ice,
     Front,
     Flood,
     Plague,
     Grazer,
+    OreMite,
     Stalker,
+    /// An animal's strike on a scientist, in the seat's own view.
+    Struck,
     Leviathan,
     Repel,
     RepelCharge,
@@ -86,24 +99,28 @@ pub enum Cue {
 impl Cue {
     fn sound(self) -> Sound {
         match self {
-            Cue::Deposit(0) => Sound::DepositThermal,
-            Cue::Deposit(1) => Sound::DepositPower,
-            Cue::Deposit(_) => Sound::DepositBio,
+            Cue::Deposit(Some(0)) => Sound::DepositThermal,
+            Cue::Deposit(Some(1)) => Sound::DepositPower,
+            Cue::Deposit(Some(_)) => Sound::DepositBio,
+            Cue::Deposit(None) => Sound::CargoOut,
             Cue::Process => Sound::Process,
             Cue::ProcessStart => Sound::ProcessStart,
             Cue::Gather => Sound::Gather,
             Cue::GatherCrystal => Sound::GatherCrystal,
             Cue::GatherOre => Sound::GatherOre,
             Cue::GatherBiological => Sound::GatherBiological,
-            Cue::Critical => Sound::Critical,
-            Cue::Failed => Sound::Failed,
+            Cue::Low => Sound::Critical,
+            Cue::Critical(_) => Sound::Alarm,
+            Cue::Failed(_) => Sound::Failed,
             Cue::PowerDown => Sound::PowerDown,
             Cue::Ice => Sound::Ice,
             Cue::Front => Sound::Front,
             Cue::Flood => Sound::Flood,
             Cue::Plague => Sound::Plague,
             Cue::Grazer => Sound::Grazer,
+            Cue::OreMite => Sound::Mite,
             Cue::Stalker => Sound::Stalker,
+            Cue::Struck => Sound::Struck,
             Cue::Leviathan => Sound::Leviathan,
             Cue::Repel => Sound::Repel,
             Cue::RepelCharge => Sound::RepelCharge,
@@ -116,28 +133,17 @@ impl Cue {
         }
     }
 
-    /// Level trim against the other cues: the frequent work sounds sit
-    /// under the rarer events.
-    fn trim(self) -> f32 {
-        match self {
-            Cue::Process | Cue::ProcessStart => 0.5,
-            Cue::Gather | Cue::GatherCrystal | Cue::GatherOre | Cue::GatherBiological => 0.9,
-            Cue::Deposit(_) => 0.8,
-            // Repeats every 120 ticks while a buffer is low.
-            Cue::Critical => 0.55,
-            _ => 1.0,
-        }
-    }
-
     fn class(self) -> Class {
         match self {
-            Cue::Critical
-            | Cue::Failed
+            Cue::Low
+            | Cue::Critical(_)
+            | Cue::Failed(_)
             | Cue::PowerDown
             | Cue::Front
             | Cue::Flood
             | Cue::Plague
             | Cue::Stalker
+            | Cue::Struck
             | Cue::Leviathan
             | Cue::LeviathanRetreat => Class::Alert,
             Cue::Message | Cue::Rejected => Class::Comms,
@@ -182,11 +188,6 @@ impl UiSound {
             UiSound::Toast => Sound::UiToast,
         }
     }
-
-    /// Hover fires often; it sits well under the clicks.
-    fn gain(self) -> f32 {
-        if self == UiSound::Hover { 0.35 } else { 1.0 }
-    }
 }
 
 #[derive(Resource)]
@@ -200,6 +201,14 @@ struct AudioState {
     generation: u64,
     end_played: bool,
     duck: Duck,
+    /// A pause or a painted scene is up, and how far the ambience has gone
+    /// down for it, 0 to 1.
+    quiet: bool,
+    hush: f32,
+    /// Seconds since the scientist's last processing finished.
+    processed: f32,
+    /// Seconds since a strike in view sounded.
+    struck: f32,
     /// Where the world was last heard from; the radio places its voices
     /// for it.
     listener: Option<Listener>,
@@ -234,7 +243,7 @@ impl Output {
     }
 }
 
-/// A desktop field-log chapter requests a single accent when it opens.
+/// The desktop chapter film requests a single accent when the shot opens.
 /// It is separate from replay events and never generates a Heard message.
 #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
 #[derive(Message, Clone, Copy)]
@@ -300,7 +309,9 @@ impl Plugin for AudioPlugin {
         let enabled = false;
         #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
         app.add_message::<FieldCue>()
-            .add_systems(PostUpdate, field_sounds);
+            .add_plugins(music::MusicPlugin)
+            .add_systems(PostUpdate, field_sounds)
+            .add_systems(Update, music::conduct.after(ui_sounds));
         app.insert_resource(AudioMix {
             enabled,
             ..default()
@@ -315,9 +326,14 @@ impl Plugin for AudioPlugin {
             generation: 0,
             end_played: false,
             duck: Duck::default(),
+            quiet: false,
+            hush: 0.0,
+            processed: f32::MAX,
+            struck: f32::MAX,
             listener: None,
         })
         .insert_non_send(Output::default())
+        .init_resource::<Seeds>()
         .init_resource::<radio::RadioState>()
         .add_message::<Heard>()
         .add_message::<UiSound>()
@@ -327,6 +343,7 @@ impl Plugin for AudioPlugin {
             (
                 controls,
                 update.run_if(in_state(ViewState::Ready)),
+                cues::field.run_if(in_state(ViewState::Ready)),
                 ui_sounds,
                 radio::update,
             )
@@ -340,27 +357,47 @@ fn setup() {
     web::setup();
 }
 
-fn lane(before: &Frame, after: &Frame) -> u8 {
-    let gain = |key: &str| {
-        after
-            .buffers
-            .as_ref()
-            .and_then(|b| b.get(key))
-            .copied()
-            .unwrap_or(0.0)
-            - before
-                .buffers
-                .as_ref()
-                .and_then(|b| b.get(key))
-                .copied()
-                .unwrap_or(0.0)
-    };
-    let values = [gain("thermal"), gain("power"), gain("biofilter")];
-    values
-        .iter()
-        .enumerate()
-        .max_by(|a, b| a.1.total_cmp(b.1))
-        .map_or(0, |(i, _)| i as u8)
+/// Put a moment in the recording's event list, when one is being made.
+fn note_moment(moment: cues::Moment) {
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    device::note("moment", moment);
+    #[cfg(not(all(feature = "expedition", not(target_arch = "wasm32"))))]
+    let _ = moment;
+}
+
+/// Whether an episode outcome is a win.
+/// What a living patch needs left to seed its neighbor, by zone, as the
+/// mission tells the player. Empty where patches don't spread.
+#[derive(Resource, Default)]
+pub struct Seeds(pub std::collections::BTreeMap<u32, f64>);
+
+fn won(outcome: &str) -> bool {
+    matches!(
+        outcome.to_ascii_lowercase().as_str(),
+        "win" | "success" | "victory"
+    )
+}
+
+/// The player has just switched to this scientist, so what the seat now sees
+/// of their last action may be old.
+fn just_selected(before: &crate::replay::AgentFrame, after: &crate::replay::AgentFrame) -> bool {
+    after.own_action_observed && !before.own_action_observed
+}
+
+fn rising_reserve(before: &Frame, after: &Frame) -> Option<u8> {
+    let old = before.buffers.as_ref()?;
+    let new = after.buffers.as_ref()?;
+    // Several scientists can deliver between views. A successful deposit
+    // can also leave a gauge unchanged or lower it.
+    let mut gains = ["thermal", "power", "biofilter"]
+        .into_iter()
+        .filter(|name| {
+            old.get(*name)
+                .zip(new.get(*name))
+                .is_some_and(|(a, b)| b > a)
+        });
+    let lane = gains.next()?;
+    gains.next().is_none().then(|| reserve_index(lane))
 }
 
 fn processing(agent: &crate::replay::AgentFrame) -> bool {
@@ -374,7 +411,21 @@ fn processing(agent: &crate::replay::AgentFrame) -> bool {
         )
 }
 
-/// One machinery layer for the nearest observed processor. A filtered seat
+/// The loop of an agent's work in progress: processing, or building.
+fn working(agent: &crate::replay::AgentFrame) -> Option<Sound> {
+    if processing(agent) {
+        return Some(Sound::ProcessWork);
+    }
+    let building = agent.action == "build"
+        && agent.last.as_deref() == Some("build")
+        && matches!(
+            agent.last_result.as_deref(),
+            Some("started" | "pending" | "in_progress")
+        );
+    building.then_some(Sound::Assembly)
+}
+
+/// One work loop for the nearest observed processor or builder. A filtered seat
 /// publishes pending work only for its own scientist. No intent starts it.
 fn machinery(
     speaker: &mut dyn Speaker,
@@ -391,23 +442,23 @@ fn machinery(
                 .iter()
                 .enumerate()
                 .filter(|(i, a)| {
-                    (!seat || own == Some(*i))
-                        && processing(a)
-                        && a.last_tick.is_some_and(|tick| tick <= frame.tick)
+                    (!seat || own == Some(*i)) && a.last_tick.is_some_and(|tick| tick <= frame.tick)
                 })
-                .map(|(_, a)| a)
-                .filter_map(|a| a.x.zip(a.y).map(|(x, y)| Vec2::new(x, y)))
-                .filter(|at| at.is_finite())
-                .min_by(|a, b| {
+                .filter_map(|(_, a)| {
+                    let at = a.x.zip(a.y).map(|(x, y)| Vec2::new(x, y))?;
+                    Some((working(a)?, at))
+                })
+                .filter(|(_, at)| at.is_finite())
+                .min_by(|(_, a), (_, b)| {
                     a.distance_squared(listener.center)
                         .total_cmp(&b.distance_squared(listener.center))
                 })
         })
         .flatten();
-    speaker.work(at.map(|at| {
+    speaker.work(at.map(|(sound, at)| {
         let mut shot = cue_shot(listener, Cue::Process.class(), Some(at));
-        shot.gain *= Cue::Process.trim();
-        shot
+        shot.gain *= 10f32.powf(sound.level() / 20.);
+        (sound, shot)
     }));
 }
 
@@ -428,9 +479,13 @@ fn zones_center(replay: &Replay, ids: &[u32]) -> Option<Vec2> {
     (!points.is_empty()).then(|| points.iter().sum::<Vec2>() / points.len() as f32)
 }
 
+/// How long the ambience takes to step back for a pause or a scene.
+const HUSH_SECONDS: f32 = 0.8;
+
 /// Seat frames contain only the seat's observation. Their own action result
 /// authorizes physical work. Only visible fauna and typed retreat events
-/// can make wildlife sounds on a seat. Other world events are spectator-only.
+/// can make wildlife sounds on a seat, and `seat_alerts` covers the station
+/// and the map. Other world events are spectator-only.
 pub(crate) fn heard(
     before: &Frame,
     after: &Frame,
@@ -444,12 +499,170 @@ pub(crate) fn heard(
         replay,
         seat,
         own,
-        (
-            bank::selected(Sound::ProcessStart),
-            seat || bank::selected(Sound::LeviathanRetreat),
-            bank::selected(Sound::RepelCharge),
-        ),
+        (true, seat || bank::selected(Sound::LeviathanRetreat), true),
     )
+}
+
+fn outpost(replay: &Replay) -> Option<Vec2> {
+    replay
+        .map
+        .zones
+        .iter()
+        .find(|z| z.is_outpost)
+        .map(|z| Vec2::new(z.x, z.y))
+}
+
+/// Ticks out of view that still count as the same meeting with a stalker.
+const GLIMPSE: u64 = 60;
+/// Ticks out of view after which meeting it again is news: longer than a
+/// supply trip, so work beside a stalker does not announce it on every load.
+const AWAY: u64 = 900;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Meeting {
+    /// It comes into view on this tick, for the first time in a long while.
+    Begins,
+    /// Still that meeting, or it has struck since coming into view.
+    Goes,
+    /// Back in view soon after the last time.
+    Again,
+}
+
+/// How the view at `tick`, which shows animal `id`, stands to the earlier ones.
+fn encounter(replay: &Replay, tick: u64, id: u32) -> Meeting {
+    let mut began = tick;
+    let mut struck = false;
+    let end = replay.frames.partition_point(|f| f.tick <= tick);
+    for frame in replay.frames[..end].iter().rev() {
+        if began - frame.tick > AWAY {
+            break;
+        }
+        if frame.fauna.iter().any(|f| f.id == id) {
+            if began - frame.tick > GLIMPSE {
+                return if struck {
+                    Meeting::Goes
+                } else {
+                    Meeting::Again
+                };
+            }
+            began = frame.tick;
+            struck |= frame.events.iter().any(|e| {
+                e.kind.as_deref() == Some("fauna_struck")
+                    && e.fauna.as_ref().and_then(|f| f.fauna_id) == Some(id)
+            });
+        }
+    }
+    if began == tick {
+        Meeting::Begins
+    } else {
+        Meeting::Goes
+    }
+}
+
+/// Seconds after a strike in which the tool stays silent, so its tap does not
+/// sound like a second blow.
+const FLINCH: f32 = 1.0;
+
+/// The cues to play `struck` seconds after a strike. Toasts still get them all.
+fn after_strike(cues: &[Heard], struck: f32) -> Vec<Heard> {
+    let tap = |cue| {
+        matches!(
+            cue,
+            Cue::Gather | Cue::GatherCrystal | Cue::GatherOre | Cue::GatherBiological
+        )
+    };
+    cues.iter()
+        .filter(|h| struck >= FLINCH || !tap(h.cue))
+        .cloned()
+        .collect()
+}
+
+/// The number `Cue::Deposit` and `Cue::Critical` give a reserve.
+fn reserve_index(name: &str) -> u8 {
+    match name {
+        "thermal" => 0,
+        "power" => 1,
+        _ => 2,
+    }
+}
+
+/// Station and map alerts for a seat, from two of its own views. Its gauges
+/// are public. A zone or a route counts only once both views hold it, so
+/// seeing a place for the first time is never news.
+fn seat_alerts(before: &Frame, after: &Frame, replay: &Replay) -> Vec<Heard> {
+    let mut out = Vec::new();
+    let mut push = |cue: Cue, at: Option<Vec2>| {
+        out.push(Heard {
+            cue,
+            at,
+            tick: after.tick,
+        })
+    };
+    let station = outpost(replay);
+    for (name, subsystem) in &replay.subsystems {
+        let max = subsystem.buffer_max;
+        let level = |f: &Frame| f.buffers.as_ref().and_then(|b| b.get(name)).copied();
+        let (Some(old), Some(new)) = (level(before), level(after)) else {
+            continue;
+        };
+        let fell = |mark: f32| max > 0.0 && old > max * mark && new <= max * mark;
+        // One reserve gives one cue: the worst line it crossed.
+        if fell(0.0) {
+            push(
+                if name == "power" {
+                    Cue::PowerDown
+                } else {
+                    Cue::Failed(reserve_index(name))
+                },
+                station,
+            );
+        } else if fell(0.2) {
+            push(Cue::Critical(reserve_index(name)), station);
+        } else if fell(crate::ui::tokens::LOW_FRACTION) {
+            push(Cue::Low, station);
+        }
+    }
+    if let (Some(old), Some(new)) = (&before.zones, &after.zones) {
+        let soft = |t: &str| matches!(t, "thawing" | "thawed");
+        for zone in new {
+            if soft(&zone.terrain)
+                && old
+                    .iter()
+                    .any(|z| z.id == zone.id && !soft(&z.terrain) && z.terrain != "flooded")
+            {
+                let home = replay
+                    .map
+                    .zones
+                    .iter()
+                    .any(|z| z.id == zone.id && z.is_outpost);
+                push(
+                    if home { Cue::Front } else { Cue::Ice },
+                    zone_center(replay, zone.id),
+                );
+            }
+        }
+    }
+    // A route flood has no event. The seat learns of it by looking.
+    if let (Some(old), Some(new)) = (&before.routes, &after.routes)
+        && let Some(route) = new.iter().find(|r| {
+            r.terrain == "flooded" && old.iter().any(|o| o.id == r.id && o.terrain != "flooded")
+        })
+    {
+        let line = replay.map.routes.iter().find(|r| r.id == Some(route.id));
+        push(
+            Cue::Flood,
+            line.map(|r| (Vec2::from(r.a) + Vec2::from(r.b)) / 2.0),
+        );
+    }
+    if after
+        .events
+        .iter()
+        .filter(|e| e.tick.is_none_or(|t| t <= after.tick))
+        .any(|e| e.kind.as_deref() == Some("disaster") && e.effect.as_deref() == Some("plague"))
+    {
+        push(Cue::Plague, station);
+    }
+    out
 }
 
 fn heard_with_phases(
@@ -473,6 +686,9 @@ fn heard_with_phases(
             continue;
         }
         let old = before.agents.get(i);
+        if old.is_some_and(|old| just_selected(old, agent)) {
+            continue;
+        }
         if processing(agent)
             && agent.last_tick.is_some_and(|tick| tick <= after.tick)
             && !old.is_some_and(processing)
@@ -512,7 +728,7 @@ fn heard_with_phases(
         }
         let at = agent.x.zip(agent.y).map(|(x, y)| Vec2::new(x, y));
         match agent.last.as_deref() {
-            Some("deposit") => push(Cue::Deposit(lane(before, after)), at),
+            Some("deposit") => push(Cue::Deposit(rising_reserve(before, after)), at),
             Some("process") => push(Cue::Process, at),
             Some("gather") if !agent.own_action_observed => push(Cue::Gather, at),
             Some("repel") => push(Cue::Repel, at),
@@ -558,8 +774,11 @@ fn heard_with_phases(
         for (i, animal) in after.fauna.iter().enumerate() {
             let cue = match animal.kind.as_str() {
                 "trellis_grazer" | "grazer" => Cue::Grazer,
+                "ore_mite" => Cue::OreMite,
                 "leviathan" if !responding => Cue::Leviathan,
-                "stalker" => Cue::Stalker,
+                "stalker" if encounter(replay, after.tick, animal.id) == Meeting::Begins => {
+                    Cue::Stalker
+                }
                 _ => continue,
             };
             if !before
@@ -575,15 +794,27 @@ fn heard_with_phases(
                 });
             }
         }
+        for event in &after.events {
+            if event.kind.as_deref() == Some("fauna_struck") {
+                let struck = event.fauna.as_ref().and_then(|f| f.agent);
+                out.push(Heard {
+                    cue: Cue::Struck,
+                    at: struck
+                        .and_then(|id| after.agents.get(id as usize))
+                        .and_then(|a| a.x.zip(a.y))
+                        .map(|(x, y)| Vec2::new(x, y)),
+                    tick: after.tick,
+                });
+            }
+        }
+        // A frame without the seat's own scientist is not a view of its own.
+        if own.is_some() {
+            out.extend(seat_alerts(before, after, replay));
+        }
         return out;
     }
 
-    let outpost = replay
-        .map
-        .zones
-        .iter()
-        .find(|z| z.is_outpost)
-        .map(|z| Vec2::new(z.x, z.y));
+    let outpost = outpost(replay);
     if before.power_ok == Some(true) && after.power_ok == Some(false) {
         push(Cue::PowerDown, outpost);
     }
@@ -599,22 +830,24 @@ fn heard_with_phases(
             && *prior >= max * 0.2
             && *current < max * 0.2
         {
-            push(Cue::Critical, outpost);
+            push(Cue::Critical(reserve_index(name)), outpost);
             critical = true;
         }
     }
     if before.tick / 120 != after.tick / 120
         && !critical
-        && replay.subsystems.iter().any(|(name, subsystem)| {
-            subsystem.buffer_max > 0.0
-                && after
-                    .buffers
-                    .as_ref()
-                    .and_then(|b| b.get(name))
-                    .is_some_and(|value| *value < subsystem.buffer_max * 0.2)
-        })
+        && let Some((name, _)) = replay
+            .subsystems
+            .iter()
+            .filter(|(_, subsystem)| subsystem.buffer_max > 0.0)
+            .filter_map(|(name, subsystem)| {
+                let value = after.buffers.as_ref()?.get(name)?;
+                Some((name, value / subsystem.buffer_max))
+            })
+            .filter(|(_, left)| *left < 0.2)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
     {
-        push(Cue::Critical, outpost);
+        push(Cue::Critical(reserve_index(name)), outpost);
     }
     if let (Some(old), Some(new)) = (&before.zones, &after.zones) {
         for zone in new {
@@ -648,7 +881,11 @@ fn heard_with_phases(
         let at = fauna_at(event.fauna.as_ref().and_then(|f| f.fauna_id))
             .or_else(|| zones_center(replay, &event.zones));
         match event.kind.as_deref() {
-            Some("subsystem_failed") => push(Cue::Failed, outpost),
+            Some("subsystem_failed") => {
+                let name = event.text.trim_start_matches("subsystem_failed: ");
+                let name = name.split(' ').next().unwrap_or_default();
+                push(Cue::Failed(reserve_index(name)), outpost);
+            }
             Some("fauna_spawned") => {
                 let kind = event.text.to_ascii_lowercase();
                 let cue = if kind.contains("leviathan") {
@@ -762,6 +999,14 @@ pub(crate) fn heard_interval(
                     tick: c.tick.ceil() as u64,
                 }),
         );
+        for i in previous + 1..=index {
+            out.extend(stowed(
+                &replay.frames[i - 1],
+                &replay.frames[i],
+                own.filter(|_| seat),
+                table,
+            ));
+        }
     }
     out.sort_by_key(|h| {
         (
@@ -771,6 +1016,42 @@ pub(crate) fn heard_interval(
     });
     out.truncate(budget);
     out
+}
+
+/// A load with no hand contact to sound it: the scientist walked on, or began
+/// the next dig, before the seat saw this one succeed. The pack filling while
+/// they dig is the sign, and the sound.
+fn stowed(
+    before: &Frame,
+    after: &Frame,
+    own: Option<usize>,
+    table: &crate::fx::beats::BeatTable,
+) -> Option<Heard> {
+    let own = own?;
+    let (old, me) = (before.agents.get(own)?, after.agents.get(own)?);
+    let seen = |a: &crate::replay::AgentFrame| a.own_action_observed && a.own_inventory_complete;
+    // A success seen here has its contact, or no site in view to place one.
+    let contact = me.last.as_deref() == Some("gather")
+        && me.last_result.as_deref() == Some("success")
+        && (me.action != "move"
+            || me
+                .last_tick
+                .is_some_and(|tick| table.has_contact(own, tick)));
+    if old.action != "gather" || !seen(old) || !seen(me) || contact {
+        return None;
+    }
+    let material = [
+        ContactMaterial::Crystal,
+        ContactMaterial::Ore,
+        ContactMaterial::Biological,
+    ]
+    .into_iter()
+    .find(|&m| m.with_gain(Some(&old.carrying), &me.carrying) == m)?;
+    Some(Heard {
+        cue: gather_cue(material),
+        at: me.x.zip(me.y).map(|(x, y)| Vec2::new(x, y)),
+        tick: after.tick,
+    })
 }
 
 pub(crate) fn gather_cue(material: ContactMaterial) -> Cue {
@@ -794,6 +1075,7 @@ fn voice(
     heard: &[Heard],
     listener: &Listener,
     duck: &mut Duck,
+    deposit_delay: f32,
 ) {
     let mut played = Vec::new();
     for h in heard {
@@ -809,10 +1091,12 @@ fn voice(
         if let Some(speaker) = speaker.as_deref_mut() {
             let shot = cue_shot(listener, class, h.at);
             let shot = Shot {
-                gain: shot.gain * h.cue.trim(),
                 delay: STAGGER * (played.len() - 1) as f32
                     + if h.cue == Cue::LeviathanRetreat {
-                        0.2
+                        // The pulse lands, then the animal answers.
+                        0.65
+                    } else if matches!(h.cue, Cue::Deposit(_)) {
+                        deposit_delay
                     } else {
                         0.0
                     },
@@ -833,6 +1117,10 @@ fn ambience(
 ) {
     let levels = layer_levels(listener, &emitters(replay, frame));
     for (layer, (gain, pan, cutoff)) in Layer::ALL.into_iter().zip(levels) {
+        // The seat's own scientist sets these (`cues::field`).
+        if matches!(layer, Layer::Storm | Layer::Warning | Layer::Surge) {
+            continue;
+        }
         speaker.layer(layer, if on { gain } else { 0.0 }, pan, cutoff);
     }
 }
@@ -960,6 +1248,14 @@ fn update(
     mut heard_out: MessageWriter<Heard>,
 ) {
     audio.duck.update(time.delta_secs());
+    let step = time.delta_secs() / HUSH_SECONDS;
+    audio.hush = if audio.quiet {
+        (audio.hush + step).min(1.0)
+    } else {
+        (audio.hush - step).max(0.0)
+    };
+    audio.processed += time.delta_secs();
+    audio.struck += time.delta_secs();
     let mut speaker = output.speaker(&mix);
     let listener = listener(rig.as_deref(), eye.single().ok(), &replay);
     audio.listener = Some(listener);
@@ -968,7 +1264,7 @@ fn update(
         return;
     };
     let index = replay.sample(playback.tick).a;
-    let reset = audio.generation != replay.generation
+    let reset = audio.generation != replay.timeline()
         || audio.last_index.is_none()
         || playback.tick < audio.last_tick
         || index < audio.last_index.unwrap_or(0);
@@ -977,10 +1273,11 @@ fn update(
             speaker.stop();
         }
         audio.active = false;
-        audio.generation = replay.generation;
+        audio.generation = replay.timeline();
         audio.last_index = Some(index);
         audio.last_tick = playback.tick;
-        audio.end_played = false;
+        // Joining a shift that is already over is not its ending.
+        audio.end_played = audio.seat && seat_state.as_ref().is_some_and(|s| s.end.is_some());
         return;
     }
     let previous = audio.last_index.unwrap_or(index);
@@ -995,8 +1292,10 @@ fn update(
         && (!reached_end || !audio.end_played);
     let ending = reached_end && !audio.end_played && audio.active;
     let active = normal_speed || ending;
+    // The ending rings into whatever the game shows next.
     if audio.active
         && !active
+        && !audio.end_played
         && let Some(speaker) = speaker.as_deref_mut()
     {
         speaker.stop();
@@ -1014,13 +1313,21 @@ fn update(
             .map(|id| id as usize);
         cues = heard_interval(&replay, previous_tick, playback.tick, audio.seat, own, 4);
     }
-    if active && !audio.seat && ending {
-        let won = replay.episode.outcome.as_deref().is_some_and(|v| {
-            matches!(
-                v.to_ascii_lowercase().as_str(),
-                "win" | "success" | "victory"
-            )
-        });
+    // A seat's own result closes its shift; its replay carries no outcome.
+    let result = seat_state
+        .as_ref()
+        .filter(|_| audio.seat)
+        .and_then(|s| s.end.as_ref())
+        .map(|end| end.outcome.as_str());
+    let closing = if audio.seat {
+        result.is_some() && !audio.end_played
+    } else {
+        active && ending
+    };
+    if closing {
+        let won = result
+            .or(replay.episode.outcome.as_deref())
+            .is_some_and(won);
         cues.push(Heard {
             cue: if won { Cue::Win } else { Cue::Loss },
             at: None,
@@ -1028,11 +1335,33 @@ fn update(
         });
         audio.end_played = true;
     }
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    for h in &cues {
+        device::note("cue", h.cue);
+    }
+    if cues.iter().any(|h| h.cue == Cue::Process) {
+        audio.processed = 0.0;
+    }
+    // Goods handed over as they leave the processor: one sound, then the other.
+    let after_process = if audio.processed < 0.5 { 0.9 } else { 0.0 };
+    if cues.iter().any(|h| h.cue == Cue::Struck) {
+        audio.struck = 0.0;
+    }
+    let mut sounding = after_strike(&cues, audio.struck);
+    // Where it is care, `Moment::Treatment` is its sound, not the lock.
+    if seat_state.as_ref().is_some_and(|s| {
+        s.latest
+            .as_ref()
+            .is_some_and(|v| crate::seat::treatment::treats(&v.obs))
+    }) {
+        sounding.retain(|h| h.cue != Cue::Quarantine);
+    }
     voice(
         speaker.as_deref_mut().map(|s| s as &mut dyn Speaker),
-        &cues,
+        &sounding,
         &listener,
         &mut audio.duck,
+        after_process,
     );
     heard_out.write_batch(cues);
 
@@ -1073,14 +1402,12 @@ fn ui_sounds(
             continue;
         }
         *next_hover = now + 0.17;
-        let _ = speaker.play(request.sound(), Bus::Ui, Shot::flat(request.gain()));
+        let _ = speaker.play(request.sound(), Bus::Ui, Shot::flat(1.0));
     }
-    let duck = |bus| {
-        if bus == Bus::Ambience {
-            audio.duck.gain()
-        } else {
-            1.0
-        }
+    let duck = |bus| match bus {
+        Bus::Ambience => audio.duck.gain() * 10f32.powf(-9.0 * audio.hush / 20.0),
+        Bus::Music => audio.duck.music(),
+        _ => 1.0,
     };
     speaker.buses(
         if mix.enabled { mix.master } else { 0.0 },
@@ -1232,6 +1559,184 @@ mod tests {
     }
 
     #[test]
+    fn a_seat_hears_each_reserve_cross_a_line_once() {
+        let mut replay = Replay::default();
+        for name in ["power", "thermal"] {
+            replay.subsystems.insert(
+                name.into(),
+                crate::replay::SubsystemInfo { buffer_max: 100.0 },
+            );
+        }
+        let at = |tick, power: f32, thermal: f32| Frame {
+            tick,
+            buffers: Some(
+                [
+                    ("power".to_string(), power),
+                    ("thermal".to_string(), thermal),
+                ]
+                .into(),
+            ),
+            ..default()
+        };
+        let next = |a: &Frame, b: &Frame| cues(a, b, &replay, true, Some(0));
+        assert_eq!(next(&at(1, 31., 60.), &at(2, 30., 60.)), vec![Cue::Low]);
+        assert!(next(&at(2, 30., 60.), &at(120, 29., 60.)).is_empty());
+        assert_eq!(
+            next(&at(3, 21., 60.), &at(4, 19., 60.)),
+            vec![Cue::Critical(1)]
+        );
+        assert!(next(&at(119, 19., 60.), &at(121, 18., 60.)).is_empty());
+        assert_eq!(next(&at(5, 1., 60.), &at(6, 0., 60.)), vec![Cue::PowerDown]);
+        assert_eq!(next(&at(5, 60., 1.), &at(6, 60., 0.)), vec![Cue::Failed(0)]);
+        assert!(next(&at(6, 0., 0.), &at(7, 0., 0.)).is_empty());
+    }
+
+    #[test]
+    fn a_seat_hears_a_place_change_only_after_seeing_it_before() {
+        let mut replay = Replay::default();
+        replay.map.zones = busy_frames().0.map.zones;
+        replay.map.zones.truncate(1);
+        replay.map.zones[0].id = 4;
+        replay.map.zones[0].is_outpost = false;
+        let zone = |terrain: &str| ZoneFrame {
+            id: 4,
+            terrain: terrain.into(),
+            thaw: 0.0,
+            bio: 0.0,
+        };
+        let route = |terrain: &str| crate::replay::RouteFrame {
+            id: 9,
+            terrain: terrain.into(),
+            ok: terrain != "flooded",
+        };
+        let view = |zones: Vec<ZoneFrame>, routes| Frame {
+            zones: Some(zones),
+            routes: Some(routes),
+            ..default()
+        };
+        let next = |a: &Frame, b: &Frame| cues(a, b, &replay, true, Some(0));
+        let unseen = view(vec![], vec![]);
+        let frozen = view(vec![zone("frozen")], vec![route("frozen")]);
+        let changed = view(vec![zone("thawing")], vec![route("flooded")]);
+        assert!(next(&unseen, &changed).is_empty());
+        assert_eq!(next(&frozen, &changed), vec![Cue::Ice, Cue::Flood]);
+        assert!(next(&changed, &changed).is_empty());
+        // Another seat's frame, or no seat at all, hears none of it.
+        assert!(cues(&frozen, &changed, &replay, true, None).is_empty());
+        let mut blight = frozen.clone();
+        blight.events.push(EventFrame {
+            kind: Some("disaster".into()),
+            effect: Some("plague".into()),
+            ..default()
+        });
+        assert_eq!(next(&frozen, &blight), vec![Cue::Plague]);
+    }
+
+    fn stalker_views(seen: impl Fn(u64) -> bool, struck: Option<u64>) -> Replay {
+        let mut replay = Replay::default();
+        for tick in (0..3000).step_by(10) {
+            let mut frame = Frame {
+                tick,
+                agents: vec![AgentFrame {
+                    x: Some(5.),
+                    y: Some(6.),
+                    ..default()
+                }],
+                ..default()
+            };
+            if seen(tick) {
+                frame.fauna.push(FaunaFrame {
+                    id: 7,
+                    kind: "stalker".into(),
+                    ..default()
+                });
+            }
+            if struck == Some(tick) {
+                frame.events.push(EventFrame {
+                    kind: Some("fauna_struck".into()),
+                    fauna: Some(crate::replay::EventFauna {
+                        fauna_id: Some(7),
+                        agent: Some(0),
+                        ..default()
+                    }),
+                    ..default()
+                });
+            }
+            replay.frames.push(frame);
+        }
+        replay
+    }
+
+    fn stalker_cues(replay: &Replay) -> Vec<(u64, Cue)> {
+        replay
+            .frames
+            .windows(2)
+            .flat_map(|w| heard(&w[0], &w[1], replay, true, Some(0)))
+            .map(|h| (h.tick, h.cue))
+            .collect()
+    }
+
+    #[test]
+    fn a_stalker_is_announced_once_through_a_run_of_trips() {
+        // In view for 260 of every 400 ticks, as on two-load trips.
+        let trips = stalker_views(|t| t >= 200 && (t - 200) % 400 < 260, None);
+        assert_eq!(stalker_cues(&trips), vec![(200, Cue::Stalker)]);
+        // Gone for longer than a trip, it is news again.
+        let twice = stalker_views(|t| (200..500).contains(&t) || t >= 1500, None);
+        assert_eq!(
+            stalker_cues(&twice),
+            vec![(200, Cue::Stalker), (1500, Cue::Stalker)]
+        );
+    }
+
+    #[test]
+    fn a_meeting_lasts_through_a_glimpse_and_a_strike_makes_one_of_a_return() {
+        let blink = stalker_views(|t| t >= 200 && t != 300, None);
+        assert_eq!(encounter(&blink, 290, 7), Meeting::Goes);
+        assert_eq!(encounter(&blink, 2900, 7), Meeting::Goes);
+        let back = |t| (200..500).contains(&t) || t >= 700;
+        let quiet = stalker_views(back, None);
+        assert_eq!(encounter(&quiet, 700, 7), Meeting::Again);
+        assert_eq!(encounter(&quiet, 900, 7), Meeting::Again);
+        let hit = stalker_views(back, Some(800));
+        assert_eq!(encounter(&hit, 790, 7), Meeting::Again);
+        assert_eq!(encounter(&hit, 900, 7), Meeting::Goes);
+    }
+
+    #[test]
+    fn a_strike_in_view_sounds_at_the_scientist() {
+        let replay = stalker_views(|t| t >= 200, Some(330));
+        assert_eq!(
+            stalker_cues(&replay),
+            vec![(200, Cue::Stalker), (330, Cue::Struck)]
+        );
+        let h = heard(
+            &replay.frames[32],
+            &replay.frames[33],
+            &replay,
+            true,
+            Some(0),
+        );
+        assert_eq!(h[0].at, Some(Vec2::new(5., 6.)));
+        assert_eq!(h[0].cue.class(), Class::Alert);
+    }
+
+    #[test]
+    fn the_tool_is_silent_just_after_a_strike() {
+        let cues = [Cue::Struck, Cue::GatherCrystal, Cue::Critical(0)].map(|cue| Heard {
+            cue,
+            at: None,
+            tick: 1,
+        });
+        let kept = |struck| -> Vec<Cue> {
+            let kept = after_strike(&cues, struck);
+            kept.iter().map(|h| h.cue).collect()
+        };
+        assert_eq!(kept(0.6), [Cue::Struck, Cue::Critical(0)]);
+        assert_eq!(kept(1.1).len(), 3);
+    }
+
+    #[test]
     fn seat_hears_a_sighting_once_per_herd() {
         let old = Frame::default();
         let mut now = Frame {
@@ -1255,10 +1760,105 @@ mod tests {
         let mut later = now.clone();
         later.fauna.remove(0);
         assert!(cues(&now, &later, &map, true, Some(0)).is_empty());
+        later.fauna[0].kind = "ore_mite".into();
+        assert_eq!(cues(&now, &later, &map, true, Some(0)), vec![Cue::OreMite]);
         later.fauna[0].kind = "leviathan".into();
         assert_eq!(
             cues(&now, &later, &map, true, Some(0)),
             vec![Cue::Leviathan]
+        );
+    }
+
+    #[test]
+    fn a_load_sounds_when_the_pack_fills_without_a_hand_contact() {
+        let mut old = Frame {
+            tick: 9,
+            agents: vec![crate::replay::AgentFrame::default()],
+            ..default()
+        };
+        let me = &mut old.agents[0];
+        me.own_action_observed = true;
+        me.own_inventory_complete = true;
+        me.action = "gather".into();
+        me.carrying = vec!["xenoflora_sample x1".into()];
+        let mut new = old.clone();
+        new.tick = 10;
+        new.agents[0].carrying = vec!["xenoflora_sample x2".into()];
+        let table = crate::fx::beats::BeatTable::default();
+        let cue = |old: &Frame, new: &Frame| stowed(old, new, Some(0), &table).map(|h| h.cue);
+        // The next dig has already begun, or they are walking off.
+        assert_eq!(cue(&old, &new), Some(Cue::GatherBiological));
+        new.agents[0].action = "move".into();
+        assert_eq!(cue(&old, &new), Some(Cue::GatherBiological));
+        assert_eq!(cue(&new, &new), None, "once");
+        assert!(stowed(&old, &new, None, &table).is_none());
+        old.agents[0].action = "move".into();
+        assert_eq!(cue(&old, &new), None, "handed over, not dug");
+    }
+
+    #[test]
+    fn a_deposit_needs_a_single_observed_gain_to_name_a_reserve() {
+        let (replay, mut old, mut new) = busy_frames();
+        let buffers = |heat, power, filters| {
+            Some(
+                [
+                    ("thermal".into(), heat),
+                    ("power".into(), power),
+                    ("biofilter".into(), filters),
+                ]
+                .into(),
+            )
+        };
+        old.buffers = buffers(30., 30., 30.);
+        for (values, expected) in [
+            (buffers(25., 25., 25.), None),
+            (buffers(29., 12., 28.), None),
+            (buffers(30., 30., 30.), None),
+            (buffers(34., 33., 29.), None),
+            (buffers(29., 34., 28.), Some(1)),
+            (None, None),
+        ] {
+            new.buffers = values;
+            let cues = heard(&old, &new, &replay, true, Some(0));
+            assert!(
+                cues.iter().any(|h| h.cue == Cue::Deposit(expected)),
+                "{cues:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn switching_scientists_does_not_replay_their_last_delivery() {
+        let mut old = Frame {
+            tick: 9,
+            agents: vec![crate::replay::AgentFrame::default(); 2],
+            buffers: Some([("thermal".into(), 5.0), ("biofilter".into(), 5.0)].into()),
+            ..default()
+        };
+        old.agents[0].own_action_observed = true;
+        let mut new = old.clone();
+        new.tick = 10;
+        new.agents[0].own_action_observed = false;
+        let chosen = &mut new.agents[1];
+        chosen.own_action_observed = true;
+        chosen.last = Some("deposit".into());
+        chosen.last_result = Some("success".into());
+        chosen.last_tick = Some(8);
+        let cues = |old: &Frame, new: &Frame| -> Vec<Cue> {
+            heard(old, new, &Replay::default(), true, Some(1))
+                .iter()
+                .map(|h| h.cue)
+                .collect()
+        };
+        assert!(cues(&old, &new).is_empty());
+        let mut next = new.clone();
+        next.tick = 11;
+        next.agents[1].last_tick = Some(11);
+        next.buffers = Some([("thermal".into(), 4.9), ("biofilter".into(), 9.0)].into());
+        assert_eq!(
+            cues(&new, &next),
+            [Cue::Deposit(Some(2))],
+            "their next one counts"
         );
     }
 
@@ -1352,6 +1952,8 @@ mod tests {
             .cue,
             Cue::Process
         );
+        let mut pending = pending;
+        pending.agents[0].own_action_observed = true;
         new.agents[0].own_action_observed = true;
         new.agents[0].last_tick = Some(12);
         assert!(
@@ -1459,7 +2061,7 @@ mod tests {
             .collect();
         assert_eq!(
             cues,
-            vec![Cue::Critical, Cue::Gather, Cue::Process, Cue::Gather],
+            vec![Cue::Critical(0), Cue::Gather, Cue::Process, Cue::Gather],
             "the alert survives the budget, the work keeps its order"
         );
     }
@@ -1533,7 +2135,7 @@ mod tests {
             assert_eq!(gather_cue(material), cue);
             assert_eq!(cue.sound(), sound);
             assert_eq!(cue.class(), Class::Action);
-            assert_eq!(cue.trim(), Cue::Gather.trim());
+
             assert_eq!(
                 crate::ui::toasts::cue_toast(cue).unwrap().title,
                 "Sample gathered"
@@ -1546,12 +2148,12 @@ mod tests {
     struct Recorder {
         plays: Vec<(Sound, Bus, f32, f32)>,
         layers: Vec<(Layer, f32, f32)>,
-        work: Vec<Option<Shot>>,
+        work: Vec<Option<(Sound, Shot)>>,
     }
 
     impl Speaker for Recorder {
-        fn work(&mut self, shot: Option<Shot>) {
-            self.work.push(shot);
+        fn work(&mut self, work: Option<(Sound, Shot)>) {
+            self.work.push(work);
         }
         fn play(&mut self, sound: Sound, bus: Bus, shot: Shot) -> bool {
             self.plays.push((sound, bus, shot.gain, shot.pan));
@@ -1601,7 +2203,15 @@ mod tests {
             output.work.last().unwrap().is_none(),
             "missing seat identity cannot hear a scientist's work"
         );
-        frame.agents[0].own_work_pending = true;
+        let me = &mut frame.agents[0];
+        (me.action, me.last) = ("build".into(), Some("build".into()));
+        machinery(&mut output, &frame, &listener, true, true, Some(0));
+        let heard = output.work.last().unwrap().as_ref();
+        assert_eq!(heard.map(|(sound, _)| *sound), Some(Sound::Assembly));
+        frame.agents[0].last_result = Some("success".into());
+        machinery(&mut output, &frame, &listener, true, true, Some(0));
+        assert!(output.work.last().unwrap().is_none(), "it stops when built");
+        frame.agents[0].last_result = Some("pending".into());
         frame.agents[0].x = Some(f32::NAN);
         machinery(&mut output, &frame, &listener, true, true, Some(0));
         assert!(
@@ -1695,27 +2305,28 @@ mod tests {
         let mut spectator = Recorder::default();
         let mut duck = Duck::default();
         let all = heard_between(&replay, 0, 1, false, None, 8);
-        voice(Some(&mut spectator), &all, &listener, &mut duck);
+        voice(Some(&mut spectator), &all, &listener, &mut duck, 0.0);
         let sounds: Vec<Sound> = spectator.plays.iter().map(|p| p.0).collect();
         assert!(sounds.contains(&Sound::Gather) && sounds.contains(&Sound::Leviathan));
         assert!(duck.gain() < 1.0);
 
-        // Seat 0 hears its own deposit, placed at itself, and nothing else:
-        // no teammate, no fauna, no alert, and so no ducking.
+        // Seat 0 hears its own deposit, placed at itself, and the thaw of a
+        // zone in its own map: no teammate, no unseen fauna.
         let mut seat = Recorder::default();
         let mut duck = Duck::default();
         let cues = heard_between(&replay, 0, 1, true, Some(0), 8);
-        voice(Some(&mut seat), &cues, &listener, &mut duck);
-        assert_eq!(seat.plays.len(), 1);
-        let (sound, bus, _, pan) = seat.plays[0];
-        assert!(matches!(
-            sound,
-            Sound::DepositThermal | Sound::DepositPower | Sound::DepositBio
-        ));
+        voice(Some(&mut seat), &cues, &listener, &mut duck, 0.0);
+        assert_eq!(seat.plays.len(), 2);
+        assert_eq!(cues.iter().filter(|h| h.cue == Cue::Front).count(), 1);
+        let deposit = cues
+            .iter()
+            .find(|h| matches!(h.cue, Cue::Deposit(_)))
+            .unwrap();
+        let (sound, bus, _, pan) = *seat.plays.iter().find(|p| p.0 != Sound::Front).unwrap();
+        assert_eq!(sound, Sound::CargoOut);
         assert_eq!(bus, Bus::World);
         assert_eq!(pan, listener.place(Vec2::new(10.0, 0.0), 1.0).1);
-        assert_eq!(cues[0].at, Some(Vec2::new(10.0, 0.0)));
-        assert_eq!(duck.gain(), 1.0);
+        assert_eq!(deposit.at, Some(Vec2::new(10.0, 0.0)));
 
         // A seat with no scientist of its own hears nothing.
         assert!(heard_between(&replay, 0, 1, true, None, 8).is_empty());
@@ -1770,9 +2381,16 @@ mod tests {
                 let heard =
                     heard_between(&replay, n - 2, n - 1, true, Some(hello.seat as usize), 8);
                 for h in &heard {
-                    assert!(h.cue.class() == Class::Action, "{h:?}");
+                    assert!(
+                        h.cue.class() == Class::Action
+                            || matches!(
+                                h.cue,
+                                Cue::Low | Cue::Critical(_) | Cue::Front | Cue::Flood
+                            ),
+                        "{h:?}"
+                    );
                 }
-                voice(Some(&mut out), &heard, &listener, &mut duck);
+                voice(Some(&mut out), &heard, &listener, &mut duck, 0.0);
             }
             plays += out.plays.len();
         }
@@ -1833,27 +2451,28 @@ mod tests {
         // Two batches of routine work, each sound a voice of its own.
         for batch in [
             [
-                Cue::Deposit(0),
-                Cue::Deposit(1),
-                Cue::Deposit(2),
+                Cue::Deposit(Some(0)),
+                Cue::Deposit(Some(1)),
+                Cue::Deposit(Some(2)),
                 Cue::Process,
             ],
             [Cue::Gather, Cue::Repel, Cue::Quarantine, Cue::Ice],
         ] {
-            voice(Some(&mut tap), &heard(&batch), &listener, &mut duck);
+            voice(Some(&mut tap), &heard(&batch), &listener, &mut duck, 0.0);
             render(&slot, &mut out, 441);
         }
         assert!(tap.played.iter().all(|p| p.1), "{:?}", tap.played);
         tap.played.clear();
         voice(
             Some(&mut tap),
-            &heard(&[Cue::Critical, Cue::Win]),
+            &heard(&[Cue::Critical(0), Cue::Win]),
             &listener,
             &mut duck,
+            0.0,
         );
         assert_eq!(
             tap.played,
-            vec![(Sound::Critical, true), (Sound::Win, true)],
+            vec![(Sound::Alarm, true), (Sound::Win, true)],
             "the alert and the stinger play"
         );
     }
@@ -1898,8 +2517,8 @@ mod tests {
                 );
                 played
             }
-            fn work(&mut self, shot: Option<Shot>) {
-                self.engine.work(shot);
+            fn work(&mut self, work: Option<(Sound, Shot)>) {
+                self.engine.work(work);
             }
             fn layer(&mut self, layer: Layer, gain: f32, pan: f32, cutoff: f32) {
                 self.engine.layer(layer, gain, pan, cutoff);
@@ -2082,7 +2701,7 @@ mod tests {
             let index = replay.sample(tick).a;
             if index >= last {
                 let heard = heard_interval(&replay, last_tick, tick, own.is_some(), own, 4);
-                voice(Some(&mut tap), &heard, &listener, &mut duck);
+                voice(Some(&mut tap), &heard, &listener, &mut duck, 0.0);
                 count += heard.len();
             }
             last = index;

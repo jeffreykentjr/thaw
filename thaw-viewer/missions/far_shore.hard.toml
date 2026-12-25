@@ -1,0 +1,28 @@
+# Snow cuts the southern trail. Keep both thaws triggered by the controls.
+[params]
+tick_compression = 2.5
+
+[outpost]
+thermal = { initial_buffer = 26.0, buffer_max = 40.0, drain_rate = 0.014 }
+power = { initial_buffer = 26.0, buffer_max = 40.0, drain_rate = 0.014 }
+biofilter = { initial_buffer = 38.0, buffer_max = 40.0, drain_rate = 0.01 }
+
+[[disasters]]
+id = 1
+trigger = { type = "when_interaction_used", interaction_id = 41 }
+effect = { type = "thaw_surge", zones = [121, 128], amount = 0.6 }
+
+[[disasters]]
+id = 2
+trigger = { type = "when_interaction_used", interaction_id = 42 }
+effect = { type = "thaw_surge", zones = [135, 142], amount = 0.72 }
+
+[[disasters]]
+id = 3
+trigger = { type = "at_tick", tick = 3600 }
+effect = { type = "set_route_open", route_id = 4, open = false }
+
+[[disasters]]
+id = 4
+trigger = { type = "after_disaster", disaster_id = 3, delay = 800 }
+effect = { type = "set_route_open", route_id = 4, open = true }
