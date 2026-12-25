@@ -17,9 +17,11 @@ non-empty `schedule` or a `schedule_draw` block, whatever its count and
 dry_run (the sim's `CorruptionConfig::has_schedule`).
 
 `observation_has_corruption(obs)` answers the same question from a wire
-observation: the sim adds `quarantined_until` (every scientist, sorted) only
-on such configs. The renders key on it, so a render that is not handed the
-settings still leaks nothing.
+observation: the sim adds `station_log` (the public deposit log) only on
+such configs. The renders key on it, so a render that is not handed the
+settings still leaks nothing. `quarantined_until` alone does not mean a
+schedule: the sim also sends it where quarantine treats exposure corruption,
+and nothing is hidden there.
 """
 
 from __future__ import annotations
@@ -124,8 +126,8 @@ def corruption_settings(parsed_toml: dict | None) -> CorruptionSettings | None:
 
 def observation_has_corruption(obs: dict | None) -> bool:
     """True when a wire observation comes from a config with a corruption
-    schedule: the sim sends quarantined_until only there."""
-    return isinstance(obs, dict) and obs.get("quarantined_until") is not None
+    schedule: the sim sends station_log only there."""
+    return isinstance(obs, dict) and obs.get("station_log") is not None
 
 
 def any_observation_has_corruption(*observations) -> bool:

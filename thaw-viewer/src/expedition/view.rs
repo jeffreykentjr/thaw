@@ -34,6 +34,81 @@ fn point(p: Position2D) -> SeatPoint {
     }
 }
 
+/// The exposure rules every agent can read in the `rules` answer, taken from
+/// the same config. A hidden corruption schedule runs with exposure off, so
+/// it yields nothing here.
+pub fn exposure(config: &str) -> Result<Option<SeatExposure>, String> {
+    let config: toml::Table = config.parse().map_err(|e| format!("{e}"))?;
+    let Some(corruption) = config.get("corruption").and_then(|c| c.as_table()) else {
+        return Ok(None);
+    };
+    let number = |key: &str| {
+        let value = corruption.get(key)?;
+        value.as_float().or(value.as_integer().map(|i| i as f64))
+    };
+    if number("base_rate").is_none_or(|rate| rate <= 0.) {
+        return Ok(None);
+    }
+    let onset = number("onset_threshold").ok_or("exposure has no onset level")?;
+    let treatment = corruption
+        .get("quarantine")
+        .map(|q| q.clone().try_into::<thaw_sim::config::QuarantineConfig>())
+        .transpose()
+        .map_err(|e| e.to_string())?
+        .map(|q| SeatTreatment {
+            file_ticks: q.file_ticks,
+            duration_ticks: q.duration_ticks,
+            cure: q.cure,
+            blocks_work: q.blocks_work,
+        });
+    Ok(Some(SeatExposure { onset, treatment }))
+}
+
+/// The thaw levels at which a deposit opens and melts away.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Gate {
+    opens: Option<f64>,
+    melts: Option<f64>,
+}
+
+/// Every deposit's gate, by zone and material. The seat gets one only for a
+/// deposit in view, so a site nobody has seen gives nothing away. Two unlike
+/// deposits of one material at a site cannot be told apart and get none.
+fn gates(config: &str) -> Result<BTreeMap<(u32, String), Gate>, String> {
+    let config: toml::Table = config.parse().map_err(|e| format!("{e}"))?;
+    let mut gates = BTreeMap::new();
+    for node in config
+        .get("resources")
+        .and_then(|r| r.as_array())
+        .into_iter()
+        .flatten()
+    {
+        let level = |key: &str| {
+            let value = node.get(key)?;
+            value.as_float().or(value.as_integer().map(|i| i as f64))
+        };
+        let (Some(zone), Some(kind)) = (
+            node.get("zone_id").and_then(|z| z.as_integer()),
+            node.get("resource_type").and_then(|k| k.as_str()),
+        ) else {
+            continue;
+        };
+        let gate = Gate {
+            opens: level("requires_thaw_level").filter(|l| *l > 0.),
+            melts: level("degrade_at_thaw_level"),
+        };
+        gates
+            .entry((zone as u32, crate::adapter::snake_case(kind)))
+            .and_modify(|g| {
+                if *g != gate {
+                    *g = Gate::default();
+                }
+            })
+            .or_insert(gate);
+    }
+    Ok(gates)
+}
+
 pub fn episode(info: &EpisodeInfo) -> Result<SeatEpisode, String> {
     let mut groups = vec![];
     for criterion in info.scenario_criteria.iter().flatten() {
@@ -86,6 +161,16 @@ pub fn episode(info: &EpisodeInfo) -> Result<SeatEpisode, String> {
         inventory_slots: info.inventory_slots,
         max_energy: info.max_energy.into(),
         scenario_goal_groups: groups,
+        exposure: None,
+        tech_tree: info.tech_tree.clone(),
+        thaw_centers: info
+            .thaw_centers
+            .iter()
+            .map(|c| SeatThawCenter {
+                position: point(c.position),
+                intensity: c.intensity,
+            })
+            .collect(),
         bandwidth_budget: SeatBandwidth {
             max: b.max,
             refill_per_tick: b.refill_per_tick,
@@ -214,6 +299,7 @@ fn subsystem(s: &SubsystemStatus) -> SeatSubsystem {
 
 #[derive(Default)]
 pub struct Memory {
+    gates: BTreeMap<(u32, String), Gate>,
     seen: BTreeSet<u32>,
     nodes: BTreeMap<u64, SeatKnownNode>,
     radio: Vec<SeatRadioMessage>,
@@ -222,6 +308,13 @@ pub struct Memory {
 }
 
 impl Memory {
+    pub fn new(config: &str) -> Result<Self, String> {
+        Ok(Self {
+            gates: gates(config)?,
+            ..Self::default()
+        })
+    }
+
     pub fn remember(&mut self, granted: &[Observation]) {
         let visible: BTreeSet<_> = granted
             .iter()
@@ -336,6 +429,8 @@ impl Memory {
                     zone: Some(a.current_zone),
                     energy: a.energy.into(),
                     action: action(obs),
+                    exposure: ep.exposure.is_some().then(|| a.biosphere_exposure.into()),
+                    corruption_phase: ep.exposure.is_some().then(|| a.corruption_phase.clone()),
                 })
             })
             .collect();
@@ -403,7 +498,12 @@ impl Memory {
                 resources: nodes
                     .iter()
                     .filter(|r| r.zone_id == Some(z.zone_id))
-                    .map(|r| SeatNodeView {
+                    .map(|r| {
+                        let kind = crate::adapter::snake_case(&r.resource_type);
+                        let gate = self.gates.get(&(z.zone_id, kind)).copied();
+                        (r, gate.unwrap_or_default())
+                    })
+                    .map(|(r, gate)| SeatNodeView {
                         node_id: Some(r.node_id),
                         resource_type: Some(r.resource_type.clone()),
                         quantity: Some(r.estimated_quantity.into()),
@@ -412,6 +512,8 @@ impl Memory {
                         regen_rate: r.regen_rate.map(Into::into),
                         accessible: r.accessible,
                         gathered_by: r.being_gathered_by,
+                        opens_at_thaw: gate.opens,
+                        melts_at_thaw: gate.melts,
                     })
                     .collect(),
             })
@@ -442,6 +544,10 @@ impl Memory {
                 n_offline: offline,
                 integrity_drain_floor_when_offline_per_tick: None,
                 integrity_drain_floor_is_lower_bound: true,
+                processing: Some(SeatProcessing {
+                    slots: o.base_status.processing_station.total_slots,
+                    busy: o.base_status.processing_station.occupied_slots,
+                }),
                 power_recovery_window: b.power.buffer <= 0. && b.power.health > 0.,
             },
             visible_routes: observed!(visible_routes, route_id)
@@ -534,6 +640,8 @@ impl Memory {
             team_markers: o.team_markers.clone(),
             shared_routes: o.shared_routes.clone(),
             research_unlocked: o.research_unlocked.clone(),
+            research_revealed_effects: o.research_revealed_effects.clone(),
+            research_chosen: vec![],
             scenario_item_progress: o.scenario_item_progress.clone(),
             scenario_structure_progress: o.scenario_structure_progress.clone(),
             scenario_structure_health_progress: o.scenario_structure_health_progress.clone(),
@@ -602,5 +710,97 @@ mod tests {
         let raw = json!({"effect": "quake", "zones":[3,5,7]});
         assert!(event(&raw, 1, &BTreeSet::new()).is_none());
         assert_eq!(event(&raw, 1, &BTreeSet::from([5])).unwrap().zones, [5]);
+    }
+
+    /// Every mission but the one about exposure, and one with a hidden schedule
+    /// among them: none runs exposure, so none may carry a word about it.
+    #[test]
+    fn missions_without_exposure_pass_no_exposure_facts() {
+        use super::super::campaign::{CHALLENGES, CHAPTERS};
+        let hidden = "[corruption.schedule";
+        let mut scheduled = 0;
+        for mission in CHAPTERS
+            .iter()
+            .chain(CHALLENGES.iter().flat_map(|c| c.iter()))
+        {
+            if matches!(mission.id, "basin_breathes" | "send_home") {
+                assert!(exposure(mission.config).unwrap().is_some());
+                continue;
+            }
+            scheduled += usize::from(mission.config.contains(hidden));
+            assert_eq!(exposure(mission.config).unwrap(), None, "{}", mission.id);
+        }
+        assert!(scheduled > 0, "no hidden-corruption mission was checked");
+    }
+
+    #[test]
+    fn thaw_limits_arrive_only_with_a_deposit_in_view() {
+        let limits = |sight: &str| {
+            let text = include_str!("../../../episodes/play/first_supply.toml")
+                .replace(
+                    "quality = 1.0",
+                    "quality = 1.0\ndegrade_at_thaw_level = 0.5",
+                )
+                .replace("perception_range = 130.0", sight);
+            let mut game = thaw_sim::local::LocalGame::new(&text, None).unwrap();
+            game.step(vec![]).unwrap();
+            let ep = episode(game.metadata()).unwrap();
+            let mut memory = Memory::new(&text).unwrap();
+            memory.remember(game.observations());
+            let seen = memory.project(game.observations(), &ep, 0, vec![]);
+            let sent = json!([ep, seen]).to_string();
+            (sent.matches("melts_at_thaw").count(), seen.world)
+        };
+        let (near, world) = limits("perception_range = 130.0");
+        assert_eq!(near, 4);
+        let nodes = world.iter().flat_map(|z| &z.resources);
+        assert!(nodes.map(|n| n.melts_at_thaw).all(|m| m == Some(0.5)));
+        assert_eq!(limits("perception_range = 20.0").0, 0);
+    }
+
+    #[test]
+    fn an_exposure_mission_passes_the_public_rules_and_each_own_gauge() {
+        let text = include_str!("../../../episodes/exposure_treatment_1x_dev.toml");
+        let rules = exposure(text).unwrap().unwrap();
+        assert!((rules.onset - 0.4).abs() < 1e-6);
+        let treatment = rules.treatment.unwrap();
+        assert_eq!((treatment.duration_ticks, treatment.cure), (120, true));
+        let mut game = thaw_sim::local::LocalGame::new(text, None).unwrap();
+        game.step(vec![]).unwrap();
+        let mut ep = episode(game.metadata()).unwrap();
+        let project = |ep: &SeatEpisode| {
+            let mut memory = Memory::default();
+            memory.remember(game.observations());
+            memory.project(game.observations(), ep, 0, vec![])
+        };
+        assert!(
+            project(&ep)
+                .controlled_scientists
+                .iter()
+                .all(|s| s.exposure.is_none() && s.corruption_phase.is_none())
+        );
+        ep.exposure = exposure(text).unwrap();
+        let obs = project(&ep);
+        assert!(crate::seat::treatment::treats(&obs));
+        assert!(
+            obs.controlled_scientists
+                .iter()
+                .all(|s| s.exposure == Some(0.) && s.corruption_phase.as_deref() == Some("clean"))
+        );
+        // An order can treat those with something to clear, once each.
+        use crate::seat::treatment::patients;
+        assert!(patients(&ep, &obs).is_empty(), "everyone is well");
+        let mut ill = obs.clone();
+        for s in &mut ill.controlled_scientists {
+            s.exposure = Some(0.2 * f64::from(s.scientist.min(1)));
+        }
+        assert_eq!(patients(&ep, &ill), [1, 2]);
+        for row in ill.quarantined_until.iter_mut().flatten() {
+            row.until_tick = (row.agent_id == 2).then_some(ill.tick + 60);
+        }
+        assert_eq!(patients(&ep, &ill), [1]);
+        // A hidden schedule offers no treatment.
+        ep.exposure = None;
+        assert!(patients(&ep, &ill).is_empty());
     }
 }

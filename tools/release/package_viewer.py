@@ -57,34 +57,42 @@ VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?$")
 LFS_POINTER = b"version https://git-lfs.github.com/spec/"
 # Folders whose files the viewer embeds with include_bytes!. A Git LFS pointer
 # is valid input there and would silently ship as broken art.
-EMBEDDED_ART = ((ASSETS / "mesh", "*.glb"), (ASSETS / "ui", "*.png"))
+EMBEDDED_ART = ((ASSETS / "mesh", "*.glb"), (ASSETS / "ui", "*.png"),
+                (ASSETS / "music", "*.ogg"), (ASSETS / "materials", "*.png"),
+                (VIEWER / "src" / "expedition" / "scenes", "*.webp"))
 ARCH_ALIASES = {"x86_64": "x86_64", "amd64": "x86_64", "x64": "x86_64",
                 "arm64": "arm64", "aarch64": "arm64"}
 TARGETS = {("linux", "x86_64"), ("linux", "arm64"), ("macos", "arm64"), ("windows", "x86_64")}
 
 GUIDE = """Thaw
 
-Open Thaw. Select First supply and keep Crew and Learning pace.
+Open Thaw. Select First supply and keep Crew and Calm.
 Press Enter or click Start shift. The clock starts when the field is ready.
-Click Basin Site 2, gather with G and wait for the ore to appear in cargo.
+Click Rime Shelf, gather with G and wait for the ore to appear in cargo.
 Return to Station Nansen, process with P, then deliver with D.
 For a quick replay press O then 1 to order the whole heat trip.
+O then 3 sends the same scientist for filters. Kepler brings the power.
 Try V for the helmet. Hold F to run time faster. Esc closes a choice or pauses.
 
-Use the arrows to browse eight story missions. X opens the challenges.
-S switches between two repeatable seeds on each challenge.
-On the briefing screen C changes crew when available, P changes pace
-and T toggles the field guide. Each challenge seed tracks its own win.
+Use the arrows to browse story missions. X opens the challenges.
+If a challenge has several cases, press S to switch between them.
+On the briefing screen C changes crew when available, P changes difficulty
+and T toggles the field guide.
 
 Tab changes scientist in Commander mode. Orders keep running after a switch.
 B shows local actions. M moves by zone number. H opens sent commands.
-R responds to a leviathan while it is overhead. J checks station evidence
-when reports conflict.
+Where snow is forecast, use O to choose whether to wait or take a detour.
+R responds to a leviathan. J checks station evidence when reports conflict.
 
-F9 toggles sound. Press F5 to select crew voices, then F10 or F11 to adjust
-volume. Launch with --mute to start quietly.
+F9 toggles all sound. To change one part of the mix, select voices with F5,
+effects with F6, ambience with F7 or music with F8. F10 lowers the volume
+and F11 raises it. Launch with --mute to start quietly.
+
 Save from the pause menu. Resume the saved shift with L on the title screen.
 There is one save slot. A new save replaces the previous shift.
+Completed missions are recorded separately. On the results screen W replays
+your shift, R retries it and N returns to the expedition menu. A replay
+does not change your save or your best time.
 
 The full how-to-play guide is in the Thaw book:
 https://jeffreykent.dev/docs/thaw/first-supply.html

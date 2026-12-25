@@ -92,11 +92,28 @@ pub struct ZoneRing {
     color: Color,
 }
 
+impl ZoneRing {
+    /// The zone this ring outlines, for the lesson pointer.
+    #[cfg_attr(
+        not(all(feature = "expedition", not(target_arch = "wasm32"))),
+        allow(dead_code)
+    )]
+    pub fn zone(&self) -> u32 {
+        self.zone
+    }
+}
+
 /// A zone's id, name or outpost icon, dimmed with its zone by the fog view.
 #[derive(Component)]
 pub struct ZoneMark {
-    zone: u32,
+    pub zone: u32,
     color: Color,
+}
+
+impl ZoneMark {
+    pub fn zone(&self) -> u32 {
+        self.zone
+    }
 }
 
 /// A world label drawn on a small dark chip (art bible 9 markers over lit
@@ -104,6 +121,10 @@ pub struct ZoneMark {
 /// text with 6x2 px of padding.
 #[derive(Component)]
 pub struct ChipBehind;
+
+/// A chip fill of its own, for a label that has to stand out from the names.
+#[derive(Component)]
+pub struct ChipFill(pub Color);
 
 /// The chip sprite under a `ChipBehind` label.
 #[derive(Component)]
@@ -123,6 +144,7 @@ pub fn size_marker_chips(
             &bevy::text::TextLayoutInfo,
             Option<&Anchor>,
             Option<&Children>,
+            Option<&ChipFill>,
         ),
         With<ChipBehind>,
     >,
@@ -132,7 +154,7 @@ pub fn size_marker_chips(
         return;
     }
     let scale = window.scale_factor().max(0.1);
-    for (entity, layout, anchor, children) in &labels {
+    for (entity, layout, anchor, children, fill) in &labels {
         let size = layout.size / scale;
         let want = size + Vec2::new(12.0, 4.0);
         // The chip centers on the text, which sits off its anchor point.
@@ -152,7 +174,7 @@ pub fn size_marker_chips(
                 commands.entity(entity).with_child((
                     MarkerChip,
                     Sprite {
-                        color: CHIP_FILL,
+                        color: fill.map_or(CHIP_FILL, |f| f.0),
                         custom_size: Some(want),
                         ..default()
                     },

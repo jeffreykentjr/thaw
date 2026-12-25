@@ -1,0 +1,8 @@
+[thaw]
+thaw_rate = 0.00009
+
+[outpost]
+power = { initial_buffer = 20.0, drain_rate = 0.018 }
+
+[params]
+process_duration = 80

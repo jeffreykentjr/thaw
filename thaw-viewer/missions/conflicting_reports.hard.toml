@@ -1,0 +1,3 @@
+# Compare the log with the gauges. Only the delivery itself is recorded.
+[corruption.program]
+station_log_detail = "deposits"

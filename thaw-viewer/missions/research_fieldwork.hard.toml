@@ -1,0 +1,30 @@
+# Hard: the settings that differ from Standard. Snow shuts both new trails for
+# the rest of the shift. The openings below fall after it ends.
+max_ticks = 2350
+
+[[disasters]]
+id = 0
+trigger = { type = "at_tick", tick = 2000 }
+effect = { type = "set_route_open", route_id = 2, open = false }
+
+[[disasters]]
+id = 1
+trigger = { type = "after_disaster", disaster_id = 0, delay = 5000 }
+effect = { type = "set_route_open", route_id = 2, open = true }
+
+[[disasters]]
+id = 2
+trigger = { type = "at_tick", tick = 2000 }
+effect = { type = "set_route_open", route_id = 4, open = false }
+
+[[disasters]]
+id = 3
+trigger = { type = "after_disaster", disaster_id = 2, delay = 5000 }
+effect = { type = "set_route_open", route_id = 4, open = true }
+
+[scenario]
+success_criteria = [
+    { type = "complete_any_research", node_ids = ["pump", "culture_bench"] },
+    { type = "deliver_item_quantity", item = "FuelRod", quantity = 24 },
+    { type = "survive_ticks", ticks = 2350 },
+]

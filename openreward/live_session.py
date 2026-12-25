@@ -49,7 +49,7 @@ def offered_action(tool: str, args: dict, obs: dict, info: dict, *, scientist: i
         plan = plan_message(SendMessageParams(agent_id=scientist, **args),
                             episode_info=info, agent_count=info["agent_count"], tick=obs["tick"],
                             bandwidth_remaining=(aa.get("can_send_message") or {}).get("bandwidth_remaining"),
-                            fauna_kinds=True, corruption_kinds="quarantined_until" in obs)
+                            fauna_kinds=True, corruption_kinds="station_log" in obs)
         if len(plan.actions) != 1:
             raise ValueError("send a separate note after a sighting or claim")
         return plan.actions[0]

@@ -5367,7 +5367,7 @@ def git(*args):
     return subprocess.check_output(['git', *args], cwd=root, text=True, stderr=subprocess.STDOUT).strip()
 def commit(message):
     git('add', 'tools')
-    git('-c', 'user.name=Capture Test', '-c', 'user.email=capture-test@localhost', 'commit', '-m', message)
+    git('-c', 'user.name=Capture Test', '-c', 'user.email=capture-test@example.org', 'commit', '-m', message)
 git('init')
 sys.path.insert(0, str(root))
 if helper != 'current':
@@ -5607,7 +5607,7 @@ def test_browser_source_binding_uses_actual_launcher_entry_realm(tmp_path, realm
         path.write_text(current.replace(selector, '    from tools.viewer import selfplay, cdp', 1))
     subprocess.run(['git', 'init', '-q', str(root)], check=True, timeout=5)
     subprocess.run(['git', 'add', 'tools'], cwd=root, check=True, timeout=5)
-    subprocess.run(['git', '-c', 'user.name=Capture Test', '-c', 'user.email=capture-test@localhost',
+    subprocess.run(['git', '-c', 'user.name=Capture Test', '-c', 'user.email=capture-test@example.org',
                     'commit', '-qm', 'Frozen launcher source'], cwd=root, check=True, timeout=5)
     (support/'binding_control.py').write_text(r"""
 import importlib, json, os

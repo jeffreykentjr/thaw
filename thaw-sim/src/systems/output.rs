@@ -562,7 +562,10 @@ pub fn export_observations(
             .and_then(|p| p.quarantines.get(&agent_id))
             .map(|q| q.until_tick)
     };
-    let quarantined_until: Option<Vec<QuarantinedUntil>> = hidden.then(|| {
+    // Where quarantine treats exposure, the quarantine list is public too;
+    // phase and exposure stay visible and there is no station log.
+    let quarantine_on = config.0.corruption.has_quarantine();
+    let quarantined_until: Option<Vec<QuarantinedUntil>> = quarantine_on.then(|| {
         all_ids
             .iter()
             .map(|agent_id| QuarantinedUntil {
@@ -932,7 +935,7 @@ pub fn export_observations(
             location,
             effective_perception,
             1.0,
-            hidden && quarantine_cfg.blocks_work && until_of(agent_id.0).is_some(),
+            quarantine_on && quarantine_cfg.blocks_work && until_of(agent_id.0).is_some(),
             inventory,
             &config.0,
             interaction_state.as_deref(),
@@ -1352,7 +1355,7 @@ pub fn export_observations(
             };
 
         let at_cache = location.in_zone().map(|zone| zone.0) == Some(config.0.outpost.zone_id)
-            && !(hidden && quarantine_cfg.blocks_work && until_of(agent_id.0).is_some())
+            && !(quarantine_on && quarantine_cfg.blocks_work && until_of(agent_id.0).is_some())
             && outpost_info.is_some_and(|(center, ..)| distance(&pos.0, &center) <= interact_range);
         let can_store_raw: Vec<u32> = if at_cache
             && raw_cache.as_ref().is_some_and(|c| {
@@ -1402,7 +1405,7 @@ pub fn export_observations(
             .collect();
         let mut can_give_raw: Vec<RawHandoffTarget> = if params.0.direct_raw_handoff
             && !raw_slots.is_empty()
-            && !(hidden && quarantine_cfg.blocks_work && until_of(agent_id.0).is_some())
+            && !(quarantine_on && quarantine_cfg.blocks_work && until_of(agent_id.0).is_some())
             && !gathering_agents
                 .iter()
                 .any(|(id, _, ongoing)| id.0 == agent_id.0 && ongoing.is_some())
@@ -1707,7 +1710,7 @@ pub fn export_observations(
                     item.item_type == ItemType::BuildingMaterial && item.quantity > 0
                 })
             })
-            && !(hidden && quarantine_cfg.blocks_work && until_of(agent_id.0).is_some())
+            && !(quarantine_on && quarantine_cfg.blocks_work && until_of(agent_id.0).is_some())
         {
             [
                 ("Thermal", base_status.thermal.health),
@@ -1952,7 +1955,7 @@ pub fn export_observations(
                 can_repair,
                 can_maintain,
                 // P4: in the station zone, not quarantined, not exhausted.
-                can_quarantine: (hidden
+                can_quarantine: (quarantine_on
                     && location.in_zone().map(|z| z.0) == Some(config.0.outpost.zone_id)
                     && until_of(agent_id.0).is_none()
                     && !exhausted.0

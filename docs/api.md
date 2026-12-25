@@ -1,7 +1,7 @@
 # Thaw ZMQ API reference
 
 This is the interface between the sim (`thaw-sim`) and the programs that play it
-or watch it. The types are defined in the `thaw-protocol` crate (version 0.14.0 in
+or watch it. The types are defined in the `thaw-protocol` crate (version 0.17.0 in
 this tree): `types.rs` for actions and messages, `wire.rs` for the control
 socket, observations and global state, `spectator.rs` for the spectator stream.
 Rust clients can depend on the crate; the release process is in `CONTRIBUTING.md`. The
@@ -689,7 +689,8 @@ One per agent per tick on the obs socket:
   "research_revealed_effects": [  // present when the tech tree has hidden effects
     {"node_id": string, "effects": [object]}
   ], // team-visible after commitment; remains visible on later ticks
-  // These fields appear only on a config with a corruption schedule:
+  // station_log appears only on a config with a corruption schedule;
+  // quarantined_until also where quarantine treats exposure:
   "station_log": [{"tick": u64, "agent_id": u32, "item": string, "quantity": u32,
                    "subsystem": "thermal" | "power" | "biofilter",
                    "buffer_before": f32, "buffer_after": f32,
@@ -769,6 +770,10 @@ Notes:
   told who is corrupted, itself included: `corruption_phase` reads
   `"hidden"` and `biosphere_exposure` 0 for every scientist. The station
   log and the quarantine list are public and not fogged.
+- With `base_rate > 0` and a `[corruption.quarantine]` block, quarantine
+  treats exposure corruption ([rulebook](rulebook.md#the-exposure-machine)).
+  `quarantined_until` and `can_quarantine` appear, phase and exposure stay
+  visible, and there is no `station_log`.
 
 ## Actions
 
@@ -837,7 +842,7 @@ reach only scientists inside it. The sender's observation for tick t carries one
 | `too_long` | no | the payload's text is over 120 bytes |
 | `invalid_target` | no | the target is the sender or no such agent |
 | `invalid_payload` | no | `Garbled` is a recipient-only payload |
-| `quarantined` | no | the sender is quarantined (only on configs with a corruption schedule) |
+| `quarantined` | no | the sender is quarantined (only on configs with a corruption schedule or exposure treatment) |
 
 `cost` is the bandwidth charged by that receipt, 0 for a refused message or a
 delayed message's final receipt. The checks

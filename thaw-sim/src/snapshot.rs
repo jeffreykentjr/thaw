@@ -263,7 +263,8 @@ pub struct SnapshotResources {
     pub fauna_schedule: FaunaSchedule,
     /// The corruption program: the realized schedule, the station log and
     /// the program's per-scientist state. Left out when the config has no
-    /// corruption schedule, so such a world keeps its bytes.
+    /// corruption schedule or exposure treatment, so such a world keeps its
+    /// bytes.
     #[serde(default, skip_serializing_if = "CorruptionProgram::is_off")]
     pub corruption_program: CorruptionProgram,
     /// Opt-in research commitments. Absent from legacy snapshots and bytes.

@@ -1,0 +1,6 @@
+[outpost]
+power = { initial_buffer = 30.0 }
+biofilter = { initial_buffer = 26.0 }
+
+[params]
+process_duration = 80

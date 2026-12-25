@@ -38,6 +38,50 @@ three ways:
 Six kinds keep the signal picker and the model's tool schema small.
 New kinds are a protocol version bump, never a free string.
 
+## In the desktop game
+
+A mission opts in by setting `ping_cost` or listing `"Ping"` in
+`[agents.bandwidth] channels`. The player can then send a rally, and the crew
+panel shows it as sent, reached (and whom) or lost. Everywhere else the desk
+offers notes and companions work as before.
+
+On these missions companions act on what reaches their own radio and on what
+they see (`thaw-viewer/src/expedition/ear.rs`):
+
+| They hear or see | They do |
+|---|---|
+| A rally | Everyone who hears it answers and comes. Enough people beside a leviathan drive it off. |
+| A leviathan | Report it once, and stay out of its zone unless rallied. |
+| A stalker | Report it once and keep working. |
+
+Where one signal takes more than half of a scientist's energy, nobody has a
+second, and the crew works differently. This turns on by itself when
+`2 * base_repel_cost * repel_duration` is more than `max_energy` and pings are
+open. Three signals uses these rules.
+The warning comes while there is still time to walk home. The desk estimates
+the walk from the last visible position and checks the radio receipts to count
+only those called. A companion still walking out finishes that leg first.
+
+| They hear or see | They do |
+|---|---|
+| Their own name, or everyone, called home | Drop their work, come to Nansen and wait there, before or after the leviathan lands. |
+| A leviathan on Nansen, uncalled | Step out to the nearest site. Anyone already out stays there and fills their pack. |
+| The count | Everyone who was called and is standing under it signals once. The player's scientist does too. |
+
+On these missions **C** lists the calls: each companion by name, everyone, the
+count, and writing a message. A call to one person is a `Rally` sent to them
+alone, and the count is a `Ping` of kind `go` from the player.
+
+A companion who is out of range hears nothing and does nothing. The rules do
+not read who is corrupted. An isolated companion does not promise to come.
+
+On every mission, a scientist who runs out of energy in the field walks home
+slowly, recovers there and goes back to work.
+
+The desk offers a call only if it changed who wins in simulated shifts. Help,
+danger and claims did not, and neither did pairing up beside a stalker or
+resting before exhaustion, so companions do none of these.
+
 ## Protocol (thaw-protocol)
 
 A new `MessagePayload` variant, appended so earlier payloads keep their

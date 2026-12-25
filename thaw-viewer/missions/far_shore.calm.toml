@@ -1,0 +1,17 @@
+# A lighter order and slower drain on the walk south.
+[params]
+tick_compression = 0.75
+
+[outpost]
+thermal = { initial_buffer = 26.0, buffer_max = 40.0, drain_rate = 0.008 }
+power = { initial_buffer = 26.0, buffer_max = 40.0, drain_rate = 0.008 }
+biofilter = { initial_buffer = 38.0, buffer_max = 40.0, drain_rate = 0.009 }
+
+[scenario]
+success_criteria = [
+    { type = "deliver_item_quantity", item = "HeatCell", quantity = 1 },
+    { type = "deliver_item_quantity", item = "FuelRod", quantity = 1 },
+    { type = "repel_leviathan", max_ticks = 3000 },
+    { type = "deliver_item_quantity", item = "FilterCompound", quantity = 8 },
+    { type = "survive_ticks", ticks = 5400 },
+]

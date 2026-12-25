@@ -512,6 +512,38 @@ def test_the_endpoints_file_is_owner_only(tmp_path):
     assert (os.stat(path).st_mode & 0o777) == 0o600
 
 
+@pytest.mark.parametrize("existing", [False, True])
+def test_readers_never_see_partial_endpoints(tmp_path, existing):
+    path = tmp_path / "seat.json"
+    if existing:
+        path.write_text('{"relay_key":"old"}')
+        path.chmod(0o644)
+
+    def paused_dump(payload, stream, **kwargs):
+        stream.write("{")
+        stream.flush()
+        assert os.fstat(stream.fileno()).st_mode & 0o777 == 0o600
+        if existing:
+            assert json.loads(path.read_text()) == {"relay_key": "old"}
+        else:
+            assert not path.exists()
+        stream.write(json.dumps(payload, **kwargs)[1:])
+
+    with mock.patch.object(hs.json, "dump", paused_dump):
+        hs.write_endpoints_file(path, {"relay_key": "new"})
+    assert json.loads(path.read_text()) == {"relay_key": "new"}
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_failed_endpoint_write_keeps_the_previous_file_and_cleans_up(tmp_path):
+    path = tmp_path / "seat.json"
+    hs.write_endpoints_file(path, {"relay_key": "old"})
+    with pytest.raises(TypeError):
+        hs.write_endpoints_file(path, {"relay_key": object()})
+    assert json.loads(path.read_text()) == {"relay_key": "old"}
+    assert list(tmp_path.iterdir()) == [path]
+
+
 def test_teammate_names_and_the_seat_episode_allowlist():
     names = ("Fourier", "Kepler", "Margulis", "Wegener",
              "Curie", "Dewar", "Pasteur", "Turing")

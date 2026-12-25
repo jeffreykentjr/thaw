@@ -12,6 +12,8 @@ use crate::replay::{ReplayRes, ResourceNode};
 use super::regions;
 
 const SCENE: &str = "embedded://mesh/thaw_geothermal_site.glb#Scene0";
+/// A full colony beside a scientist.
+const COLONY_SCALE: f32 = 0.42;
 const XENO_SCENE: &str = "embedded://mesh/thaw_moss_colony.glb#Scene0";
 
 #[derive(Component)]
@@ -32,7 +34,30 @@ impl WarmCrevice {
             .and_then(|frame| frame.nodes.as_ref())
             .and_then(|nodes| nodes.iter().find(|node| node.id == self.0))
             .is_none_or(|node| node.q > 0.0);
-        node_current(fog, self.0) && stocked
+        node_current(fog, self.0) && (stocked || super::blight::struck(replay, self.0, tick))
+    }
+}
+
+/// The size of the growth at a node, as a share of its full size. A patch that
+/// doesn't regrow by itself is drawn as large as what is left in it. A blighted
+/// one has no stock and still stands.
+pub(super) fn growth(replay: &crate::replay::Replay, id: u64, tick: f32) -> f32 {
+    let limit = replay
+        .map
+        .resources
+        .iter()
+        .find(|node| node.id == id && node.regen_rate == Some(0.))
+        .and_then(|node| node.quantity_max)
+        .filter(|q| *q > 0.);
+    let left = replay
+        .try_frame(tick)
+        .and_then(|frame| frame.nodes.as_ref())
+        .and_then(|nodes| nodes.iter().find(|node| node.id == id));
+    match (limit, left) {
+        (Some(limit), Some(left)) if !super::blight::struck(replay, id, tick) => {
+            0.3 + 0.7 * (left.q / limit).clamp(0., 1.)
+        }
+        _ => 1.,
     }
 }
 
@@ -183,7 +208,7 @@ pub(crate) fn colony_placement(
     ground: impl Fn(Vec2) -> f32,
 ) -> Option<Transform> {
     let at = xenoflora_colony_center(replay, node)?;
-    Some(Transform::from_xyz(at.x, ground(at) - 0.5, at.y).with_scale(Vec3::splat(0.42)))
+    Some(Transform::from_xyz(at.x, ground(at) - 0.5, at.y).with_scale(Vec3::splat(COLONY_SCALE)))
 }
 
 pub(crate) fn spawn_sites(
@@ -293,7 +318,7 @@ pub(crate) fn site_visible(map: &crate::replay::MapData, fog: &FogView, zone: u3
     })
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn update_sites(
     replay: Res<ReplayRes>,
     fog: Res<FogView>,
@@ -311,6 +336,7 @@ pub(crate) fn update_sites(
             &WarmCrevice,
             Option<&super::surface_layers::StagedLayer>,
             &mut Visibility,
+            Option<&mut Transform>,
         ),
         Without<GeothermalSite>,
     >,
@@ -333,7 +359,15 @@ pub(crate) fn update_sites(
             Visibility::Hidden
         };
     }
-    for (site, staged, mut visible) in &mut crevices {
+    for (site, staged, mut visible, transform) in &mut crevices {
+        if node_current(&fog, site.0)
+            && let Some(mut transform) = transform
+        {
+            let scale = Vec3::splat(COLONY_SCALE * growth(&replay, site.0, playback.tick));
+            if transform.scale != scale {
+                transform.scale = scale;
+            }
+        }
         *visible = if site.visible(&replay, &fog, playback.tick)
             && policy.allows_node(&replay.map, site.0, staged)
         {
@@ -400,6 +434,31 @@ mod tests {
             node.position().or_else(|| replay.node_position(node)),
             Some(recorded)
         );
+    }
+
+    #[test]
+    fn a_patch_that_cannot_regrow_by_itself_is_drawn_as_large_as_its_stock() {
+        let bytes = include_bytes!("../../tests/art_fixtures/art_fauna.thawrec");
+        let mut replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        let node = replay
+            .map
+            .resources
+            .iter_mut()
+            .find(|n| n.resource_type == "xenoflora_sample")
+            .unwrap();
+        let (id, limit) = (node.id, node.quantity_max.unwrap());
+        node.regen_rate = Some(0.);
+        let size = |replay: &mut crate::replay::Replay, left: f32| {
+            let nodes = replay.frames[0].nodes.as_mut().unwrap();
+            nodes.iter_mut().find(|n| n.id == id).unwrap().q = left;
+            growth(replay, id, replay.frames[0].tick as f32)
+        };
+        assert_eq!(size(&mut replay, limit), 1.);
+        assert!(size(&mut replay, limit / 2.) < 0.7);
+        assert!(size(&mut replay, 0.) < 0.31);
+        let nodes = &mut replay.map.resources;
+        nodes.iter_mut().find(|n| n.id == id).unwrap().regen_rate = Some(0.1);
+        assert_eq!(size(&mut replay, 0.), 1.);
     }
 
     #[test]

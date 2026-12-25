@@ -956,6 +956,17 @@ fn main() {
         }
         return;
     }
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|arg| arg == "--playtest-expedition")
+    {
+        if let Err(error) = expedition::playtest::main(std::env::args().skip(2)) {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        return;
+    }
     asset_source::init();
     let mut args = parse_args();
     // Picking marker rows or a jump turns the marker layer on.
@@ -1204,9 +1215,10 @@ fn main() {
     #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
     if app.world().contains_resource::<expedition::Expedition>()
         && args.interactive()
+        && !args.mute
         && std::env::var_os("THAW_AUDIO").is_none()
     {
-        app.world_mut().resource_mut::<audio::AudioMix>().enabled = true;
+        expedition::sound::remember(&mut app);
     }
     #[cfg(not(target_arch = "wasm32"))]
     if args.mute {

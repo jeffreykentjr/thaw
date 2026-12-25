@@ -1,6 +1,6 @@
 //! Keep world text out from under the HUD and on screen: a world label (a
 //! zone marker, an actor's role marker, an edge marker's name) whose screen
-//! box meets a glass panel, or runs past the frame's edge, is hidden until
+//! box meets a panel, or runs past the frame's edge, is hidden until
 //! the panel moves or the label comes clear. No world label ever draws
 //! partly off screen; a zone off the frame is named by its edge marker.
 //!
@@ -42,10 +42,15 @@ pub fn cull_world_text(
     mut commands: Commands,
     window: Single<&Window, With<PrimaryWindow>>,
     cameras: Query<(&Camera, &GlobalTransform), With<Camera2d>>,
-    panels: Query<(&ComputedNode, &UiGlobalTransform, &InheritedVisibility), With<GlassDecor>>,
+    panels: Query<
+        (&ComputedNode, &UiGlobalTransform, &InheritedVisibility),
+        Or<(With<GlassDecor>, With<crate::seat::controls::Blocks>)>,
+    >,
+    nameless: Query<&ChildOf, (With<HiddenUnderHud>, With<crate::map::ZoneMark>)>,
     mut labels: Query<
         (
             Entity,
+            &ChildOf,
             &GlobalTransform,
             &TextLayoutInfo,
             Option<&bevy::sprite::Anchor>,
@@ -54,7 +59,7 @@ pub fn cull_world_text(
             Has<crate::map::ZoneMark>,
             Option<&mut crate::map::ZoneNudge>,
         ),
-        (With<Text2d>, With<ChildOf>),
+        With<Text2d>,
     >,
 ) {
     let Some((camera, camera_at)) = cameras.iter().find(|(c, _)| c.is_active) else {
@@ -71,7 +76,7 @@ pub fn cull_world_text(
         })
         .collect();
     let screen = Rect::new(0.0, 0.0, window.width(), window.height());
-    for (entity, at, layout, anchor, mut vis, hidden, zone, mut nudge) in &mut labels {
+    for (entity, parent, at, layout, anchor, mut vis, hidden, zone, mut nudge) in &mut labels {
         let inset = if zone && crate::palette::art() {
             MARKER_INSET
         } else {
@@ -119,7 +124,10 @@ pub fn cull_world_text(
             label = if fits { moved } else { base };
         }
         let off_screen = size.min_element() > 0.0 && frame.union(label) != frame;
+        // What a site's name is followed by means nothing without the name.
+        let orphan = !zone && nameless.iter().any(|name| name.parent() == parent.parent());
         let covered = off_screen
+            || orphan
             || rects
                 .iter()
                 .any(|r| !r.inflate(clear).intersect(label).is_empty());

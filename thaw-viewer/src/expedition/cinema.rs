@@ -1,11 +1,9 @@
 //! The crew's field recordings play between a win and the shift report.
-//! The response comes from this run. This tree ships without the recorded
-//! films, so each chapter shows its captions alone; a 960x540 animated WebP
-//! per chapter in `FILMS` brings the picture back.
+//! The photographs come from authored runs. The response comes from this run.
 use super::{
     Expedition,
     campaign::{CHAPTERS, Campaign},
-    story::{Chart, Scene},
+    story::{CROSSING, Chart, Scene},
 };
 use crate::ui::{
     Face, UiKit,
@@ -24,12 +22,44 @@ use std::{
 const WHITE: Color = Color::srgb(1., 0.977, 0.914);
 const ICE: Color = Color::srgb(0.70, 0.875, 0.94);
 const AMBER: Color = Color::srgb(1., 0.73, 0.33);
-const FILMS: [&[u8]; 8] = [&[]; 8];
+// The position in this list also picks the film's opening sound (FieldCue).
+// Add new films at the end.
+const FILMS: &[(&str, &[u8])] = &[
+    ("first_supply", include_bytes!("scenes/outpost.webp")),
+    ("changing_habitat", include_bytes!("scenes/glass.webp")),
+    ("living_colony", include_bytes!("scenes/herd.webp")),
+    ("field_emergency", include_bytes!("scenes/arc.webp")),
+    ("research_fieldwork", include_bytes!("scenes/gate-run.webp")),
+    (
+        "reconnect_expedition",
+        include_bytes!("scenes/restore.webp"),
+    ),
+    ("conflicting_reports", include_bytes!("scenes/visor.webp")),
+    ("far_shore", include_bytes!("scenes/sundown.webp")),
+    // The lamps at Nansen in Night shift.
+    ("night_shift", include_bytes!("scenes/night.webp")),
+    // A still: Kepler's sketch, drawn by tools/viewer/draw_kepler_sketch.py.
+    ("one_more_reading", include_bytes!("scenes/reading.webp")),
+    // Fourier among the spores at Moss Hollow in The basin breathes.
+    ("basin_breathes", include_bytes!("scenes/hollow.webp")),
+    ("cut_road", include_bytes!("scenes/road.webp")),
+    ("three_signals", include_bytes!("scenes/signals.webp")),
+    ("send_home", include_bytes!("scenes/transport.webp")),
+];
+
+fn film(id: &str) -> Option<usize> {
+    FILMS.iter().position(|(mission, _)| *mission == id)
+}
+
+#[cfg(test)]
+pub(super) fn has_film(id: &str) -> bool {
+    film(id).is_some()
+}
 
 #[derive(Resource, Default)]
 pub(super) struct Cinema {
     open: bool,
-    index: Option<usize>,
+    mission: Option<&'static str>,
     log: bool,
     page: usize,
 }
@@ -49,10 +79,10 @@ impl Cinema {
     pub(super) fn active(&self) -> bool {
         self.open
     }
-    pub(super) fn show_win(&mut self, chapter: usize) {
+    pub(super) fn show_win(&mut self, mission: &'static str) {
         *self = Self {
             open: true,
-            index: Some(chapter),
+            mission: Some(mission),
             ..default()
         };
     }
@@ -64,12 +94,13 @@ impl Cinema {
         };
     }
     fn step(&mut self, c: &Campaign, forward: bool) {
-        let start = self.index.unwrap_or(c.chapter);
+        let id = self.mission.unwrap_or(c.mission().id);
+        let start = CHAPTERS.iter().position(|ch| ch.id == id).unwrap_or(0);
         for n in 1..=CHAPTERS.len() {
             let offset = if forward { n } else { CHAPTERS.len() - n };
-            let i = (start + offset) % CHAPTERS.len();
-            if c.scene(i).is_some() {
-                self.index = Some(i);
+            let id = CHAPTERS[(start + offset) % CHAPTERS.len()].id;
+            if c.scene(id).is_some() {
+                self.mission = Some(id);
                 self.page = 0;
                 return;
             }
@@ -77,7 +108,7 @@ impl Cinema {
         self.open = false;
     }
     fn decision(&self) -> bool {
-        self.index == Some(CHAPTERS.len() - 1) && self.page == 2
+        self.mission == Some(CROSSING) && self.page == 2
     }
 }
 
@@ -99,10 +130,11 @@ fn control(
     if !cinema.open {
         return;
     }
-    if cinema.index.is_none() {
+    if cinema.mission.is_none() {
         let c = &exp.settings;
-        if c.scene(c.chapter).is_some() {
-            cinema.index = Some(c.chapter);
+        let id = c.mission().id;
+        if c.scene(id).is_some() {
+            cinema.mission = Some(id);
         } else {
             cinema.step(c, false);
         }
@@ -161,8 +193,13 @@ fn decode(
         warn!("Invalid field film dimensions");
         return Ok(());
     }
-    for _ in 0..decoder.num_frames() {
-        let delay = decoder.read_frame(&mut buf)? as f32 / 1000.;
+    for _ in 0..decoder.num_frames().max(1) {
+        let delay = if decoder.is_animated() {
+            decoder.read_frame(&mut buf)? as f32 / 1000.
+        } else {
+            decoder.read_image(&mut buf)?;
+            1.
+        };
         let rgba = if alpha {
             buf.clone()
         } else {
@@ -180,7 +217,7 @@ fn decode(
 }
 
 struct Reel {
-    chapter: usize,
+    mission: &'static str,
     receiver: Mutex<mpsc::Receiver<Frame>>,
     texture: Handle<Image>,
     wait: f32,
@@ -188,11 +225,12 @@ struct Reel {
 }
 
 impl Reel {
-    fn new(chapter: usize, images: &mut Assets<Image>) -> Self {
+    fn new(mission: &'static str, images: &mut Assets<Image>) -> Self {
         let (tx, rx) = mpsc::sync_channel(3);
-        if !FILMS[chapter].is_empty() {
+        // Without a film the sender drops here and the captions play alone.
+        if let Some(i) = film(mission) {
             std::thread::spawn(move || {
-                if let Err(e) = decode(FILMS[chapter], tx) {
+                if let Err(e) = decode(FILMS[i].1, tx) {
                     warn!("Could not play field recording: {e}");
                 }
             });
@@ -209,7 +247,7 @@ impl Reel {
             RenderAssetUsages::default(),
         ));
         Self {
-            chapter,
+            mission,
             receiver: Mutex::new(rx),
             texture,
             wait: 0.,
@@ -314,9 +352,6 @@ fn draw(commands: &mut Commands, kit: &UiKit, cinema: &Cinema, scene: &Scene, re
                 ..default()
             })
             .with_children(|frame| {
-                if FILMS[reel.chapter].is_empty() {
-                    return;
-                }
                 frame.spawn((
                     Picture,
                     ImageNode {
@@ -389,8 +424,12 @@ fn project(
     roots: Query<Entity, With<Film>>,
     time: Res<Time<Real>>,
     mut cues: MessageWriter<crate::audio::FieldCue>,
+    mut story: ResMut<crate::audio::music::StoryOpen>,
 ) {
-    let Some(i) = cinema.index.filter(|_| cinema.open) else {
+    if story.0 != cinema.open {
+        story.0 = cinema.open;
+    }
+    let Some(id) = cinema.mission.filter(|_| cinema.open) else {
         if reel.take().is_some() {
             for e in &roots {
                 commands.entity(e).despawn();
@@ -398,34 +437,31 @@ fn project(
         }
         return;
     };
-    if reel.as_ref().is_none_or(|r| r.chapter != i) {
-        *reel = Some(Reel::new(i, &mut images));
+    if reel.as_ref().is_none_or(|r| r.mission != id) {
+        *reel = Some(Reel::new(id, &mut images));
     }
-    let film = reel.as_mut().unwrap();
+    let show = reel.as_mut().unwrap();
     let dt = time.delta_secs().min(0.1);
-    film.wait -= dt;
-    let opening = !film.started;
-    if film.wait <= 0. {
-        match film.receiver.get_mut().unwrap().try_recv() {
+    show.wait -= dt;
+    let opening = !show.started;
+    if show.wait <= 0. {
+        match show.receiver.get_mut().unwrap().try_recv() {
             Ok(frame) => {
-                if let Some(mut image) = images.get_mut(&film.texture) {
+                if let Some(mut image) = images.get_mut(&show.texture) {
                     image.data = Some(frame.rgba);
                 }
                 if opening {
-                    film.started = true;
-                    cues.write(crate::audio::FieldCue(i));
+                    show.started = true;
+                    if let Some(i) = film(id) {
+                        cues.write(crate::audio::FieldCue(i));
+                    }
                 }
-                film.wait = film.wait.max(-dt) + frame.delay;
+                show.wait = show.wait.max(-dt) + frame.delay;
             }
             // Keep the current picture until the decoder supplies the first
             // frame. If it fails, the captions and controls still work.
             Err(mpsc::TryRecvError::Empty) if opening => return,
-            Err(_) => {
-                if opening && FILMS[i].is_empty() {
-                    cues.write(crate::audio::FieldCue(i));
-                }
-                film.started = true;
-            }
+            Err(_) => show.started = true,
         }
     }
 
@@ -434,12 +470,12 @@ fn project(
             commands.entity(e).despawn();
         }
         let selected = if cinema.page < 3 {
-            exp.settings.scene_before_chart(i)
+            exp.settings.scene_before_chart(id)
         } else {
-            exp.settings.scene(i)
+            exp.settings.scene(id)
         };
         if let Some(scene) = selected {
-            draw(&mut commands, &kit, &cinema, &scene, film);
+            draw(&mut commands, &kit, &cinema, &scene, show);
         } else {
             cinema.open = false;
         }
@@ -465,25 +501,41 @@ mod tests {
     use super::*;
 
     #[test]
-    fn each_shipped_film_is_a_decodable_motion_picture() {
-        assert_eq!(FILMS.len(), CHAPTERS.len());
-        for film in FILMS.into_iter().filter(|f| !f.is_empty()) {
+    fn each_story_has_a_decodable_picture() {
+        for chapter in CHAPTERS {
+            assert!(has_film(chapter.id), "{}", chapter.id);
+        }
+        for &(id, film) in FILMS {
+            assert!(CHAPTERS.iter().any(|ch| ch.id == id), "{id}");
             let (tx, rx) = mpsc::sync_channel(1);
             let job = std::thread::spawn(move || decode(film, tx));
             let first = rx.recv().unwrap();
-            let second = rx.recv().unwrap();
+            let second = rx.recv().ok();
             drop(rx);
             job.join().unwrap().unwrap();
             assert_eq!(first.rgba.len(), 960 * 540 * 4);
-            assert!(first.delay > 0. && second.delay > 0.);
-            assert!(first.rgba != second.rgba);
+            assert!(first.delay > 0.);
+            let still = matches!(
+                id,
+                "night_shift"
+                    | "one_more_reading"
+                    | "basin_breathes"
+                    | "cut_road"
+                    | "three_signals"
+                    | "send_home"
+            );
+            assert_eq!(second.is_none(), still, "{id}");
+            if let Some(second) = second {
+                assert!(second.delay > 0.);
+                assert!(first.rgba != second.rgba);
+            }
         }
     }
 
     #[test]
     fn a_chart_needs_an_explicit_decision_before_the_reply() {
         let mut show = Cinema::default();
-        show.show_win(7);
+        show.show_win(CROSSING);
         show.advance();
         show.advance();
         show.advance();
@@ -503,10 +555,10 @@ mod tests {
         c.select("far_shore");
         c.complete();
         let mut film = Cinema::default();
-        film.show_win(0);
+        film.show_win("first_supply");
         film.step(&c, true);
-        assert_eq!(film.index, Some(7));
+        assert_eq!(film.mission, Some("far_shore"));
         film.step(&c, false);
-        assert_eq!(film.index, Some(0));
+        assert_eq!(film.mission, Some("first_supply"));
     }
 }

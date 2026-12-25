@@ -1,0 +1,10 @@
+# Hard: it takes all four to drive it off, the first visit comes early, and
+# heat starts lower.
+[outpost]
+thermal = { initial_buffer = 14.0 }
+
+[agents]
+energy_regen_rate = 0.4
+
+[fauna]
+repel_threshold = 4

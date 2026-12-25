@@ -3,11 +3,14 @@
 //! No simulator state or private observations cross between missions.
 
 use super::{
-    campaign::{CHALLENGES, CHAPTERS, Campaign, Chapter},
+    campaign::{CHALLENGES, Campaign, Chapter},
     record::Record,
 };
 use serde::{Deserialize, Serialize};
 use thaw_protocol::{ItemType, SeatEpisode, SeatScenarioGoal as Goal};
+
+/// The mission whose scene ends with the player's choice of chart.
+pub(super) const CROSSING: &str = "far_shore";
 
 pub(super) struct Scene {
     pub title: &'static str,
@@ -41,6 +44,7 @@ enum Cargo {
 enum Filing {
     NoOne,
     Isolated(u32),
+    Cleared(u32),
 }
 
 // Names, prose and chapter positions may all change independently of a save.
@@ -48,27 +52,35 @@ enum Filing {
 #[serde(default)]
 pub(super) struct Journal {
     first_delivery: Option<Cargo>,
-    air_after_heat: Option<bool>,
     filters_before_heat: Option<bool>,
-    signal_before_heat: Option<bool>,
-    last_delivery: Option<Cargo>,
-    relay_recovered: Option<bool>,
+    /// Whether the pump was funded, and not the culture bench.
+    pump: Option<bool>,
+    #[serde(alias = "relay_recovered")]
+    relay_built: Option<bool>,
+    /// Whether the bench went out to Moss Hollow.
+    station_built: Option<bool>,
     first_filing: Option<Filing>,
     signals: Option<[u32; 2]>,
+    /// Whose signal, the last of several, moved the leviathan off Nansen.
+    last_voice: Option<u32>,
+    /// Who Curie treated first.
+    patient: Option<u32>,
     chart: Option<Chart>,
 }
 
 impl Campaign {
+    /// The results are public once the shift is over. Keep only the detail
+    /// the field book needs to let an innocent scientist answer.
+    pub(super) fn clear_filing(&mut self, id: u32) {
+        self.journal.first_filing = Some(Filing::Cleared(id));
+    }
+
     pub(super) fn record_win(&mut self, episode: &SeatEpisode, record: &Record) {
         // The seat's record and goal list are parallel. Shuffling the episode's
         // criteria must not make a heat delivery look like a filter delivery.
         let mut heat = None;
         let mut power = None;
         let mut filters = None;
-        let mut clean = None;
-        let mut signal = None;
-        let mut built = None;
-        let mut healthy = None;
         for (group, &at) in episode.scenario_goal_groups.iter().zip(&record.at) {
             let [goal] = group.goals.as_slice() else {
                 continue;
@@ -83,10 +95,6 @@ impl Campaign {
                 Goal::DeliverItemQuantity {
                     item: ItemType::FilterCompound,
                 } => filters = at,
-                Goal::CleanZonePollution { .. } => clean = at,
-                Goal::RepelLeviathan { .. } => signal = at,
-                Goal::BuildStructure { .. } => built = at,
-                Goal::MaintainStructureHealth { .. } => healthy = at,
                 _ => {}
             }
         }
@@ -104,26 +112,25 @@ impl Campaign {
                 self.journal.first_delivery =
                     deliveries().and_then(|[a, b, _]| (a.0 < b.0).then_some(a.1))
             }
-            "changing_habitat" => self.journal.air_after_heat = clean.zip(heat).map(|(a, b)| a > b),
             "living_colony" => {
                 self.journal.filters_before_heat = filters.zip(heat).map(|(a, b)| a < b)
             }
-            "field_emergency" => {
-                self.journal.signal_before_heat = signal.zip(heat).map(|(a, b)| a < b)
-            }
             "research_fieldwork" => {
-                self.journal.last_delivery =
-                    deliveries().and_then(|[_, a, b]| (a.0 < b.0).then_some(b.1))
+                self.journal.pump = record.funded.as_deref().map(|id| id == "pump")
             }
-            "reconnect_expedition" => {
-                self.journal.relay_recovered = healthy.zip(built).map(|(a, b)| a > b)
-            }
+            "reconnect_expedition" => self.journal.relay_built = Some(record.relay),
+            "cut_road" => self.journal.station_built = Some(record.station),
             "conflicting_reports" => {
                 self.journal.first_filing = Some(match record.filings.first() {
                     Some(&(id, _)) => Filing::Isolated(id),
                     None => Filing::NoOne,
                 })
             }
+            "basin_breathes" => {
+                let treated = |id: &u32| record.filings.iter().any(|(k, _)| k == id);
+                self.journal.patient = record.turned.map(|(id, _)| id).filter(treated);
+            }
+            "three_signals" => self.journal.last_voice = record.last_signal,
             "far_shore" => {
                 // Crew mode may have heard a successful response without
                 // having the other scientist's personal action receipt.
@@ -141,11 +148,11 @@ impl Campaign {
     }
 
     pub(super) fn chart(&self) -> Option<Chart> {
-        self.journal.chart.filter(|_| self.finished("far_shore"))
+        self.journal.chart.filter(|_| self.finished(CROSSING))
     }
 
     pub(super) fn choose_chart(&mut self, choice: Chart) -> bool {
-        if !self.finished("far_shore") {
+        if !self.finished(CROSSING) {
             return false;
         }
         self.journal.chart = Some(choice);
@@ -153,7 +160,7 @@ impl Campaign {
     }
 
     pub(super) fn followup(&self) -> Option<&'static Chapter> {
-        if self.kind() != "far_shore" {
+        if self.kind() != "send_home" || !self.finished("send_home") {
             return None;
         }
         let kind = match self.chart()? {
@@ -176,22 +183,22 @@ impl Campaign {
     pub(super) fn opening(&self) -> &'static str {
         match self.kind() {
             "changing_habitat" if self.finished("first_supply") => {
-                "Fourier’s old probe site is wet. I’ll look for a matching band in the valley ice."
+                "Fourier’s old probe site is wet. I’ll look for a matching band in the crystal."
             }
             "living_colony" if self.finished("changing_habitat") => {
-                "I found the green seam in Kepler’s drawing. The grazers got here before me."
+                "I found the green seam in Kepler’s drawing. There are two banks of it, and the grazers have eaten one bare."
             }
             "field_emergency" if self.finished("living_colony") => {
                 "The grazers went quiet again. This time I can feel it through the roof."
             }
             "research_fieldwork" if self.finished("field_emergency") => {
-                "I followed the shadow to Gate camp. Send heat. The release is frozen solid."
+                "Whatever crossed the ridge went out over the ice, and both trails after it are shut. Fourier and Margulis each say they can open one."
             }
             "reconnect_expedition" if self.finished("research_fieldwork") => {
-                "I got two words from Kepler. ‘Open water.’ I need that relay to hear the rest."
+                "I got two words from Kepler. ‘Open water.’ I need to hear the rest."
             }
             "conflicting_reports" if self.finished("reconnect_expedition") => {
-                "Both reports came through the new relay. Help me put them in order."
+                "Both of Kepler’s reports got through. Help me put them in order."
             }
             "far_shore" if self.finished("conflicting_reports") => {
                 "Wegener left a gap in the chart. I’ll take a sight from the bank. You take another."
@@ -206,22 +213,31 @@ impl Campaign {
         }
     }
 
-    pub(super) fn scene(&self, index: usize) -> Option<Scene> {
-        self.read_scene(index, self.chart())
+    pub(super) fn scene(&self, id: &str) -> Option<Scene> {
+        self.read_scene(id, self.chart())
     }
 
     // When reopening the book, ask the question before showing the reply.
     // The last decision remains in force if the player closes the page.
-    pub(super) fn scene_before_chart(&self, index: usize) -> Option<Scene> {
-        self.read_scene(index, None)
+    pub(super) fn scene_before_chart(&self, id: &str) -> Option<Scene> {
+        self.read_scene(id, None)
     }
 
-    fn read_scene(&self, index: usize, chart: Option<Chart>) -> Option<Scene> {
-        let id = CHAPTERS.get(index)?.id;
+    fn read_scene(&self, id: &str, chart: Option<Chart>) -> Option<Scene> {
         if !self.finished(id) {
             return None;
         }
         self.journal.scene(id, chart)
+    }
+}
+
+/// Whoever Curie brought round, or Kepler if nobody had turned.
+fn patient(id: Option<u32>) -> &'static str {
+    match id {
+        Some(0) => "Fourier",
+        Some(2) => "Margulis",
+        Some(3) => "Wegener",
+        _ => "Kepler",
     }
 }
 
@@ -240,15 +256,17 @@ impl Journal {
                 ("Fourier", "Meltwater. Right under the floor where the old probe used to sit."),
                 "Fourier moved the probe before the survey marked this part of Nansen stable.".into(),
             ),
+            "night_shift" => (
+                "The strip of tape",
+                ("Fourier", "You’ve written down when each of us sat down."),
+                ("Dewar", "That’s a reserve as well."),
+                "Dewar keeps the station’s figures on a strip of tape beside the radio.".into(),
+            ),
             "changing_habitat" => (
                 "A green thread",
                 ("Kepler", "I sketched the crystal before I crushed it. Recognize that green seam?"),
                 ("Margulis", "Bring the drawing. I’ll show you a whole bank of it growing in the grove."),
-                match self.air_after_heat {
-                    Some(true) => "The heat cell was already at Nansen when the valley air cleared.",
-                    Some(false) => "The valley air was within limits by the time the heat cell arrived.",
-                    None => "Kepler saved the shape of the vein before the crystal went into the crusher.",
-                }.into(),
+                "Kepler saved the shape of the vein before the crystal went into the crusher.".into(),
             ),
             "living_colony" => (
                 "The herd goes quiet",
@@ -257,52 +275,105 @@ impl Journal {
                 match self.filters_before_heat {
                     Some(true) => "Both filter compounds reached Nansen ahead of the heat cell.",
                     Some(false) => "The heating loop was supplied by the time the second filter came in.",
-                    None => "The crew brought back two filter compounds from the feeding grounds.",
+                    None => "Nansen has its filters. The herd has gone quiet.",
                 }.into(),
             ),
             "field_emergency" => (
                 "East of the dome",
-                ("Fourier", "It banked east when I signaled. I lost it beyond the gate."),
+                ("Fourier", "It banked east again. I lost it beyond the gate."),
                 ("Wegener", "I’ll mark the turn. There’s a cut through the ridge just there."),
-                match self.signal_before_heat {
-                    Some(true) => "Fourier drove the animal off before she delivered the heat cell.",
-                    Some(false) => "Fourier had supplied heat by the time she turned the animal away.",
-                    None => "One signal from Nansen turned the leviathan east.",
-                }.into(),
+                "Nansen held until morning.".into(),
+            ),
+            "one_more_reading" => (
+                "What it was lying in",
+                ("Wegener", "You drew it."),
+                ("Kepler", "I thought it was part of the bank."),
+                "Kepler’s sketch of the ice has a low shape in the corner.".into(),
             ),
             "research_fieldwork" => (
                 "The broken call",
-                ("Kepler", "Desk, the crossing held. I can see open water. My position is…"),
+                ("Kepler", "Desk, the trail held. I can see open water. My position is…"),
                 ("Wegener", "Kepler? I got ‘open water.’ Say your position again."),
-                match self.last_delivery {
-                    Some(Cargo::Filters) => "The last shipment through was filter compound. Kepler’s coordinates never arrived.",
-                    Some(Cargo::Power) => "The fuel rod arrived last. Kepler’s coordinates never arrived.",
-                    Some(Cargo::Heat) => "The heat cell arrived last. Kepler’s coordinates never arrived.",
-                    None => "The crossing is open. Kepler’s transmission broke up before the coordinates.",
+                match self.pump {
+                    Some(true) => "Kepler’s coordinates never arrived. Margulis has kept her samples. They’ll keep till next year.",
+                    Some(false) => "Kepler’s coordinates never arrived. Fourier has left the pump drawings on Dewar’s desk.",
+                    None => "Kepler’s transmission broke up before the coordinates.",
                 }.into(),
             ),
+            "basin_breathes" => {
+                let (asked, answer) = match self.patient {
+                    Some(_) => (
+                        "What did I say while I was under?",
+                        "You asked who was still outside. I told you, and you asked again.",
+                    ),
+                    None => (
+                        "You keep looking at the door.",
+                        "I’m counting. Four of you. I’ll count again in an hour.",
+                    ),
+                };
+                (
+                    "Four names",
+                    (patient(self.patient), asked),
+                    ("Curie", answer),
+                    "Curie wants all four of you back tomorrow, one at a time.".into(),
+                )
+            }
             "reconnect_expedition" => (
                 "Two shorelines",
                 ("Wegener", "I’ve got Kepler’s position. I’ve also got a second shoreline half a valley away."),
                 ("Fourier", "When did he send the first one? Ice can move a long way in a shift."),
-                match self.relay_recovered {
-                    Some(true) => "The ridge relay came back online. Wegener plotted both positions.",
-                    _ => "The ridge relay carried two different positions for the water’s edge.",
+                match self.relay_built {
+                    Some(true) => "The ridge relay carried two different positions for the water’s edge.",
+                    _ => "Kepler called twice from inside Nansen’s range. The two positions for the water’s edge don’t match.",
                 }.into(),
             ),
+            "cut_road" => (
+                "The processor on its stand",
+                ("Wegener", match self.station_built {
+                    Some(true) => "I can still see the station. I can’t see how we got to it.",
+                    _ => "I can still see the hollow. I can’t see how we got to it.",
+                }),
+                ("Fourier", "Then one of those shorelines was right when it was drawn."),
+                "Wegener pinned both drawings above the bench.".into(),
+            ),
+            "three_signals" => {
+                // The player is Fourier, and may have been last.
+                let (asks, ran) = match self.last_voice {
+                    Some(0) => ("Kepler", "Fourier"),
+                    Some(1) => ("Fourier", "Kepler"),
+                    Some(3) => ("Fourier", "Wegener"),
+                    _ => ("Fourier", "Margulis"),
+                };
+                (
+                    "The third voice",
+                    (asks, "I heard the last call from the other side of the dome. Who was that?"),
+                    (ran, "Me. I ran."),
+                    "Two of the roof’s five ribs are bent. Dewar has written down which.".into(),
+                )
+            }
             "conflicting_reports" => (
                 "In pencil",
                 ("Wegener", match self.first_filing {
-                    Some(Filing::Isolated(_)) => "I’ve put the isolation order beside the warning. I’m leaving the shoreline blank.",
+                    Some(Filing::Isolated(_) | Filing::Cleared(_)) => "I’m leaving the shoreline blank until two people have stood there.",
                     Some(Filing::NoOne) => "We kept everyone on shift. I’m still leaving the shoreline blank.",
                     None => "Both reports are in the book. Which line do I draw on the chart?",
                 }),
-                ("Margulis", "Give me two sighting rods. Fourier and I can settle it from the bank."),
                 match self.first_filing {
+                    Some(Filing::Cleared(id)) => (patient(Some(id)), "I'd have done the same. Ask me first next time."),
+                    _ => ("Margulis", "Give me two sighting rods. Fourier and I can settle it from the bank."),
+                },
+                match self.first_filing {
+                    Some(Filing::Cleared(id)) => format!("{} was well when the door shut.", scientist_name(id as usize)),
                     Some(Filing::Isolated(id)) => format!("{} was the first person isolated. Nansen held through the shift.", scientist_name(id as usize)),
                     Some(Filing::NoOne) => "Nansen held through the shift without a quarantine.".into(),
                     None => "Wegener asked for two witnesses at the water’s edge.".into(),
                 },
+            ),
+            "send_home" => (
+                "What we kept",
+                ("Kepler", "They’ll cut it to see the layers."),
+                ("Fourier", "Did you draw it first?"),
+                "Kepler: “Twice. One’s in the box with it.”".into(),
             ),
             "far_shore" => match chart {
                 None => (
@@ -310,8 +381,8 @@ impl Journal {
                     ("Fourier", "The survey said solid ice. I could see my reflection in the water."),
                     ("Wegener", "What do we send the next crew? Our route, or both readings for a fresh survey?"),
                     match self.signals {
-                        Some([a,b]) => format!("{} and {} turned the leviathan. Three filter compounds reached Nansen.", scientist_name(a as usize), scientist_name(b as usize)),
-                        None => "Two signals turned the leviathan. Three filter compounds reached Nansen.".into(),
+                        Some([a,b]) => format!("{} and {} turned the leviathan. Nansen received the full filter shipment.", scientist_name(a as usize), scientist_name(b as usize)),
+                        None => "Two signals turned the leviathan. Nansen received the full filter shipment.".into(),
                     },
                 ),
                 Some(Chart::Route) => (
@@ -340,7 +411,7 @@ impl Journal {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::expedition::{Host, LinkQueue};
+    use crate::expedition::{Host, LinkQueue, campaign::CHAPTERS, cinema};
 
     fn at(id: &str) -> Campaign {
         let mut c = Campaign::default();
@@ -355,17 +426,21 @@ mod tests {
     #[test]
     fn older_profiles_see_only_the_scenes_they_earned() {
         let mut c: Campaign = serde_json::from_str(r#"{"completed":["first_supply"]}"#).unwrap();
-        assert!(c.scene(0).is_some());
-        assert!(c.scene(1).is_none());
-        assert!(c.scene(CHAPTERS.len()).is_none());
+        assert!(c.scene("first_supply").is_some());
+        assert!(c.scene("changing_habitat").is_none());
+        assert!(c.scene("flood_recovery_714").is_none());
         assert!(!c.choose_chart(Chart::Route));
         assert!(c.chart().is_none());
-        c.browse(true);
+        assert!(c.select("changing_habitat"));
         assert_ne!(c.opening(), c.mission().dispatch().opening);
-        for (index, ch) in CHAPTERS.iter().enumerate() {
+        for ch in CHAPTERS {
             assert!(c.select(ch.id));
             c.complete();
-            let scene = c.scene(index).unwrap();
+            // A new mission can ship before its scene. A film needs one.
+            let Some(scene) = c.scene(ch.id) else {
+                assert!(!cinema::has_film(ch.id), "{}", ch.id);
+                continue;
+            };
             assert_ne!(scene.lines[0].0, scene.lines[1].0);
         }
     }
@@ -401,7 +476,7 @@ mod tests {
         c.complete();
         c.record_win(&episode, &record);
         assert_eq!(reload(&c).journal.first_delivery, Some(Cargo::Power));
-        let first = c.scene(0).unwrap().lines;
+        let first = c.scene("first_supply").unwrap().lines;
         for tick in record.at.iter_mut().flatten() {
             *tick = 400 - *tick;
         }
@@ -409,7 +484,7 @@ mod tests {
         c.record_win(&episode, &record);
         assert_eq!(c.completed.len(), 1);
         assert_eq!(reload(&c).journal.first_delivery, Some(Cargo::Heat));
-        assert_ne!(first, c.scene(0).unwrap().lines);
+        assert_ne!(first, c.scene("first_supply").unwrap().lines);
         record.at.fill(Some(100));
         c.record_win(&episode, &record);
         assert_eq!(c.journal.first_delivery, None, "simultaneous arrivals");
@@ -424,13 +499,17 @@ mod tests {
         c.complete();
         let mut record = Record::default();
         c.record_win(&episode, &record);
-        let stayed = c.scene(c.chapter).unwrap();
+        let stayed = c.scene(c.mission().id).unwrap();
         record.filings.push((1, 815));
         c.record_win(&episode, &record);
-        let filed = reload(&c).scene(c.chapter).unwrap();
+        let filed = reload(&c).scene(c.mission().id).unwrap();
         assert_ne!(stayed.lines, filed.lines);
         assert!(filed.finding.contains("Kepler"));
         assert!(!filed.finding.contains("corrupt"));
+        c.clear_filing(1);
+        let cleared = reload(&c).scene(c.mission().id).unwrap();
+        assert_eq!(cleared.lines[1].0, "Kepler");
+        assert!(cleared.lines[1].1.contains("Ask me first"));
     }
 
     #[test]
@@ -446,10 +525,20 @@ mod tests {
         };
         c.complete();
         c.record_win(&episode, &record);
-        assert!(c.scene(c.chapter).unwrap().finding.contains("Margulis"));
+        assert!(
+            c.scene(c.mission().id)
+                .unwrap()
+                .finding
+                .contains("Margulis")
+        );
         record.responders.pop();
         c.record_win(&episode, &record);
-        assert!(!c.scene(c.chapter).unwrap().finding.contains("Margulis"));
+        assert!(
+            !c.scene(c.mission().id)
+                .unwrap()
+                .finding
+                .contains("Margulis")
+        );
     }
 
     #[test]
@@ -458,7 +547,7 @@ mod tests {
         assert!(!c.open_followup());
         c.complete();
         assert!(!c.open_followup());
-        let finale = c.chapter;
+        let finale = CROSSING;
         let question = c.scene(finale).unwrap().lines;
         for (chart, mission) in [
             (Chart::Route, "flood_recovery"),
@@ -473,14 +562,19 @@ mod tests {
                 resumed.scene(finale).unwrap().lines,
                 c.scene(finale).unwrap().lines
             );
-            let first = c.followup().unwrap().id;
+            assert!(!resumed.open_followup());
+            resumed.browse(true);
+            assert_eq!(resumed.kind(), "send_home");
+            assert!(!resumed.open_followup());
+            resumed.complete();
+            let first = resumed.followup().unwrap().id;
             assert!(resumed.open_followup());
             assert_eq!(resumed.kind(), mission);
             assert_eq!(resumed.mission().id, first);
             assert_ne!(resumed.opening(), resumed.mission().dispatch().opening);
             assert!(!resumed.open_followup());
             resumed.complete();
-            assert!(resumed.select("far_shore"));
+            assert!(resumed.select("send_home"));
             assert_ne!(resumed.followup().unwrap().id, first);
             assert!(resumed.select("first_supply"));
         }

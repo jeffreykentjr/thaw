@@ -1,0 +1,8 @@
+# Hard: the settings that differ from Standard. Two more loads of power and one
+# of filters are owed, so two haulers on short trips fall behind the melt.
+[scenario]
+success_criteria = [
+    { type = "deliver_item_quantity", item = "HeatCell", quantity = 16 },
+    { type = "deliver_item_quantity", item = "FuelRod", quantity = 30 },
+    { type = "deliver_item_quantity", item = "FilterCompound", quantity = 12 },
+]

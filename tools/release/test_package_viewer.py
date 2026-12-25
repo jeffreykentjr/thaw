@@ -10,6 +10,7 @@ import hashlib
 import plistlib
 import stat
 import subprocess
+import re
 import sys
 import tarfile
 import tempfile
@@ -55,6 +56,19 @@ class Files(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(self.tmp)]))
+
+    def test_every_lfs_file_of_the_game_is_fetched_and_checked(self) -> None:
+        rules = [line.split()[0] for line in (pv.ROOT / ".gitattributes").read_text().splitlines()
+                 if "filter=lfs" in line and line.startswith("thaw-viewer/")]
+        workflow = (pv.ROOT / ".github" / "workflows" / "release-viewer.yml").read_text()
+        fetched = re.search(r'LFS_ART: "(.*)"', workflow).group(1).split(",")
+        checked = {folder.relative_to(pv.ROOT).as_posix(): Path(f"x{pattern}").suffix
+                   for folder, pattern in pv.EMBEDDED_ART}
+        self.assertTrue(rules)
+        for rule in rules:
+            folder, _, name = rule.rpartition("/")
+            self.assertEqual(checked.get(folder), Path(f"x{name}").suffix, rule)
+            self.assertTrue(any(rule.startswith(f.removesuffix("**")) for f in fetched), rule)
 
     def test_lfs_pointers_are_found(self) -> None:
         (self.tmp / "real.glb").write_bytes(b"glTF\x02\x00\x00\x00")

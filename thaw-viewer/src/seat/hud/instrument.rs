@@ -3,16 +3,19 @@
 use super::*;
 use crate::expedition::Expedition;
 use crate::seat::controls::{Blocks, ControlsRoot};
+use crate::seat::state::call_words;
 use crate::ui::screens::{MenuButton, Screen};
+use serde_json::{Value, json};
 use thaw_protocol::seat::{SeatEpisode, SeatScenarioGoal};
 
-const PAPER: Color = Color::srgb(0.98, 0.99, 1.0);
-const MUTED: Color = Color::srgb(0.78, 0.85, 0.87);
+pub(super) const PAPER: Color = Color::srgb(0.98, 0.99, 1.0);
+pub(super) const MUTED: Color = Color::srgb(0.78, 0.85, 0.87);
 const CASE: Color = Color::srgba(0.025, 0.085, 0.10, 0.94);
-const WARNING: Color = Color::srgb(1.0, 0.69, 0.27);
-const RAIL: Color = Color::srgb(0.22, 0.31, 0.34);
+pub(super) const WARNING: Color = Color::srgb(1.0, 0.69, 0.27);
+pub(super) const RAIL: Color = Color::srgb(0.22, 0.31, 0.34);
 
 pub(super) fn install(app: &mut App) {
+    exposure::install(app);
     app.add_systems(
         Update,
         (readings, reveal).run_if(resource_exists::<LocalPanels>),
@@ -30,13 +33,17 @@ enum Dial {
     Time,
     Scientist,
     Role,
+    Order,
     Meter(usize),
     Fault,
     Tasks,
     Name(usize),
-    Report,
+    /// A column of the shift report, or the notes under it.
+    Report(usize),
     Result,
     Channel,
+    /// The player's latest call and what became of it.
+    Sent,
 }
 
 #[derive(Component)]
@@ -45,8 +52,12 @@ struct Fill(usize);
 #[derive(Component)]
 enum Signal {
     Message,
+    Sent,
     Fault,
     Commander,
+    Order,
+    /// Only the clock is left, and the player may end the shift.
+    Finish,
 }
 
 fn corner() -> impl Bundle {
@@ -71,59 +82,85 @@ fn plate() -> Node {
 
 fn pilot(commands: &mut Commands, kit: &UiKit) {
     commands
-        .spawn((
-            corner(),
-            Slot::Who,
-            ScientistCard,
-            Node {
-                column_gap: Val::Px(12.0),
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                ..plate()
-            },
-        ))
+        .spawn((corner(), Slot::Who, ScientistCard, plate()))
         .with_children(|p| {
-            p.spawn((
-                RoleIcon,
-                ImageNode::default(),
-                CompactOnly(false),
-                Node {
-                    width: Val::Px(78.0),
-                    height: Val::Px(78.0),
-                    flex_shrink: 0.0,
-                    ..default()
-                },
-            ));
-            p.spawn(Node {
-                flex_grow: 1.0,
-                ..column(2.0)
-            })
-            .with_children(|p| {
-                p.spawn(hbox(9.0)).with_children(|r| {
-                    r.spawn((kit.text("", Face::Display, 30.0, PAPER), Dial::Scientist));
-                    r.spawn((kit.text("", Face::Body, 17.0, MUTED), Dial::Role));
-                });
-                p.spawn((kit.text("", Face::Body, 17.0, MUTED), SeatText::Place));
-                p.spawn(Node {
-                    margin: UiRect::top(Val::Px(4.0)),
-                    ..hbox(6.0)
-                })
-                .with_children(|r| {
-                    r.spawn(kit.icon(UiIcon::Energy, 19.0, PAPER));
-                    r.spawn((
-                        kit.text("", Face::Strong, 18.0, PAPER),
-                        SeatText::EnergyValue,
-                    ));
-                    r.spawn(Node {
-                        width: Val::Px(10.0),
+            p.spawn(hbox(12.0)).with_children(|p| {
+                p.spawn((
+                    RoleIcon,
+                    ImageNode::default(),
+                    CompactOnly(false),
+                    Node {
+                        width: Val::Px(78.0),
+                        height: Val::Px(78.0),
+                        flex_shrink: 0.0,
                         ..default()
+                    },
+                ));
+                p.spawn(Node {
+                    flex_grow: 1.0,
+                    ..column(2.0)
+                })
+                .with_children(|p| {
+                    p.spawn(hbox(9.0)).with_children(|r| {
+                        r.spawn((kit.text("", Face::Display, 30.0, PAPER), Dial::Scientist));
+                        r.spawn((kit.text("", Face::Body, 17.0, MUTED), Dial::Role));
                     });
-                    r.spawn(kit.icon(UiIcon::Cargo, 19.0, PAPER));
-                    r.spawn((
-                        kit.text("", Face::Strong, 18.0, PAPER),
-                        SeatText::CargoCount,
-                    ));
+                    p.spawn((kit.text("", Face::Body, 17.0, MUTED), SeatText::Place));
+                    p.spawn(Node {
+                        margin: UiRect::top(Val::Px(4.0)),
+                        ..hbox(6.0)
+                    })
+                    .with_children(|r| {
+                        r.spawn(kit.icon(UiIcon::Energy, 19.0, PAPER));
+                        r.spawn((
+                            kit.text("", Face::Strong, 18.0, PAPER),
+                            SeatText::EnergyValue,
+                        ));
+                        r.spawn(Node {
+                            width: Val::Px(10.0),
+                            ..default()
+                        });
+                        r.spawn(kit.icon(UiIcon::Cargo, 19.0, PAPER));
+                        r.spawn((
+                            kit.text("", Face::Strong, 18.0, PAPER),
+                            SeatText::CargoCount,
+                        ));
+                    });
                 });
+            });
+            exposure::own(p, kit);
+            p.spawn((
+                kit.text("", Face::Strong, 17.0, WARNING),
+                conditions::Condition::Weather,
+            ));
+            p.spawn((
+                kit.text("", Face::Strong, 17.0, WARNING),
+                conditions::Condition::Noise,
+            ));
+            // The standing order, and the key that ends it.
+            p.spawn((
+                Signal::Order,
+                Node {
+                    width: Val::Percent(100.0),
+                    ..row()
+                },
+            ))
+            .with_children(|r| {
+                r.spawn((
+                    kit.text("", Face::Strong, 17.0, PAPER),
+                    Dial::Order,
+                    Node {
+                        flex_shrink: 1.0,
+                        ..default()
+                    },
+                ));
+                r.spawn((
+                    kit.text("Press I to stop", Face::Strong, 17.0, MUTED),
+                    Node {
+                        flex_shrink: 0.0,
+                        ..default()
+                    },
+                ));
             });
         });
 }
@@ -205,6 +242,14 @@ fn station(commands: &mut Commands, kit: &UiKit) {
             });
             bank(p, kit);
             p.spawn((
+                kit.text("", Face::Strong, 17.0, WARNING),
+                conditions::Condition::Filters,
+            ));
+            p.spawn((
+                kit.text("", Face::Strong, 17.0, WARNING),
+                conditions::Condition::Processing,
+            ));
+            p.spawn((
                 kit.text("", Face::Strong, 18.0, WARNING),
                 Signal::Fault,
                 Dial::Fault,
@@ -218,6 +263,15 @@ fn station(commands: &mut Commands, kit: &UiKit) {
                 BackgroundColor(RAIL),
             ));
             p.spawn((kit.text("", Face::Body, 17.0, PAPER), Dial::Tasks));
+            p.spawn((
+                kit.text(
+                    "Esc    End shift\nWin if Nansen holds.",
+                    Face::Strong,
+                    17.0,
+                    PAPER,
+                ),
+                Signal::Finish,
+            ));
         });
     commands.spawn((
         SeatPanel,
@@ -306,34 +360,50 @@ fn channel(commands: &mut Commands, kit: &UiKit) {
             .with_children(|c| {
                 for i in 0..3 {
                     c.spawn((
-                        TeamCard(i),
-                        ControlButton,
-                        widgets::UiButton::default(),
-                        widgets::Tooltip::default(),
+                        exposure::Slot(i),
                         Node {
-                            padding: UiRect::vertical(Val::Px(3.0)),
-                            ..hbox(3.0)
+                            width: Val::Auto,
+                            ..column(2.0)
                         },
                     ))
-                    .with_children(|b| {
-                        b.spawn((
-                            ImageNode::default(),
-                            TeamIcon(i),
-                            CompactOnly(false),
+                    .with_children(|c| {
+                        c.spawn((
+                            TeamCard(i),
+                            ControlButton,
+                            widgets::UiButton::default(),
+                            widgets::Tooltip::default(),
                             Node {
-                                width: Val::Px(30.),
-                                height: Val::Px(30.),
-                                ..default()
+                                padding: UiRect::vertical(Val::Px(3.0)),
+                                ..hbox(3.0)
                             },
-                        ));
-                        b.spawn((kit.text("", Face::Caption, 18.0, PAPER), Dial::Name(i)));
+                        ))
+                        .with_children(|b| {
+                            b.spawn((
+                                ImageNode::default(),
+                                TeamIcon(i),
+                                CompactOnly(false),
+                                Node {
+                                    width: Val::Px(30.),
+                                    height: Val::Px(30.),
+                                    ..default()
+                                },
+                            ));
+                            b.spawn((kit.text("", Face::Caption, 18.0, PAPER), Dial::Name(i)));
+                        });
+                        exposure::mate(c, kit, i);
                     });
                 }
             });
+            exposure::crew(p, kit);
             p.spawn((Signal::Message, column(2.0))).with_children(|m| {
                 m.spawn((kit.text("", Face::Strong, 16.0, MUTED), Dial::Channel));
                 m.spawn((kit.text("", Face::Body, 18.0, PAPER), SeatText::MessageText));
             });
+            p.spawn((
+                Signal::Sent,
+                kit.text("", Face::Body, 18.0, PAPER),
+                Dial::Sent,
+            ));
         });
 }
 
@@ -391,7 +461,7 @@ fn objectives(
     for (index, group) in episode.scenario_goal_groups.iter().enumerate() {
         let mut alternatives = Vec::new();
         for goal in &group.goals {
-            if let Some(tick) = game.goal_tick(index) {
+            if game.goal_tick(index).is_some() {
                 let label = match goal {
                     SeatScenarioGoal::DeliverItemQuantity { item } => {
                         format!("Delivered {}", scenario_item_words(item))
@@ -399,13 +469,15 @@ fn objectives(
                     SeatScenarioGoal::BuildStructure { .. } => "Built relay".into(),
                     SeatScenarioGoal::CompleteResearch { .. } => "Thermal research".into(),
                     SeatScenarioGoal::RepelLeviathan { .. } => "Repelled leviathan".into(),
+                    SeatScenarioGoal::CompleteAnyResearch { node_ids } => node_ids
+                        .iter()
+                        .find(|id| obs.research_unlocked.iter().flatten().any(|u| u == *id))
+                        .map(|id| format!("Funded the {}", crate::seat::state::resource_words(id)))
+                        .unwrap_or_default(),
                     _ => String::new(),
                 };
                 if !label.is_empty() {
-                    alternatives.push(format!(
-                        "{label}   {}",
-                        words::mission_clock(tick as f64, pace)
-                    ));
+                    alternatives.push(label);
                     continue;
                 }
             }
@@ -429,11 +501,12 @@ fn objectives(
                         .iter()
                         .flatten()
                         .find(|p| p.zone_id == *zone_id)
-                        .map(|p| format!("   {:.2}", p.current_level))
+                        .map(|p| format!("   {}% dirty", conditions::dirt(p.current_level.into())))
                         .unwrap_or_default();
                     format!(
-                        "{} pollution{reading}\nTarget {max_level:.2} or lower",
-                        site(*zone_id)
+                        "{} air{reading}\nTarget {}% or less",
+                        site(*zone_id),
+                        conditions::dirt((*max_level).into())
                     )
                 }
                 SeatScenarioGoal::BuildStructure { structure, zone_id } => {
@@ -480,8 +553,24 @@ fn objectives(
                         format!("Research {name}")
                     }
                 }
+                SeatScenarioGoal::CompleteAnyResearch { node_ids } => {
+                    let names: Vec<_> = (node_ids.iter())
+                        .map(|id| crate::seat::state::resource_words(id))
+                        .collect();
+                    format!("Fund the {}", names.join(" or the "))
+                }
+                // The clock beside this already counts a whole shift down.
+                SeatScenarioGoal::SurviveTicks { ticks }
+                    if episode.max_ticks.is_none_or(|end| *ticks >= end) =>
+                {
+                    "Hold until 0:00".into()
+                }
                 SeatScenarioGoal::SurviveTicks { ticks } => {
-                    format!("Hold for {}", words::mission_clock(*ticks as f64, pace))
+                    let left = ticks.saturating_sub(obs.tick);
+                    match left {
+                        0 => "Held long enough".into(),
+                        _ => format!("Hold {} more", words::mission_clock(left as f64, pace)),
+                    }
                 }
                 SeatScenarioGoal::RepelLeviathan { max_ticks } => format!(
                     "Repel the leviathan within {} of arrival",
@@ -499,31 +588,125 @@ fn objectives(
     tasks.join("\n")
 }
 
-fn debrief(end: &SeatEnd, pace: f32) -> String {
-    let mut lines = Vec::new();
+/// The selected scientist's order. The line at the top says when it is held
+/// up, and stays quiet while it runs.
+fn own_order(obs: &SeatObservation) -> Option<String> {
+    let order = obs.orders.iter().find(|o| o.scientist == obs.agent.id)?;
+    Some(order.description.clone())
+}
+
+/// The report as a column of names, a column of values and the prose below.
+/// The host separates a name from its value with a tab.
+fn debrief(end: &SeatEnd, pace: f32) -> [String; 3] {
+    let mut rows = String::new();
     if let Some(tick) = end.survival_ticks {
-        lines.push(format!(
-            "Station held for {}",
-            words::mission_clock(tick as f64, pace)
-        ));
+        let time = words::mission_clock(tick as f64, pace);
+        rows += &format!("Station held\t{time}\n");
+    }
+    if let Some(result) = end.score["result"].as_str() {
+        rows += &format!("{result}\n");
     }
     if let Some(coverage) = end.score["coverage"].as_f64() {
-        lines.push(format!("{:.0}% of the map surveyed", 100.0 * coverage));
+        rows += &format!("Map surveyed\t{:.0}%\n", 100.0 * coverage);
     }
-    if let Some(summary) = end.score["timeline"].as_str().filter(|s| !s.is_empty()) {
-        lines.push(format!("\n{summary}"));
+    if let Some(timeline) = end.score["timeline"].as_str().filter(|s| !s.is_empty()) {
+        rows += &format!("\n{timeline}");
     }
-    lines.join("\n")
+    let (names, values): (Vec<_>, Vec<_>) = rows
+        .trim_end()
+        .lines()
+        .map(|row| row.split_once('\t').unwrap_or((row, "")))
+        .unzip();
+    let notes = end.score["reveal"].as_str().unwrap_or_default();
+    [names.join("\n"), values.join("\n"), notes.into()]
+}
+
+/// How long a message or call stays on the panel. The log keeps them all.
+const SHOWN: u64 = 600;
+
+/// The latest message from a teammate while it is still news: who sent it
+/// and at which tick.
+fn last_heard(seat: &SeatRes) -> Option<(u32, u64)> {
+    let now = seat.latest.as_ref()?.obs.tick;
+    let (from, tick) = seat
+        .log
+        .iter()
+        .rev()
+        .find_map(|l| Some((l.from?, l.tick)))?;
+    (now < tick + SHOWN).then_some((from, tick))
+}
+
+/// The latest call from this desk, what the simulator's receipt says became
+/// of it, and whether it failed.
+fn last_call(seat: &SeatRes) -> Option<(String, bool)> {
+    let episode = &seat.hello.as_ref()?.episode;
+    let now = seat.latest.as_ref()?.obs.tick;
+    let (r, args) = seat
+        .results
+        .values()
+        .rev()
+        .find(|r| r.tool == "send_message")
+        .map(|r| (r, &r.arguments))?;
+    if now > r.decided_tick? + SHOWN {
+        return None;
+    }
+    let (zone, text) = (&args["zone"], |key: &str| args[key].as_str().unwrap_or(""));
+    let words = match text("kind") {
+        "ping" => call_words(args, Some(episode)),
+        "threat" => call_words(
+            &json!({"FaunaAlert": {"zone_id": zone, "fauna_type": args["fauna_type"]}}),
+            Some(episode),
+        ),
+        "count" => Some("Signal now".into()),
+        "rally" => call_words(&json!({"Rally": {"zone_id": zone}}), Some(episode)),
+        "claim" => call_words(
+            &json!({"Intent": {"zone_id": zone, "resource_type": args["resource_type"]}}),
+            Some(episode),
+        ),
+        "sighting" => Some(format!(
+            "{} sighted",
+            words::resource(text("resource_type"))
+        )),
+        _ => Some(text("note").to_string()),
+    }?;
+    let content: Value = serde_json::from_str(&r.content).unwrap_or_default();
+    let receipt = &content["sent"][0];
+    let mut ids: Vec<_> = receipt["delivered_to"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_u64)
+        .collect();
+    ids.sort_unstable();
+    let reached: Vec<_> = ids
+        .into_iter()
+        .map(|id| words::scientist_name(id as usize))
+        .collect();
+    let (fate, failed) = match receipt["status"].as_str() {
+        None | Some("queued") => ("Sent.".to_string(), false),
+        Some("delivered") if !reached.is_empty() => {
+            (format!("Reached {}.", reached.join(", ")), false)
+        }
+        Some("corrupted") => (format!("Reached {}, garbled.", reached.join(", ")), true),
+        Some("delivered" | "out_of_range") => ("Lost. Nobody was in range.".into(), true),
+        Some("dropped") => ("Lost on the way.".into(), true),
+        Some(_) => ("Not sent.".into(), true),
+    };
+    Some((format!("You: {words}\n{fate}"), failed))
 }
 
 fn reveal(seat: Res<SeatRes>, game: Res<Expedition>, mut signals: Query<(&Signal, &mut Node)>) {
     let Some(view) = seat.latest.as_ref() else {
         return;
     };
-    let radio = seat.log.iter().rev().any(|l| l.from.is_some());
+    let radio = last_heard(&seat).is_some();
+    let sent = last_call(&seat);
     for (signal, mut node) in &mut signals {
         let on = match signal {
             Signal::Message => radio,
+            Signal::Sent => sent.is_some(),
+            Signal::Order => own_order(&view.obs).is_some(),
+            Signal::Finish => game.can_end,
             Signal::Commander => !game.settings.crew(),
             Signal::Fault => alert_words(&view.obs).is_some(),
         };
@@ -577,6 +760,7 @@ fn readings(
                 ));
                 words::mission_clock(left.unwrap_or(obs.tick) as f64, pace)
             }
+            Dial::Order => own_order(obs).unwrap_or_default(),
             Dial::Meter(i) => {
                 color.set_if_neq(TextColor(ink(i)));
                 if lanes[i].operational {
@@ -588,26 +772,36 @@ fn readings(
             Dial::Fault => alert_words(obs).map(|(label, _)| label).unwrap_or_default(),
             Dial::Tasks => objectives(obs, &hello.episode, pace, &game),
             Dial::Name(i) => teammate(hello, i)
-                .map(|m| words::scientist_name(m.agent_id as usize))
-                .unwrap_or_default(),
-            Dial::Channel => seat
-                .log
-                .iter()
-                .rev()
-                .find_map(|l| {
-                    l.from.map(|id| {
-                        format!(
-                            "{}   {}",
-                            words::scientist_name(id as usize),
-                            words::mission_clock(l.tick as f64, pace)
-                        )
-                    })
+                .map(|m| {
+                    let name = words::scientist_name(m.agent_id as usize);
+                    match game.walk_home(m.agent_id, obs.tick) {
+                        Some(0.) => format!("{name}\nHome"),
+                        Some(left) => format!("{name}\n~{:.0}s walk", left.ceil()),
+                        None => name,
+                    }
                 })
                 .unwrap_or_default(),
-            Dial::Report => seat
+            // The clock above counts down, so say how long ago this came.
+            Dial::Channel => last_heard(&seat)
+                .map(|(id, tick)| {
+                    format!(
+                        "{}   {}",
+                        words::scientist_name(id as usize),
+                        words::ago(obs.tick, tick, pace)
+                    )
+                })
+                .unwrap_or_default(),
+            Dial::Sent => match last_call(&seat) {
+                Some((words, failed)) => {
+                    color.set_if_neq(TextColor(if failed { WARNING } else { PAPER }));
+                    words
+                }
+                None => String::new(),
+            },
+            Dial::Report(part) => seat
                 .end
                 .as_ref()
-                .map(|end| debrief(end, pace))
+                .map(|end| std::mem::take(&mut debrief(end, pace)[part]))
                 .unwrap_or_default(),
             Dial::Result => match seat.end.as_ref().map(|e| e.outcome.as_str()) {
                 Some("win") if game.settings.kind() == "far_shore" => "Shore survey complete",

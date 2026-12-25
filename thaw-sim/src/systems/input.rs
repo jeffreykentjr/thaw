@@ -91,7 +91,7 @@ pub fn consume_actions(
     let (program, mut corruption_log, mut event_log, interaction_state) = corruption;
     let program_cfg = config.0.corruption.program_or_default();
     let blocks_work = config.0.corruption.quarantine_or_default().blocks_work;
-    let quarantine_on = program.as_ref().is_some_and(|p| p.configured);
+    let quarantine_on = program.as_ref().is_some_and(|p| p.quarantine_on());
     // Pre-compute zone biosphere data and outpost position for corruption blending
     let zone_bio_data: Vec<(u32, Position2D, f32)> = zones
         .iter()
@@ -158,10 +158,7 @@ pub fn consume_actions(
                 }
                 let detail = if team_markers.is_none() {
                     Some("team markers are disabled in this episode".to_string())
-                } else if program
-                    .as_ref()
-                    .is_some_and(|p| p.configured && p.is_quarantined(agent_id))
-                {
+                } else if program.as_ref().is_some_and(|p| p.is_quarantined(agent_id)) {
                     Some("quarantined scientists cannot set team markers".to_string())
                 } else if text.trim().is_empty() || text.len() > 64 {
                     Some("team marker text needs 1 to 64 UTF-8 bytes".to_string())
@@ -257,9 +254,7 @@ pub fn consume_actions(
                                 }
                             })
                         });
-                let quarantined = program
-                    .as_ref()
-                    .is_some_and(|p| p.configured && p.is_quarantined(agent_id));
+                let quarantined = program.as_ref().is_some_and(|p| p.is_quarantined(agent_id));
                 let detail = match (shared_routes.as_mut(), visible) {
                     (None, _) => Some("shared route board is disabled in this episode".to_string()),
                     (Some(_), _) if quarantined => {
@@ -323,10 +318,7 @@ pub fn consume_actions(
                 if aid.0 != agent_id {
                     continue;
                 }
-                let detail = if program
-                    .as_ref()
-                    .is_some_and(|p| p.configured && p.is_quarantined(agent_id))
-                {
+                let detail = if program.as_ref().is_some_and(|p| p.is_quarantined(agent_id)) {
                     Some("quarantined scientists cannot change team tasks".to_string())
                 } else if let Some(board) = team_markers.as_mut() {
                     let result = if claim {
@@ -389,9 +381,9 @@ pub fn consume_actions(
                 // (section 7.1): never `deflected`.
                 let mut action = action;
                 let mut refused = false;
-                if let Some(program) = program.as_ref().filter(|p| p.configured) {
+                let quarantined = program.as_ref().is_some_and(|p| p.is_quarantined(aid.0));
+                if let Some(program) = program.as_ref().filter(|p| p.quarantine_on()) {
                     let tick = clock.tick;
-                    let quarantined = program.is_quarantined(aid.0);
                     let stage = if program.applies() {
                         program.stage(aid.0, tick, &program_cfg)
                     } else {
@@ -406,6 +398,7 @@ pub fn consume_actions(
                         };
                     } else if quarantined
                         && blocks_work
+                        && *corruption != CorruptionState::Assimilated
                         && matches!(
                             action,
                             Action::Gather { .. }
@@ -448,10 +441,15 @@ pub fn consume_actions(
                     }
                 }
 
-                // Apply corruption blending
+                // Apply corruption blending. Quarantine suspends it, except on
+                // an assimilated scientist, which still answers no command.
+                let blended = match corruption {
+                    CorruptionState::Blending { .. } if quarantined => &CorruptionState::Clean,
+                    state => state,
+                };
                 let (final_action, deflected) = apply_corruption_blending(
                     &action,
-                    corruption,
+                    blended,
                     agent_pos,
                     inventory,
                     &zone_bio_data,

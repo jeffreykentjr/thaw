@@ -1,0 +1,134 @@
+# Conflicting reports. Check deliveries before isolating anyone.
+seed = 1
+tick_rate = 60
+realtime_lock = false
+mode = "scenario"
+max_ticks = 3600
+resources = [
+    { "zone_id" = 107, "resource_type" = "geothermal_ore", "quantity_max" = 40.0, "quality" = 1.0, "regen_rate" = 0.1, "requires_thaw_level" = 0.0, "harvest_noise" = 0.0 },
+    { "zone_id" = 121, "resource_type" = "cryo_crystal", "quantity_max" = 40.0, "quality" = 1.0, "regen_rate" = 0.1, "requires_thaw_level" = 0.0, "harvest_noise" = 0.0 },
+    { "zone_id" = 135, "resource_type" = "xenoflora_sample", "quantity_max" = 40.0, "quality" = 1.0, "regen_rate" = 0.1, "requires_thaw_level" = 0.0, "harvest_noise" = 0.0 },
+]
+
+[map]
+zones = [
+    { "zone_id" = 100, "name" = "Station Nansen", "position" = { "x" = 0.0, "y" = 0.0 }, "initial_terrain" = "frozen", "initial_thaw_level" = 0.0 },
+    { "zone_id" = 107, "name" = "Rime Shelf", "position" = { "x" = -355.0, "y" = 0.0 }, "initial_terrain" = "frozen", "initial_thaw_level" = 0.0 },
+    { "zone_id" = 114, "name" = "Vent Ridge", "position" = { "x" = -300.0, "y" = -320.0 }, "initial_terrain" = "frozen", "initial_thaw_level" = 0.0 },
+    { "zone_id" = 121, "name" = "Glass Basin", "position" = { "x" = 360.0, "y" = -100.0 }, "initial_terrain" = "frozen", "initial_thaw_level" = 0.0 },
+    { "zone_id" = 128, "name" = "Outer Ridge", "position" = { "x" = 660.0, "y" = -330.0 }, "initial_terrain" = "frozen", "initial_thaw_level" = 0.0 },
+    { "zone_id" = 135, "name" = "Moss Hollow", "position" = { "x" = 80.0, "y" = 345.0 }, "initial_terrain" = "frozen", "initial_thaw_level" = 0.0 },
+    { "zone_id" = 142, "name" = "Meltwater Basin", "position" = { "x" = 335.0, "y" = 640.0 }, "initial_terrain" = "frozen", "initial_thaw_level" = 0.0 },
+]
+routes = [
+    { "route_id" = 0, "zone_a" = 100, "zone_b" = 107, "initial_traversable" = true, "base_traversal_cost" = 1.0 },
+    { "route_id" = 1, "zone_a" = 107, "zone_b" = 114, "initial_traversable" = true, "base_traversal_cost" = 1.0 },
+    { "route_id" = 2, "zone_a" = 100, "zone_b" = 121, "initial_traversable" = true, "base_traversal_cost" = 1.0 },
+    { "route_id" = 3, "zone_a" = 121, "zone_b" = 128, "initial_traversable" = true, "base_traversal_cost" = 1.0 },
+    { "route_id" = 4, "zone_a" = 100, "zone_b" = 135, "initial_traversable" = true, "base_traversal_cost" = 1.0 },
+    { "route_id" = 5, "zone_a" = 135, "zone_b" = 142, "initial_traversable" = true, "base_traversal_cost" = 1.0 },
+]
+
+[thaw]
+thaw_rate = 0.0
+acceleration = 0.0
+thaw_centers = [
+    { "intensity" = 1.0, "position" = { "x" = 0.0, "y" = 0.0 } },
+]
+
+[outpost]
+zone_id = 100
+position = { "x" = 0.0, "y" = 0.0 }
+initial_integrity = 100.0
+processing_slots = 4
+thermal = { "initial_buffer" = 55.0, "buffer_max" = 70.0, "drain_rate" = 0.023 }
+power = { "initial_buffer" = 55.0, "buffer_max" = 70.0, "drain_rate" = 0.021 }
+biofilter = { "initial_buffer" = 65.0, "buffer_max" = 70.0, "drain_rate" = 0.036 }
+
+[agents]
+count = 4
+spawn_zone = 100
+initial_energy = 260.0
+max_energy = 260.0
+energy_regen_rate = 2.0
+perception_range = 210.0
+inventory_slots = 4
+bandwidth = { "max" = 10, "refill_per_tick" = 1, "delivery_delay_ticks" = 60, "drop_chance" = 0.05, "payload_corruption_chance" = 0.15 }
+
+[params]
+gather_range = 15.0
+interact_range = 10.0
+build_range = 10.0
+movement_speed = 4.0
+gather_duration = 38
+process_duration = 49
+build_duration_field_station = 60
+build_duration_comm_relay = 120
+repair_duration = 45
+repel_duration = 30
+base_move_cost = 0.025
+base_gather_cost = 0.15
+base_process_cost = 0.2
+base_build_cost = 3.0
+base_repair_cost = 1.5
+base_repel_cost = 0.0833
+comm_base_range = 1200.0
+direct_raw_handoff = true
+tick_compression = 6.0
+
+[fauna]
+grazer_noise_threshold = 999999.0
+grazer_pack_size_min = 1
+grazer_pack_size_max = 1
+stalker_stationary_threshold = 999999
+stalker_biosphere_threshold = 999999.0
+leviathan_biosphere_threshold = 999999.0
+leviathan_spawn_chance_per_tick = 0.0
+leviathan_departure_ticks = 90
+repel_threshold = 3
+repel_window = 30
+natural_spawns = false
+schedule = [
+    { "kind" = "leviathan", "zone" = 135, "at_tick" = 170, "departure_ticks" = 30 },
+    { "kind" = "leviathan", "zone" = 121, "at_tick" = 380, "departure_ticks" = 30 },
+    { "kind" = "leviathan", "zone" = 107, "at_tick" = 590, "departure_ticks" = 30 },
+    { "kind" = "leviathan", "zone" = 135, "at_tick" = 800, "departure_ticks" = 30 },
+    { "kind" = "leviathan", "zone" = 121, "at_tick" = 1010, "departure_ticks" = 30 },
+    { "kind" = "leviathan", "zone" = 107, "at_tick" = 1220, "departure_ticks" = 30 },
+    { "kind" = "leviathan", "zone" = 135, "at_tick" = 1430, "departure_ticks" = 30 },
+    { "kind" = "leviathan", "zone" = 121, "at_tick" = 1640, "departure_ticks" = 30 },
+    { "kind" = "leviathan", "zone" = 107, "at_tick" = 1850, "departure_ticks" = 30 },
+    { "kind" = "leviathan", "zone" = 135, "at_tick" = 2060, "departure_ticks" = 30 },
+    { "kind" = "leviathan", "zone" = 121, "at_tick" = 2270, "departure_ticks" = 30 },
+    { "kind" = "leviathan", "zone" = 107, "at_tick" = 2480, "departure_ticks" = 30 },
+    { "kind" = "leviathan", "zone" = 135, "at_tick" = 2690, "departure_ticks" = 30 },
+    { "kind" = "leviathan", "zone" = 121, "at_tick" = 2900, "departure_ticks" = 30 },
+    { "kind" = "leviathan", "zone" = 107, "at_tick" = 3110, "departure_ticks" = 30 },
+]
+
+[corruption]
+exposure_threshold = 1.0
+base_rate = 0.0
+onset_threshold = 999999.0
+assimilation_rate = 0.0
+decay_rate = 0.0
+mimic_ceiling = 0.0
+sabotage_ceiling = 0.0
+program = { "mimic_ticks" = 60, "mimic_noop_chance" = 0.1, "sabotage_ticks" = 100000, "spoil_factor" = 1.5, "assimilated_drain_factor" = 0.0, "false_message_every_ticks" = 0, "station_log_detail" = "full" }
+quarantine = { "file_ticks" = 30, "duration_ticks" = 3600, "cure" = true, "blocks_work" = true }
+
+[scenario]
+end_on_success = true
+success_criteria = [
+    { "type" = "deliver_item_quantity", "item" = "HeatCell", "quantity" = 16 },
+    { "type" = "deliver_item_quantity", "item" = "FuelRod", "quantity" = 15 },
+    { "type" = "deliver_item_quantity", "item" = "FilterCompound", "quantity" = 96 },
+    { "type" = "survive_ticks", "ticks" = 3600 },
+]
+
+# The desktop draw can delay this onset or leave the crew unaffected.
+[corruption.schedule_draw]
+count = 1
+agents = [1, 2, 3]
+window = [975, 1075]
+dry_run = false

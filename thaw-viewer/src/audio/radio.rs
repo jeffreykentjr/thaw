@@ -1,11 +1,12 @@
-//! Voice only from actual delivered seat messages. Queue at most three clips;
-//! captions remain in the seat log even when muted or no phrase matches.
+//! Sound only from actual delivered seat messages: the recorded line when there
+//! is one, otherwise a short tone that is the same for every message. Queue at
+//! most three; captions remain in the seat log either way.
 //! A clip plays from the sender when the seat's own view places the sender
 //! within earshot, otherwise head-locked in the headset (`mix::radio_shot`).
 use super::{
     AudioMix, AudioState, Bus, Output,
     bank::Sound,
-    mix::{Speaker, radio_shot},
+    mix::{Shot, Speaker, radio_shot},
 };
 use crate::playback::Playback;
 use crate::replay::{Replay, ReplayRes};
@@ -14,6 +15,14 @@ use serde::Deserialize;
 use std::collections::{HashSet, VecDeque};
 use std::sync::OnceLock;
 use thaw_protocol::seat::SeatRadioMessage;
+
+/// Seconds between a report and its first word. The work that prompts a line
+/// lands on the same tick, and would cover that word.
+const KEY_UP: f32 = 0.35;
+
+/// Seconds between two wordless tones. Someone who has turned repeats a report
+/// every few ticks; the captions keep up with that, the ear should not have to.
+const TONE_GAP: f64 = 8.0;
 
 #[derive(Deserialize)]
 pub struct Phrase {
@@ -41,11 +50,39 @@ fn matched(message: &SeatRadioMessage) -> Option<Sound> {
         .map(|i| Sound::RADIO[i])
 }
 
+/// What an arriving message sounds like, and whose voice it is. Without a
+/// recorded line it is one tone that depends on nothing in the message, so it
+/// says no more than that something came in.
+fn arrival(message: &SeatRadioMessage) -> (Sound, Option<u32>) {
+    match matched(message) {
+        Some(line) => (line, Some(message.sender)),
+        None => (Sound::Message, None),
+    }
+}
+
 #[derive(Resource, Default)]
 pub struct RadioState {
     session: String,
     seen: HashSet<String>,
-    queue: VecDeque<(Sound, u32)>,
+    queue: VecDeque<(Sound, Option<u32>)>,
+    /// When the last wordless tone was let in.
+    toned: Option<f64>,
+}
+
+impl RadioState {
+    /// Messages close together share one tone; the oldest of a backlog goes.
+    fn push(&mut self, next: (Sound, Option<u32>), now: f64) {
+        if next.1.is_none() {
+            if self.toned.is_some_and(|last| now - last < TONE_GAP) {
+                return;
+            }
+            self.toned = Some(now);
+        }
+        if self.queue.len() == 3 {
+            self.queue.pop_front();
+        }
+        self.queue.push_back(next);
+    }
 }
 
 /// Where the seat knows `sender` stands at `tick`: its own frame places a
@@ -55,7 +92,9 @@ fn sender_at(replay: &Replay, tick: f32, sender: u32) -> Option<Vec2> {
     agent.x.zip(agent.y).map(|(x, y)| Vec2::new(x, y))
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn update(
+    time: Res<Time>,
     mix: Res<AudioMix>,
     audio: Res<AudioState>,
     replay: Option<Res<ReplayRes>>,
@@ -80,17 +119,13 @@ pub(super) fn update(
         state.session.clone_from(&hello.session_id);
         state.seen = keys;
         state.queue.clear();
+        state.toned = None;
         return;
     }
     for message in &view.obs.radio {
         let key = serde_json::to_string(message).expect("radio message");
-        if !state.seen.contains(&key)
-            && let Some(sound) = matched(message)
-        {
-            if state.queue.len() == 3 {
-                state.queue.pop_front();
-            }
-            state.queue.push_back((sound, message.sender));
+        if !state.seen.contains(&key) {
+            state.push(arrival(message), time.elapsed_secs_f64());
         }
     }
     state.seen = keys;
@@ -103,15 +138,23 @@ pub(super) fn update(
         && engine.play(
             sound,
             Bus::Radio,
-            radio_shot(
-                audio.listener.as_ref(),
-                replay
-                    .as_deref()
-                    .zip(playback.as_deref())
-                    .and_then(|(r, p)| sender_at(r, p.tick, sender)),
-            ),
+            match sender {
+                Some(sender) => Shot {
+                    delay: KEY_UP,
+                    ..radio_shot(
+                        audio.listener.as_ref(),
+                        replay
+                            .as_deref()
+                            .zip(playback.as_deref())
+                            .and_then(|(r, p)| sender_at(r, p.tick, sender)),
+                    )
+                },
+                None => Shot::flat(1.0),
+            },
         )
     {
+        #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+        super::device::note("radio", sound.path());
         state.queue.pop_front();
     }
 }
@@ -148,6 +191,43 @@ mod tests {
         assert!(matched(&message).is_none());
         message.payload = serde_json::json!({"Intent":{"text":"Returning with samples."}});
         assert!(matched(&message).is_none());
+    }
+
+    #[test]
+    fn every_message_without_a_recorded_line_sounds_the_same() {
+        let tone = (Sound::Message, None);
+        let mut state = RadioState::default();
+        for (sender, payload) in [
+            (
+                3,
+                serde_json::json!({"Note":{"text":"Fourier, take the thermal run."}}),
+            ),
+            (
+                1,
+                serde_json::json!({"Note":{"text":"Nansen is out of power."}}),
+            ),
+            (
+                2,
+                serde_json::json!({"Alert":{"kind":"leviathan","zone":4}}),
+            ),
+            (0, serde_json::json!("unreadable")),
+        ] {
+            let message = SeatRadioMessage {
+                sender,
+                tick: 20,
+                received_tick: 35,
+                payload,
+            };
+            assert_eq!(arrival(&message), tone);
+            state.push(arrival(&message), 1.0);
+        }
+        assert_eq!(state.queue, [tone], "a burst is one tone");
+        state.queue.clear();
+        state.push((Sound::RadioFourierReturning, Some(0)), 1.5);
+        state.push(tone, 1.0 + TONE_GAP / 2.0);
+        assert_eq!(state.queue.len(), 1, "a line always sounds, a tone waits");
+        state.push(tone, 1.0 + TONE_GAP);
+        assert_eq!(state.queue.len(), 2);
     }
 
     #[test]

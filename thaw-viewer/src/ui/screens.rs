@@ -33,6 +33,7 @@ pub enum Screen {
     Title,
     Paused,
     Settings,
+    Credits,
     /// The replay's end (the seat has its own debrief card).
     Debrief,
 }
@@ -59,6 +60,19 @@ pub enum MenuAction {
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     Quit,
     SoundToggle,
+    /// Only the desktop game carries music.
+    #[cfg_attr(
+        not(all(feature = "expedition", not(target_arch = "wasm32"))),
+        allow(dead_code)
+    )]
+    MusicToggle,
+    EffectsToggle,
+    /// The desktop game's music and sound credits.
+    #[cfg_attr(
+        not(all(feature = "expedition", not(target_arch = "wasm32"))),
+        allow(dead_code)
+    )]
+    Credits,
     WatchAgain,
     CloseDebrief,
 }
@@ -73,8 +87,13 @@ struct MixFill(usize);
 #[derive(Component, Clone, Copy)]
 struct MixValue(usize);
 
-#[derive(Component)]
-struct SoundLabel;
+/// The On or Off word of a switch.
+#[derive(Component, Clone, Copy)]
+struct SwitchLabel(MenuAction);
+
+/// Settings opened from the title go back to it.
+#[derive(Resource, Default)]
+pub struct FromTitle(bool);
 
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 enum DebriefText {
@@ -254,7 +273,7 @@ fn spawn_screens(
         .spawn(modal_root(Screen::Settings))
         .with_children(|s| {
             s.spawn(kit.panel(Node {
-                width: Val::Px(420.0),
+                width: Val::Px(500.0),
                 flex_direction: FlexDirection::Column,
                 row_gap: Val::Px(space::MD),
                 padding: UiRect::axes(Val::Px(space::XL + 4.0), Val::Px(space::XL)),
@@ -262,41 +281,59 @@ fn spawn_screens(
             }))
             .with_children(|p| {
                 p.spawn(kit.caps(
-                    "Settings",
+                    "Sound",
                     Face::Display,
                     size::TITLE,
                     color::INK,
                     super::tokens::tracking::TITLE,
                 ));
-                p.spawn(kit.caption("Sound"));
-                p.spawn(Node {
-                    flex_direction: FlexDirection::Row,
-                    justify_content: JustifyContent::SpaceBetween,
-                    align_items: AlignItems::Center,
-                    width: Val::Percent(100.0),
-                    ..default()
-                })
-                .with_children(|r| {
-                    r.spawn((
-                        kit.text("Sound off", Face::Strong, size::BODY, color::INK),
-                        SoundLabel,
-                    ));
-                    widgets::text_button(r, &kit, "Toggle", None, MenuAction::SoundToggle);
-                });
-                for (i, name) in [
-                    "Master",
-                    "Interface",
-                    "Effects",
-                    "Ambience",
-                    "Music",
-                    "Radio",
-                ]
-                .into_iter()
-                .enumerate()
-                {
-                    slider(p, &kit, i, name);
-                }
+                slider(p, &kit, 0, "Master", Some(MenuAction::SoundToggle));
+                // Only the desktop game carries the score.
+                #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+                slider(p, &kit, 4, "Music", Some(MenuAction::MusicToggle));
+                slider(p, &kit, 2, "Effects", Some(MenuAction::EffectsToggle));
+                slider(p, &kit, 3, "Ambience", None);
+                slider(p, &kit, 1, "Interface", None);
+                slider(p, &kit, 5, "Radio", None);
+                #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+                widgets::text_button(p, &kit, "Credits", None, MenuAction::Credits);
                 widgets::text_button(p, &kit, "Back", Some("Esc"), MenuAction::Back);
+            });
+        });
+
+    // Credits.
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    commands
+        .spawn(modal_root(Screen::Credits))
+        .with_children(|s| {
+            s.spawn(kit.panel(Node {
+                width: Val::Px(720.0),
+                max_width: Val::Percent(92.0),
+                flex_direction: FlexDirection::Column,
+                row_gap: Val::Px(space::SM),
+                padding: UiRect::axes(Val::Px(space::XL + 4.0), Val::Px(space::XL)),
+                ..default()
+            }))
+            .with_children(|p| {
+                p.spawn(kit.caps(
+                    "Credits",
+                    Face::Display,
+                    size::TITLE,
+                    color::INK,
+                    super::tokens::tracking::TITLE,
+                ));
+                for (heading, body) in crate::audio::music::credits() {
+                    p.spawn(Node {
+                        flex_direction: FlexDirection::Column,
+                        margin: UiRect::bottom(Val::Px(space::MD)),
+                        ..default()
+                    })
+                    .with_children(|c| {
+                        c.spawn(kit.text(&heading, Face::Strong, size::BODY, color::INK));
+                        c.spawn(kit.text(&body, Face::Body, size::BODY, color::DIM));
+                    });
+                }
+                widgets::text_button(p, &kit, "Back", Some("Esc"), MenuAction::Settings);
             });
         });
 
@@ -366,12 +403,21 @@ fn stat(p: &mut ChildSpawnerCommands, kit: &UiKit, label: &str, which: DebriefTe
     });
 }
 
-fn slider(p: &mut ChildSpawnerCommands, kit: &UiKit, group: usize, name: &str) {
+/// A volume row: its name, slider and value, and its switch when it has one.
+fn slider(
+    p: &mut ChildSpawnerCommands,
+    kit: &UiKit,
+    group: usize,
+    name: &str,
+    switch: Option<MenuAction>,
+) {
     p.spawn(Node {
         flex_direction: FlexDirection::Row,
         align_items: AlignItems::Center,
         column_gap: Val::Px(space::MD),
         width: Val::Percent(100.0),
+        // The switches set the height; the plain rows keep the same rhythm.
+        min_height: Val::Px(32.0),
         ..default()
     })
     .with_children(|r| {
@@ -426,6 +472,33 @@ fn slider(p: &mut ChildSpawnerCommands, kit: &UiKit, group: usize, name: &str) {
                 width: Val::Px(40.0),
                 ..default()
             },
+        ));
+        let Some(action) = switch else {
+            r.spawn(Node {
+                width: Val::Px(52.0),
+                ..default()
+            });
+            return;
+        };
+        r.spawn((
+            ControlButton,
+            UiButton::default(),
+            Node {
+                width: Val::Px(52.0),
+                height: Val::Px(30.0),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                border: UiRect::all(Val::Px(1.0)),
+                border_radius: BorderRadius::all(Val::Px(super::tokens::radius::PANEL)),
+                ..default()
+            },
+            BackgroundColor(super::tokens::glass::FILL),
+            BorderColor::all(super::tokens::glass::EDGE),
+            action,
+        ))
+        .with_child((
+            kit.text("On", Face::Strong, size::LABEL, color::INK),
+            SwitchLabel(action),
         ));
     });
 }
@@ -510,6 +583,7 @@ pub fn screen_keys(
     mut playback: Option<ResMut<Playback>>,
     mut resume: ResMut<ResumePlaying>,
     load: Option<Res<crate::asset_source::ArtLoad>>,
+    from_title: Option<Res<FromTitle>>,
 ) {
     let esc = keys.just_pressed(KeyCode::Escape);
     let enter = keys.just_pressed(KeyCode::Enter) || keys.just_pressed(KeyCode::NumpadEnter);
@@ -551,7 +625,16 @@ pub fn screen_keys(
         }
         Screen::Settings => {
             if esc {
-                *screen = Screen::Paused;
+                *screen = if from_title.is_some_and(|t| t.0) {
+                    Screen::Title
+                } else {
+                    Screen::Paused
+                };
+            }
+        }
+        Screen::Credits => {
+            if esc {
+                *screen = Screen::Settings;
             }
         }
         Screen::Debrief => {
@@ -574,7 +657,7 @@ fn menu_clicks(
     mut audio: Option<ResMut<AudioMix>>,
     replay: Option<Res<ReplayRes>>,
     mut exit: MessageWriter<AppExit>,
-    mut from_title: Local<bool>,
+    mut from_title: Option<ResMut<FromTitle>>,
 ) {
     if menu.iter().any(|i| *i == UiInteraction::Pressed) && *screen == Screen::Play {
         *screen = Screen::Paused;
@@ -596,11 +679,16 @@ fn menu_clicks(
                 }
             }
             MenuAction::Settings => {
-                *from_title = *screen == Screen::Title;
+                // Coming back from the credits keeps where settings opened.
+                if *screen != Screen::Credits
+                    && let Some(from) = from_title.as_mut()
+                {
+                    from.0 = *screen == Screen::Title;
+                }
                 *screen = Screen::Settings;
             }
             MenuAction::Back => {
-                *screen = if *from_title {
+                *screen = if from_title.as_ref().is_some_and(|t| t.0) {
                     Screen::Title
                 } else {
                     Screen::Paused
@@ -618,6 +706,17 @@ fn menu_clicks(
                     a.enabled = !a.enabled;
                 }
             }
+            MenuAction::MusicToggle => {
+                if let Some(a) = audio.as_mut() {
+                    a.music_on = !a.music_on;
+                }
+            }
+            MenuAction::EffectsToggle => {
+                if let Some(a) = audio.as_mut() {
+                    a.effects_on = !a.effects_on;
+                }
+            }
+            MenuAction::Credits => *screen = Screen::Credits,
             MenuAction::WatchAgain => {
                 if let (Some(pb), Some(r)) = (playback.as_mut(), replay.as_ref()) {
                     pb.tick = r.first_tick();
@@ -673,7 +772,7 @@ fn run_sliders(
     mut audio: Option<ResMut<AudioMix>>,
     mut fills: Query<(&MixFill, &mut Node)>,
     mut values: Query<(&MixValue, &mut Text)>,
-    mut labels: Query<&mut Text, (With<SoundLabel>, Without<MixValue>)>,
+    mut labels: Query<(&SwitchLabel, &mut Text, &mut TextColor), Without<MixValue>>,
 ) {
     let Some(audio) = audio.as_mut() else {
         return;
@@ -706,14 +805,20 @@ fn run_sliders(
             text.0 = v;
         }
     }
-    for mut label in &mut labels {
-        let v = if audio.enabled {
-            "Sound on"
-        } else {
-            "Sound off"
+    for (label, mut text, mut tone) in &mut labels {
+        let on = match label.0 {
+            MenuAction::MusicToggle => audio.music_on,
+            MenuAction::EffectsToggle => audio.effects_on,
+            _ => audio.enabled,
         };
-        if label.0 != v {
-            label.0 = v.into();
+        let (word, ink) = if on {
+            ("On", color::INK)
+        } else {
+            ("Off", color::INK_FAINT)
+        };
+        if text.0 != word {
+            text.0 = word.into();
+            tone.0 = ink;
         }
     }
 }
@@ -837,6 +942,7 @@ impl Plugin for ScreensPlugin {
         })
         .init_resource::<ResumePlaying>()
         .init_resource::<DebriefSeen>()
+        .init_resource::<FromTitle>()
         .add_systems(Startup, spawn_screens)
         .add_systems(
             PreUpdate,

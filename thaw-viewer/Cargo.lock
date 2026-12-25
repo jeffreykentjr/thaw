@@ -5654,7 +5654,7 @@ dependencies = [
 
 [[package]]
 name = "thaw-protocol"
-version = "0.14.0"
+version = "0.17.0"
 dependencies = [
  "rmp-serde",
  "serde",
@@ -5695,6 +5695,7 @@ dependencies = [
  "serde_json",
  "thaw-protocol",
  "thaw-sim",
+ "toml 0.8.23",
  "tungstenite",
  "wasm-bindgen",
  "web-sys",

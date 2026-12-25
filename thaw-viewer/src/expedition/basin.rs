@@ -2,11 +2,13 @@
 //! Neither the guide nor the companions can read the event schedule.
 use super::{
     Expedition, Order,
+    crew::supply_run,
     guide::{cargo, missing},
+    orders::needed,
 };
 use crate::seat::{desk::Mode, input};
 use serde_json::json;
-use thaw_protocol::{Action, EpisodeInfo, Observation, SeatObservation};
+use thaw_protocol::{Action, EpisodeInfo, MessagePayload, Observation, SeatObservation};
 
 pub const RIME: u32 = 107;
 pub const VENT: u32 = 114;
@@ -16,6 +18,42 @@ pub const MOSS: u32 = 135;
 pub const MELTWATER: u32 = 142;
 const GLASS_TRAIL: u32 = 2;
 const MOSS_TRAIL: u32 = 4;
+
+/// The shortest filter run that would get caught in the snow, or zero
+/// when the trail is shut. The briefing sends everyone past the herd. A
+/// trip to the nearest bank would miss the walk from Moss to the shore.
+pub(super) fn cut_off(
+    obs: &Observation,
+    info: &EpisodeInfo,
+    forecast: &[(u32, u64, u64)],
+) -> Option<usize> {
+    let (_, shut, _) = forecast
+        .iter()
+        .find(|&&(id, _, until)| id == MOSS_TRAIL && obs.tick < until)?;
+    if obs.tick >= *shut {
+        return Some(0);
+    }
+    let speed = obs.own_movement_speed.unwrap_or(info.params.movement_speed);
+    let walk = |site| {
+        info.routes
+            .iter()
+            .find(|r| {
+                (r.zone_a == MOSS && r.zone_b == site) || (r.zone_b == MOSS && r.zone_a == site)
+            })
+            .map(|r| (r.length / speed).ceil() as u64)
+    };
+    let round_trip = 2 * (walk(info.outpost.zone_id)? + walk(MELTWATER)?);
+    let mut work = obs
+        .own_gather_duration_ticks
+        .unwrap_or(info.params.gather_duration);
+    if super::orders::station(obs, info) == Some(MOSS) {
+        work += obs
+            .own_process_duration_ticks
+            .unwrap_or(info.params.process_duration);
+    }
+    (1..=info.inventory_slots as usize)
+        .find(|&loads| obs.tick + round_trip + u64::from(work) * loads as u64 > *shut)
+}
 
 pub fn remember(open: &mut [bool; 2], o: &Observation) {
     for (i, (route, switch)) in [(GLASS_TRAIL, 41), (MOSS_TRAIL, 42)]
@@ -34,77 +72,164 @@ pub fn remember(open: &mut [bool; 2], o: &Observation) {
     }
 }
 
-/// Kepler watches the first crossing from Nansen. Margulis takes the second
-/// when it opens and answers a completed signal at the far shore. Both use
-/// their own visible routes and interaction offers.
-pub fn support(
-    id: usize,
-    obs: &Observation,
-    info: &EpisodeInfo,
-    order: &mut Option<Order>,
-) -> Option<Action> {
-    let own = obs.self_state.as_ref()?;
-    let here = own.location.zone_id?;
-    if order.is_some()
-        || own.is_exhausted
-        || obs
-            .last_action_outcome
-            .as_ref()
-            .is_some_and(|r| matches!(r.result.as_str(), "pending" | "started"))
-    {
-        return None;
-    }
-    let open = |route| {
-        obs.visible_routes
+/// Each companion remembers only calls delivered to their own radio and
+/// whether they have seen the animal on the water.
+#[derive(Default, Clone)]
+pub(super) struct Party {
+    called: bool,
+    met: bool,
+    returning: bool,
+}
+
+impl Party {
+    /// Kepler watches the first crossing from Nansen. Margulis takes the second
+    /// when it opens and answers a completed signal at the far shore. Both use
+    /// their own visible routes and interaction offers.
+    pub fn support(
+        &mut self,
+        id: usize,
+        obs: &Observation,
+        info: &EpisodeInfo,
+        order: &mut Option<Order>,
+        keep_supplying: bool,
+    ) -> Option<Action> {
+        let own = obs.self_state.as_ref()?;
+        if obs.messages.iter().any(|m| {
+            m.sender == 0
+                && matches!(
+                    serde_json::from_value::<MessagePayload>(m.payload.clone()),
+                    Ok(MessagePayload::Rally {
+                        zone_id: MELTWATER,
+                        ..
+                    })
+                )
+        }) {
+            self.called = true;
+        }
+        self.met |= obs
+            .events
             .iter()
-            .any(|r| r.route_id == route && r.traversable)
-    };
-    match id {
-        1 if (open(GLASS_TRAIL) || here == GLASS)
-            && obs
+            .any(|e| e["event_type"] == "leviathan_repelled");
+        let here = own.location.zone_id?;
+        if order.is_some()
+            || own.is_exhausted
+            || obs
+                .last_action_outcome
+                .as_ref()
+                .is_some_and(|r| matches!(r.result.as_str(), "pending" | "started"))
+        {
+            return None;
+        }
+        let open = |route| {
+            obs.visible_routes
+                .iter()
+                .any(|r| r.route_id == route && r.traversable)
+        };
+        let position = |id| {
+            info.zones
+                .iter()
+                .find(|z| z.zone_id == id)
+                .map(|z| z.position)
+        };
+        // Finish the current load before leaving Nansen. A call can reach
+        // scientists on the trail as well as those already back.
+        if id != 2 && self.called && here != MELTWATER && obs.available_actions.can_move {
+            return Some(Action::Move {
+                target: position(MELTWATER)?,
+            });
+        }
+        if here == MELTWATER {
+            let animal = obs
+                .visible_zones
+                .iter()
+                .find(|z| z.zone_id == here)?
+                .has_leviathan;
+            self.met |= animal;
+            // Someone who was still walking when the animal left can also
+            // see the shipment counter go up on the station panel.
+            let shipped = obs
                 .scenario_item_progress
                 .iter()
                 .flatten()
-                .any(|g| g.item.observation_id() == "FuelRod" && g.delivered < g.required) =>
-        {
-            let mut run = Order::new(&json!({"kind":"supply_trip","lane":"power"}), obs.tick)?;
-            run.basin_supply();
-            *order = Some(run);
-            None
+                .any(|g| g.item.observation_id() == "FilterCompound" && g.delivered > 0);
+            if (self.met || shipped) && !animal {
+                self.called = false;
+                self.met = false;
+                self.returning = true;
+                let mut run = Order::new(
+                    &json!({"kind":"supply_trip","lane":"biofilter","fill":true}),
+                    obs.tick,
+                )?;
+                run.basin_supply();
+                *order = Some(run);
+            } else if (id == 2 || self.called)
+                && obs
+                    .available_actions
+                    .can_repel
+                    .as_ref()
+                    .is_some_and(|o| o.current_repel_points > 0 && o.leviathan_zone == Some(here))
+            {
+                return Some(Action::Repel { zone: here });
+            }
+            return None;
         }
-        2 if here == MELTWATER => {
-            let signal = obs.available_actions.can_repel.as_ref()?;
-            (signal.current_repel_points > 0 && signal.leviathan_zone == Some(here))
-                .then_some(Action::Repel { zone: here })
+        match id {
+            3 if !self.returning
+                && obs.scenario_item_progress.iter().flatten().any(|g| {
+                    g.item.observation_id() == "HeatCell" && g.delivered >= g.required
+                })
+                && needed(obs, "thermal", "HeatCell") =>
+            {
+                let mut run = supply_run(obs, "thermal")?;
+                run.basin_supply();
+                *order = Some(run);
+                None
+            }
+
+            1 if (open(GLASS_TRAIL) || here == GLASS)
+                && (keep_supplying && needed(obs, "power", "FuelRod")
+                    || obs.scenario_item_progress.iter().flatten().any(|g| {
+                        g.item.observation_id() == "FuelRod" && g.delivered < g.required
+                    })) =>
+            {
+                let mut run = if keep_supplying {
+                    Order::new(
+                        &json!({"kind":"supply_trip","lane":"power","fill":true}),
+                        obs.tick,
+                    )?
+                } else {
+                    Order::new(&json!({"kind":"supply_trip","lane":"power"}), obs.tick)?
+                };
+                run.basin_supply();
+                *order = Some(run);
+                None
+            }
+            2 if !self.returning
+                && (open(MOSS_TRAIL) || here == MOSS)
+                && obs.available_actions.can_move =>
+            {
+                // The leviathan drains every suit on the shore. Wait with the
+                // herd until Fourier is actually walking along the last trail.
+                let target = if here == MOSS {
+                    let leader = obs
+                        .visible_agents
+                        .iter()
+                        .find(|a| a.agent_id == 0)?
+                        .position;
+                    let shore = position(MELTWATER)?;
+                    let ahead = (leader.x - own.position.x) * (shore.x - own.position.x)
+                        + (leader.y - own.position.y) * (shore.y - own.position.y);
+                    if ahead <= 0. {
+                        return None;
+                    }
+                    shore
+                } else {
+                    position(MOSS)?
+                };
+                Some(Action::Move { target })
+            }
+            _ => None,
         }
-        2 if (open(MOSS_TRAIL) || here == MOSS) && obs.available_actions.can_move => {
-            // The leviathan drains every suit on the shore. Wait with the
-            // herd until Fourier is actually walking along the last trail.
-            let at = |id| {
-                info.zones
-                    .iter()
-                    .find(|z| z.zone_id == id)
-                    .map(|z| z.position)
-            };
-            let target = if here == MOSS {
-                let leader = obs
-                    .visible_agents
-                    .iter()
-                    .find(|a| a.agent_id == 0)?
-                    .position;
-                let shore = at(MELTWATER)?;
-                let ahead = (leader.x - own.position.x) * (shore.x - own.position.x)
-                    + (leader.y - own.position.y) * (shore.y - own.position.y);
-                if ahead <= 0. {
-                    return None;
-                }
-                shore
-            } else {
-                at(MOSS)?
-            };
-            Some(Action::Move { target })
-        }
-        _ => None,
     }
 }
 
@@ -141,7 +266,11 @@ pub(super) fn instruction(
                 "Kepler has the fuel run. Head through Glass Basin to Outer Ridge (128).",
                 OUTER,
             )
-        } else if obs.orders.iter().any(|o| o.description == "Supply power") {
+        } else if obs
+            .orders
+            .iter()
+            .any(|o| o.description.starts_with("Supply power"))
+        {
             (
                 "While the fuel is on its way, send a scientist to Outer Ridge (128).",
                 OUTER,
@@ -167,12 +296,20 @@ pub(super) fn instruction(
             )
         } else if crew && here != Some(MOSS) {
             (
-                "Meet Margulis at Moss Hollow (135). Leave the colony for the herd.",
+                "Meet Margulis at Moss Hollow (135), or press O to build a field station there.",
                 MOSS,
             )
         } else if crew {
             (
-                "Go to Meltwater Basin (142). Margulis follows you to the shore.",
+                if obs
+                    .visible_structures
+                    .iter()
+                    .any(|s| s.structure_type == "FieldStation")
+                {
+                    "The camp is up. Head for Meltwater Basin (142) with Margulis."
+                } else {
+                    "Go to Meltwater Basin (142) with Margulis. Press C and choose Call everyone."
+                },
                 MELTWATER,
             )
         } else if obs
@@ -193,14 +330,20 @@ pub(super) fn instruction(
             )
         };
     }
-    if here == Some(MELTWATER) {
-        ("Press O then 3 to bring home three filter compounds.", 100)
-    } else {
-        (
-            "Nansen needs three filter compounds. O then 3 sends a trip to the shore.",
-            MELTWATER,
-        )
+    if missing(obs, "FilterCompound") {
+        return (
+            "Press O then 6 to bring full packs of filters home from the shore.",
+            if here == Some(MELTWATER) {
+                100
+            } else {
+                MELTWATER
+            },
+        );
     }
+    (
+        "The shipment is in. Keep all three reserves up until morning.",
+        100,
+    )
 }
 
 pub fn coach(exp: &Expedition, obs: &SeatObservation, mode: &Mode) -> String {

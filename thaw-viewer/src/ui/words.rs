@@ -56,6 +56,16 @@ pub fn span(ticks: u64, tick_rate: f32) -> String {
     }
 }
 
+/// A length of time for a forecast, rounded down so nobody arrives late: to
+/// ten seconds between one minute and five, and to the minute beyond.
+pub fn span_about(ticks: u64, tick_rate: f32) -> String {
+    match seconds(ticks as f64, tick_rate) {
+        s if s < 60 => span(ticks, tick_rate),
+        s if s < 300 && s % 60 >= 10 => format!("{} min {} s", s / 60, s % 60 / 10 * 10),
+        s => format!("{} min", s / 60),
+    }
+}
+
 /// How long ago something was seen: "just now", "28 s ago".
 pub fn ago(now: u64, then: u64, tick_rate: f32) -> String {
     let d = now.saturating_sub(then);
@@ -182,6 +192,15 @@ pub fn lane(lane: &str) -> &'static str {
     }
 }
 
+/// A reserve as the station panel names it. `lane` names the machinery.
+pub fn reserve(lane: &str) -> &'static str {
+    match lane {
+        "thermal" => "Heat",
+        "biofilter" => "Filter",
+        other => self::lane(other),
+    }
+}
+
 /// A command's verb as a player reads it, from its tool name.
 pub fn verb(tool: &str) -> &'static str {
     match tool {
@@ -221,6 +240,10 @@ mod tests {
         assert_eq!(span(720, 60.0), "12 s");
         assert_eq!(span(3600, 60.0), "1 min");
         assert_eq!(span(4800, 60.0), "1 min 20 s");
+        let about = |seconds: u64| span_about(seconds * 60, 60.0);
+        assert_eq!([about(59), about(65)], ["59 s", "1 min"]);
+        assert_eq!([about(119), about(299)], ["1 min 50 s", "4 min 50 s"]);
+        assert_eq!(about(359), "5 min");
         assert_eq!(ago(3273, 2989, 60.0), "4 s ago");
         assert_eq!(ago(100, 99, 60.0), "just now");
     }

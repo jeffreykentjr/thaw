@@ -25,6 +25,11 @@ use kira::effect::reverb::ReverbBuilder;
 use kira::info::Info;
 use kira::sound::PlaybackState;
 use kira::sound::static_sound::{StaticSoundData, StaticSoundHandle};
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+use kira::sound::{
+    FromFileError,
+    streaming::{StreamingSoundData, StreamingSoundHandle},
+};
 use kira::track::{MainTrackBuilder, SendTrackBuilder, SendTrackHandle, TrackBuilder, TrackHandle};
 use kira::{AudioManager, AudioManagerSettings, Decibels, Frame, Mix, Panning, StartTime, Tween};
 
@@ -41,6 +46,9 @@ use super::mix::{Bus, Layer, OPEN, Shot, Speaker, db};
 /// The last `ALERT_VOICES` of them take only alerts.
 const WORLD_VOICES: usize = 10;
 const ALERT_VOICES: usize = 2;
+
+/// How far into the motor's start its loop comes in.
+const WORK_ENTRY: Duration = Duration::from_millis(1200);
 
 fn tween(ms: u64) -> Tween {
     Tween {
@@ -128,24 +136,44 @@ fn set_cutoff(filter: &mut FilterHandle, cutoff: f32, tween: Tween) {
     filter.set_mix(if open { Mix::DRY } else { Mix::WET }, tween);
 }
 
-pub struct Engine<B: Backend = kira::backend::DefaultBackend> {
+/// The desktop game can also record itself; everything else plays straight
+/// to the default device.
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+pub type Device = super::device::Device;
+#[cfg(not(all(feature = "expedition", not(target_arch = "wasm32"))))]
+pub type Device = kira::backend::DefaultBackend;
+
+pub struct Engine<B: Backend = Device> {
     manager: AudioManager<B>,
     buses: Vec<TrackHandle>,
     bus_db: [f32; 6],
     sounds: Vec<StaticSoundData>,
     /// The reverbs of the world and the radio buses, in that order.
     rooms: [SendTrackHandle; 2],
-    layers: [Option<StaticSoundHandle>; 3],
+    layers: [Option<StaticSoundHandle>; Layer::ALL.len()],
     layer_tracks: Vec<(TrackHandle, FilterHandle)>,
-    layer_set: [(f32, f32, f32); 3],
+    layer_set: [(f32, f32, f32); Layer::ALL.len()],
     voices: Vec<Voice>,
     /// World sounds that need no voice (flat and dry: stingers, team
     /// chimes, cues with no place), playing straight on the World bus.
     direct: Vec<(Sound, StaticSoundHandle)>,
     radio: Voice,
+    /// A radio line is sounding.
+    speaking: bool,
     take_index: [u8; Sound::ALL.len()],
     work: Voice,
     work_shot: Option<Shot>,
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    score: Score,
+}
+
+/// The music's own track: a low-pass for the pause menu, and the piece on it.
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+struct Score {
+    track: TrackHandle,
+    filter: FilterHandle,
+    held: bool,
+    playing: Option<StreamingSoundHandle<FromFileError>>,
 }
 
 // CPAL's ALSA default can negotiate a 512-frame period and then limit
@@ -236,6 +264,20 @@ impl<B: Backend> Engine<B> {
             .collect::<Result<Vec<_>, _>>()?;
         let radio = Voice::new(&mut buses[Bus::Radio as usize], &rooms[1])?;
         let work = Voice::new(&mut buses[Bus::World as usize], &rooms[0])?;
+        #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+        let score = {
+            let mut builder = TrackBuilder::new();
+            let filter = add_filter(&mut builder);
+            let track = buses[Bus::Music as usize]
+                .add_sub_track(builder)
+                .map_err(|e| e.to_string())?;
+            Score {
+                track,
+                filter,
+                held: false,
+                playing: None,
+            }
+        };
         let mut layer_tracks = Vec::new();
         for _ in Layer::ALL {
             let mut builder = TrackBuilder::new();
@@ -255,15 +297,18 @@ impl<B: Backend> Engine<B> {
             bus_db: [f32::NAN; 6],
             sounds,
             rooms,
-            layers: [None, None, None],
+            layers: [const { None }; Layer::ALL.len()],
             layer_tracks,
-            layer_set: [(f32::NAN, f32::NAN, f32::NAN); 3],
+            layer_set: [(f32::NAN, f32::NAN, f32::NAN); Layer::ALL.len()],
             voices,
             direct: Vec::new(),
             radio,
             take_index: [0; Sound::ALL.len()],
+            speaking: false,
             work,
             work_shot: None,
+            #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+            score,
         })
     }
 
@@ -341,6 +386,54 @@ impl<B: Backend> Engine<B> {
     }
 }
 
+/// The score streams from the binary: a decoded piece would hold about
+/// 20 MB a minute.
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+impl<B: Backend> Engine<B> {
+    pub fn music_play(&mut self, piece: &super::music::Piece, fade: f32) {
+        self.music_clear(fade);
+        let data = match StreamingSoundData::from_cursor(Cursor::new(piece.bytes)) {
+            Ok(data) => data
+                .volume(Decibels(piece.level))
+                .fade_in_tween(tween((fade * 1000.) as u64)),
+            Err(e) => {
+                bevy::log::warn!("music {:?}: {e}", piece.title);
+                return;
+            }
+        };
+        self.score.playing = self.score.track.play(data).ok();
+    }
+
+    /// Fade out the piece that is playing. It keeps sounding while it fades.
+    pub fn music_clear(&mut self, fade: f32) {
+        if let Some(mut handle) = self.score.playing.take() {
+            handle.stop(tween((fade * 1000.) as u64));
+        }
+    }
+
+    pub fn music_sounding(&self) -> bool {
+        self.score
+            .playing
+            .as_ref()
+            .is_some_and(|h| h.state() != PlaybackState::Stopped)
+    }
+
+    /// While a shift is held, its music goes on behind a closed door.
+    pub fn music_place(&mut self, held: bool) {
+        if self.score.held != held {
+            self.score.held = held;
+            set_cutoff(
+                &mut self.score.filter,
+                if held { 650. } else { OPEN },
+                tween(350),
+            );
+            self.score
+                .track
+                .set_volume(Decibels(if held { -7. } else { 0. }), tween(350));
+        }
+    }
+}
+
 /// Candidate failures retain the bundled generic sound. The material identity
 /// stays attached to the executed contact, so fallback never reclassifies it.
 pub(super) fn load_sound(
@@ -381,9 +474,9 @@ pub(super) fn load_sound(
     };
     let mut data = StaticSoundData::from_cursor(Cursor::new(fallback.bytes()))
         .map_err(|error| format!("{sound:?}: {error}"))?;
-    // New phases have no historical counterpart. An invalid or missing member
-    // must stay silent, while completion and repel retain their old fallback.
-    if sound.phase() {
+    // A pack that supplies a phase and gets it wrong is silent there, rather
+    // than playing the bundled sound of another device.
+    if sound.phase() && candidate.is_some() {
         data.frames = vec![Frame::ZERO; 4410].into();
     }
     Ok(data)
@@ -519,8 +612,8 @@ fn reconstructed_contact_peak(frames: &[Frame]) -> f64 {
 }
 
 impl<B: Backend> Speaker for Engine<B> {
-    fn work(&mut self, shot: Option<Shot>) {
-        let Some(shot) = shot else {
+    fn work(&mut self, work: Option<(Sound, Shot)>) {
+        let Some((sound, shot)) = work else {
             self.work_shot = None;
             if self
                 .work
@@ -532,8 +625,9 @@ impl<B: Backend> Speaker for Engine<B> {
             }
             return;
         };
-        if !super::bank::selected(Sound::ProcessWork) {
-            return;
+        if self.work.playing.as_ref().is_some_and(|(s, _)| *s != sound) {
+            self.work.stop();
+            self.work_shot = None;
         }
         if self.work_shot == Some(shot)
             && self
@@ -560,28 +654,66 @@ impl<B: Backend> Speaker for Engine<B> {
         if self.work.busy() {
             return;
         }
+        // The motor's start (`ProcessStart`) runs into its loop.
+        let entry = if sound == Sound::ProcessWork {
+            WORK_ENTRY
+        } else {
+            Duration::ZERO
+        };
         let data = self
-            .data(Sound::ProcessWork)
+            .data(sound)
             .loop_region(..)
             .volume(Decibels(db(shot.gain)))
             .panning(Panning(shot.pan.clamp(-1.0, 1.0)))
-            .fade_in_tween(tween(80));
+            .start_time(StartTime::Delayed(entry))
+            .fade_in_tween(Tween {
+                start_time: StartTime::Delayed(entry),
+                ..tween(80)
+            });
         if let Ok(handle) = self.work.track.play(data) {
-            self.work.playing = Some((Sound::ProcessWork, handle));
+            self.work.playing = Some((sound, handle));
         }
     }
     fn play(&mut self, sound: Sound, bus: Bus, shot: Shot) -> bool {
         let index = self.take_index[sound as usize];
-        let data = self.data(sound.take(index));
+        let take = sound.take(index);
+        let mut data = self.data(take);
+        // The world drops under speech; an alert that starts then does not.
+        let over = if shot.alert && self.speaking {
+            2.0
+        } else {
+            1.0
+        };
+        let shot = Shot {
+            gain: shot.gain * over * 10f32.powf(take.level() / 20.),
+            ..shot
+        };
+        if sound == Sound::Repel {
+            // The charge rises until the pulse leaves.
+            let ringing = self.voices.iter_mut().filter_map(|v| v.playing.as_mut());
+            for (_, handle) in ringing
+                .map(|(s, h)| (*s, h))
+                .chain(self.direct.iter_mut().map(|(s, h)| (*s, h)))
+                .filter(|(s, _)| *s == Sound::RepelCharge)
+            {
+                handle.stop(tween(40));
+            }
+        }
+        if bus == Bus::World && !shot.alert {
+            // No two strokes or steps alike: up to 3% in speed, in an order
+            // that repeats only with the replay.
+            data = data.playback_rate(1.0 + 0.03 * (f64::from(index) * 2.4).sin());
+        }
         if !self.play_take(sound, bus, shot, data) {
             return false;
         }
-        self.take_index[sound as usize] = (index + 1) % 3;
+        self.take_index[sound as usize] = index.wrapping_add(1);
         true
     }
 
     fn layer(&mut self, layer: Layer, gain: f32, pan: f32, cutoff: f32) {
         let i = layer as usize;
+        let gain = gain * 10f32.powf(layer.sound().level() / 20.);
         let (old_gain, old_pan, old_cutoff) = self.layer_set[i];
         if (db(gain) - db(old_gain)).abs() < 0.2
             && (pan - old_pan).abs() < 0.01
@@ -603,7 +735,14 @@ impl<B: Backend> Speaker for Engine<B> {
             self.layers[i] = self.layer_tracks[i].0.play(data).ok();
         }
         if let Some(handle) = &mut self.layers[i] {
-            handle.set_volume(Decibels(db(gain)), tween(150));
+            // The scientist walks out of a storm and a surge dies down;
+            // neither switches off.
+            let ms = if matches!(layer, Layer::Storm | Layer::Surge) && gain <= 0.001 {
+                4000
+            } else {
+                150
+            };
+            handle.set_volume(Decibels(db(gain)), tween(ms));
             handle.set_panning(Panning(pan.clamp(-1.0, 1.0)), tween(150));
         }
     }
@@ -612,12 +751,13 @@ impl<B: Backend> Speaker for Engine<B> {
         // Follow actual speech playback, including its release. A muted
         // headset should never lower the rest of the mix.
         let speaking = gains[Bus::Radio as usize] > 0.001 && self.radio.busy();
+        self.speaking = speaking;
         let mut levels = [0.0; 6];
         levels[0] = db(master);
         for bus in Bus::ALL {
             let gain = match (speaking, bus) {
                 (true, Bus::Ambience | Bus::Music) => 0.56,
-                (true, Bus::World) => 0.76,
+                (true, Bus::World) => 0.38,
                 _ => 1.0,
             };
             levels[bus as usize + 1] = db(gains[bus as usize] * gain);
@@ -632,7 +772,7 @@ impl<B: Backend> Speaker for Engine<B> {
                     .main_track()
                     .set_volume(Decibels(level), tween(40));
             } else {
-                let fade = if speaking || level <= -60.0 { 40 } else { 180 };
+                let fade = if speaking || level <= -60.0 { 15 } else { 350 };
                 self.buses[i - 1].set_volume(Decibels(level), tween(fade));
                 // The bus's reverb return follows the bus.
                 let room = match Bus::ALL[i - 1] {
@@ -818,6 +958,8 @@ mod tests {
         engine.layer(Layer::Wind, 0.2, 0., OPEN);
         assert!(engine.play(Sound::RadioKeplerPacked, Bus::Radio, Shot::flat(0.5)));
         let backend = engine.manager.backend_mut();
+        #[cfg(feature = "expedition")]
+        let backend = backend.speakers();
         // The stream manager forwards driver errors every half second.
         for _ in 0..4 {
             std::thread::sleep(Duration::from_millis(500));
@@ -952,10 +1094,12 @@ mod tests {
             Sound::RepelCharge,
             Sound::LeviathanRetreat,
         ] {
-            for bytes in [None, Some(&b"invalid"[..])] {
+            let silent = |bytes| {
                 let data = load_sound(sound, bytes).unwrap();
-                assert!(data.frames.iter().all(|f| *f == Frame::ZERO));
-            }
+                data.frames.iter().all(|f| *f == Frame::ZERO)
+            };
+            assert!(silent(Some(&b"invalid"[..])), "a broken pack member");
+            assert!(!silent(None), "{sound:?} ships with a sound");
         }
         for sound in [Sound::Process, Sound::Repel] {
             assert!(
@@ -993,11 +1137,14 @@ mod tests {
             );
         }
         engine.buses(1.0, [1.0; 5]);
-        engine.work(Some(Shot {
-            wet: 1.0,
-            cutoff: 3000.0,
-            ..Shot::flat(1.0)
-        }));
+        engine.work(Some((
+            Sound::ProcessWork,
+            Shot {
+                wet: 1.0,
+                cutoff: 3000.0,
+                ..Shot::flat(1.0)
+            },
+        )));
         let mut out = Vec::new();
         render(&slot, &mut out, RATE as usize);
         assert!(
@@ -1024,7 +1171,7 @@ mod tests {
         out.clear();
         render(&slot, &mut out, RATE as usize / 5);
         assert!(!engine.work.busy());
-        engine.work(Some(Shot::flat(1.0)));
+        engine.work(Some((Sound::ProcessWork, Shot::flat(1.0))));
         out.clear();
         render(&slot, &mut out, RATE as usize / 5);
         assert!(engine.work.busy());
@@ -1091,7 +1238,8 @@ mod tests {
         engine.buses(1., levels);
         assert!(engine.play(Sound::RadioKeplerPacked, Bus::Radio, Shot::flat(1.)));
         engine.buses(1., levels);
-        assert!(engine.bus_db[air] < engine.bus_db[world] && engine.bus_db[world] < 0.);
+        // Boots and tools drop about 8 dB, so they never cover a word.
+        assert!(engine.bus_db[air] < 0. && engine.bus_db[world] < -8.);
         assert_eq!(engine.bus_db[Bus::Radio as usize + 1], 0.);
         levels[Bus::Radio as usize] = 0.;
         engine.buses(1., levels);
@@ -1110,7 +1258,11 @@ mod tests {
         assert!(!engine.play(action, Bus::World, shot));
         for expected in [1, 2, 0] {
             assert!(engine.play(Sound::UiClick, Bus::Ui, shot));
-            assert_eq!(engine.take_index[Sound::UiClick as usize], expected);
+            let next = engine.take_index[Sound::UiClick as usize];
+            assert_eq!(
+                Sound::UiClick.take(next),
+                [Sound::UiClick, Sound::UiClickTake2, Sound::UiClickTake3][expected]
+            );
         }
         assert_eq!(engine.take_index[action as usize], 1);
         engine.stop();

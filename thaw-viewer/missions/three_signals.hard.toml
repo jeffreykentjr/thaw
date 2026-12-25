@@ -1,0 +1,13 @@
+# Hard: the settings that differ from Standard. It takes all four, so nobody can
+# be left out at the far end.
+[fauna]
+repel_threshold = 4
+schedule = [{ kind = "leviathan", zone = 100, at_tick = 1475, departure_ticks = 1200 }]
+
+[scenario]
+success_criteria = [
+    { type = "repel_leviathan", max_ticks = 120 },
+    { type = "deliver_item_quantity", item = "FuelRod", quantity = 20 },
+    { type = "deliver_item_quantity", item = "FilterCompound", quantity = 24 },
+    { type = "survive_ticks", ticks = 2700 },
+]

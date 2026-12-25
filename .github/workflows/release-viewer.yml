@@ -41,7 +41,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   VERSION: ${{ startsWith(github.ref, 'refs/tags/game-') && github.ref_name || inputs.version || '0.0.0-dev' }}
-  LFS_ART: "thaw-viewer/assets/**"
+  LFS_ART: "thaw-viewer/assets/**,thaw-viewer/src/expedition/scenes/**"
 
 jobs:
   # Git LFS bandwidth is metered on the owner's account. Fetch the art once,

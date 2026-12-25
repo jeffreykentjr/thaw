@@ -7,8 +7,13 @@ disk for the HUD's round portrait frames.
 Writes
 thaw-viewer/assets/ui/portrait_<role>.png (256 px square).
 
+Curie and Dewar speak from the station and have no suit GLB. The crew order
+gives them the surveyor's and engineer's suits and the fifth and sixth identity
+colors, so each is that suit with its cloth dyed.
+
 Usage:
     blender --background --python tools/viewer/render_scientist_portraits.py
+    blender --background --python tools/viewer/render_scientist_portraits.py -- curie dewar
 """
 
 from pathlib import Path
@@ -19,15 +24,62 @@ import bpy
 from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
-ROLES = ["surveyor", "engineer", "biologist", "cartographer"]
+ROLES = ["surveyor", "engineer", "biologist", "cartographer", "curie", "dewar"]
+# Portraits made from another role's suit: the suit, and the sRGB color its warm
+# cloth takes. The colors are the fifth and sixth entries of AGENTS_ART in
+# thaw-viewer/src/palette.rs, as muted as the other suits' cloth. Dewar's is a
+# little bluer, to stay apart from Margulis's green.
+DYED = {"curie": ("surveyor", (0.44, 0.52, 0.80)), "dewar": ("engineer", (0.44, 0.68, 0.70))}
 SIZE = 256
 
 
+def dyed(rgb, color):
+    """The sRGB colors `rgb` (n by 3) with their red turned to `color`, each
+    keeping its painted shading. Other colors come back unchanged."""
+    import numpy as np
+
+    top, low = rgb.max(1), rgb.min(1)
+    red = (rgb[:, 0] >= top) & (top > 0.02)
+    strength = np.where(red, (top - low) / np.maximum(top, 1e-4), 0.0)
+    mix = np.clip((strength - 0.3) / 0.2, 0.0, 1.0)[:, None]
+    full = mix[:, 0] > 0.9
+    if not full.any():
+        return rgb
+    # The brightest red maps to `color`.
+    shade = np.clip(top / np.percentile(top[full], 90), 0.0, 1.1)[:, None]
+    new = np.clip(np.array(color, dtype=np.float32) * shade, 0.0, 1.0)
+    return rgb * (1.0 - mix) + new * mix
+
+
+def dye(color: tuple[float, float, float]) -> None:
+    """Turn the suit's red cloth and helmet shell to `color`. The off-white
+    bands, the grey harness and the visor stay as they are."""
+    import numpy as np
+
+    for img in bpy.data.images:
+        if img.colorspace_settings.name != "sRGB":
+            continue
+        px = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)
+        px[:, :3] = dyed(px[:, :3], color)
+        img.pixels[:] = px.ravel()
+        img.update()
+    for mesh in bpy.data.meshes:
+        for colors in mesh.color_attributes:
+            px = np.empty(len(colors.data) * 4, dtype=np.float32)
+            colors.data.foreach_get("color_srgb", px)
+            px = px.reshape(-1, 4)
+            px[:, :3] = dyed(px[:, :3], color)
+            colors.data.foreach_set("color_srgb", px.ravel())
+
+
 def render(role: str) -> None:
+    suit, color = DYED.get(role, (role, None))
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(
-        filepath=str(ROOT / f"thaw-viewer/assets/mesh/thaw_scientist_{role}.glb")
+        filepath=str(ROOT / f"thaw-viewer/assets/mesh/thaw_scientist_{suit}.glb")
     )
+    if color is not None:
+        dye(color)
     # Frame on the body and keep all attached equipment visible.
     # The suit's baked emission (its glow in the game's lighting) would
     # flatten the bust; the portrait is shaded by its own lights alone.
@@ -36,13 +88,13 @@ def render(role: str) -> None:
         if node is not None:
             node.inputs["Emission Strength"].default_value = 0.0
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-    suit = [o for o in meshes if "suit" in o.name.lower()]
+    body = [o for o in meshes if "suit" in o.name.lower()]
     for o in meshes:
         if o.name.lower().startswith("icosphere"):
             o.hide_render = True
     lo = Vector((1e9, 1e9, 1e9))
     hi = Vector((-1e9, -1e9, -1e9))
-    for o in suit:
+    for o in body:
         for corner in o.bound_box:
             w = o.matrix_world @ Vector(corner)
             lo = Vector(map(min, lo, w))

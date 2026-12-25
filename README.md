@@ -20,8 +20,8 @@ and compare.
 
 ## Play
 
-Thaw is also a human-playable game for Linux and macOS, with eight story
-missions and six challenge scenarios. The simulation runs inside the game,
+Thaw is also a human-playable game for Linux and macOS, with fourteen
+story missions and four challenges. The simulation runs inside the game,
 with no server, account or model API.
 
 On a Mac, install it with [Homebrew](https://brew.sh):
@@ -31,7 +31,8 @@ brew install --cask jeffreykentjr/thaw/thaw
 ```
 
 Or download the [latest release](https://github.com/jeffreykentjr/thaw/releases/latest):
-a tarball or AppImage for Linux, or a zip for Apple silicon Macs. The
+a tarball or AppImage for Linux, a zip for Apple silicon Macs or an
+experimental zip for Windows on x86_64. The
 [install notes](docs/release/desktop.md#installing) cover opening the Mac app
 the first time and what Linux needs.
 
@@ -46,7 +47,7 @@ run:
 
 ```sh
 git lfs install --local
-git lfs pull --include="thaw-viewer/assets/**" --exclude=""
+git lfs pull --include="thaw-viewer/assets/**,thaw-viewer/src/expedition/scenes/**" --exclude=""
 cargo run --release --manifest-path thaw-viewer/Cargo.toml --features expedition
 ```
 

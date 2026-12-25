@@ -85,6 +85,10 @@ EPISODE = {
     "perception_range": LEAF,
     "inventory_slots": LEAF,
     "max_energy": LEAF,
+    "exposure": {"onset": LEAF, "treatment": {
+        "file_ticks": LEAF, "duration_ticks": LEAF, "cure": LEAF, "blocks_work": LEAF}},
+    "tech_tree": OPAQUE,
+    "thaw_centers": [{"position": _POINT, "intensity": LEAF}],
     "bandwidth_budget": {"max": LEAF, "refill_per_tick": LEAF,
                          "refill_every_ticks": LEAF, "delivery_delay_ticks": LEAF,
                          "drop_chance": LEAF, "range_limit": LEAF,
@@ -107,11 +111,14 @@ EPISODE = {
 OBSERVATION = {
     "radio": [{"sender": LEAF, "tick": LEAF, "received_tick": LEAF, "payload": OPAQUE}],
     "controlled_scientists": [{"scientist": LEAF, "position": {"x": LEAF, "y": LEAF},
-                                "zone": LEAF, "energy": LEAF, "action": LEAF}],
+                                "zone": LEAF, "energy": LEAF, "action": LEAF,
+                                "exposure": LEAF, "corruption_phase": LEAF}],
     "orders": [{"scientist": LEAF, "description": LEAF, "phase": LEAF, "started_tick": LEAF}],
     "tick": LEAF,
     "sim_time": LEAF,
     "research_unlocked": [LEAF],
+    "research_revealed_effects": [{"node_id": LEAF, "effects": OPAQUE}],
+    "research_chosen": [LEAF],
     "agent": {
         "position": {"x": LEAF, "y": LEAF},
         "id": LEAF, "zone": LEAF, "zone_terrain": LEAF, "zone_thaw_level": LEAF,
@@ -173,6 +180,7 @@ OBSERVATION = {
         "n_offline": LEAF,
         "integrity_drain_floor_when_offline_per_tick": LEAF,
         "integrity_drain_floor_is_lower_bound": LEAF,
+        "processing": {"slots": LEAF, "busy": LEAF},
         "power_recovery_window": LEAF,
     },
     "team": [{
@@ -190,6 +198,8 @@ OBSERVATION = {
             "node_id": LEAF, "type": LEAF, "quantity": LEAF, "quality": LEAF,
             "quantity_max": LEAF, "regen_rate": LEAF, "accessible": LEAF,
             "gathered_by": LEAF,
+            "opens_at_thaw": LEAF,
+            "melts_at_thaw": LEAF,
         }],
     }],
     "extraction": {

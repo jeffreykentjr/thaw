@@ -223,14 +223,17 @@ def strike_telegraph(size: int) -> np.ndarray:
     angle = np.arctan2(y, x)
     disc = (1.0 - smooth(0.52, 0.56, r)) * 0.45
     ring = smooth(0.62, 0.66, r) * (1.0 - smooth(0.74, 0.78, r))
-    # Three chevrons around the ring.
+    # Leave the back of each arrow open. In the helmet one of these can
+    # fill the foreground on its own, well away from the rest of the ring.
     chev = np.zeros_like(r)
     for k in range(3):
         a = k * 2 * np.pi / 3 + np.pi / 2
         u = x * np.cos(a) + y * np.sin(a)
         v = -x * np.sin(a) + y * np.cos(a)
-        shape = (u > 0.80) & (u < 0.97) & (np.abs(v) < (u - 0.78) * 0.9)
-        chev = np.maximum(chev, shape.astype(float))
+        distance = np.abs(u - 0.83 - 0.72 * np.abs(v))
+        stroke = 1.0 - smooth(0.025, 0.037, distance)
+        ends = 1.0 - smooth(0.156, 0.17, np.abs(v))
+        chev = np.maximum(chev, stroke * ends)
     return np.clip(disc + ring + chev, 0, 1)
 
 

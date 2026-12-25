@@ -1,0 +1,15 @@
+# Filters fall fastest, and the second storm lasts until morning.
+max_ticks = 1850
+
+[outpost]
+thermal = { initial_buffer = 14.0, buffer_max = 40.0, drain_rate = 0.0135 }
+power = { initial_buffer = 14.0, buffer_max = 40.0, drain_rate = 0.0242 }
+biofilter = { initial_buffer = 20.0, buffer_max = 40.0, drain_rate = 0.025 }
+
+[params]
+tick_compression = 8.0
+
+[scenario]
+success_criteria = [
+    { type = "survive_ticks", ticks = 1850 },
+]

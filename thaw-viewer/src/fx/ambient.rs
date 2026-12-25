@@ -646,6 +646,13 @@ fn ground_near(p: Vec2, reach: f32, known: &[Region], replay: &ReplayRes) -> f32
     h
 }
 
+/// Where a vent field with a node of its own keeps its second steam column.
+pub(crate) fn fumarole(region: &Region, camp: Vec2) -> Vec2 {
+    let inward = (camp - region.center).normalize_or(Vec2::Y);
+    let side = Vec2::new(-inward.y, inward.x);
+    region.center + side * 0.6 * region.radius
+}
+
 /// The warm light pool of every vent field in view, and a steam column for
 /// a field with no vent node of its own. The field is public map geometry; its activity shows
 /// only while the zone is in view, as terrain state does.
@@ -696,9 +703,7 @@ pub(super) fn vent_fields(
                 .iter()
                 .find(|z| z.is_outpost)
                 .map_or(Vec2::ZERO, |z| Vec2::new(z.x, z.y));
-            let inward = (camp - region.center).normalize_or(Vec2::Y);
-            let side = Vec2::new(-inward.y, inward.x);
-            [(region.center + side * 0.6 * region.radius, 0.45)]
+            [(fumarole(region, camp), 0.45)]
         } else {
             [(region.center, 0.6)]
         };

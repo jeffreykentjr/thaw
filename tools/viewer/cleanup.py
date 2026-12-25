@@ -1,7 +1,10 @@
 """Attempt every owned teardown operation while retaining the first failure."""
 
+import ctypes
 import hashlib
+import os
 from pathlib import Path
+import signal
 import threading
 
 # A graceful encoder exit flushes buffered frames and writes the container
@@ -58,6 +61,29 @@ class Teardown:
             for error in self.errors:
                 self.first.add_note(error)
             raise self.first
+
+
+PR_SET_PDEATHSIG = 1
+LIBC = ctypes.CDLL(None, use_errno=True)
+
+
+def die_with_parent():
+    """A `preexec_fn` that ends the new process when its launcher dies.
+
+    A launcher that is killed never reaches its own cleanup, and a private
+    display left behind keeps a CPU core busy for hours. The game may be
+    paused, and a paused process ignores everything but SIGKILL. The launcher
+    must start the process from its main thread: Linux watches that thread.
+    """
+    launcher = os.getpid()
+
+    def arrange():
+        LIBC.prctl(PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0)
+        # The launcher may have died before the request was made.
+        if os.getppid() != launcher:
+            os._exit(1)
+
+    return arrange
 
 
 def finish_process(process, *, interrupt=False, force=False):

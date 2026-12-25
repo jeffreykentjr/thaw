@@ -43,7 +43,7 @@ use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use bevy::ui::FocusPolicy;
 use bevy::window::PrimaryWindow;
-use thaw_protocol::seat::{SeatEpisode, SeatQueuedCommand};
+use thaw_protocol::seat::{SeatEpisode, SeatQueuedCommand, SeatRoute};
 
 use super::composer::{self, Field};
 use super::desk::{Desk, Env, Intent, Mode, PICK_MAX};
@@ -305,7 +305,7 @@ struct MoreActionsLabel;
 struct ExtraActionsOpen(bool);
 
 #[derive(Component)]
-struct PreviewCard;
+pub(super) struct PreviewCard;
 
 /// A seat-only action target for the controlled scientist when the station
 /// roof hides the ground-level rig. Its position comes from this seat's view.
@@ -382,7 +382,43 @@ struct MapWindow<'w, 's> {
     window: Single<'w, 's, &'static Window, With<PrimaryWindow>>,
     sidebar:
         Query<'w, 's, (&'static ComputedNode, &'static Visibility), With<super::hud::SeatSidebar>>,
+    cameras: Query<'w, 's, (&'static Camera, &'static GlobalTransform), With<Camera2d>>,
+    names: Query<
+        'w,
+        's,
+        (
+            &'static crate::map::ZoneMark,
+            &'static GlobalTransform,
+            &'static bevy::text::TextLayoutInfo,
+            &'static bevy::sprite::Anchor,
+            &'static InheritedVisibility,
+        ),
+        With<Text2d>,
+    >,
 }
+
+impl MapWindow<'_, '_> {
+    /// The zone whose name is written under a window pixel.
+    fn named(&self, p: Vec2) -> Option<u32> {
+        let (camera, eye) = self.cameras.iter().find(|(c, _)| c.is_active)?;
+        let scale = self.window.scale_factor().max(0.1);
+        self.names
+            .iter()
+            .filter(|(.., seen)| seen.get())
+            .find(|(_, at, text, anchor, _)| {
+                let Ok(pin) = camera.world_to_viewport(eye, at.translation()) else {
+                    return false;
+                };
+                let size = text.size / scale;
+                let center = pin - Vec2::new(anchor.0.x, -anchor.0.y) * size;
+                Rect::from_center_size(center, size + NAME_PAD).contains(p)
+            })
+            .map(|(mark, ..)| mark.zone)
+    }
+}
+
+/// Room around a zone's name that still counts as the name.
+const NAME_PAD: Vec2 = Vec2::new(12., 10.);
 
 pub struct SeatControlsPlugin;
 
@@ -1032,7 +1068,32 @@ pub fn click_intent(hit: &MapHit, right: bool) -> Option<Intent> {
 #[derive(Default)]
 struct MapPress {
     mouse: Option<(Vec2, bool, bool)>,
+    /// Where the pointer last moved to, and when.
+    moved: Option<(Vec2, f64)>,
     ping_touches: BTreeSet<u64>,
+}
+
+/// Seconds the map keeps showing where a click would go once the pointer
+/// rests. A mouse left lying on the map then draws nothing over it.
+const HOVER_REST_S: f64 = 3.0;
+
+/// Whether the pointer has lain still for `HOVER_REST_S`, keeping track in
+/// `moved` of where it last went and when.
+fn at_rest(moved: &mut Option<(Vec2, f64)>, cursor: Option<Vec2>, now: f64) -> bool {
+    if moved.map(|(at, _)| at) != cursor {
+        *moved = cursor.map(|at| (at, now));
+    }
+    moved.is_some_and(|(_, since)| now - since > HOVER_REST_S)
+}
+
+/// The trails a click can take: those that leave the site the scientist
+/// stands at. Nobody on a trail can step onto another.
+fn trails_from(routes: &[SeatRoute], here: Option<u32>) -> BTreeSet<u32> {
+    routes
+        .iter()
+        .filter(|r| here.is_some_and(|here| r.zone_a == here || r.zone_b == here))
+        .map(|r| r.route_id)
+        .collect()
 }
 
 /// Hover and click on the map. A click sends at once: a zone or a route
@@ -1057,7 +1118,9 @@ fn map_pointer(
     link: Res<SeatLink>,
     time: Res<Time>,
 ) {
-    let MapWindow { window, sidebar } = map_window;
+    let MapWindow {
+        window, sidebar, ..
+    } = &map_window;
     if !map_clicks(rig.mode) {
         // First person: nothing on screen is the map, so nothing is under
         // the cursor and a click or a tap does nothing. A press begun on
@@ -1103,7 +1166,7 @@ fn map_pointer(
     let area = Rect::new(0.0, 0.0, w, window.height() - SEAT_FOOTER_HEIGHT);
     let panel_blocks = |c: Vec2| {
         sidebar.iter().any(|(computed, visibility)| {
-            *visibility != Visibility::Hidden && super::hud::sidebar_covers(c, &window, computed)
+            *visibility != Visibility::Hidden && super::hud::sidebar_covers(c, window, computed)
         })
     };
     let point = cursor.filter(|c| area.contains(*c) && !panel_blocks(*c) && !over_ui);
@@ -1111,17 +1174,23 @@ fn map_pointer(
         .map
         .zones
         .iter()
-        .map(|z| (z.id, to_screen(&window, &rig, Vec2::new(z.x, z.y))))
+        .map(|z| (z.id, to_screen(window, &rig, Vec2::new(z.x, z.y))))
         .collect();
+    let here = seat.latest.as_ref().and_then(|v| v.obs.agent.zone);
+    let trails = seat
+        .hello
+        .as_ref()
+        .map(|h| trails_from(&h.episode.routes, here))
+        .unwrap_or_default();
     let routes: Vec<(u32, Vec2, Vec2)> = replay
         .map
         .routes
         .iter()
         .filter_map(|r| {
             Some((
-                r.id?,
-                to_screen(&window, &rig, Vec2::from(r.a)),
-                to_screen(&window, &rig, Vec2::from(r.b)),
+                r.id.filter(|id| trails.contains(id))?,
+                to_screen(window, &rig, Vec2::from(r.a)),
+                to_screen(window, &rig, Vec2::from(r.b)),
             ))
         })
         .collect();
@@ -1129,16 +1198,15 @@ fn map_pointer(
         .iter()
         .filter(|(_, _, v)| v.get())
         .filter_map(|(t, g, _)| match t {
-            EdgeTarget::Zone(z) => Some((*z, to_screen(&window, &rig, g.translation().truncate()))),
+            EdgeTarget::Zone(z) => Some((*z, to_screen(window, &rig, g.translation().truncate()))),
             _ => None,
         })
         .collect();
-    let here = seat.latest.as_ref().and_then(|v| v.obs.agent.zone);
     let me = seat
         .hello
         .as_ref()
         .and_then(|h| replay.agent_position(h.seat as usize, replay.last_tick()))
-        .map(|p| to_screen(&window, &rig, p));
+        .map(|p| to_screen(window, &rig, p));
     let queued: Vec<(usize, Vec2)> = match seat.hello.as_ref() {
         Some(h) => queue_marks(&seat.queue, &h.episode, here)
             .into_iter()
@@ -1161,7 +1229,9 @@ fn map_pointer(
         if me.is_some_and(|m| m.distance(p) <= SELF_HIT_PX * grow.0) {
             return Some(MapHit::Scientist);
         }
-        match hit(&zones, &routes, &marks, p, grow.0) {
+        // A name is as good a target as the ground it names.
+        let named = map_window.named(p).map(Gesture::MoveZone);
+        match named.or_else(|| hit(&zones, &routes, &marks, p, grow.0)) {
             Some(Gesture::MoveZone(z)) if Some(z) == here => Some(MapHit::Scientist),
             Some(g) => Some(MapHit::Target(g)),
             None => None,
@@ -1169,9 +1239,10 @@ fn map_pointer(
     };
     let under = point.and_then(hit_at);
     let typed = desk.mode == Mode::Target && !desk.zone_entry.is_empty();
+    let resting = at_rest(&mut press.moved, cursor, time.elapsed_secs_f64());
     if !typed {
         let want = match &under {
-            Some(MapHit::Target(g)) => Some(g.clone()),
+            Some(MapHit::Target(g)) if !resting => Some(g.clone()),
             _ => None,
         };
         if desk.hover != want {
@@ -1209,7 +1280,7 @@ fn map_pointer(
             if right {
                 continue;
             }
-            Some(ping_point_intent(&window, &rig, b))
+            Some(ping_point_intent(window, &rig, b))
         } else {
             under.as_ref().and_then(|h| click_intent(h, right))
         };
@@ -1253,7 +1324,7 @@ fn map_pointer(
             continue;
         }
         let intent = if ping_draft {
-            Some(ping_point_intent(&window, &rig, touch.position()))
+            Some(ping_point_intent(window, &rig, touch.position()))
         } else {
             hit_at(touch.position())
                 .as_ref()
@@ -1485,13 +1556,29 @@ fn chip_words(which: Chip) -> (&'static str, ()) {
 
 /// Keep the exact offered action and key index. Shorter names leave room
 /// to see the field site beside the list on compact displays.
-fn field_choice<'a>(choice: &super::desk::Choice, label: &'a str) -> &'a str {
+fn field_choice<'a>(choice: &super::desk::Choice, label: &'a str) -> std::borrow::Cow<'a, str> {
+    use super::desk::{CAUGHT, EXPOSED, SHUT};
+    let note = [CAUGHT, SHUT, EXPOSED]
+        .into_iter()
+        .find(|note| label.ends_with(note))
+        .and_then(|_| label.find(" ("))
+        .map(|at| &label[at..]);
+    match (short_choice(choice, label), note) {
+        (short, Some(note)) if short != label => format!("{short}{note}").into(),
+        (short, _) => short.into(),
+    }
+}
+
+fn short_choice<'a>(choice: &super::desk::Choice, label: &'a str) -> &'a str {
     let super::desk::Choice::Do(Gesture::Controller { tool, arguments }) = choice else {
         return label;
     };
     match tool.as_str() {
+        "cancel_order" if label == "Stop this order" => label,
         "cancel_order" => "Stop current work",
+        "standing_order" if arguments["repeat"] == true => label,
         "standing_order" => match arguments["kind"].as_str() {
+            Some("supply_trip") if label.contains(" run to ") => label,
             Some("supply_trip") => match arguments["lane"].as_str() {
                 Some("thermal") => "Heat cell run",
                 Some("power") => "Fuel rod run",
@@ -1520,6 +1607,7 @@ fn field_prompt(desk: &Desk, head: String, detail: String, flashing: bool) -> (S
         "CHOOSE AN ACTION" => "",
         "ORDERS FOR THIS SCIENTIST" => "Orders",
         "CHOOSE AN ACTION HERE" => "Local actions",
+        "CHOOSE MESSAGE" => "Calls",
         "SELECT DESTINATION" => "Destination",
         "TEAM MESSAGE" => "Team message",
         "TEAM NOTE" => "Team note",
@@ -1714,9 +1802,10 @@ fn field_hover(
 fn field_feedback(
     desk: Res<SeatDesk>,
     seat: Res<SeatRes>,
-    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))] expedition: Option<
-        Res<crate::expedition::Expedition>,
-    >,
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))] (expedition, tutor): (
+        Option<Res<crate::expedition::Expedition>>,
+        Option<Res<crate::expedition::lessons::Tutor>>,
+    ),
     mut buttons: Query<
         (
             Option<&Chip>,
@@ -1732,20 +1821,31 @@ fn field_feedback(
     mut rows: Query<&mut Node, With<FieldPrompt>>,
 ) {
     #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
-    let next = expedition
-        .as_deref()
-        .and_then(|e| e.lesson_key(&seat))
-        .map(Chip::Kind);
+    let next = tutor.as_deref().and_then(|t| t.key()).or_else(|| {
+        let expedition = expedition.as_deref()?;
+        if expedition.relay_here(&seat) {
+            return Some(Chip::Here);
+        }
+        if expedition.relay_done(&seat) {
+            return Some(Chip::Orders);
+        }
+        expedition.lesson_key(&seat).map(Chip::Kind)
+    });
     #[cfg(not(all(feature = "expedition", not(target_arch = "wasm32"))))]
     let next = None;
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    let lesson_elsewhere = tutor.as_deref().is_some_and(|t| t.off_bar());
+    #[cfg(not(all(feature = "expedition", not(target_arch = "wasm32"))))]
+    let lesson_elsewhere = false;
     let active = seat.latest.as_ref().is_some_and(|v| {
         super::input::in_flight(Some(&v.obs))
             || v.obs.orders.iter().any(|o| o.scientist == v.obs.agent.id)
+            || super::treatment::treats(&v.obs) && super::treatment::away(&v.obs, v.obs.agent.id)
     });
     let suggested = [
-        Some(Chip::Start),
         Some(Chip::Kind(ActionKind::Repel)),
         next,
+        Some(Chip::Start),
         Some(Chip::Kind(ActionKind::Deposit)),
         Some(Chip::Kind(ActionKind::Process)),
         Some(Chip::Kind(ActionKind::Gather)),
@@ -1756,6 +1856,7 @@ fn field_feedback(
     .flatten()
     .find(|candidate| {
         !active
+            && !lesson_elsewhere
             && buttons
                 .iter()
                 .any(|(chip, b, ..)| chip == Some(candidate) && !b.disabled)
@@ -2666,9 +2767,26 @@ pub fn queue_words(
     format!("{}. {}", i + 1, call.words(hello))
 }
 
+/// The lesson tutor where the expedition has one, else nothing.
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+type LessonTutor = crate::expedition::lessons::Tutor;
+#[cfg(not(all(feature = "expedition", not(target_arch = "wasm32"))))]
+#[derive(Resource)]
+struct LessonTutor;
+#[cfg(not(all(feature = "expedition", not(target_arch = "wasm32"))))]
+impl LessonTutor {
+    fn card_up(&self) -> bool {
+        false
+    }
+}
+
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn draw_controls(
-    (seat, local): (Res<SeatRes>, Option<Res<super::hud::LocalPanels>>),
+    (seat, local, tutor): (
+        Res<SeatRes>,
+        Option<Res<super::hud::LocalPanels>>,
+        Option<Res<LessonTutor>>,
+    ),
     desk: Res<SeatDesk>,
     world: Res<SeatWorldRes>,
     speed: Res<SeatSpeed>,
@@ -2801,7 +2919,7 @@ fn draw_controls(
                 let label = if local.is_some() {
                     field_choice(choice, label)
                 } else {
-                    label
+                    label.as_str().into()
                 };
                 format!("{}   {label}", i + 1)
             })
@@ -2834,7 +2952,14 @@ fn draw_controls(
         key: true,
         now,
     };
-    let (head, mut detail) = desk.preview(&seat, &env);
+    let (head, detail) = desk.preview(&seat, &env);
+    // A lesson card speaks for itself; the start line would name a second key.
+    let (head, mut detail) =
+        if tutor.as_deref().is_some_and(|t| t.card_up()) && head.starts_with("START MISSION") {
+            (String::new(), String::new())
+        } else {
+            (head, detail)
+        };
     // The idle prompt is the caption alone; the keys' tooltips carry the how.
     if head == "CHOOSE AN ACTION" && (local.is_none() || desk.notice.is_none()) {
         detail.clear();
@@ -3396,6 +3521,10 @@ mod tests {
                 arguments: serde_json::json!({"kind":"supply_trip","lane":lane}),
             });
             assert_eq!(field_choice(&choice, "Other supplies"), caption);
+            let caught = format!("Supply{}", super::super::desk::CAUGHT);
+            assert!(field_choice(&choice, &caught).ends_with(super::super::desk::CAUGHT));
+            let cost = " (+12% exposure)";
+            assert!(field_choice(&choice, &format!("Supply{cost}")).ends_with(cost));
         }
     }
 
@@ -3831,6 +3960,33 @@ mod tests {
             sent, 0,
             "a closing menu button must not also move on release"
         );
+    }
+
+    #[test]
+    fn a_trail_is_offered_only_from_the_site_the_scientist_stands_at() {
+        let trail = |route_id, zone_a, zone_b| -> SeatRoute {
+            serde_json::from_value(serde_json::json!({
+                "route_id": route_id, "zone_a": zone_a, "zone_b": zone_b,
+                "length": 100.0, "initial_terrain": "frozen", "initial_traversable": true,
+            }))
+            .unwrap()
+        };
+        let trails = [trail(1, 100, 107), trail(2, 100, 121), trail(3, 107, 142)];
+        assert_eq!(trails_from(&trails, Some(100)), BTreeSet::from([1, 2]));
+        assert_eq!(trails_from(&trails, Some(142)), BTreeSet::from([3]));
+        // On a trail the scientist stands at no site.
+        assert!(trails_from(&trails, None).is_empty());
+    }
+
+    #[test]
+    fn a_pointer_left_lying_on_the_map_stops_pointing() {
+        let mut moved = None;
+        let at = Some(Vec2::new(640.0, 300.0));
+        assert!(!at_rest(&mut moved, at, 10.0));
+        assert!(!at_rest(&mut moved, at, 10.0 + HOVER_REST_S * 0.9));
+        assert!(at_rest(&mut moved, at, 10.1 + HOVER_REST_S));
+        assert!(!at_rest(&mut moved, Some(Vec2::new(641.0, 300.0)), 20.0));
+        assert!(!at_rest(&mut moved, None, 40.0), "off the window");
     }
 
     /// Every action has a key, and each key maps to its action.

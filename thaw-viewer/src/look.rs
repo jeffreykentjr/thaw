@@ -71,6 +71,61 @@ impl Hex {
 pub struct LookFile {
     pub look: Look,
     pub presets: BTreeMap<String, Quality>,
+    /// Other hours a mission can be lit for, by name. The look is day.
+    #[serde(default)]
+    pub hours: BTreeMap<String, Hour>,
+}
+
+/// What another hour changes: the lights, the air and the sky. Materials,
+/// cameras and grades stay the look's.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct Hour {
+    /// The key and the fill on every camera, in place of their own.
+    pub sun: DirLight,
+    pub fill: DirLight,
+    pub ambient: Ambient,
+    pub sky: Sky,
+    /// The far haze and the clouds at the frame's edge. The helmet's haze is
+    /// the sky's horizon.
+    pub haze: Hex,
+    /// Opacity of the glare in the corner, in the sky's glow color.
+    pub glare: f32,
+    /// How much cirrus and cloud the helmet's sky shows, over the look's.
+    pub cloud: f32,
+    /// The station's lamp.
+    pub station: PointLook,
+    /// Each scientist's suit lamp.
+    pub suit: PointLook,
+}
+
+impl Hour {
+    fn light(&self, config: &mut LookConfig) {
+        let look = &mut config.look;
+        look.sun = self.sun.clone();
+        look.fill = self.fill.clone();
+        look.ambient = self.ambient.clone();
+        look.sky = self.sky.clone();
+        let key = Some(self.sun.color.clone());
+        look.camera.scene_sun_color = key.clone();
+        look.camera.full_sun_color = key.clone();
+        look.camera.scene_fill = None;
+        if let Some(ego) = &mut look.camera.ego {
+            ego.sun_color = key;
+            ego.sky_bands *= self.cloud;
+            ego.sky_cloud *= self.cloud;
+            // The key is only light here; no body hangs in the sky.
+            ego.sun_disk.gain = 0.0;
+        }
+        // The atmosphere draws a day. The painted sky takes this hour's colors.
+        config.quality.atmosphere = false;
+        look.fog.color = self.haze.clone();
+        look.edge_clouds.color = self.haze.clone();
+        look.glare.color = self.sky.sun_glow.clone();
+        look.glare.alpha = self.glare;
+        look.glare.core = None;
+        look.point_lights.station = self.station.clone();
+        look.point_lights.suit = Some(self.suit.clone());
+    }
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -657,6 +712,9 @@ pub struct PointLights {
     pub moss: PointLook,
     /// Scales the transect's hub and sampler lamps.
     pub transect_gain: f32,
+    /// Each scientist's suit lamp. Day has none.
+    #[serde(default)]
+    pub suit: Option<PointLook>,
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -703,6 +761,31 @@ pub struct LookConfig {
     pub preset: String,
 }
 
+/// The hour the current mission is lit for: a name in the look's `hours`, or
+/// None for day.
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq)]
+pub struct HourOfDay(pub Option<&'static str>);
+
+/// The look as the file has it, before the hour.
+#[derive(Resource, Clone, Debug, PartialEq)]
+struct DayLook {
+    day: LookConfig,
+    hours: BTreeMap<String, Hour>,
+}
+
+impl DayLook {
+    fn at(&self, hour: HourOfDay) -> LookConfig {
+        let mut look = self.day.clone();
+        if let Some(name) = hour.0 {
+            match self.hours.get(name) {
+                Some(hour) => hour.light(&mut look),
+                None => warn!("the look has no hour {name}; using day"),
+            }
+        }
+        look
+    }
+}
+
 /// The preset this build uses unless `THAW_LOOK_PRESET` says otherwise.
 pub fn default_preset() -> &'static str {
     if cfg!(all(target_arch = "wasm32", not(feature = "webgpu"))) {
@@ -712,17 +795,25 @@ pub fn default_preset() -> &'static str {
     }
 }
 
+#[cfg(test)]
 pub fn parse(text: &str, preset: &str) -> Result<LookConfig, String> {
+    Ok(parse_hours(text, preset)?.day)
+}
+
+fn parse_hours(text: &str, preset: &str) -> Result<DayLook, String> {
     let file: LookFile = ron::from_str(text).map_err(|e| e.to_string())?;
     let quality = file
         .presets
         .get(preset)
         .cloned()
         .ok_or_else(|| format!("look has no preset {preset}"))?;
-    Ok(LookConfig {
-        look: file.look,
-        quality,
-        preset: preset.to_string(),
+    Ok(DayLook {
+        day: LookConfig {
+            look: file.look,
+            quality,
+            preset: preset.to_string(),
+        },
+        hours: file.hours,
     })
 }
 
@@ -759,18 +850,18 @@ struct LookWatch {
     since: f32,
 }
 
-fn initial_look() -> (LookConfig, LookWatch) {
+fn initial_look() -> (DayLook, LookWatch) {
     #[cfg(not(target_arch = "wasm32"))]
     let preset = std::env::var("THAW_LOOK_PRESET").unwrap_or_else(|_| default_preset().into());
     #[cfg(target_arch = "wasm32")]
     let preset = default_preset().to_string();
-    let embedded = || parse(EMBEDDED, &preset).expect("the compiled-in look.ron parses");
+    let embedded = || parse_hours(EMBEDDED, &preset).expect("the compiled-in look.ron parses");
     #[cfg(not(target_arch = "wasm32"))]
     {
         let path = watched_path();
         let from_disk = watch_candidate().and_then(|p| {
             let text = std::fs::read_to_string(&p).ok()?;
-            parse(&text, &preset)
+            parse_hours(&text, &preset)
                 .map_err(|e| warn!("look {}: {e}; using the compiled-in look", p.display()))
                 .ok()
         });
@@ -792,13 +883,16 @@ pub struct LookPlugin;
 
 impl Plugin for LookPlugin {
     fn build(&self, app: &mut App) {
-        let (look, watch) = initial_look();
+        let (day, watch) = initial_look();
+        let look = day.day.clone();
         let c = &look.look.camera;
         crate::camera::set_pitch(c.pitch_deg, c.scene_pitch_deg);
         app.insert_resource(DirectionalLightShadowMap {
             size: look.quality.shadow_map_size,
         })
         .insert_resource(look)
+        .insert_resource(day)
+        .init_resource::<HourOfDay>()
         .insert_resource(watch)
         .init_resource::<EmissiveBase>()
         .add_plugins(crate::render_tier::RenderTierPlugin)
@@ -812,6 +906,7 @@ impl Plugin for LookPlugin {
             PreUpdate,
             (
                 reload_look,
+                set_hour,
                 apply_camera_look,
                 crate::render_tier::apply_render_tier,
                 apply_light_look,
@@ -821,6 +916,10 @@ impl Plugin for LookPlugin {
                 .chain()
                 .after(crate::camera::CameraInput)
                 .after(bevy::ui::UiSystems::Focus),
+        )
+        .add_systems(
+            PostUpdate,
+            hold_suit_lamps.before(TransformSystems::Propagate),
         )
         .add_systems(Last, apply_emissive.run_if(in_state(ViewState::Ready)))
         .add_systems(
@@ -833,7 +932,7 @@ impl Plugin for LookPlugin {
 }
 
 #[allow(unused_variables, unused_mut)]
-fn reload_look(time: Res<Time<Real>>, mut watch: ResMut<LookWatch>, mut look: ResMut<LookConfig>) {
+fn reload_look(time: Res<Time<Real>>, mut watch: ResMut<LookWatch>, mut look: ResMut<DayLook>) {
     #[cfg(not(target_arch = "wasm32"))]
     {
         watch.since += time.delta_secs();
@@ -854,7 +953,7 @@ fn reload_look(time: Res<Time<Real>>, mut watch: ResMut<LookWatch>, mut look: Re
         let Ok(text) = std::fs::read_to_string(&path) else {
             return;
         };
-        match parse(&text, &look.preset) {
+        match parse_hours(&text, &look.day.preset) {
             Ok(new) => {
                 if *look != new {
                     info!("look reloaded from {}", path.display());
@@ -863,6 +962,17 @@ fn reload_look(time: Res<Time<Real>>, mut watch: ResMut<LookWatch>, mut look: Re
             }
             Err(e) => warn!("look {}: {e}; keeping the last good look", path.display()),
         }
+    }
+}
+
+/// Light the world for the mission's hour.
+fn set_hour(hour: Res<HourOfDay>, day: Res<DayLook>, mut look: ResMut<LookConfig>) {
+    if !hour.is_changed() && !day.is_changed() {
+        return;
+    }
+    let want = day.at(*hour);
+    if *look != want {
+        *look = want;
     }
 }
 
@@ -1216,6 +1326,8 @@ pub struct Fill;
 pub enum LookPointLight {
     Station,
     Moss,
+    /// A scientist's lamp, out while the look has none.
+    Suit,
     /// A transect lamp, with its own base color and intensity.
     Transect(LinearRgba, f32),
 }
@@ -1230,6 +1342,9 @@ impl LookPointLight {
                 p.station.range,
             ),
             LookPointLight::Moss => (p.moss.color.color(), p.moss.intensity, p.moss.range),
+            LookPointLight::Suit => p.suit.as_ref().map_or((Color::WHITE, 0.0, 1.0), |s| {
+                (s.color.color(), s.intensity, s.range)
+            }),
             LookPointLight::Transect(c, i) => (Color::from(c), i * p.transect_gain, 28.0),
         };
         PointLight {
@@ -1241,6 +1356,36 @@ impl LookPointLight {
         }
     }
 }
+
+/// Hold each lit suit lamp over the side the art cameras see, whichever way
+/// its scientist faces, so the suit keeps its color at night. A lamp hides
+/// with its scientist.
+fn hold_suit_lamps(
+    look: Res<LookConfig>,
+    parents: Query<&Transform, Without<LookPointLight>>,
+    mut lamps: Query<(&LookPointLight, &ChildOf, &mut Transform, &mut Visibility)>,
+) {
+    let suit = look.look.point_lights.suit.as_ref();
+    for (kind, parent, mut at, mut visibility) in &mut lamps {
+        if !matches!(kind, LookPointLight::Suit) {
+            continue;
+        }
+        visibility.set_if_neq(match suit {
+            Some(_) => Visibility::Inherited,
+            None => Visibility::Hidden,
+        });
+        if let (Some(suit), Ok(root)) = (suit, parents.get(parent.parent())) {
+            let front = Vec3::new(-1.0, 0.0, 1.0).normalize() * SUIT_LAMP_REACH;
+            let held = root.rotation.inverse() * (front + Vec3::Y * suit.height) / root.scale;
+            if at.translation != held {
+                at.translation = held;
+            }
+        }
+    }
+}
+
+/// How far a suit lamp stands out from its scientist.
+const SUIT_LAMP_REACH: f32 = 13.0;
 
 /// The direction toward a light, from its azimuth relative to the view
 /// and its elevation.
@@ -2315,6 +2460,80 @@ mod tests {
                 assert!(data[(y * w + x) * 4 + 3] > 40, "{k}");
             }
         }
+    }
+
+    #[test]
+    fn suit_lamps_burn_only_at_night_and_hide_with_their_scientist() {
+        let day = parse_hours(EMBEDDED, "webgl2").unwrap();
+        let mut app = App::new();
+        app.insert_resource(day.at(HourOfDay(Some("night"))))
+            .add_systems(Update, (apply_lamps, hold_suit_lamps));
+        fn apply_lamps(
+            look: Res<LookConfig>,
+            mut lamps: Query<(&LookPointLight, &mut PointLight)>,
+        ) {
+            for (kind, mut light) in &mut lamps {
+                *light = kind.light(&look.look);
+            }
+        }
+        let turned = Quat::from_rotation_y(2.0);
+        let root = app
+            .world_mut()
+            .spawn((Transform::from_rotation(turned), Visibility::Hidden))
+            .id();
+        let lamp = app
+            .world_mut()
+            .spawn((
+                LookPointLight::Suit,
+                PointLight::default(),
+                Transform::default(),
+                Visibility::Hidden,
+                ChildOf(root),
+            ))
+            .id();
+        app.update();
+        let get = |app: &App| {
+            let lamp = app.world().entity(lamp);
+            (
+                *lamp.get::<Visibility>().unwrap(),
+                lamp.get::<PointLight>().unwrap().intensity,
+                turned * lamp.get::<Transform>().unwrap().translation,
+            )
+        };
+        let (visibility, lit, at) = get(&app);
+        // Inherited, so a scientist the seat cannot see lights nothing.
+        assert_eq!(visibility, Visibility::Inherited);
+        assert!(lit > 0.0);
+        // On the camera's side, whichever way the scientist faces.
+        assert!(at.x < 0.0 && at.z > 0.0 && at.y > 0.0, "{at}");
+        app.insert_resource(day.at(HourOfDay(None)));
+        app.update();
+        let (visibility, lit, _) = get(&app);
+        assert_eq!((visibility, lit), (Visibility::Hidden, 0.0));
+    }
+
+    #[test]
+    fn an_hour_changes_the_light_and_day_comes_back() {
+        let mut app = App::new();
+        let day = parse_hours(EMBEDDED, "full").unwrap();
+        app.insert_resource(day.day.clone())
+            .insert_resource(day.clone())
+            .insert_resource(HourOfDay(Some("night")))
+            .add_systems(Update, set_hour);
+        app.update();
+        let night = app.world().resource::<LookConfig>().clone();
+        assert!(night.look.sun.lux < day.day.look.sun.lux * 0.5);
+        // Every camera takes the hour's key.
+        let key = Some(night.look.sun.color.clone());
+        assert_eq!(night.look.camera.scene_sun_color, key);
+        assert_eq!(night.look.camera.full_sun_color, key);
+        assert_eq!(night.look.camera.ego().sun_color, key);
+        assert_eq!(night.look.camera.scene_fill, None);
+        // The windows and the materials are the look's own.
+        assert_eq!(night.look.emissive, day.day.look.emissive);
+        app.insert_resource(HourOfDay(None));
+        app.update();
+        assert_eq!(*app.world().resource::<LookConfig>(), day.day);
     }
 
     #[test]

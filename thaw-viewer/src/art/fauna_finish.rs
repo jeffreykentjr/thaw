@@ -19,11 +19,13 @@ fn gain(kind: &str) -> Option<f32> {
     match kind {
         "leviathan" => Some(1.3),
         "grazer" | "stalker" => Some(1.2),
+        // Its iron shell is the darkest of the ground animals.
+        "ore_mite" => Some(1.4),
         _ => None,
     }
 }
 
-/// Lift each fauna kind's glTF materials once. The three kinds load
+/// Lift each fauna kind's glTF materials once. These kinds load
 /// separate glTF files, so each material belongs to one kind and every
 /// slot shares it; the lift touches only the base color, never the
 /// emissive the look sets (`look::apply_emissive`).
@@ -69,8 +71,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_the_three_creatures_take_a_modest_lift() {
-        for kind in ["leviathan", "grazer", "stalker"] {
+    fn only_creatures_take_a_modest_lift() {
+        for kind in ["leviathan", "grazer", "stalker", "ore_mite"] {
             let g = gain(kind).expect(kind);
             assert!(
                 (1.0..=1.4).contains(&g),

@@ -1,13 +1,23 @@
 {
+  "send_home": {
+    "sender": "Dewar",
+    "opening": "Everything on this shelf is spoken for. If you want it for the heating, come and argue with me. I might lose.",
+    "reply": "Transport away. We’ve got enough left to stay another season."
+  },
   "far_shore": {
     "sender": "Margulis",
-    "opening": "The herd needs Moss Hollow, and there’s too little there for three filters. Let’s check the shore together.",
+    "opening": "The herd needs Moss Hollow, and there’s too little there for the full shipment. Let’s check the shore together.",
     "reply": "Two witnesses. Wegener inked in the shoreline. The samples are in our filters, and I can hear Kepler’s kettle again."
   },
   "first_supply": {
     "sender": "Fourier",
     "opening": "We came to find out why this ice stayed warm through an eclipse. Now the thaw is right under our floor.",
     "reply": "The pipes have stopped knocking. I can hear Kepler’s kettle again. He says the ice line moved overnight."
+  },
+  "night_shift": {
+    "sender": "Dewar",
+    "opening": "Power’s falling quickest tonight, and snow’s due on that trail. I can’t fix either of those from here.",
+    "reply": "Morning. All three still turning over. I’ve written it down."
   },
   "changing_habitat": {
     "sender": "Kepler",
@@ -21,18 +31,28 @@
   },
   "field_emergency": {
     "sender": "Fourier",
-    "opening": "The floor is shaking. This time it’s coming from above the dome. I’m the only one here to send the signal.",
-    "reply": "It turned east when I signaled. I lost sight of it at the gate. What’s past there that it wants?"
+    "opening": "The floor is shaking, and it’s coming from above. How many of us are home?",
+    "reply": "It turned east. I lost sight of it at the gate. What’s past there that it wants?"
+  },
+  "one_more_reading": {
+    "sender": "Kepler",
+    "opening": "There’s a boundary in this face I can’t place. I need one more reading.",
+    "reply": "The band runs right under the bank. I’ve sketched the whole face, corners and all."
   },
   "research_fieldwork": {
     "sender": "Kepler",
-    "opening": "The gate is frozen shut. If we can get heat to it, we’ll see what drew that animal across the ridge.",
+    "opening": "There’s crystal past both of those shut trails. Fourier wants a pump to clear one. Margulis wants a bench. Dewar will pay for one of them.",
     "reply": "Open water. I tried to send the coordinates back to Nansen. How much of that got through?"
+  },
+  "basin_breathes": {
+    "sender": "Curie",
+    "opening": "One trip each. Then I look at you, and then we talk about a second one.",
+    "reply": "The air held. Nobody goes back to the green until I’ve looked at them."
   },
   "reconnect_expedition": {
     "sender": "Wegener",
-    "opening": "I got two words from Kepler. ‘Open water.’ Let’s get a relay up there so he can tell us where.",
-    "reply": "The relay works. Now I’ve got two reports about the same patch of ice, and I can’t put both on the map."
+    "opening": "I got two words from Kepler. ‘Open water.’ A relay on the ridge would let him tell us where.",
+    "reply": "Kepler got through twice. Now I’ve got two reports about the same patch of ice, and I can’t put both on the map."
   },
   "conflicting_reports": {
     "sender": "Wegener",
@@ -49,19 +69,34 @@
     "opening": "The markers on the lower trail went under before dawn. I can still see the north spur.",
     "reply": "We got the last crate across. I’m moving the trail markers to North spur."
   },
-  "three_signals_229": {
-    "sender": "Fourier",
-    "opening": "I can feel the roof flex. One person on the signal won't be enough. Get two others to the dome.",
-    "reply": "Three voices, and then I could hear the pipes again."
+  "cut_road": {
+    "sender": "Wegener",
+    "opening": "It'll come up twice. I've drawn both lines. The second one I trust less.",
+    "reply": "I can still see the station. I can't see how we got to it."
   },
-  "three_signals_251": {
+  "three_signals": {
     "sender": "Fourier",
-    "opening": "The shortest path to the ice lens has gone. Send someone now. We still need three voices here.",
-    "reply": "I heard the third call from the other side of the dome. The roof stopped shaking."
+    "opening": "I can feel the roof flex already. One person on the signal won’t be enough.",
+    "reply": "All those voices at once, and then I could hear the pipes again."
   },
   "station_receipts_654": {
     "sender": "Margulis",
     "opening": "The report says there’s something over the basin. I can see all the way to the lake. Ask for another reading.",
+    "reply": "Keep the call and the reading together. We’ll need both to explain the decision."
+  },
+  "long_watch_412": {
+    "sender": "Dewar",
+    "opening": "No list tonight. Keep us going, and I’ll keep count.",
+    "reply": "Five winters. I’ve filled the book."
+  },
+  "blight_527": {
+    "sender": "Kepler",
+    "opening": "It was clear this morning. I have the drawing. Come and look at it now.",
+    "reply": "Curie says we can keep the samples. The crystal won’t grow back."
+  },
+  "station_receipts_681": {
+    "sender": "Margulis",
+    "opening": "I’ve got the radio. You can see the basin from there. Let’s compare notes before we make a call.",
     "reply": "Keep the call and the reading together. We’ll need both to explain the decision."
   },
   "station_receipts_693": {

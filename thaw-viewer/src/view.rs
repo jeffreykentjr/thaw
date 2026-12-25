@@ -263,9 +263,18 @@ fn fit_camera(
     } else {
         MAP_MARGIN
     };
+    // The game's guide line sits over the top of the map.
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    let guide = if briefing.0.is_some() {
+        (h * 0.075).min(80.)
+    } else {
+        0.
+    };
+    #[cfg(not(all(feature = "expedition", not(target_arch = "wasm32"))))]
+    let guide = 0.;
     let avail = Vec2::new(
         (w - PANEL_WIDTH - 2.0 * margin).max(80.0),
-        (h - bottom - LEGEND_HEIGHT - 2.0 * margin).max(80.0),
+        (h - bottom - LEGEND_HEIGHT - 2.0 * margin - guide).max(80.0),
     );
     let size = rig
         .projected_size(bounds.min, bounds.max)
@@ -277,7 +286,7 @@ fn fit_camera(
     // corners over the world), so a seat centers on the whole window. Its
     // zoom stays relative to the same full-map fit.
     let offset_px = if seat.is_some() {
-        Vec2::ZERO
+        Vec2::new(0.0, -guide / 2.0)
     } else {
         Vec2::new(-PANEL_WIDTH / 2.0, (bottom - LEGEND_HEIGHT) / 2.0)
     };

@@ -49,6 +49,13 @@ and trailing tail. Its 8.4-unit stride alternates diagonal pairs. Each
 pad carries weight through 57.5 percent of the stride. The independent
 jaw animation lets the animal reach forward while keeping four feet down.
 
+The Threat clip is one held build that doesn't loop: head low, then
+crouched, then coiled with the tail over the back. The viewer holds it at
+the point that matches how long one of the player's scientists has stood
+still in the animal's zone (`src/art/threat.rs`). It uses only positions the
+seat observes and never the configured limit. The ground mark fades in with
+it, and in the helmet the eye turns to the animal once the crouch is deep.
+
 ```sh
 .venv/bin/python tools/viewer/build_basin_ridgeback.py target/ridgeback/assets/mesh/thaw_stalker.glb
 ```
@@ -65,7 +72,8 @@ blender -b --factory-startup -t 2 --python tools/viewer/render_stalker_ridgeback
 
 ## Rebuild the bundled grazer
 
-The trellis grazer and ore mite share one skinned animal at different scales.
+The harmless trellis grazer uses this animal, and so does any custom species
+without a model of its own.
 Rebuild it with Python and stage a native override for inspection.
 
 ```sh
@@ -88,6 +96,27 @@ blender -b --factory-startup -t 2 --python tools/viewer/render_grazer_portrait.p
 .venv/bin/python -m pytest -q tools/viewer/test_rig_quadruped.py
 .venv/bin/python -m pytest -q tools/viewer/test_grazer_surfaces.py
 ```
+
+## Rebuild the striking grazer, ore mite and seed carrier
+
+The kind `grazer` strikes people who make noise, so it has its own look: an
+oxblood hide, forward horns and quills on the trellis grazer's skeleton. The
+ore mite is a separate six-legged animal, and the seed carrier walks on four
+stilts with its seeds on its back. The scripts use NumPy and Pillow.
+
+```sh
+.venv/bin/python tools/viewer/build_striking_grazer.py target/fauna/assets/mesh/thaw_grazer_striking.glb
+.venv/bin/python tools/viewer/build_ore_mite.py target/fauna/assets/mesh/thaw_ore_mite.glb
+.venv/bin/python tools/viewer/build_seed_carrier.py target/fauna/assets/mesh/thaw_seed_carrier.glb
+.venv/bin/python tools/viewer/build_creature_stage.py target/fauna/stage.json
+cd thaw-viewer && cargo run -- --replay ../target/fauna/stage.json \
+    --asset-override ../target/fauna/assets --camera follow --follow 1
+```
+
+`build_creature_stage.py` puts the first two, three scientists and an overgrown
+zone in one frame. It is an art fixture, not a recording. After installing a
+model, render its card with `render_grazer_portrait.py -- grazer_striking`,
+`-- ore_mite` or `-- seed_carrier`, then run `test_rig_quadruped.py` and `test_grazer_surfaces.py`.
 
 ## Add a provisional quadruped rig offline
 

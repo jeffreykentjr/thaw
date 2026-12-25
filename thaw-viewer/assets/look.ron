@@ -1,5 +1,5 @@
 // The look of the 3D world (src/look.rs documents every field).
-// Tuned toward the art bible (tools/viewer/art_bible, section 5)
+// Tuned toward the art bible (section 5)
 // with measure_targets.py: a low warm key from the upper left, a cool
 // cerulean sky and fill, haze only at the far edge, and only emissives
 // bloom.
@@ -187,6 +187,30 @@
             "ember": "#ffffff",
         },
     ),
+    // The hours a mission can be lit for in place of day.
+    hours: {
+        // A cold light. Snow stays the light field, so trails, people and
+        // labels read; the station's windows carry the warmth. A low copper
+        // sun was tried and left the trails black.
+        "night": (
+            sun: (azimuth_deg: 280.0, elevation_deg: 35.0, color: "#c9d6ee", lux: 2000.0),
+            fill: (azimuth_deg: 100.0, elevation_deg: 35.0, color: "#9db4d8", lux: 1500.0),
+            ambient: (color: "#a9bfe0", brightness: 7.0),
+            sky: (
+                zenith: "#10213a",
+                horizon: "#34526f",
+                ground: "#4f7390",
+                sun_glow: "#9db8d8",
+                sun_glow_deg: 12.0,
+                intensity: 150.0,
+            ),
+            haze: "#2b425a",
+            glare: 0.2,
+            cloud: 0.3,
+            station: (color: "#ffa250", intensity: 40000000.0, range: 170.0, height: 16.0),
+            suit: (color: "#ffe9cc", intensity: 5500000.0, range: 46.0, height: 20.0),
+        ),
+    },
     presets: {
         // Native and WebGPU.
         "full": (

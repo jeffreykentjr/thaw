@@ -328,27 +328,24 @@ pub fn fauna_scene(kind: &str, default: &str) -> (String, f32) {
         .unwrap_or_else(|| (default.into(), 1.0))
 }
 
-fn model_kind<'a>(pack: Option<&Pack>, kind: &'a str) -> &'a str {
-    if ["leviathan", "stalker", "grazer"].contains(&kind)
-        || pack.is_some_and(|p| p.fauna.contains_key(kind))
-    {
-        kind
-    } else {
-        "grazer"
-    }
-}
+/// The harmless herd animal. A species no pack names takes this model: the
+/// built-in "grazer" is the one that strikes, and an unknown animal must not
+/// look like it.
+const HERD: (&str, f32) = ("embedded://mesh/thaw_grazer.glb#Scene0", 0.8);
 
-/// Retain observed species identity while selecting a known drawable model.
-pub fn fauna_kind(kind: &str) -> &str {
-    model_kind(PACK.get(), kind)
-}
-
-pub fn custom_fauna_scene(kind: &str) -> Option<(String, f32)> {
+fn authored_scene(pack: Option<&Pack>, kind: &str) -> Option<(String, f32)> {
     if ["leviathan", "stalker", "grazer"].contains(&kind) {
         return None;
     }
-    let appearance = PACK.get()?.fauna.get(kind)?;
-    Some((scene_path(appearance), appearance.scale))
+    Some(
+        pack.and_then(|p| p.fauna.get(kind))
+            .map_or((HERD.0.into(), HERD.1), |a| (scene_path(a), a.scale)),
+    )
+}
+
+/// The scene of a species outside the three built-in slots.
+pub fn custom_fauna_scene(kind: &str) -> Option<(String, f32)> {
+    authored_scene(PACK.get(), kind)
 }
 
 fn scene_path(appearance: &Appearance) -> String {
@@ -1221,13 +1218,32 @@ mod tests {
     #[test]
     fn observed_species_select_a_pack_model_or_a_visible_fallback() {
         let pack = parse(r#"{"version":1,"fauna":{"ore_mite":{"scene":"embedded://mesh/thaw_grazer.glb#Scene0","scale":0.6}}}"#).unwrap();
-        assert_eq!(model_kind(Some(&pack), "ore_mite"), "ore_mite");
-        assert_eq!(model_kind(Some(&pack), "patch_grazer"), "grazer");
-        assert_eq!(model_kind(None, "ore_mite"), "grazer");
+        let herd = Some((HERD.0.to_string(), HERD.1));
+        assert_eq!(authored_scene(Some(&pack), "ore_mite").unwrap().1, 0.6);
+        assert_eq!(authored_scene(Some(&pack), "patch_grazer"), herd);
+        assert_eq!(authored_scene(None, "ore_mite"), herd);
         for kind in ["stalker", "leviathan", "grazer"] {
-            assert_eq!(model_kind(Some(&pack), kind), kind);
+            assert_eq!(authored_scene(Some(&pack), kind), None);
         }
-        assert_eq!(pack.fauna["ore_mite"].scale, 0.6);
+    }
+
+    #[test]
+    fn only_the_animal_that_strikes_wears_the_striking_model() {
+        let pack = parse(include_str!("../../assets/presentation/default.json")).unwrap();
+        for kind in [
+            "trellis_grazer",
+            "ore_mite",
+            "forager",
+            "seed_carrier",
+            "unlisted",
+        ] {
+            let (scene, _) = authored_scene(Some(&pack), kind).unwrap();
+            assert!(!scene.contains("striking"), "{kind} is harmless");
+        }
+        let mite = authored_scene(Some(&pack), "ore_mite").unwrap().0;
+        assert!(mite.contains("thaw_ore_mite"));
+        let carrier = authored_scene(Some(&pack), "seed_carrier").unwrap().0;
+        assert!(carrier.contains("thaw_seed_carrier"));
     }
     #[test]
     fn arbitrary_semantics_can_reuse_a_scene_without_changing_the_name() {

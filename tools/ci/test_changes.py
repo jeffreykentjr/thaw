@@ -31,6 +31,7 @@ def repository(tmp_path):
     ('thaw-sim/src/main.rs', ('code', 'sim', 'rust')),
     ('thaw-protocol/src/types.rs', ('code', 'sim', 'rust', 'viewer')),
     ('thaw-viewer/src/main.rs', ('code', 'viewer')),
+    ('thaw-viewer/missions/first_supply.toml', ('code', 'rust', 'viewer')),
     ('tools/viewer/asset.glb', ('code', 'viewer')),
     ('Cargo.lock', ('code', 'sim', 'rust', 'viewer')),
     ('.cargo/config.toml', ('code', 'sim', 'rust', 'viewer')),

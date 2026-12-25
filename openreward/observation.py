@@ -1019,6 +1019,7 @@ def format_observation(
 
     if p4:
         lines.extend(_format_station_log(obs.get("station_log") or []))
+    if p4 or obs.get("quarantined_until") is not None:
         lines.append(_format_quarantines(obs.get("quarantined_until") or []))
 
     if obs.get("raw_cache") is not None:
@@ -1243,8 +1244,8 @@ def _mechanics_json(episode_info, own_observation=None, *, custom_content=False)
 def _available_actions_json(aa, *, location_kind=None, p4=False, own_position=None, world_details=False):
     """Structured available-actions block. can_gather is truncated to 5
     entries in stable node_id order, mirroring the text surface. p4 (a
-    config with a corruption schedule) adds can_quarantine, null while the
-    scientist cannot file."""
+    config where quarantines can be filed) adds can_quarantine, null while
+    the scientist cannot file."""
     in_zone = location_kind != "on_route"
     gather = sorted(
         (aa.get("can_gather", []) or []) if in_zone else [],
@@ -1563,7 +1564,7 @@ def render_observation_json(
         "available_actions": _available_actions_json(
             obs.get("available_actions", {}) or {},
             location_kind=((ss.get("location") or {}).get("kind")),
-            p4=p4,
+            p4=p4 or obs.get("quarantined_until") is not None,
             own_position=ss.get("position"),
             world_details=world_details,
         ),
@@ -1574,6 +1575,7 @@ def render_observation_json(
         # The public evidence (section 5.5): the station log as the wire
         # lists it, and every scientist's quarantine end tick.
         result["station_log"] = [dict(e) for e in obs.get("station_log") or []]
+    if p4 or obs.get("quarantined_until") is not None:
         result["quarantined_until"] = [
             {"agent_id": e.get("agent_id"), "until_tick": e.get("until_tick")}
             for e in obs.get("quarantined_until") or []

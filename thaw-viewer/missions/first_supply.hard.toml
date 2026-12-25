@@ -1,0 +1,5 @@
+# Hard: the settings that differ from Standard.
+[outpost]
+thermal = { drain_rate = 0.014 }
+power = { drain_rate = 0.014 }
+biofilter = { drain_rate = 0.014 }

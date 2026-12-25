@@ -7,6 +7,9 @@
   },
   "fauna": {
     "trellis_grazer": {"scene": "embedded://mesh/thaw_grazer.glb#Scene0", "scale": 0.8},
-    "ore_mite": {"scene": "embedded://mesh/thaw_grazer.glb#Scene0", "scale": 0.5}
+    "forager": {"scene": "embedded://mesh/thaw_grazer.glb#Scene0", "scale": 0.8},
+    "grazer": {"scene": "embedded://mesh/thaw_grazer_striking.glb#Scene0", "scale": 0.9},
+    "ore_mite": {"scene": "embedded://mesh/thaw_ore_mite.glb#Scene0", "scale": 0.72},
+    "seed_carrier": {"scene": "embedded://mesh/thaw_seed_carrier.glb#Scene0", "scale": 1.0}
   }
 }

@@ -32,7 +32,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from tools.viewer.cleanup import Teardown
+from tools.viewer.cleanup import Teardown, die_with_parent
 from tools.viewer.cdp import Connection as CDPConnection, PublicLogs, CallDeadline, prepare_viewport
 from tools.viewer import presentation_input
 
@@ -1270,7 +1270,8 @@ class Native(UIInput):
 </busconfig>''')
         self.bus_process = subprocess.Popen(['dbus-daemon', '--nofork',
                                             '--config-file', str(bus_config)],
-                                           stdout=self.log, stderr=self.log)
+                                           stdout=self.log, stderr=self.log,
+                                           preexec_fn=die_with_parent())
         deadline = time.monotonic() + 5
         while not (runtime / 'input-bus').exists():
             if self.bus_process.poll() is not None or time.monotonic() >= deadline:
@@ -1280,7 +1281,8 @@ class Native(UIInput):
         self.compositor = subprocess.Popen([
             'mutter', '--headless', '--virtual-monitor', '1280x800', '--wayland',
             '--wayland-display', f'thaw-selfplay-{uuid.uuid4().hex[:8]}'],
-            env=compositor_env, stdout=self.log, stderr=self.log)
+            env=compositor_env, stdout=self.log, stderr=self.log,
+            preexec_fn=die_with_parent())
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
             text = (out / 'display.log').read_text()
@@ -1348,7 +1350,8 @@ class Native(UIInput):
         self.process = subprocess.Popen([str(self.args.viewer_binary.resolve()), '--seat', self.route,
                                         '--screenshot-size', '1280x720', '--seat-ui-probe',
                                         *presentation_input.native_arguments(getattr(self.args, 'presentation_inputs', None))],
-                                       cwd=ROOT, env=self.env, stdout=self.viewer_log, stderr=self.viewer_log)
+                                       cwd=ROOT, env=self.env, stdout=self.viewer_log, stderr=self.viewer_log,
+                                       preexec_fn=die_with_parent())
         root = self.x.XDefaultRootWindow(self.display)
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:

@@ -38,6 +38,9 @@ enum Part {
     Wing,
     Rhizomes,
     Cups,
+    Console,
+    Signal,
+    Ready,
 }
 
 impl Part {
@@ -108,10 +111,21 @@ enum Mount {
     Route(u32, u8),
     Roof(u8),
     Colony(u64),
+    Control(u32),
 }
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct Fitting(Mount, Part);
+
+impl Fitting {
+    /// The living node this belongs to, if it is part of one.
+    pub(super) fn colony(&self) -> Option<u64> {
+        match self.0 {
+            Mount::Colony(node) => Some(node),
+            _ => None,
+        }
+    }
+}
 
 /// Retain hidden variants so a repair never waits on a second GLB load.
 type Layout = BTreeMap<Fitting, Option<Transform>>;
@@ -231,6 +245,72 @@ fn research(layout: &mut Layout, camp: Vec2, count: usize, tick: f32, deployment
     }
 }
 
+/// Where a zone's `slot`th control stands. Offers carry no position, so this
+/// is the clearest spot beside the zone's marker, from public map data alone.
+fn control_spot(
+    map: &MapData,
+    avoid: &[(Vec2, f32)],
+    zone: &crate::replay::Zone,
+    slot: usize,
+) -> Vec2 {
+    let center = Vec2::new(zone.x, zone.y);
+    let reach = if zone.is_outpost { 60. } else { 17. };
+    let clearance = |p: Vec2| {
+        let road = map.routes.iter().map(|route| {
+            let a = Vec2::from(route.a);
+            let d = Vec2::from(route.b) - a;
+            let t = ((p - a).dot(d) / d.length_squared().max(0.01)).clamp(0., 1.);
+            p.distance(a + d * t)
+        });
+        let near = avoid.iter().map(|(at, reach)| p.distance(*at) - reach);
+        // Prefer the far side of the marker, where the front faces the map camera.
+        road.chain(near).fold(24., f32::min) - (p.y - center.y) * 0.4
+    };
+    let mut spots: Vec<Vec2> = (0..24)
+        .map(|k| center + Vec2::from_angle(k as f32 * std::f32::consts::TAU / 24.) * reach)
+        .collect();
+    spots.sort_by(|a, b| clearance(*b).total_cmp(&clearance(*a)));
+    let mut chosen: Vec<Vec2> = Vec::new();
+    for spot in &spots {
+        if chosen.iter().all(|other| other.distance(*spot) > 14.) {
+            chosen.push(*spot);
+        }
+    }
+    chosen
+        .get(slot)
+        .copied()
+        .unwrap_or(spots[slot % spots.len()])
+}
+
+/// A console with its signal arm up and lamps lit while the control is
+/// unused. The arm drops when it is used and stays down.
+fn control(layout: &mut Layout, id: u32, root: Transform, used: f32) {
+    let mount = Mount::Control(id);
+    let arm = Transform::from_xyz(0., 16.6, -1.1)
+        .with_rotation(Quat::from_rotation_z(0.62 - 2.02 * used));
+    layout.insert(Fitting(mount, Part::Console), Some(root));
+    layout.insert(Fitting(mount, Part::Signal), Some(root.mul_transform(arm)));
+    layout.insert(Fitting(mount, Part::Ready), (used <= 0.).then_some(root));
+}
+
+/// Every control the seat has been offered by `tick`: its zone, and the tick
+/// it was first seen used with whether the seat watched it happen.
+fn known_controls(frames: &SeatFrames, tick: f32) -> BTreeMap<u32, (u32, Option<(u64, bool)>)> {
+    let mut known = BTreeMap::new();
+    let mut before: &[crate::seat::model::SeatControl] = &[];
+    for frame in frames.0.iter().take_while(|f| f.tick as f32 <= tick) {
+        for offer in &frame.controls {
+            let (_, used) = known.entry(offer.id).or_insert((offer.zone, None));
+            if offer.used && used.is_none() {
+                let watched = before.iter().any(|b| b.id == offer.id);
+                *used = Some((frame.tick, watched));
+            }
+        }
+        before = &frame.controls;
+    }
+    known
+}
+
 /// A cut colony keeps its rhizomes. Only current, observed stock can
 /// inflate the fertile cups. The central work surface never moves.
 fn colony(layout: &mut Layout, id: u64, root: Transform, stock: f32, tick: f32) {
@@ -287,7 +367,9 @@ pub(super) fn update(
             let Some(observed) = frame.nodes.iter().flatten().find(|n| n.id == id) else {
                 continue;
             };
-            colony(&mut layout, id, *root, observed.q / limit, tick);
+            // A seat's last count can predate the blight it was told of.
+            let stock = observed.q / limit * super::blight::alive(&replay, id, tick);
+            colony(&mut layout, id, *root, stock, tick);
         }
         for (site, root, visible) in &sites {
             if *visible != Visibility::Hidden
@@ -331,6 +413,48 @@ pub(super) fn update(
                 tick,
                 ease((tick - start) / 45.),
             );
+        }
+        if let Some(frames) = seats {
+            let regions = presentation::known_resource_regions(&replay, &fog);
+            let known = known_controls(frames, tick);
+            let avoid: Vec<(Vec2, f32)> = if known.is_empty() {
+                Vec::new()
+            } else {
+                let place = |n| presentation::resource_position(&replay, n);
+                let camp = replay.map.zones.iter().find(|z| z.is_outpost);
+                let camp = camp.map_or(Vec2::ZERO, |z| Vec2::new(z.x, z.y));
+                // Steam drifts, and would hide the arm.
+                let steam = regions
+                    .iter()
+                    .filter(|r| r.biome == super::regions::Biome::VentField)
+                    .map(|r| (crate::fx::ambient::fumarole(r, camp), 14.));
+                let nodes = replay
+                    .map
+                    .resources
+                    .iter()
+                    .filter_map(place)
+                    .map(|p| (p, 6.));
+                nodes.chain(steam).collect()
+            };
+            for (id, (zone_id, used)) in &known {
+                let Some(zone) = replay.map.zones.iter().find(|z| z.id == *zone_id) else {
+                    continue;
+                };
+                let slot = known.range(..id).filter(|(_, c)| c.0 == *zone_id).count();
+                let at = control_spot(&replay.map, &avoid, zone, slot);
+                let front = Vec2::new(zone.x, zone.y) - at;
+                let root =
+                    Transform::from_xyz(at.x, visible_ground_height(at, &regions, &replay), at.y)
+                        .with_rotation(Quat::from_rotation_y(front.x.atan2(front.y)));
+                let used = used.map_or(0., |(since, watched)| {
+                    if watched {
+                        ease((tick - since as f32) / 24.).max(0.001)
+                    } else {
+                        1.
+                    }
+                });
+                control(&mut layout, *id, root, used);
+            }
         }
         if let Some(history) = replay.table::<Crossings>()
             && !history.0.is_empty()
@@ -706,6 +830,69 @@ mod tests {
                 offset
             );
         }
+    }
+
+    #[test]
+    fn a_console_drops_its_arm_once_used_and_only_after_an_offer() {
+        use crate::seat::model::{SeatControl, SeatFrame};
+        let frame = |tick, controls| SeatFrame {
+            tick,
+            controls,
+            ..default()
+        };
+        let offer = |used| SeatControl {
+            id: 41,
+            zone: 7,
+            used,
+        };
+        let frames = SeatFrames(vec![
+            frame(0, vec![]),
+            frame(10, vec![offer(false)]),
+            frame(20, vec![offer(true)]),
+            // Quarantine hides the reason, and the zone may leave sight.
+            frame(30, vec![offer(false)]),
+            frame(40, vec![]),
+        ]);
+        assert!(known_controls(&frames, 5.).is_empty());
+        assert_eq!(known_controls(&frames, 15.)[&41], (7, None));
+        for tick in [20., 35., 60.] {
+            assert_eq!(known_controls(&frames, tick)[&41], (7, Some((20, true))));
+        }
+        let unseen = SeatFrames(vec![frame(0, vec![]), frame(50, vec![offer(true)])]);
+        assert_eq!(known_controls(&unseen, 50.)[&41], (7, Some((50, false))));
+        let tip = |used| {
+            let mut layout = Layout::default();
+            control(&mut layout, 41, Transform::IDENTITY, used);
+            let lit = layout[&Fitting(Mount::Control(41), Part::Ready)].is_some();
+            let arm = layout[&Fitting(Mount::Control(41), Part::Signal)].unwrap();
+            (arm.transform_point(Vec3::X * 8.).y, lit)
+        };
+        let (up, lit) = tip(0.);
+        let (down, dark) = tip(1.);
+        assert!(up > down + 10. && lit && !dark);
+    }
+
+    #[test]
+    fn consoles_in_one_zone_stand_apart_and_off_the_road() {
+        let mut map = MapData::default();
+        let zone = Zone {
+            id: 7,
+            name: String::new(),
+            x: 10.,
+            y: 0.,
+            is_outpost: false,
+            terrain: None,
+        };
+        map.routes.push(crate::replay::Route {
+            id: Some(1),
+            a: [-80., 0.],
+            b: [120., 0.],
+            length: None,
+        });
+        let spots = [0, 1].map(|slot| control_spot(&map, &[], &zone, slot));
+        assert!(spots[0].distance(spots[1]) > 14.);
+        // Half the plinth and half the road.
+        assert!(spots.iter().all(|p| p.y.abs() > 3.8 + 3.2));
     }
 
     #[test]

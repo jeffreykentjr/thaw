@@ -76,6 +76,8 @@ fn full_observation() -> SeatObservation {
             zone: Some(1),
             energy: 88.5,
             action: "move".into(),
+            exposure: Some(0.25),
+            corruption_phase: Some("clean".into()),
         }],
         orders: vec![SeatOrder {
             scientist: 0,
@@ -193,6 +195,7 @@ fn full_observation() -> SeatObservation {
             n_offline: 0,
             integrity_drain_floor_when_offline_per_tick: Some(0.1),
             integrity_drain_floor_is_lower_bound: true,
+            processing: Some(SeatProcessing { slots: 2, busy: 1 }),
             power_recovery_window: false,
         },
         team: vec![SeatTeamEntry {
@@ -227,6 +230,8 @@ fn full_observation() -> SeatObservation {
                 regen_rate: Some(0.003),
                 accessible: true,
                 gathered_by: Some(1),
+                opens_at_thaw: Some(0.25),
+                melts_at_thaw: Some(0.75),
             }],
         }],
         extraction: Some(SeatExtraction {
@@ -310,6 +315,15 @@ fn full_observation() -> SeatObservation {
             built: false,
         }]),
         research_unlocked: Some(vec!["survey".to_string(), "power_focus".to_string()]),
+        research_revealed_effects: Some(vec![thaw_protocol::ResearchEffectReveal {
+            node_id: "power_focus".into(),
+            effects: vec![json!({
+                "type": "drain_multiplier",
+                "subsystem": "power",
+                "multiplier": 0.5,
+            })],
+        }]),
+        research_chosen: vec!["power_focus".to_string()],
         scenario_structure_health_progress: Some(vec![
             thaw_protocol::wire::ScenarioStructureHealthProgress {
                 structure: thaw_protocol::types::StructureType::CommRelay,
@@ -397,6 +411,43 @@ fn server_fixtures() -> Vec<(&'static str, SeatServerMessage)> {
                     perception_range: 60.0,
                     inventory_slots: 4,
                     max_energy: 100.0,
+                    exposure: Some(SeatExposure {
+                        onset: 0.4,
+                        treatment: Some(SeatTreatment {
+                            file_ticks: 30,
+                            duration_ticks: 120,
+                            cure: true,
+                            blocks_work: false,
+                        }),
+                    }),
+                    thaw_centers: vec![SeatThawCenter {
+                        position: SeatPoint { x: 40.0, y: 25.0 },
+                        intensity: 1.0,
+                    }],
+                    tech_tree: Some(json!({
+                        "schema_version": 1,
+                        "nodes": [
+                            {"id": "survey", "trigger": {"type": "start"}},
+                            {
+                                "id": "thermal_focus",
+                                "prerequisites": ["survey"],
+                                "trigger": {"type": "station_deposit", "item": "heat_cell"},
+                                "choice_group": "focus",
+                                "effect": {
+                                    "type": "drain_multiplier",
+                                    "subsystem": "thermal",
+                                    "multiplier": 0.5,
+                                },
+                            },
+                            {
+                                "id": "biofilter_focus",
+                                "prerequisites": ["survey"],
+                                "trigger": {"type": "station_deposit", "item": "filter_compound"},
+                                "choice_group": "focus",
+                                "hide_effect_until_commit": true,
+                            },
+                        ],
+                    })),
                     bandwidth_budget: SeatBandwidth {
                         max: 10,
                         refill_per_tick: 1,

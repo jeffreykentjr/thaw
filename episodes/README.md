@@ -3,6 +3,8 @@
 The curated multi-world collection is in `episodes/play/`. See
 [continuous player controls](../docs/play/continuous_play.md) and
 [world authoring and verification](../tools/worlds/README.md).
+The desktop game has its own copies in `thaw-viewer/missions/`. Tune the game
+there, and leave the research missions here as they are.
 
 An episode file describes one playable world: its map, resources, outpost
 demands, team size, clock, and stopping condition. The shipped episodes vary
@@ -44,6 +46,7 @@ cargo run --bin thaw-sim -- --config episodes/route_phased.toml
 | `spec_1x`, `nonstat_1x`, `scale4_1x` | Specialist roles, resource depletion, and a larger scientist team. |
 | `role_handoff_{normal,reversed}_dev.toml` | Matched cache-handoff tasks with swapped gather and process specialties; see the [role screen](../docs/reboot/role_handoff_screen.md). |
 | `levm3_1x`, `stkm2_1x` | Fauna encounters in controlled development and evaluation conditions. |
+| `exposure_treatment_1x_dev.toml` | A biosphere surge exposes the scientists working in two zones until they start to blend. Walk them home to the biofilter, or have a teammate at the station quarantine them, which clears it. |
 | `direct_raw_handoff_dev.toml` | A fast gatherer hands its ore straight to a fast processor with GiveRaw so a HeatCell reaches the station before the deadline; neither can finish alone in time. |
 | `shared_route_report_dev.toml` | Scientists see only 40 units. A scout walks to the basin and publishes the blocked ridge route with PublishRoute; the teammate at the station reads it from the shared route board until the report expires. |
 | `team_task_board_dev.toml` | One scientist posts a note on the team task board, a teammate claims and releases it, and the note expires after 15 ticks. |

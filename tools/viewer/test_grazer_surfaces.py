@@ -48,8 +48,9 @@ def pixels(doc, binary, texture, size=(512, 512)):
         return np.asarray(decoded).copy()
 
 
-def test_bundled_animal_has_spatial_texture_coordinates_and_tangent_normals():
-    doc, binary = unpack_glb((ROOT / 'thaw-viewer/assets/mesh/thaw_grazer.glb').read_bytes())
+@pytest.mark.parametrize('kind', ['grazer', 'grazer_striking', 'ore_mite', 'seed_carrier'])
+def test_bundled_animal_has_spatial_texture_coordinates_and_tangent_normals(kind):
+    doc, binary = unpack_glb((ROOT / f'thaw-viewer/assets/mesh/thaw_{kind}.glb').read_bytes())
     primitive = doc['meshes'][0]['primitives'][0]
     material = doc['materials'][primitive['material']]
     pbr = material['pbrMetallicRoughness']

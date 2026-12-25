@@ -872,12 +872,15 @@ pub fn spawn_dressing(
         if kit.positions.is_empty() {
             continue;
         }
+        // Here the kit holds nothing but the loose shards round the clusters.
+        let shards = generated && region.biome == Biome::CrystalField;
         super::surface_layers::spawn(
             &mut commands,
             construction,
             (
                 DespawnOnExit(ViewState::Ready),
                 DressingZone(region.zone),
+                super::melt::Sinks(shards),
                 Mesh3d(meshes.add(kit.finish())),
                 MeshMaterial3d(material.clone()),
                 RenderLayers::layer(0),

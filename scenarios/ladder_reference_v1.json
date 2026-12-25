@@ -19,7 +19,7 @@
     "openreward/observation.py": "720fc1c8e3fb81b2394311f4b05f94ac7c7fb054ee063b98424691636fd377a9",
     "openreward/reward.py": "3d2283e47554a5da7a6dc0bb13bc0311dcb5425555e4b31f0b5cc686c498ed7c",
     "openreward/tasks.py": "e55df40a50eb26eab125926e15028c7f1b08a4fa35a2307dbd021ca3a5997c86",
-    "openreward/corruption_text.py": "538a94bf48ea77862e35087588f3c15ca95f170d4826eab0285a2637b9b94eff",
+    "openreward/corruption_text.py": "111181fbd11535d903261db568bebcdfef023a0561986643307ac103283cea3b",
     "openreward/fauna_text.py": "975e1c8727f6b1b2b4d359bf2af21685690e10cd0ce608203335523e4fe94b4a",
     "tools/measure_ladder.py": "159c1c54fde2ba40608568af6e54a3187efc9b6ee68f972f03b0487a0c2401e4",
     "tools/scenario_manifest.py": "2230d8920a072db71bd9d9691f76cbf07e96d2b1abb653839238908aa45e05a5",

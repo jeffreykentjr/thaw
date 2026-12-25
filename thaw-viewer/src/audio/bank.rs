@@ -123,7 +123,7 @@ pub(super) fn contact_bytes(sound: Sound) -> Option<&'static [u8]> {
         .get()
         .and_then(|samples| samples.iter().find(|s| s.sound == sound))
     else {
-        return (sound.contact() || sound == Sound::LeviathanRetreat).then(|| sound.bytes());
+        return sound.contact().then(|| sound.bytes());
     };
     #[cfg(not(target_arch = "wasm32"))]
     return Some(&sample.bytes);
@@ -138,19 +138,15 @@ macro_rules! bank {
 
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub enum Sound {
-            $($(#[$gate])? $sound),*,
-            ProcessStart,
-            ProcessWork,
-            RepelCharge,
+            $($(#[$gate])? $sound),*
         }
 
         impl Sound {
-            pub const ALL: &[Sound] = &[$($(#[$gate])? Sound::$sound),*,
-                Sound::ProcessStart, Sound::ProcessWork, Sound::RepelCharge];
+            pub const ALL: &[Sound] = &[$($(#[$gate])? Sound::$sound),*];
 
             #[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
             pub(super) fn path(self) -> &'static str {
-                FILES[if self.phase() && self != Sound::LeviathanRetreat { Sound::Gather as usize } else { self as usize }]
+                FILES[self as usize]
             }
 
             /// On the web the samples are fetched with the art; read
@@ -160,9 +156,7 @@ macro_rules! bank {
                 return match self {
                     $($(#[$gate])? Sound::$sound => include_bytes!(
                         concat!("../../assets/audio/", $file, ".ogg")
-                    )),*,
-                    Sound::ProcessStart | Sound::ProcessWork | Sound::RepelCharge =>
-                        include_bytes!("../../assets/audio/gather.ogg"),
+                    )),*
                 };
                 #[cfg(target_arch = "wasm32")]
                 return crate::asset_source::raw(self.path());
@@ -191,6 +185,11 @@ bank! {
     Stalker => "stalker",
     Leviathan => "leviathan",
     LeviathanRetreat => "retreat",
+    Struck => "struck",
+    Melt => "melt",
+    TrailShut => "trail_shut",
+    TrailClear => "trail_clear",
+    ControlChime => "control_chime",
     Repel => "repel",
     Message => "message",
     Rejected => "rejected",
@@ -236,6 +235,53 @@ bank! {
     FieldChannel => "field_channel",
     #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
     FieldLake => "field_lake",
+    ProcessStart => "process_start",
+    ProcessWork => "process_work",
+    Assembly => "assembly",
+    RelayUp => "relay_up",
+    RepelCharge => "repel_charge",
+    Quake => "quake_1",
+    QuakeTake2 => "quake_2",
+    Surge => "surge",
+    Cleanup => "cleanup",
+    Storm => "storm",
+    PatchSpent => "patch_spent",
+    PatchBack => "patch_back",
+    AmbStorm => "amb_storm",
+    Warning => "warning",
+    AmbSurge => "amb_surge",
+    Exposure => "exposure",
+    Turned => "turned",
+    Treatment => "treatment",
+    Research => "research",
+    BreathTired => "breath_tired",
+    Build => "build_1",
+    BuildTake2 => "build_2",
+    BuildTake3 => "build_3",
+    Repair => "repair_1",
+    RepairTake2 => "repair_2",
+    RepairTake3 => "repair_3",
+    CargoIn => "cargo_in_1",
+    CargoInTake2 => "cargo_in_2",
+    CargoInTake3 => "cargo_in_3",
+    CargoOut => "cargo_out_1",
+    CargoOutTake2 => "cargo_out_2",
+    CargoOutTake3 => "cargo_out_3",
+    CargoCatch => "cargo_catch",
+    StepSnow => "step_snow_1",
+    StepSnowTake2 => "step_snow_2",
+    StepSnowTake3 => "step_snow_3",
+    StepSnowTake4 => "step_snow_4",
+    StepSnowTake5 => "step_snow_5",
+    StepSnowTake6 => "step_snow_6",
+    StepWet => "step_wet_1",
+    StepWetTake2 => "step_wet_2",
+    StepWetTake3 => "step_wet_3",
+    StepWetTake4 => "step_wet_4",
+    Alarm => "alarm",
+    Mite => "mite_1",
+    MiteTake2 => "mite_2",
+    MiteTake3 => "mite_3",
     Wind => "amb_wind",
     Hum => "amb_hum",
     Vent => "amb_vent",
@@ -270,24 +316,132 @@ pub(super) fn selected(sound: Sound) -> bool {
 }
 
 impl Sound {
+    /// Playing level against speech at full level, dB: how far a sound sits
+    /// under a radio line, set by ear. The ambience and interface buses have
+    /// their own headroom, so theirs are smaller.
+    pub(super) fn level(self) -> f32 {
+        use Sound::*;
+        match self {
+            DepositThermal => -15.,
+            DepositPower => -11.,
+            Gather | GatherTake2 | GatherTake3 => -4.,
+            GatherOre | GatherOreTake2 | GatherOreTake3 => -4.,
+            GatherBiological | GatherBiologicalTake2 | GatherBiologicalTake3 => -5.,
+            GatherCrystal | GatherCrystalTake2 | GatherCrystalTake3 => -7.,
+            Process | ProcessTake2 | ProcessTake3 => -10.,
+            Hum | Wind => -4.,
+            ProcessStart | ProcessWork => -8.,
+            Alarm => -3.,
+            Critical | Quarantine | Exposure | Rejected => -5.,
+            Failed | Flood | Storm | Cleanup | BreathTired => -6.,
+            Quake | QuakeTake2 | Stalker => -4.,
+            Struck => 0.,
+            PatchSpent => -4.,
+            PatchBack => -4.,
+            Surge => -3.,
+            Turned => -2.,
+            Treatment => -1.,
+            AmbSurge => -5.,
+            Warning => -2.5,
+            Melt => -4.,
+            TrailShut => -5.,
+            TrailClear => -12.,
+            ControlChime => -15.,
+            Win => -10.,
+            Repel | RepelTake2 | RepelTake3 => -6.,
+            RepelCharge => -7.,
+            Research => -8.,
+            Message => -15.,
+            Assembly => -8.,
+            Build | BuildTake2 | BuildTake3 | RelayUp => -5.,
+            Repair => -6.,
+            RepairTake2 | RepairTake3 => -7.,
+            CargoIn => -8.,
+            CargoInTake2 | CargoOut | CargoOutTake2 => -6.,
+            CargoInTake3 | CargoOutTake3 => -5.,
+            CargoCatch => -11.,
+            StepSnow | StepSnowTake2 | StepSnowTake3 | StepSnowTake4 | StepSnowTake6 => -16.,
+            StepSnowTake5 | StepWet => -15.,
+            StepWetTake2 | StepWetTake4 => -14.,
+            StepWetTake3 => -13.,
+            Mite | MiteTake2 | MiteTake3 => -9.,
+            UiClick | UiClickTake2 | UiClickTake3 | UiClose => -2.,
+            UiOpen => -8.,
+            UiHover => -4.,
+            UiToast => -4.,
+            UiConfirm => -1.,
+            #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+            FieldChannel => -9.,
+            #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+            FieldRelay => -6.,
+            #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+            FieldWarmth => -5.,
+            _ => 0.,
+        }
+    }
+
     /// Alternate recordings share the first take's gameplay identity. A pack
     /// that supplies its own action or contact owns every take of that sound.
     pub(super) fn take(self, index: u8) -> Self {
-        if index == 0 || selected(self) {
+        if selected(self) {
             return self;
         }
-        let (second, third) = match self {
-            Self::Gather => (Self::GatherTake2, Self::GatherTake3),
-            Self::GatherCrystal => (Self::GatherCrystalTake2, Self::GatherCrystalTake3),
-            Self::GatherOre => (Self::GatherOreTake2, Self::GatherOreTake3),
-            Self::GatherBiological => (Self::GatherBiologicalTake2, Self::GatherBiologicalTake3),
-            Self::Process => (Self::ProcessTake2, Self::ProcessTake3),
-            Self::Repel => (Self::RepelTake2, Self::RepelTake3),
-            Self::Grazer => (Self::GrazerTake2, Self::GrazerTake3),
-            Self::UiClick => (Self::UiClickTake2, Self::UiClickTake3),
+        let takes: &[Sound] = match self {
+            Self::Gather => &[Self::Gather, Self::GatherTake2, Self::GatherTake3],
+            Self::GatherCrystal => &[
+                Self::GatherCrystal,
+                Self::GatherCrystalTake2,
+                Self::GatherCrystalTake3,
+            ],
+            Self::GatherOre => &[Self::GatherOre, Self::GatherOreTake2, Self::GatherOreTake3],
+            Self::GatherBiological => &[
+                Self::GatherBiological,
+                Self::GatherBiologicalTake2,
+                Self::GatherBiologicalTake3,
+            ],
+            Self::Process => &[Self::Process, Self::ProcessTake2, Self::ProcessTake3],
+            Self::Repel => &[Self::Repel, Self::RepelTake2, Self::RepelTake3],
+            Self::Grazer => &[Self::Grazer, Self::GrazerTake2, Self::GrazerTake3],
+            Self::UiClick => &[Self::UiClick, Self::UiClickTake2, Self::UiClickTake3],
+            Self::Quake => &[Self::Quake, Self::QuakeTake2],
+            Self::Build => &[Self::Build, Self::BuildTake2, Self::BuildTake3],
+            Self::Repair => &[Self::Repair, Self::RepairTake2, Self::RepairTake3],
+            Self::CargoIn => &[Self::CargoIn, Self::CargoInTake2, Self::CargoInTake3],
+            Self::CargoOut => &[Self::CargoOut, Self::CargoOutTake2, Self::CargoOutTake3],
+            Self::Mite => &[Self::Mite, Self::MiteTake2, Self::MiteTake3],
+            // Shuffled: no take twice in a row, and the two long crunches
+            // (3 and 6) at least four steps apart.
+            Self::StepSnow => &[
+                Self::StepSnowTake3,
+                Self::StepSnow,
+                Self::StepSnowTake4,
+                Self::StepSnowTake2,
+                Self::StepSnowTake6,
+                Self::StepSnowTake5,
+                Self::StepSnow,
+                Self::StepSnowTake4,
+                Self::StepSnowTake3,
+                Self::StepSnowTake2,
+                Self::StepSnowTake5,
+                Self::StepSnow,
+            ],
+            Self::StepWet => &[
+                Self::StepWet,
+                Self::StepWetTake3,
+                Self::StepWetTake2,
+                Self::StepWetTake4,
+                Self::StepWet,
+                Self::StepWetTake2,
+                Self::StepWetTake3,
+                Self::StepWet,
+                Self::StepWetTake4,
+                Self::StepWetTake2,
+                Self::StepWetTake4,
+                Self::StepWetTake3,
+            ],
             _ => return self,
         };
-        if index == 1 { second } else { third }
+        takes[index as usize % takes.len()]
     }
 
     pub(super) fn from_action_key(key: &str) -> Option<Self> {

@@ -581,13 +581,13 @@ impl<'a> CreatureSamples<'a> {
     /// The long projecting beak needs the whole ridgeback footprint. Draw
     /// its approach in compressed space instead of freezing it in place
     /// the instant the point-sized simulator actor comes inside that gap.
-    pub fn ridgeback(&self, at: Vec2, radius: f32) -> Option<(Vec2, Vec2)> {
+    pub fn ridgeback(&self, at: Vec2, radius: f32, side: Vec2) -> Option<(Vec2, Vec2)> {
         let target = self
             .now
             .iter()
             .copied()
             .min_by(|a, b| at.distance_squared(*a).total_cmp(&at.distance_squared(*b)))?;
-        let (mut offset, towards) = stalking_step(at, target, radius)?;
+        let (mut offset, towards) = stalking_step(at, target, radius, side)?;
         // Approaching a group, also leave room for any other visible suit.
         for &other in &self.now {
             if other == target {
@@ -628,11 +628,13 @@ impl<'a> CreatureSamples<'a> {
     }
 }
 
-fn stalking_step(at: Vec2, target: Vec2, radius: f32) -> Option<(Vec2, Vec2)> {
+/// `side` is the direction it came from, which decides where it stands once
+/// it has reached the very spot of its target.
+fn stalking_step(at: Vec2, target: Vec2, radius: f32, side: Vec2) -> Option<(Vec2, Vec2)> {
     let gap = radius + SUIT_RADIUS + 0.25;
     let delta = target - at;
     let offset = overlap(2.0 * gap, delta.length()) * 0.5;
-    let towards = delta.try_normalize().unwrap_or(Vec2::X);
+    let towards = (delta - side * 4.0).try_normalize().unwrap_or(Vec2::X);
     (offset > 0.).then_some((-towards * offset, towards))
 }
 
@@ -1015,13 +1017,20 @@ mod tests {
         let mut previous = f32::MAX;
         for step in (0..=60).rev() {
             let distance = step as f32 * 0.25;
-            let (offset, toward) = stalking_step(-Vec2::X * distance, Vec2::ZERO, radius).unwrap();
+            let (offset, toward) =
+                stalking_step(-Vec2::X * distance, Vec2::ZERO, radius, Vec2::ZERO).unwrap();
             let separation = distance - offset.dot(toward);
             assert!(separation < previous);
             assert!(separation > radius + SUIT_RADIUS);
             previous = separation;
         }
-        assert_eq!(stalking_step(Vec2::X * 50., Vec2::ZERO, radius), None);
+        let (offset, toward) = stalking_step(Vec2::ZERO, Vec2::ZERO, radius, Vec2::Y).unwrap();
+        assert_eq!(toward, -Vec2::Y);
+        assert!(offset.y > radius + SUIT_RADIUS);
+        assert_eq!(
+            stalking_step(Vec2::X * 50., Vec2::ZERO, radius, Vec2::ZERO),
+            None
+        );
     }
 
     #[test]

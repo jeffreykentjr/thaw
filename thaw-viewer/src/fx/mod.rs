@@ -272,6 +272,7 @@ impl Plugin for FxPlugin {
             app.init_resource::<FxSettings>();
         }
         crate::art::water::register(app);
+        crate::art::overgrowth::register(app);
         app.add_systems(
             Update,
             (
@@ -334,7 +335,7 @@ impl Plugin for FxPlugin {
                         station::station_threat,
                         ambient::flood_foam,
                         world::pollution,
-                        world::storms,
+                        (world::storms, world::surges).chain(),
                         world::structures,
                         ambient::footsteps,
                         ambient::fauna_dust,

@@ -1,0 +1,20 @@
+# Calm: the settings that differ from Standard. A second icefall takes the place
+# of the snow, which left the player waiting and cost the novice shifts.
+disasters = []
+
+[outpost]
+thermal = { initial_buffer = 20.0, buffer_max = 60.0, drain_rate = 0.009 }
+power = { initial_buffer = 30.0, buffer_max = 60.0, drain_rate = 0.011 }
+
+[weather]
+events = [
+    { start_tick = 1500, end_tick = 2000, route_ids = [2, 3], travel_speed_multiplier = 0.35 },
+    { start_tick = 2400, end_tick = 3000, route_ids = [2, 3], travel_speed_multiplier = 0.35 },
+]
+
+[scenario]
+success_criteria = [
+    { type = "deliver_item_quantity", item = "HeatCell", quantity = 12 },
+    { type = "deliver_item_quantity", item = "FuelRod", quantity = 24 },
+    { type = "deliver_item_quantity", item = "FilterCompound", quantity = 8 },
+]

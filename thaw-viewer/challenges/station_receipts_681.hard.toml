@@ -1,0 +1,5 @@
+[corruption.program]
+station_log_detail = "deposits"
+
+[outpost]
+initial_integrity = 35.0

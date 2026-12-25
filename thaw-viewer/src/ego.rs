@@ -111,7 +111,7 @@ const HOLD_STEP: f32 = 6.0;
 const FACE_MIN: f32 = 3.0;
 /// The walk bob: height in world units at a full walk, and steps a second.
 const BOB_HEIGHT: f32 = 0.22;
-const BOB_STEPS_HZ: f32 = 1.9;
+pub const BOB_STEPS_HZ: f32 = 1.9;
 /// Ground speed, units a tick, of a full walk for the bob.
 const BOB_FULL_SPEED: f32 = 0.08;
 
@@ -313,6 +313,80 @@ fn arrival_zone(replay: &Replay, scientist: usize, tick: f32) -> Option<u32> {
     Some(zone)
 }
 
+/// How far past the edge of the dome a waiting eye looks when the dome hides
+/// the door: the wall keeps a side of the frame and the camp has the rest.
+const PAST_DOME_DEG: f32 = 22.0;
+
+/// Where a scientist with its hands free looks at the station: at the door,
+/// or, from behind the dome, past its edge on the door's side.
+fn waiting_heading(center: Vec2, door: Vec2, outward: Vec2, from: Vec2) -> Option<Vec2> {
+    let to_door = (door - from).try_normalize()?;
+    if (from - door).dot(outward) > 0.0 {
+        return Some(to_door);
+    }
+    let to_center = (center - from).try_normalize()?;
+    let edge = (STATION_HAB / from.distance(center)).min(1.0).asin();
+    let side = to_center.perp_dot(to_door).signum();
+    let turn = side * (edge + PAST_DOME_DEG.to_radians());
+    Some(Vec2::from_angle(turn).rotate(to_center))
+}
+
+/// Whether the player's scientist waits with nothing to do after work at the
+/// station, before it leaves.
+fn between_station_work(replay: &Replay, k: usize, tick: f32) -> bool {
+    let end = replay.frames.partition_point(|f| f.tick as f32 <= tick);
+    let mut acts = replay.frames[..end]
+        .iter()
+        .rev()
+        .take_while(|frame| tick - frame.tick as f32 <= HOLD_TICKS)
+        .filter_map(|frame| frame.agents.get(k))
+        .take_while(|agent| agent.own_action_observed)
+        .map(|agent| verb(&agent.action));
+    let waiting = |action: &&str| matches!(*action, "" | "idle" | "noop");
+    acts.next().as_ref().is_some_and(waiting)
+        && acts
+            .find(|action| !waiting(action))
+            .is_some_and(|action| matches!(action, "process" | "deposit"))
+}
+
+/// How long before arrival a walking eye starts to take its work pose. A
+/// quarter turn fits, with its ease. A wider one ends just after arrival,
+/// which costs less than walking on without seeing the trail.
+const ARRIVAL_SECONDS: f32 = 1.5;
+
+/// The same in live play, where a whole walk can last three seconds and the
+/// player needs to see most of it.
+const LIVE_ARRIVAL_SECONDS: f32 = 0.8;
+
+/// Whether an observed walk is near enough to `destination` to look at the
+/// work there instead of the trail. The distance is what the scientist
+/// covers in that time at its last observed speed, and never less
+/// than a few steps.
+fn arriving(replay: &Replay, k: usize, tick: f32, destination: Vec2) -> bool {
+    let at = |frame: &crate::replay::Frame| {
+        let actor = frame.agents.get(k)?;
+        Some(Vec2::new(actor.x?, actor.y?))
+    };
+    let Some((now, here)) = replay.try_frame(tick).and_then(|f| Some((f, at(f)?))) else {
+        return false;
+    };
+    let hz = eye_rate(replay);
+    let last = replay.frames.partition_point(|f| f.tick < now.tick);
+    // A walk can pause for a tick, so read the fastest of the last few.
+    let speed = replay.frames[last.saturating_sub(4)..=last.min(replay.frames.len() - 1)]
+        .windows(2)
+        .filter_map(|pair| {
+            let ticks = pair[1].tick.saturating_sub(pair[0].tick).max(1) as f32;
+            Some(at(&pair[0])?.distance(at(&pair[1])?) / ticks)
+        })
+        .fold(0.0_f32, f32::max);
+    let seconds = match replay.episode.pace {
+        Some(_) => LIVE_ARRIVAL_SECONDS,
+        None => ARRIVAL_SECONDS,
+    };
+    here.distance(destination) <= (speed * hz * seconds).max(LEAN_MAX * 3.0)
+}
+
 fn resource_arrival(replay: &Replay, view: EgoInputs, scientist: usize, tick: f32) -> Option<Vec2> {
     let zone = arrival_zone(replay, scientist, tick).or_else(|| {
         // A signal can hold the crew on the shore long after the walk
@@ -398,13 +472,14 @@ fn resource_work_geometry(
     let observed = Vec2::new(actor.x?, actor.y?);
     // A commanded walk needs enough lead for the existing bounded turn
     // before its first work beat. This does not enlarge the physical step.
-    let early = actor.own_action_observed || aspect < 16.0 / 9.0;
-    let look_range = if verb(&actor.action) == "move" {
-        if early { f32::INFINITY } else { LEAN_MAX * 3.0 }
+    let near = if verb(&actor.action) != "move" {
+        observed.distance(destination) <= LEAN_MAX * 2.0
+    } else if actor.own_action_observed || aspect < 16.0 / 9.0 {
+        arriving(replay, k, tick, destination)
     } else {
-        LEAN_MAX * 2.0
+        observed.distance(destination) <= LEAN_MAX * 3.0
     };
-    if observed.distance(destination) > look_range {
+    if !near {
         return None;
     }
     let frame = replay.try_frame(tick)?;
@@ -537,12 +612,18 @@ fn raw_heading_from(
             (actor.zone == Some(layout.zone)
                 && matches!(verb(&actor.action), "process" | "deposit"))
                 || (verb(&actor.action) == "move"
-                    && actor.target.as_deref() == Some(&format!("zone {}", layout.zone)))
+                    && actor.target.as_deref() == Some(&format!("zone {}", layout.zone))
+                    && replay
+                        .map
+                        .zones
+                        .iter()
+                        .find(|zone| zone.id == layout.zone)
+                        .is_none_or(|zone| arriving(replay, k, tick, Vec2::new(zone.x, zone.y))))
         })
     {
         // A causal body may still finish its preceding walk after the
         // observed work starts. The currently observed camp destination also
-        // acquires its owned bay throughout the approach. Waiting until the
+        // acquires its owned bay on the last stretch of the walk. Waiting until the
         // last few hardware widths leaves too little time for the existing
         // bounded turn integrator to acquire a bay behind the arriving actor.
         let bay = layout.bays[k % 4];
@@ -574,12 +655,13 @@ fn raw_heading_from(
             || view.anchors.is_none_or(|anchors| anchors.service.is_none()))
         && ((verb(&agent.action) == "move"
             && agent.target.as_deref() == Some(&format!("zone {}", outpost.id))
-            && (agent.own_action_observed
-                || narrow
-                || p.distance(Vec2::new(outpost.x, outpost.y)) <= STATION_REACH))
+            && (p.distance(Vec2::new(outpost.x, outpost.y)) <= STATION_REACH
+                || ((agent.own_action_observed || narrow)
+                    && arriving(replay, k, tick, Vec2::new(outpost.x, outpost.y)))))
             || ((agent.own_action_observed || narrow)
                 && verb(&agent.action) != "move"
-                && arrival_zone(replay, k, tick) == Some(outpost.id))
+                && (arrival_zone(replay, k, tick) == Some(outpost.id)
+                    || (agent.zone == Some(outpost.id) && between_station_work(replay, k, tick))))
             || (agent.zone == Some(outpost.id)
                 && verb(&agent.action) != "move"
                 && work_beat_impl(replay, k, tick, local_work).is_some_and(|(beat, _)| {
@@ -587,7 +669,7 @@ fn raw_heading_from(
                 })))
     {
         // An observed return already identifies the public station. Acquire
-        // its exterior work facing along the route, through the bounded turn
+        // its exterior work facing near the end of the route, through the bounded turn
         // integrator, rather than waiting for a short hand gesture to turn us.
         let panel = view
             .anchors
@@ -613,6 +695,15 @@ fn raw_heading_from(
             compact_panel_stand(replay, k, from, site, panel.normalize_or_zero())
                 .unwrap_or(site + panel.normalize_or_zero() * STAND_REACH)
         };
+        // Hands off the panel, the eye is still where the walk ended. From
+        // there the work's own bearing would aim past the door at the wall.
+        let waiting =
+            agent.own_action_observed && work_beat_impl(replay, k, tick, local_work).is_none();
+        if waiting {
+            let outward = panel.normalize_or_zero();
+            return waiting_heading(center, site, outward, from)
+                .map(|heading| panel_heading(replay, k, tick, heading, aspect));
+        }
         return (site - spot)
             .try_normalize()
             .map(|heading| panel_heading(replay, k, tick, heading, aspect));
@@ -1313,9 +1404,16 @@ struct Grid {
     hz: f32,
 }
 
+/// Ticks in a second of the viewer's time. The offline game plays a tick
+/// slower than the episode counts it, and a head turns in real seconds.
+fn eye_rate(replay: &Replay) -> f32 {
+    let pace = replay.episode.pace.filter(|pace| *pace > 0.0);
+    pace.unwrap_or_else(|| crate::fx::tick_rate(&replay.episode))
+}
+
 impl Grid {
     fn of(replay: &Replay) -> Self {
-        let hz = crate::fx::tick_rate(&replay.episode);
+        let hz = eye_rate(replay);
         let step = TURN_STEP_SECONDS * hz;
         let first = (replay.first_tick() / step).floor() as i64;
         Grid { step, first, hz }
@@ -1501,10 +1599,12 @@ impl History<'_> {
             );
             placed + self.eased_push(t)
         });
+        let mut stance = eye.map(|at| (at, 0.0));
         let aimed = match (self.pitched, eye) {
             (Some(replay), Some(at)) => {
                 let work =
                     work_offset_in(replay, fog.as_ref(), self.fog, self.anchors, self.k, t, at);
+                stance = Some((at + work.step, work.weight));
                 if work.face.is_none() {
                     let at = clear_physical_station(replay, fog.as_ref(), at + work.step);
                     work_heading_at(replay, view, self.k, t, at, self.aspect)
@@ -1533,6 +1633,11 @@ impl History<'_> {
                 (raw, down, repel)
             }
             _ => (raw, PITCH_DEG, false),
+        };
+        let looks_up = stance.and_then(|(at, bent)| stalker_look(self.replay, self.k, t, at, bent));
+        let targets = match looks_up {
+            Some((toward, down)) if !targets.2 => (Some(toward), down, false),
+            _ => targets,
         };
         self.track.targets.insert(i, targets);
         targets
@@ -1630,7 +1735,9 @@ impl History<'_> {
                 .is_some_and(|actor| verb(&actor.action) == "move");
         // Observed intent can precede a finite hand beat, or be interrupted
         // before one starts. Its look and recovery still need a gentle rate.
-        let since = tick - APPROACH_OUT * self.grid.hz;
+        // Hand beats run on the episode's clock.
+        let recovery = APPROACH_OUT * crate::fx::tick_rate(&self.replay.episode);
+        let since = tick - recovery;
         let first = self
             .replay
             .frames
@@ -1652,7 +1759,7 @@ impl History<'_> {
             && (recent_gather
                 || self.replay.table::<BeatTable>().is_some_and(|table| {
                     table
-                        .first_person_weighted(self.k, tick, 1.0, APPROACH_OUT * self.grid.hz)
+                        .first_person_weighted(self.k, tick, 1.0, recovery)
                         .any(|(beat, weight)| {
                             weight > 0.0
                                 && matches!(
@@ -1931,7 +2038,7 @@ fn signed_turn(from: Vec2, to: Vec2, rate: f32) -> f32 {
 
 /// How much the scientist is walking at `tick`, 0 to 1, from the eased
 /// body's ground speed over the last `STEP_TICKS`.
-fn walk_amount(replay: &Replay, k: usize, tick: f32) -> f32 {
+pub fn walk_amount(replay: &Replay, k: usize, tick: f32) -> f32 {
     use crate::art::motion_plan::position;
     let (Some(p), Some(before)) = (
         position(replay, k, tick, false),
@@ -2258,7 +2365,7 @@ fn loaded_work_height(
     k: usize,
     tick: f32,
 ) -> f32 {
-    let hz = crate::fx::tick_rate(&replay.episode);
+    let hz = eye_rate(replay);
     let span = GROUND_EASE_SECONDS * hz;
     let step = TURN_STEP_SECONDS * hz;
     let last = (tick / step).floor();
@@ -2975,6 +3082,38 @@ fn work_offset_in(
     tick: f32,
     at: Vec2,
 ) -> WorkOffset {
+    let mut work = working_offset(replay, fog, history, anchors, k, tick, at);
+    // Eyes on a stalker stay where they were when they left the work, even
+    // when the hands stop between two loads.
+    let away = stalker_attention(replay, k, tick);
+    if away > 0.0
+        && let Some(since) = crate::art::threat::stood_since(replay, k, tick)
+    {
+        let left = since as f32 + crate::art::threat::ticks_to(WATCH_FROM_WORK);
+        let held = [0.0, 12.0, 24.0]
+            .map(|before| {
+                let then = (left - before).clamp(0.0, tick);
+                working_offset(replay, fog, history, anchors, k, then, at)
+            })
+            .into_iter()
+            .max_by(|a, b| a.weight.total_cmp(&b.weight))
+            .unwrap_or_default();
+        work.step += (held.step - work.step) * away;
+        work.drop += (held.drop - work.drop) * away;
+        work.weight += (held.weight - work.weight) * away;
+    }
+    work
+}
+
+fn working_offset(
+    replay: &ReplayRes,
+    fog: Option<&FogView>,
+    history: FogHistory,
+    anchors: Option<&StationAnchors>,
+    k: usize,
+    tick: f32,
+    at: Vec2,
+) -> WorkOffset {
     let eye = Vec3::new(at.x, ground(replay, fog, at) + EYE_HEIGHT, at.y);
     let (mut pull, mut drop, mut face) = (Vec2::ZERO, 0.0_f32, Vec2::ZERO);
     let (mut total, mut most) = (0.0_f32, 0.0_f32);
@@ -3454,6 +3593,87 @@ fn station_clear(q: Vec2) -> bool {
 /// sees the animal against the land rather than its underside alone.
 const WORK_PITCH_MAX: f32 = 40.0;
 const WORK_PITCH_MIN: f32 = -6.0;
+/// The pitch that takes in a whole crouching animal a few steps away, and
+/// how much less a bent working eye needs: it is lower and off to one side.
+const WATCH_PITCH: f32 = 38.0;
+const WATCH_WORK_DROP: f32 = 24.0;
+/// How far a stalker's build must be along before the eye leaves its work
+/// for it, and before an idle eye looks.
+const WATCH_FROM_WORK: f32 = 0.6;
+const WATCH_IDLE: f32 = 0.15;
+/// The pause between two loads is still work.
+const WATCH_WORK_TICKS: f32 = 12.0;
+/// Letting go of the work to look, and going back to it.
+const WATCH_EASE_SECONDS: f32 = 0.7;
+
+/// The nearest a stalker is drawn to someone it stands over, middle to
+/// middle: it is as long as this and keeps its beak off the suit.
+const STALKER_APART: f32 = 26.0;
+/// The look goes this far ahead of its middle, toward the head.
+const STALKER_HEAD: f32 = 9.0;
+
+/// The stalker settling in to spring at the player's scientist, once it is
+/// worth looking up for. A walk always keeps the trail.
+fn stalker_watch(replay: &Replay, k: usize, tick: f32) -> Option<u32> {
+    let actor = replay.try_frame(tick)?.agents.get(k)?;
+    if !actor.own_action_observed || verb(&actor.action) == "move" {
+        return None;
+    }
+    let (id, build) = crate::art::threat::watching(replay, k, tick)?;
+    let working = [tick, tick - WATCH_WORK_TICKS].into_iter().any(|t| {
+        replay
+            .try_frame(t.max(0.0))
+            .and_then(|frame| frame.agents.get(k))
+            .is_some_and(|actor| verb(&actor.action) == "gather")
+    });
+    let from = if working { WATCH_FROM_WORK } else { WATCH_IDLE };
+    (build >= from).then_some(id)
+}
+
+/// How far the scientist has let go of the work for a stalker, 0
+/// to 1: the share of the last moments spent watching it.
+fn stalker_attention(replay: &Replay, k: usize, tick: f32) -> f32 {
+    const SAMPLES: usize = 24;
+    let span = WATCH_EASE_SECONDS * eye_rate(replay);
+    if !replay
+        .try_frame(tick)
+        .is_some_and(|frame| frame.fauna.iter().any(|f| f.kind == "stalker"))
+    {
+        return 0.0;
+    }
+    // Samples sit on a fixed grid, and the oldest and newest count in part,
+    // so the share moves evenly with the tick.
+    let step = span / SAMPLES as f32;
+    let newest = (tick / step).floor();
+    let into = tick / step - newest;
+    let watched = |i: usize| {
+        let at = (newest - i as f32) * step;
+        f32::from(at >= 0.0 && stalker_watch(replay, k, at).is_some())
+    };
+    let sum = watched(0) * into
+        + (1..SAMPLES).map(watched).sum::<f32>()
+        + watched(SAMPLES) * (1.0 - into);
+    let share = sum / SAMPLES as f32;
+    share * share * (3.0 - 2.0 * share)
+}
+
+/// The heading and pitch that put that animal in the view of an eye at
+/// `eye`, bent over its work by `bent`.
+fn stalker_look(replay: &Replay, k: usize, tick: f32, eye: Vec2, bent: f32) -> Option<(Vec2, f32)> {
+    let id = stalker_watch(replay, k, tick)?;
+    let here = replay.agent_position(k, tick)?;
+    let (_, at) = replay
+        .fauna_at(tick)
+        .into_iter()
+        .find(|(f, _)| f.id == id)?;
+    let apart = at - here;
+    // Where the world draws it, even once it stands on the scientist's spot.
+    let way = apart + crate::art::threat::side(replay, id, tick) * 4.0;
+    let drawn = here + way.try_normalize()? * (apart.length().max(STALKER_APART) - STALKER_HEAD);
+    let pitch = WATCH_PITCH - WATCH_WORK_DROP * bent.clamp(0.0, 1.0);
+    Some(((drawn - eye).try_normalize()?, pitch))
+}
+
 const REPEL_PITCH_MIN: f32 = -30.0;
 /// The look toward the work eases in and out over this many world seconds
 /// at the ends of a run of beats.
@@ -4065,7 +4285,7 @@ fn view_model_raised_in(
     let hh = VM_DEPTH * (vfov * 0.5).tan();
     let hw = hh * aspect;
     let (wind, strike, push) = match kind {
-        BeatKind::Gather => (0.5, -0.4, 0.5),
+        BeatKind::Gather => (0.3, -0.2, 0.5),
         BeatKind::Repel => (0.2, 0.3, 0.7),
         BeatKind::Deposit => (0.15, -0.1, 1.3),
         BeatKind::Process => (0.1, -0.25, 0.8),
@@ -4119,8 +4339,28 @@ fn view_model_raised_in(
         (VM_REST.y - (1.0 - raise) * VM_LOWERED) * hh - stow,
         -VM_DEPTH - thrust,
     );
-    Transform::from_translation(at)
-        .with_rotation(Quat::from_rotation_y(0.3) * Quat::from_rotation_x(0.1 + pitch))
+    Transform::from_translation(at).with_rotation(
+        Quat::from_rotation_y(VM_YAW)
+            * Quat::from_rotation_x(0.1 + pitch)
+            * Quat::from_axis_angle(VM_TIP.normalize(), grip_roll(kind, aspect)),
+    )
+}
+
+/// How far the resting hand turns in from straight ahead, radians. The
+/// barrel already points a little inward in the model's own space.
+const VM_YAW: f32 = 0.05;
+
+/// How the hand is turned about its reach, radians: a tool sits nearly
+/// upright in the fist; an empty or carrying hand works palm down, with
+/// its back toward the visor. A narrow frame turns the tool hand palm down
+/// as well, which lifts the fist beside the barrel and clear of the HUD.
+fn grip_roll(kind: BeatKind, aspect: f32) -> f32 {
+    let narrow = ((1.72 - aspect) / 0.31).clamp(0.0, 1.0);
+    if shows_tool(kind) {
+        -0.2 - 0.8 * narrow
+    } else {
+        -1.0
+    }
 }
 
 /// The most the view-model's tool turns toward the work, radians: a repel
@@ -4178,34 +4418,57 @@ fn view_model_aimed_in(
     };
     let turn = Quat::from_rotation_arc(have, want);
     let (axis, angle) = turn.to_axis_angle();
-    pose.rotation = Quat::from_axis_angle(axis, angle.min(most)) * pose.rotation;
+    pose.rotation = (Quat::from_axis_angle(axis, angle.min(most)) * pose.rotation).normalize();
     pose
 }
 
 /// The arm the view-model hangs from, in the camera's space (world units,
 /// x right, y up, -z ahead): the shoulder, a little right of and well below
-/// the visor, and the forearm's length from the wrist (the glove's origin)
-/// to the elbow. The forearm runs from the wrist along `VM_ARM` in the
-/// view-model's own space, as the forearm model is built
-/// (`tools/viewer/build_expedition_glove.py`, `ARM`).
+/// the visor, how far the hand reaches from it, and where the sleeve leaves
+/// the frame, lower and nearer so the forearm rises in from below. In the
+/// view-model's own space the wrist joint is at `VM_WRIST`, and the forearm
+/// of a relaxed wrist runs from it along `VM_ARM`, as the model is built
+/// (`tools/viewer/build_expedition_glove.py`, `WRIST` and `ARM`).
 const VM_SHOULDER: Vec3 = Vec3::new(2.4, -3.2, -0.4);
-const VM_FOREARM: f32 = 3.4;
-const VM_ARM: Vec3 = Vec3::new(1.1, -0.45, 0.55);
+const VM_REACH: f32 = 7.45;
+const VM_SLEEVE_END: Vec3 = Vec3::new(1.9, -3.6, 0.6);
+const VM_WRIST: Vec3 = Vec3::new(0.218634, -0.445309, -0.057972);
+const VM_ARM: Vec3 = Vec3::new(0.306286, -0.106170, 0.946001);
+/// The most the wrist bends from its relaxed line, radians. Past this the
+/// whole forearm turns with the hand instead: the elbow is out of sight,
+/// and a bent wrist is not.
+const VM_WRIST_BEND: f32 = 0.25;
 
 fn view_model_shoulder(aspect: f32) -> Vec3 {
-    VM_SHOULDER - Vec3::new(2.0, 1.0, 0.0) * (16.0 / 9.0 - aspect).clamp(0.0, 0.45)
+    VM_SHOULDER - narrow_view_shift(aspect)
+}
+
+fn view_model_sleeve_end(aspect: f32) -> Vec3 {
+    VM_SLEEVE_END - narrow_view_shift(aspect)
+}
+
+/// A narrow frame brings the arm in with its edge.
+fn narrow_view_shift(aspect: f32) -> Vec3 {
+    Vec3::new(2.0, 1.0, 0.0) * (16.0 / 9.0 - aspect).clamp(0.0, 0.45)
 }
 /// The front of the grip where the hand passes cargo into the hatch.
-pub const VM_PALM: Vec3 = Vec3::new(-0.2, -0.05, -0.75);
+pub const VM_PALM: Vec3 = Vec3::new(-0.216344, -0.140704, -0.853513);
 
 /// The pressure pad at the end of the extended index finger.
-const VM_INDEX: Vec3 = Vec3::new(-0.194, -0.363, -1.238);
+const VM_INDEX: Vec3 = Vec3::new(-0.224824, -0.151357, -1.433693);
+
+/// Where an opening hand lets cargo go into the hatch: over the fingers,
+/// `VM_PALM` toward `VM_INDEX`, so they do not sink into the wall.
+const VM_HANDOVER: Vec3 = Vec3::new(-0.221432, -0.147096, -1.201621);
+
+/// The way the open fingers point from the palm (the glove script's -B).
+const VM_FINGERS: Vec3 = Vec3::new(-0.155335, -0.089599, -0.983790);
 
 /// The contact used by the wrist solver and the work effects.
 pub fn contact_point(kind: BeatKind) -> Vec3 {
     match kind {
         BeatKind::Process => VM_INDEX,
-        BeatKind::Deposit => VM_PALM,
+        BeatKind::Deposit => VM_HANDOVER,
         BeatKind::Gather | BeatKind::Repel => VM_TIP,
     }
 }
@@ -4228,12 +4491,12 @@ pub fn view_model_raise(replay: &Replay, k: usize, tick: f32, u: f32) -> f32 {
 /// for a gather, a deposit or a process, the glove carried toward the work
 /// so the contact point (`contact_point`) lands on `target` at the impact
 /// and holds there to the hold's end (`motion_plan::reach_weight`), as far
-/// as the eye has settled at the work (`settled`, `work_settled`). The arm
-/// is a two-bone chain from `VM_SHOULDER` (`fx::bones::two_bone`): a target
-/// a little out of its reach gets the straight arm toward it, and one well
-/// past it none, so the glove stays where it rests, aimed at the work. The
-/// forearm follows the solved elbow, so the sleeve trails back to the
-/// shoulder. A repel fires from where it stands. A pure
+/// as the eye has settled at the work (`settled`, `work_settled`). The hand
+/// reaches `VM_REACH` from `VM_SHOULDER`: a target a little farther gets the
+/// arm at full stretch toward it, and one well past it none, so the glove
+/// stays where it rests, aimed at the work. The hand turns partway toward
+/// where the sleeve leaves the frame, and the sleeve makes up the rest
+/// within `VM_WRIST_BEND`. A repel fires from where it stands. A pure
 /// function of the beat's progress, the raise, the eye and the target.
 #[allow(clippy::too_many_arguments)]
 pub fn view_model_reach(
@@ -4275,38 +4538,6 @@ fn view_model_reach_in(
     target: Option<Vec3>,
     player: bool,
 ) -> Transform {
-    let mut pose =
-        view_model_reach_base(kind, u, raise, settled, vfov, aspect, eye, target, player);
-    if shows_tool(kind) {
-        // The fixed inward grip rolls around the tool's aim axis. Its tip,
-        // aim direction and phase timing stay unchanged, while the cuff
-        // returns beside the palm rather than sweeping across the HUD.
-        let narrow = if player {
-            ((1.72 - aspect) / 0.31).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        // Turn the forearm onto the work, then relax it into the return.
-        // At impact the wrist stays planted with the tip through the hold.
-        let turn = 0.17 + 0.18 * (1.0 - crate::art::motion_plan::reach_weight(u));
-        let roll = turn + (std::f32::consts::FRAC_PI_2 - turn) * narrow;
-        pose.rotation *= Quat::from_axis_angle(VM_TIP.normalize(), roll);
-    }
-    pose
-}
-
-#[allow(clippy::too_many_arguments)]
-fn view_model_reach_base(
-    kind: BeatKind,
-    u: f32,
-    raise: f32,
-    settled: f32,
-    vfov: f32,
-    aspect: f32,
-    eye: Transform,
-    target: Option<Vec3>,
-    player: bool,
-) -> Transform {
     let pose = solve_wrist(kind, u, raise, settled, vfov, aspect, eye, target, player);
     present_grip(
         pose,
@@ -4316,6 +4547,49 @@ fn view_model_reach_base(
         player,
         raise * (settled * 3.0).min(1.0),
     )
+}
+
+/// Bring a hand that works low over the ground toward the eye until the fist,
+/// the cuff and the sleeve behind it stand clear. It moves along the line of
+/// sight through the tip, so the tip stays on its work in the frame and the
+/// arm keeps its angle. `ground` gives the height under a point of the map,
+/// and `weight` eases it in.
+fn lift_off_ground(
+    mut pose: Transform,
+    eye: Transform,
+    weight: f32,
+    ground: impl Fn(Vec2) -> f32,
+) -> Transform {
+    const CLEAR: f32 = 0.05;
+    // The most of the way to the eye the hand comes.
+    const MOST: f32 = 0.35;
+    // The lowest parts of the grip, each with the radius around it.
+    let arm = VM_ARM.normalize();
+    let parts = [
+        (CARGO_IN_HAND - GRIP_AXIS * 0.6, 0.2),
+        (CARGO_IN_HAND - GRIP_AXIS * 0.35 - arm * 0.3, 0.15),
+        (VM_WRIST, 0.3),
+        (VM_WRIST + arm * 1.2, 0.4),
+    ];
+    let tip = pose.transform_point(VM_TIP);
+    let rise = -(eye.rotation * tip).y;
+    if rise < 0.1 {
+        return pose;
+    }
+    let mut share: f32 = 0.0;
+    // Each step moves the footprint too, so settle over a few.
+    for _ in 0..4 {
+        let short = parts
+            .iter()
+            .map(|(part, radius)| {
+                let at = eye.transform_point(pose.transform_point(*part) - tip * share);
+                ground(Vec2::new(at.x, at.z)) + radius + CLEAR - at.y
+            })
+            .fold(0.0, f32::max);
+        share = (share + short / rise).min(MOST);
+    }
+    pose.translation -= tip * share * weight.clamp(0.0, 1.0);
+    pose
 }
 
 /// Turn the hand around the contacting pad, including on tools aimed
@@ -4328,16 +4602,16 @@ fn present_grip(
     player: bool,
     weight: f32,
 ) -> Transform {
-    if weight <= 0.0 || !matches!(kind, BeatKind::Gather | BeatKind::Process) {
+    if weight <= 0.0 || kind == BeatKind::Repel {
         return pose;
     }
     let contact = contact_point(kind);
     // Finger extension changes the last few centimeters of the pose
     // without increasing how far the scientist can reach from the bench.
-    let anchor = if kind == BeatKind::Process {
-        VM_INDEX.lerp(VM_PALM, weight)
-    } else {
+    let anchor = if kind == BeatKind::Gather {
         contact
+    } else {
+        contact.lerp(VM_PALM, weight)
     };
     let tip = pose.transform_point(anchor);
     let half_v = (vfov * 0.5).tan();
@@ -4350,7 +4624,7 @@ fn present_grip(
         let axis = pose.rotation * VM_TIP.normalize();
         let room = ((0.30 - tip.x / (-tip.z * half_h).max(0.01)) / 0.20).clamp(0.0, 1.0);
         let wide = ((aspect - 1.48) / 0.26).clamp(0.0, 1.0);
-        let yaw = (0.72 + face.dot(axis)).clamp(0.0, 0.71) * room * wide;
+        let yaw = (0.35 + face.dot(axis)).clamp(0.0, 0.35) * room * wide - 0.15 * (1.0 - wide);
         let ndc_y = pose.translation.y / (-pose.translation.z * half_v).max(0.01);
         let lift = if player {
             0.0
@@ -4361,13 +4635,21 @@ fn present_grip(
             * Quat::from_rotation_x(-lift * weight)
             * pose.rotation;
     } else {
-        // Show the index above the other fingers instead of hiding the
-        // contact behind a fist pointed along the sight line.
-        let touch = pose.rotation * VM_INDEX.normalize();
-        let pointing = Vec3::new(-0.80, -0.13, -0.58).normalize();
+        // Work a panel from the lower right, palm down, with the fingers
+        // rising to it, so they show beyond the back of the hand and the
+        // wrist stays straight. A press and a handover share the line, so
+        // the arm holds still between them.
+        let along = if kind == BeatKind::Process {
+            VM_INDEX.normalize()
+        } else {
+            VM_FINGERS
+        };
+        let touch = pose.rotation * along;
+        let pointing = Vec3::new(-0.45, 0.45, -0.77).normalize();
         let swing = Quat::from_rotation_arc(touch, pointing);
         pose.rotation = Quat::IDENTITY.slerp(swing, weight) * pose.rotation;
     }
+    pose.rotation = pose.rotation.normalize();
     pose.translation = tip - pose.rotation * contact;
     pose
 }
@@ -4411,10 +4693,9 @@ fn solve_wrist(
     let contact = if shows_tool(kind) { VM_TIP } else { VM_PALM };
     let arm = VM_ARM.normalize();
     let shoulder = view_model_shoulder(aspect);
-    let elbow = rest.translation + rest.rotation * arm * VM_FOREARM;
-    let reach = (elbow - shoulder).length() + VM_FOREARM;
+    let reach = VM_REACH;
     // Where the wrist must be for the contact to touch, held to the arm's
-    // reach, then the elbow the two bones bend to for it.
+    // reach.
     let place = |rotation: Quat| {
         let want = local - rotation * contact;
         let from = want - shoulder;
@@ -4441,9 +4722,8 @@ fn solve_wrist(
     }
     let mut rotation = rest.rotation;
     let wrist = place(rotation);
-    let (upper, _) = crate::fx::bones::two_bone(shoulder, elbow, rest.translation, wrist);
-    let solved = shoulder + upper * (elbow - shoulder);
-    if let Some(toward) = (solved - wrist).try_normalize() {
+    // Turn the hand partway in line with the forearm that carries it.
+    if let Some(toward) = (view_model_sleeve_end(aspect) - wrist).try_normalize() {
         let from = rotation * arm;
         if kind == BeatKind::Gather {
             // Keep the sampling grip close to its authored orientation.
@@ -4485,7 +4765,7 @@ pub fn finger_curl(kind: BeatKind, u: f32) -> f32 {
 }
 
 /// The raked axis of the sampler handle, from the heel to the index.
-const GRIP_AXIS: Vec3 = Vec3::new(-0.09418, 0.797088, -0.596474);
+const GRIP_AXIS: Vec3 = Vec3::new(-0.013974, 0.995978, -0.088502);
 const FINGER_OPEN: f32 = 0.59;
 const FINGER_TIP_OPEN: f32 = 1.23;
 const FINGER_PAD_OPEN: f32 = 0.66;
@@ -4580,7 +4860,7 @@ pub struct HeldCargo;
 /// sample cartridge that fills the glove's grip, held along the grip's
 /// axis, where the instrument's handle sits for a gather.
 const CARGO_SCALE: f32 = 1.61;
-const CARGO_IN_HAND: Vec3 = Vec3::new(-0.056917, -0.218172, -0.360475);
+const CARGO_IN_HAND: Vec3 = Vec3::new(-0.096814, -0.499068, -0.613154);
 
 /// The cargo's pose in the glove's own space.
 fn cargo_in_hand() -> Transform {
@@ -4685,7 +4965,7 @@ pub fn spawn_view_model(
     // glove and then at the door (`cargo_place`).
     commands.spawn((
         HeldCargo,
-        WorldAssetRoot(server.load("embedded://mesh/thaw_cargo_vessel.glb#Scene0")),
+        WorldAssetRoot(server.load("embedded://mesh/thaw_cargo.glb#Scene0")),
         Transform::default(),
         Visibility::Hidden,
         ChildOf(camera),
@@ -4699,7 +4979,7 @@ pub struct SleeveJoint {
 }
 
 fn sleeve_flex(pose: Transform, aspect: f32) -> Transform {
-    sleeve_flex_to(pose, view_model_shoulder(aspect))
+    sleeve_flex_to(pose, view_model_sleeve_end(aspect))
 }
 
 fn sleeve_flex_for_view(pose: Transform, aspect: f32, height: f32, player: bool) -> Transform {
@@ -4713,16 +4993,24 @@ fn sleeve_flex_for_view(pose: Transform, aspect: f32, height: f32, player: bool)
     }
     // Continue the forearm below the visor, clear of the fixed survey map.
     // The wrist, cuff, grip and contact pose stay where the solver put them.
-    let end = view_model_shoulder(aspect).lerp(Vec3::new(-1.0, -4.4, -0.4), short);
+    let end = view_model_sleeve_end(aspect).lerp(Vec3::new(-1.0, -4.4, -0.4), short);
     sleeve_flex_to(pose, end)
+}
+
+/// Where the sleeve bends, just behind the cuff's seal.
+fn sleeve_pivot() -> Vec3 {
+    VM_WRIST + VM_ARM.normalize() * 0.4
 }
 
 fn sleeve_flex_to(pose: Transform, end: Vec3) -> Transform {
     let axis = VM_ARM.normalize();
-    let pivot = axis * 0.4;
+    let pivot = sleeve_pivot();
     let shoulder = pose.compute_affine().inverse().transform_point3(end);
     let direction = (shoulder - pivot).try_normalize().unwrap_or(axis);
-    let rotation = Quat::from_rotation_arc(axis, direction);
+    let (turn, bend) = Quat::from_rotation_arc(axis, direction).to_axis_angle();
+    // Ease into the limit, so the sleeve never stops dead at it.
+    let bend = VM_WRIST_BEND * (bend / VM_WRIST_BEND).tanh();
+    let rotation = Quat::from_axis_angle(turn, bend);
     Transform::from_rotation(rotation).with_translation(pivot - rotation * pivot)
 }
 
@@ -5014,7 +5302,15 @@ pub fn pose_view_model(
         pose.translation = old.translation.lerp(pose.translation, weight);
         pose.rotation = old.rotation.slerp(pose.rotation, weight);
     }
-    pose = withdraw_view_model_for_view(pose, release, window.height(), player_hand);
+    if beat.kind == BeatKind::Gather
+        && let Some((eye, _)) = target
+    {
+        let height = |p: Vec2| ground(&replay, Some(pose_fog), p);
+        pose = lift_off_ground(pose, eye, raise * settled, height);
+    }
+    // Nobody drills with their eyes on something else.
+    let away = stalker_attention(&replay, k, tick);
+    pose = withdraw_view_model_for_view(pose, release.max(away), window.height(), player_hand);
     if beat.kind == BeatKind::Gather
         && let Ok(camera) = eye.single()
     {
@@ -6124,6 +6420,56 @@ mod tests {
         assert!(clear_of_structures(&r, Some(&fog), 1.0, near).distance(hub) > station);
     }
 
+    /// The eye leaves its work for a stalker that is deep in its crouch,
+    /// sooner with idle hands, and never on a walk.
+    #[test]
+    fn the_eye_turns_to_a_stalker_about_to_spring() {
+        let scene = |action: &str| {
+            let mut replay = Replay::default();
+            replay.register::<crate::art::threat::Threats>();
+            for tick in 0..=120 {
+                let mut frame = walk().frames[0].clone();
+                frame.tick = tick;
+                frame.agents[0].x = Some(0.0);
+                frame.agents[0].y = Some(0.0);
+                frame.agents[0].zone = Some(7);
+                frame.agents[0].action = action.into();
+                frame.agents[0].own_action_observed = true;
+                frame.fauna = vec![crate::replay::FaunaFrame {
+                    id: 3,
+                    kind: "stalker".into(),
+                    y: 12.0,
+                    state: "lurking".into(),
+                    zone: Some(7),
+                    ..default()
+                }];
+                replay.push_frame(frame);
+            }
+            replay
+        };
+        let looks =
+            |action: &str, tick: f32| stalker_look(&scene(action), 0, tick, Vec2::ZERO, 0.0);
+        assert_eq!(looks("gather", 30.0), None);
+        assert_eq!(looks("move", 110.0), None);
+        for (action, tick) in [("noop", 30.0), ("gather", 90.0)] {
+            assert!(looks(action, tick).unwrap().0.distance(Vec2::Y) < 1e-4);
+        }
+        // It lets go of the work without a jump, and stays off it over
+        // the pause between two loads.
+        let mut replay = scene("gather");
+        for frame in &mut replay.frames[88..92] {
+            frame.agents[0].action = "noop".into();
+        }
+        assert_eq!(stalker_attention(&replay, 0, 30.0), 0.0);
+        assert_eq!(stalker_attention(&replay, 0, 118.0), 1.0);
+        let mut last = 0.0;
+        for i in 0..1200 {
+            let now = stalker_attention(&replay, 0, i as f32 * 0.1);
+            assert!((0.0..0.2).contains(&(now - last)), "{i}: {last} to {now}");
+            last = now;
+        }
+    }
+
     fn repair_clearance_scene() -> Replay {
         let mut replay = walk();
         let target = Vec2::new(60.0, 10.0);
@@ -6710,7 +7056,23 @@ mod eye_history {
     #[test]
     #[ignore]
     fn eye_cost() {
-        // This ignored probe runs alone, with the terrain the camera draws.
+        // The drawn terrain is a setting of the whole process, so the probe
+        // measures in a child and leaves the rest of the suite alone.
+        const CHILD: &str = "THAW_EYE_COST";
+        if std::env::var_os(CHILD).is_none() {
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "ego::tests::eye_cost",
+                    "--exact",
+                    "--ignored",
+                    "--nocapture",
+                ])
+                .env(CHILD, "1")
+                .status()
+                .unwrap();
+            assert!(status.success());
+            return;
+        }
         crate::palette::set_isometric(true);
         let bytes = include_bytes!("../tests/art_fixtures/art_fog.thawrec");
         let base = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
@@ -6755,7 +7117,6 @@ mod eye_history {
                 "eye_pose at {minutes} min: first seek to the end {seek:?}, then {per:?} a frame with the fog layer"
             );
         }
-        crate::palette::set_isometric(false);
     }
 
     /// A walk east to (50, 0) with a perception range of 20, and a
@@ -7825,6 +8186,168 @@ mod own_work {
         assert!(heading.distance(expected) < 1e-5);
     }
 
+    /// The player's own scientist walks from the station to a site and back,
+    /// or stops halfway, over a long trail.
+    fn own_walk(pace: f32, home: bool, stop: Option<f32>) -> (ReplayRes, Vec2, Vec2) {
+        let bytes = include_bytes!("../tests/art_fixtures/art_pacing.thawrec");
+        let mut replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        let camp = replay.map.zones.iter().find(|z| z.is_outpost).unwrap();
+        let (camp_id, camp) = (camp.id, Vec2::new(camp.x, camp.y));
+        let node = replay
+            .map
+            .resources
+            .iter()
+            .find(|n| n.resource_type == "geothermal_ore");
+        let site_id = node.unwrap().zone_id;
+        let mut first = replay.frames[0].clone();
+        let zone = replay
+            .map
+            .zones
+            .iter_mut()
+            .find(|z| z.id == site_id)
+            .unwrap();
+        (zone.x, zone.y) = (camp.x - 400.0, camp.y - 60.0);
+        let site = Vec2::new(zone.x, zone.y);
+        let (from, to, target) = if home {
+            (site, camp, camp_id)
+        } else {
+            (camp, site, site_id)
+        };
+        first.agents.truncate(1);
+        // A real trail at the offline game's walking speed.
+        replay.episode.pace = Some(pace);
+        let last = 100;
+        let stop = stop.map(|share| (share * last as f32) as u64);
+        replay.frames.clear();
+        for tick in 0..=last {
+            let mut frame = first.clone();
+            frame.tick = tick;
+            let actor = &mut frame.agents[0];
+            let walked = from.lerp(to, stop.unwrap_or(last).min(tick) as f32 / last as f32);
+            (actor.x, actor.y) = (Some(walked.x), Some(walked.y));
+            let walking = stop.is_none_or(|stop| tick < stop);
+            actor.action = if walking { "move" } else { "noop" }.into();
+            actor.target = walking.then(|| format!("zone {target}"));
+            actor.zone = None;
+            actor.own_action_observed = true;
+            replay.push_frame(frame);
+        }
+        // The gather pitch reads the beats.
+        replay.register::<BeatTable>();
+        (ReplayRes(replay), from, to)
+    }
+
+    #[test]
+    fn a_long_walk_looks_along_the_trail_until_it_nears_the_work() {
+        // The calm and the standard pace.
+        for (pace, home) in [(10.0, false), (10.0, true), (30.0, false), (30.0, true)] {
+            let (replay, from, to) = own_walk(pace, home, None);
+            let last = replay.last_tick();
+            let trail = (to - from).normalize();
+            for share in [0.3, 0.5, 0.7] {
+                let look = eye_look(
+                    &replay,
+                    Some(&replay),
+                    FogHistory::Off,
+                    None,
+                    0,
+                    last * share,
+                );
+                let off = look.heading.angle_to(trail).to_degrees().abs();
+                assert!(
+                    off < 12.0,
+                    "pace {pace}, home {home}, {share} of the way: {off} degrees off"
+                );
+                assert!(
+                    (look.pitch - PITCH_DEG).abs() < 2.0,
+                    "pace {pace}, home {home}, {share} of the way: looks {} degrees down",
+                    look.pitch
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_long_walk_out_ends_looking_down_at_the_work() {
+        for pace in [10.0, 30.0] {
+            let (replay, _, _) = own_walk(pace, false, None);
+            let last = replay.last_tick();
+            let look = eye_look(&replay, Some(&replay), FogHistory::Off, None, 0, last);
+            assert!(look.pitch > PITCH_DEG + 5.0, "pace {pace}: {}", look.pitch);
+        }
+    }
+
+    #[test]
+    fn a_waiting_eye_never_stares_at_the_dome() {
+        let door = Vec3::from_array(crate::art::work_surface::STATION_PANEL).xz();
+        let outward = door.normalize();
+        // The four stands round the compact station.
+        for (from, sees_door) in [
+            (Vec2::new(-18.0, 18.0), true),
+            (Vec2::new(-45.0, 8.0), true),
+            (Vec2::new(-18.0, -18.0), false),
+            (Vec2::new(18.0, -18.0), false),
+        ] {
+            let look = waiting_heading(Vec2::ZERO, door, outward, from).unwrap();
+            let clear = look.perp_dot(-from).abs();
+            if sees_door {
+                assert!(look.distance((door - from).normalize()) < 1e-5);
+            } else {
+                assert!(clear > STATION_HAB, "{from}: {clear} from the middle");
+            }
+        }
+    }
+
+    #[test]
+    fn a_scientist_home_with_nothing_to_do_faces_the_door() {
+        // Straight off the walk, then after work, then before any of it.
+        for (worked, walked) in [(false, true), (true, true), (false, false)] {
+            let (replay, _, camp) = own_walk(30.0, true, None);
+            let mut replay = replay.0.clone();
+            let camp_id = replay.map.zones.iter().find(|z| z.is_outpost).unwrap().id;
+            let mut frame = replay.frames.last().unwrap().clone();
+            if !walked {
+                replay.frames.clear();
+            }
+            for tick in 101..=400 {
+                frame.tick = tick;
+                let actor = &mut frame.agents[0];
+                actor.zone = Some(camp_id);
+                actor.target = None;
+                let working = worked && (130..160).contains(&tick);
+                actor.action = if working { "deposit" } else { "noop" }.into();
+                replay.push_frame(frame.clone());
+            }
+            replay.register::<BeatTable>();
+            let replay = ReplayRes(replay);
+            assert_eq!(between_station_work(&replay, 0, 399.0), worked);
+            let p = replay.agent_position(0, 399.0).unwrap();
+            let eye = observed_apron(&replay, None, 0, p);
+            let door = camp + Vec3::from_array(crate::art::work_surface::STATION_PANEL).xz();
+            let look = eye_look(&replay, Some(&replay), FogHistory::Off, None, 0, 399.0);
+            let off = look.heading.angle_to(door - eye).to_degrees().abs();
+            assert_eq!(
+                off < 6.0,
+                walked,
+                "worked {worked}, walked {walked}: {off} degrees off the door"
+            );
+        }
+    }
+
+    #[test]
+    fn stopping_on_the_trail_keeps_looking_along_it() {
+        for home in [false, true] {
+            let (replay, from, to) = own_walk(10.0, home, Some(0.5));
+            let look = eye_look(&replay, Some(&replay), FogHistory::Off, None, 0, 90.0);
+            let off = look.heading.angle_to(to - from).to_degrees().abs();
+            assert!(
+                off < 12.0 && (look.pitch - PITCH_DEG).abs() < 2.0,
+                "{off} {}",
+                look.pitch
+            );
+        }
+    }
+
     #[test]
     fn arrival_preparation_continues_through_the_observed_noop_at_destination() {
         let bytes = include_bytes!("../tests/art_fixtures/art_pacing.thawrec");
@@ -7893,7 +8416,7 @@ mod own_work {
             );
             previous = next;
         }
-        assert!(rotation(impact).angle_between(previous) > 0.8);
+        assert!(rotation(impact).angle_between(previous) > 0.45);
     }
 
     #[test]
@@ -7958,7 +8481,7 @@ mod own_work {
         assert!(app.world().get::<SleeveJoint>(node).is_some());
         assert!(app.world().get::<SleeveJoint>(mesh).is_none());
         let pose = Transform::from_xyz(1.0, -2.0, -3.0).with_rotation(Quat::from_rotation_y(0.7));
-        let pivot = VM_ARM.normalize() * 0.4;
+        let pivot = sleeve_pivot();
         assert!(
             sleeve_flex(pose, 16.0 / 9.0)
                 .transform_point(pivot)
@@ -9394,8 +9917,11 @@ mod own_work {
             wrist.y / -wrist.z > -half && wrist.x / -wrist.z < half * 16.0 / 9.0,
             "{wrist}"
         );
-        // Far out of reach: the glove stays at its rest.
-        assert_eq!(reach_for(Vec3::new(0.0, -2.0, -40.0)), rest);
+        // Far out of reach, or before the reach begins, the glove waits
+        // where it would with no work to reach for.
+        let idle =
+            |u: f32| view_model_reach(BeatKind::Deposit, u, 1.0, 1.0, vfov, 16.0 / 9.0, eye, None);
+        assert_eq!(reach_for(Vec3::new(0.0, -2.0, -40.0)), idle(IMPACT));
         let early = view_model_reach(
             BeatKind::Deposit,
             0.0,
@@ -9406,10 +9932,7 @@ mod own_work {
             eye,
             Some(near),
         );
-        assert_eq!(
-            early,
-            view_model_aimed(BeatKind::Deposit, 0.0, 1.0, vfov, 16.0 / 9.0, eye, None)
-        );
+        assert_eq!(early, idle(0.0));
         let repel = view_model_reach(
             BeatKind::Repel,
             IMPACT,
@@ -9433,42 +9956,93 @@ mod own_work {
         assert!((repel.rotation * VM_TIP - aimed.rotation * VM_TIP).length() < 1e-5);
     }
 
+    /// A sample low on the ground is worked with the fist above the snow. The
+    /// tip stays on it in the frame, and the arm keeps its angle.
     #[test]
-    fn the_inward_tool_grip_preserves_its_tip_and_aim_through_each_phase() {
-        let eye = Transform::from_xyz(1.0, 2.0, -3.0).with_rotation(Quat::from_rotation_y(0.7));
-        for kind in [BeatKind::Gather, BeatKind::Repel] {
-            for u in [0.0, 0.1, 0.56, 0.7, 0.9, 1.0] {
-                let target = Some(eye.transform_point(Vec3::new(2.0, 1.0, -9.0)));
-                let base = view_model_reach_base(
-                    kind,
-                    u,
-                    1.0,
-                    1.0,
-                    vertical_fov(16.0 / 9.0),
-                    16.0 / 9.0,
-                    eye,
-                    target,
-                    false,
-                );
-                let grip = view_model_reach(
-                    kind,
-                    u,
-                    1.0,
-                    1.0,
-                    vertical_fov(16.0 / 9.0),
-                    16.0 / 9.0,
-                    eye,
-                    target,
-                );
-                assert_eq!(base.translation, grip.translation);
-                assert!(
-                    base.transform_point(VM_TIP)
-                        .distance(grip.transform_point(VM_TIP))
-                        < 1e-5
-                );
-                assert!((base.rotation * VM_TIP - grip.rotation * VM_TIP).length() < 1e-5);
+    fn a_low_sample_keeps_the_hand_out_of_the_ground() {
+        let eye = Transform::from_xyz(0.0, 9.0, 0.0).with_rotation(Quat::from_rotation_x(-0.75));
+        let vfov = vertical_fov(16.0 / 9.0);
+        for (x, z) in [(0.5, -7.0), (-1.0, -6.5), (1.5, -7.5)] {
+            let target = Vec3::new(x, 2.4, z);
+            let held = view_model_reach(
+                BeatKind::Gather,
+                0.6,
+                1.0,
+                1.0,
+                vfov,
+                16.0 / 9.0,
+                eye,
+                Some(target),
+            );
+            let heel = CARGO_IN_HAND - GRIP_AXIS * 0.6;
+            let low = |pose: Transform| eye.transform_point(pose.transform_point(heel)).y;
+            // A rise under the fist that buries its heel.
+            let floor = low(held) + 0.2;
+            let lifted = lift_off_ground(held, eye, 1.0, |_| floor);
+            assert!(low(lifted) > floor, "heel at {}", low(lifted));
+            let sight = |pose: Transform| pose.transform_point(VM_TIP).normalize();
+            assert!(sight(held).distance(sight(lifted)) < 1e-4);
+            assert_eq!(held.rotation, lifted.rotation);
+            // High work and an arm still on its way up are left alone.
+            let same = |pose: Transform| pose.translation.distance(held.translation) < 1e-4;
+            assert!(same(lift_off_ground(held, eye, 1.0, |_| -50.0)));
+            assert!(same(lift_off_ground(held, eye, 0.0, |_| floor)));
+        }
+    }
+
+    /// The hand carries on from the forearm: no gesture, target or screen
+    /// shape bends the wrist past a working grip's 30 degrees or so.
+    #[test]
+    fn no_first_person_pose_breaks_the_wrist() {
+        // From the wrist to the knuckles, square to the handle under them.
+        let hand = VM_TIP
+            .cross(Vec3::Y)
+            .normalize()
+            .cross(GRIP_AXIS)
+            .normalize()
+            * -1.0;
+        let mut worst = 0.0_f32;
+        for kind in [
+            BeatKind::Gather,
+            BeatKind::Repel,
+            BeatKind::Deposit,
+            BeatKind::Process,
+        ] {
+            for aspect in [4.0 / 3.0, 1.5, 16.0 / 9.0, 21.0 / 9.0] {
+                let vfov = vertical_fov(aspect);
+                for x in [-4.0, -1.0, 0.7, 4.0] {
+                    for y in [-3.0, -0.8, 1.0, 4.0] {
+                        for z in [-3.5, -5.7, -14.0] {
+                            for step in 0..=20 {
+                                for (player, height) in
+                                    [(false, 1080.0), (true, 1080.0), (true, 480.0)]
+                                {
+                                    let pose = view_model_reach_in(
+                                        kind,
+                                        step as f32 / 20.0,
+                                        1.0,
+                                        1.0,
+                                        vfov,
+                                        aspect,
+                                        Transform::IDENTITY,
+                                        Some(Vec3::new(x, y, z)),
+                                        player,
+                                    );
+                                    let flex = sleeve_flex_for_view(pose, aspect, height, player);
+                                    let forearm = flex.rotation * -VM_ARM.normalize();
+                                    worst = worst.max(forearm.angle_between(hand));
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
+        assert!(
+            worst.to_degrees() < 32.0,
+            "the wrist bends {} degrees",
+            worst.to_degrees()
+        );
     }
 
     #[cfg(not(target_arch = "wasm32"))]

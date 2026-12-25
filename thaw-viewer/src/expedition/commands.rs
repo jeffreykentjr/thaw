@@ -1,6 +1,63 @@
 //! Translate UI choices back to the offers from the selected scientist.
 use thaw_protocol::*;
 
+/// The far shore offers rallies without the ping used to give the count.
+pub fn kinds(info: &EpisodeInfo) -> &'static [&'static str] {
+    if super::ear::on(info)
+        || info
+            .bandwidth_budget
+            .channels
+            .as_ref()
+            .is_some_and(|channels| channels.iter().any(|k| k == "Rally"))
+    {
+        &["rally", "note"]
+    } else {
+        &["note"]
+    }
+}
+
+/// The count: every scientist called to the leviathan signals now, and the
+/// player's own does with them if they stand under it.
+pub fn own_signal(cmd: &SeatCommand, obs: &Observation) -> Option<Action> {
+    if cmd.tool != "send_message" || cmd.arguments["kind"] != "count" {
+        return None;
+    }
+    let offer = obs.available_actions.can_repel.as_ref()?;
+    let zone = offer.leviathan_zone.filter(|_| offer.in_leviathan_zone)?;
+    Some(Action::Repel { zone })
+}
+
+/// Words typed beside a call go out as a note of their own.
+pub fn note_with(cmd: &SeatCommand, id: u32, tick: u64) -> Option<Action> {
+    let args = &cmd.arguments;
+    let text = args["note"].as_str().filter(|t| !t.trim().is_empty())?;
+    if cmd.tool != "send_message" || args["kind"] == "note" {
+        return None;
+    }
+    let target = match args["to"].as_str() {
+        Some("all") => MessageTarget::Broadcast,
+        Some(s) => MessageTarget::Agent(s.parse().ok()?),
+        None => MessageTarget::Agent(u32::try_from(args["to"].as_u64()?).ok()?),
+    };
+    Some(Action::SendMessage {
+        message: Message {
+            sender: id,
+            tick,
+            payload: MessagePayload::Note { text: text.into() },
+        },
+        target,
+    })
+}
+
+/// A receipt names the payload; the composer names the call.
+pub fn kind_word(payload: &str) -> &'static str {
+    match payload {
+        "Rally" => "rally",
+        "Ping" => "count",
+        _ => "note",
+    }
+}
+
 pub fn action(cmd: &SeatCommand, id: u32, obs: &Observation, info: &EpisodeInfo) -> Option<Action> {
     let a = &obs.available_actions;
     let args = &cmd.arguments;
@@ -208,15 +265,39 @@ pub fn action(cmd: &SeatCommand, id: u32, obs: &Observation, info: &EpisodeInfo)
             {
                 return None;
             }
-            let text = args["note"].as_str()?;
-            if text.trim().is_empty() || args["kind"] != "note" {
+            let kind = args["kind"].as_str()?;
+            if !kinds(info).contains(&kind) && !(kind == "count" && super::ear::counted(info)) {
                 return None;
             }
-            let payload = MessagePayload::Note { text: text.into() };
+            let zone = || number("zone").filter(|z| info.zones.iter().any(|a| a.zone_id == *z));
+            let payload = match kind {
+                "note" => {
+                    let text = args["note"].as_str()?;
+                    if text.trim().is_empty() {
+                        return None;
+                    }
+                    MessagePayload::Note { text: text.into() }
+                }
+                "rally" => MessagePayload::Rally {
+                    zone_id: zone()?,
+                    at_tick: args["at_tick"].as_u64().unwrap_or(obs.tick),
+                },
+                "count" => MessagePayload::Ping {
+                    kind: PingKind::Go,
+                    zone_id: zone()?,
+                    position: None,
+                },
+                _ => return None,
+            };
+            let radio = &info.bandwidth_budget;
+            let extra = note_with(cmd, id, obs.tick).map_or(0, |a| match a {
+                Action::SendMessage { message, .. } => message.payload.bandwidth_cost(),
+                _ => 0,
+            });
+            let cost = super::ear::send_cost(&payload, info) + extra;
             if payload.is_too_long()
-                || payload.bandwidth_cost() > offer.bandwidth_remaining
-                || info
-                    .bandwidth_budget
+                || cost > offer.bandwidth_remaining
+                || radio
                     .channels
                     .as_ref()
                     .is_some_and(|kinds| !kinds.iter().any(|k| k == payload.kind()))

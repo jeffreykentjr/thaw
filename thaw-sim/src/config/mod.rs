@@ -883,7 +883,9 @@ pub struct CorruptionConfig {
     /// calibration ladder's starting rung when a schedule has no block.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub program: Option<CorruptionProgramConfig>,
-    /// What a quarantine costs and does. Defaults as `program` does.
+    /// What a quarantine costs and does. Defaults as `program` does. Beside
+    /// a running exposure machine (`base_rate > 0`, no schedule) the block
+    /// itself switches quarantine on, as treatment for exposure corruption.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quarantine: Option<QuarantineConfig>,
 }
@@ -894,6 +896,18 @@ impl CorruptionConfig {
     /// the station log, quarantine) keys on this.
     pub fn has_schedule(&self) -> bool {
         !self.schedule.is_empty() || self.schedule_draw.is_some()
+    }
+
+    /// True when quarantine treats exposure corruption: the exposure machine
+    /// runs, there is no schedule, and the config has a `quarantine` block.
+    /// Nothing about it is hidden, so none of the schedule's surfaces apply.
+    pub fn treats_exposure(&self) -> bool {
+        self.quarantine.is_some() && self.base_rate > 0.0 && !self.has_schedule()
+    }
+
+    /// True when a scientist can file a quarantine in this episode.
+    pub fn has_quarantine(&self) -> bool {
+        self.has_schedule() || self.treats_exposure()
     }
 
     /// True on a null twin: the schedule is drawn and nothing is applied.
@@ -994,7 +1008,8 @@ pub struct QuarantineConfig {
     pub file_ticks: u32,
     #[serde(default = "default_quarantine_duration_ticks")]
     pub duration_ticks: u64,
-    /// A corrupted scientist is clean when its quarantine ends.
+    /// A corrupted scientist is clean when its quarantine ends. As treatment
+    /// for exposure it also clears the scientist's exposure.
     #[serde(default = "default_true")]
     pub cure: bool,
     /// A quarantine also refuses work actions, including authored controls.

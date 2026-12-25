@@ -31,6 +31,14 @@ pub(crate) struct CryoOutcrop {
 }
 
 impl CryoOutcrop {
+    pub(super) fn node(&self) -> u64 {
+        self.node
+    }
+
+    pub(super) fn zone(&self) -> u32 {
+        self.zone
+    }
+
     pub(super) fn visible(
         &self,
         replay: &crate::replay::Replay,
@@ -65,7 +73,8 @@ impl CryoOutcrop {
                 .try_frame(tick)
                 .is_none_or(|f| super::presentation::resource_stocked(f, self.node))
         };
-        stocked == self.stocked
+        // A blighted face stands dead; an exhausted one is bare rock.
+        (stocked || super::blight::struck(replay, self.node, tick)) == self.stocked
     }
 }
 
@@ -265,12 +274,15 @@ pub fn update_sites(
     fog: Res<FogView>,
     playback: Res<Playback>,
     seat_frames: Option<Res<SeatFrames>>,
+    melting: Option<Res<super::melt::Melting>>,
     mut sites: Query<(&CryoOutcrop, &mut Visibility)>,
 ) {
     for (site, mut visibility) in &mut sites {
         // Seat frames require the resource in the current obs.world payload.
         let visible = site.visible(&replay, &fog, playback.tick, seat_frames.as_deref());
-        *visibility = if visible {
+        // Nothing is left of a melted site, picked clean or not.
+        let left = melting.as_ref().map_or(1.0, |m| m.left(site.zone));
+        *visibility = if visible && left > 0.0 {
             Visibility::Inherited
         } else {
             Visibility::Hidden

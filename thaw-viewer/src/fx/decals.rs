@@ -25,6 +25,8 @@ const THREAT: LinearRgba = LinearRgba::rgb(1.0, 0.147, 0.102);
 const TELEGRAPH_ALPHA: f32 = 0.55;
 /// A telegraph's radius: the threat's footprint, 1.5 su.
 const TELEGRAPH_RADIUS: f32 = 1.5 * 18.6;
+/// The mark under a stalker that is waiting: the length of its body.
+const WAITING_RADIUS: f32 = 20.0;
 /// The blob shadow: 0.45 su radius, in a deep cerulean like the snow's own
 /// shadow rather than black. The bible's .55 is a screen value; the blob
 /// blends in scene-linear light before the tonemapper compresses the bright
@@ -260,6 +262,7 @@ pub(super) fn threat_telegraphs(
     pb: Res<Playback>,
     fog: Res<FogView>,
     clock: Res<FxClock>,
+    seat: Option<Res<crate::seat::model::SeatFrames>>,
     mut buffer: ResMut<FxBuffer>,
 ) {
     let Some(frame) = replay.try_frame(pb.tick) else {
@@ -287,14 +290,36 @@ pub(super) fn threat_telegraphs(
             }
             continue;
         }
+        let build = seat
+            .as_ref()
+            .map_or(0.0, |_| crate::art::threat::build(&replay, f.id, pb.tick));
         if !menacing {
+            // A stalker waiting on someone who stands still. Its mark comes
+            // up with its crouch, and steadies the pulse until it charges.
+            if build > 0.0 {
+                let grow = clock.pull_back.max(1.0);
+                let shown = ((build - 0.15) / 0.35).clamp(0.0, 1.0);
+                buffer.decals.push(Decal {
+                    rotation: clock.t * 0.4,
+                    hollow: true,
+                    ..Decal::new(
+                        at,
+                        WAITING_RADIUS * grow,
+                        WARN.mix(&THREAT, ((build - 0.4) / 0.45).clamp(0.0, 1.0))
+                            .with_alpha((TELEGRAPH_ALPHA * grow).min(0.85) * shown),
+                        atlas::THREAT_ZONE,
+                    )
+                });
+            }
             continue;
         }
         let target = visible_target(frame, f, &fog);
         let pulse = 0.5 + 0.5 * (clock.t * 5.0 + f.id as f32).sin();
-        let danger = danger(frame, f, &fog);
+        // A charge starts no calmer than the crouch it came from.
+        let danger = danger(frame, f, &fog).max(build);
         buffer.decals.push(Decal {
             rotation: clock.t * 0.4,
+            hollow: true,
             ..Decal::new(
                 at,
                 14.0,
@@ -353,7 +378,7 @@ pub(super) fn move_markers(
     pb: Res<Playback>,
     fog: Res<FogView>,
     seat: Option<Res<crate::seat::SeatRes>>,
-    seat_frames: Option<Res<crate::seat::SeatFrames>>,
+    seat_frames: Option<Res<crate::seat::model::SeatFrames>>,
     hide_idle: Option<Res<super::HideIdleRings>>,
     mut buffer: ResMut<FxBuffer>,
 ) {

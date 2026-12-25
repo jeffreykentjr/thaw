@@ -990,7 +990,7 @@ fn zone_print(
 }
 
 /// A square near-surface tile as a mipmapped, repeating texture.
-fn near_tile(png: &[u8], srgb: bool) -> Image {
+pub(crate) fn near_tile(png: &[u8], srgb: bool) -> Image {
     let decoded = Image::from_buffer(
         png,
         ImageType::Extension("png"),

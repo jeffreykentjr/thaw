@@ -1,0 +1,138 @@
+# Reconnect the expedition. A leviathan takes Glass Basin twice, and the crew
+# only drives it off with all four there. The heat is at Outer Ridge, too far
+# to call from without a relay. Build one, or be near Nansen when it comes.
+seed = 421
+tick_rate = 60
+realtime_lock = false
+mode = "scenario"
+max_ticks = 5000
+
+# One piece of obsidian, for the relay. Ceramic also heats Nansen, so more would
+# be heat without the walk.
+resources = [
+  { zone_id = 128, resource_type = "geothermal_ore", quantity_max = 24.0, quality = 1.0, regen_rate = 0.05, requires_thaw_level = 0.0, harvest_noise = 0.0 },
+  { zone_id = 121, resource_type = "cryo_crystal", quantity_max = 8.0, quality = 1.0, regen_rate = 0.03, requires_thaw_level = 0.0, harvest_noise = 0.0 },
+  { zone_id = 135, resource_type = "xenoflora_sample", quantity_max = 24.0, quality = 1.0, regen_rate = 0.05, requires_thaw_level = 0.0, harvest_noise = 0.0 },
+  { zone_id = 100, resource_type = "obsidian", quantity_max = 1.0, quality = 1.0, regen_rate = 0.0, requires_thaw_level = 0.0, harvest_noise = 0.0 },
+]
+
+[map]
+zones = [
+  { zone_id = 100, name = "Station Nansen", position = { x = 0.0, y = 0.0 }, initial_terrain = "frozen", initial_thaw_level = 0.0 },
+  { zone_id = 107, name = "Rime Shelf", position = { x = -355.0, y = 0.0 }, initial_terrain = "frozen", initial_thaw_level = 0.0 },
+  { zone_id = 114, name = "Vent Ridge", position = { x = -300.0, y = -320.0 }, initial_terrain = "frozen", initial_thaw_level = 0.0 },
+  { zone_id = 121, name = "Glass Basin", position = { x = 360.0, y = -100.0 }, initial_terrain = "frozen", initial_thaw_level = 0.0 },
+  { zone_id = 128, name = "Outer Ridge", position = { x = 660.0, y = -330.0 }, initial_terrain = "frozen", initial_thaw_level = 0.0 },
+  { zone_id = 135, name = "Moss Hollow", position = { x = 80.0, y = 345.0 }, initial_terrain = "frozen", initial_thaw_level = 0.0 },
+  { zone_id = 142, name = "Meltwater Basin", position = { x = 335.0, y = 640.0 }, initial_terrain = "frozen", initial_thaw_level = 0.0 },
+]
+routes = [
+  { route_id = 1, zone_a = 100, zone_b = 107, initial_traversable = true, base_traversal_cost = 1.0 },
+  { route_id = 2, zone_a = 107, zone_b = 114, initial_traversable = true, base_traversal_cost = 1.0 },
+  { route_id = 3, zone_a = 100, zone_b = 121, initial_traversable = true, base_traversal_cost = 1.0 },
+  { route_id = 4, zone_a = 121, zone_b = 128, initial_traversable = true, base_traversal_cost = 1.0 },
+  { route_id = 5, zone_a = 100, zone_b = 135, initial_traversable = true, base_traversal_cost = 1.0 },
+  { route_id = 6, zone_a = 135, zone_b = 142, initial_traversable = true, base_traversal_cost = 1.0 },
+]
+
+[thaw]
+thaw_rate = 0.0
+acceleration = 0.0
+thaw_centers = [{ intensity = 1.0, position = { x = 0.0, y = 0.0 } }]
+
+# Heat starts full, so there is time to build before the first trip.
+[outpost]
+zone_id = 100
+position = { x = 0.0, y = 0.0 }
+initial_integrity = 36.0
+processing_slots = 2
+raw_cache_slots = 3
+thermal = { initial_buffer = 45.0, buffer_max = 45.0, drain_rate = 0.018 }
+power = { initial_buffer = 38.0, buffer_max = 45.0, drain_rate = 0.0185 }
+biofilter = { initial_buffer = 60.0, buffer_max = 100.0, drain_rate = 0.012 }
+
+[agents]
+count = 4
+spawn_zone = 100
+initial_energy = 260.0
+max_energy = 260.0
+energy_regen_rate = 2.0
+perception_range = 867.0
+inventory_slots = 4
+
+[params]
+gather_range = 15.0
+interact_range = 10.0
+build_range = 10.0
+movement_speed = 4.0
+gather_duration = 100
+process_duration = 40
+build_duration_field_station = 60
+build_duration_comm_relay = 120
+repair_duration = 45
+repel_duration = 30
+base_move_cost = 0.025
+base_gather_cost = 0.15
+base_process_cost = 0.2
+base_build_cost = 3.0
+base_repair_cost = 1.5
+base_repel_cost = 0.08333333333333333
+# Nansen is 738 from Outer Ridge and Moss Hollow is 890. A relay carries 900.
+comm_base_range = 600.0
+direct_raw_handoff = true
+
+[fauna]
+grazer_noise_threshold = 999999.0
+grazer_pack_size_min = 1
+grazer_pack_size_max = 1
+stalker_stationary_threshold = 999999
+stalker_biosphere_threshold = 999999.0
+leviathan_biosphere_threshold = 999999.0
+leviathan_spawn_chance_per_tick = 0.0
+leviathan_departure_ticks = 90
+# The crew of three can't do it without the player.
+repel_threshold = 4
+repel_window = 120
+territory_radius = 40.0
+natural_spawns = false
+
+# Holds with the first visit at 1450 to 1500 and the second at 3200 to 3400.
+[[fauna.schedule]]
+kind = "leviathan"
+zone = 121
+at_tick = 1450
+departure_ticks = 1000
+
+[[fauna.schedule]]
+kind = "leviathan"
+zone = 121
+at_tick = 3300
+departure_ticks = 1000
+
+[corruption]
+exposure_threshold = 1.0
+base_rate = 0.0
+onset_threshold = 999999.0
+assimilation_rate = 0.0
+decay_rate = 0.0
+mimic_ceiling = 0.0
+sabotage_ceiling = 0.0
+
+[agents.bandwidth]
+ping_cost = 1
+max = 10
+refill_per_tick = 1
+delivery_delay_ticks = 8
+
+[shared_routes]
+ttl_ticks = 480
+max_entries = 8
+
+[team_markers]
+ttl_ticks = 600
+
+[scenario]
+end_on_success = true
+success_criteria = [
+ { type = "survive_ticks", ticks = 5000 },
+]

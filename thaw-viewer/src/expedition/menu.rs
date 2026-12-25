@@ -19,12 +19,18 @@ enum Select {
     Board,
     Case,
     Guide,
+    Replay,
+    /// Turn the lessons on or off mid-shift, without a restart.
+    Lessons,
     Mode,
     Pace,
     Save,
     Load,
     Retry,
+    Watch,
     Home,
+    /// Let the crew work out the clock once the goals are met.
+    End,
 }
 #[derive(Component)]
 enum Label {
@@ -32,6 +38,8 @@ enum Label {
     Board,
     Case,
     Guide,
+    Replay,
+    Lessons,
     Name,
     Dispatch,
     Goal,
@@ -402,6 +410,7 @@ pub fn briefing(parent: &mut ChildSpawnerCommands, kit: &UiKit) {
                 station_key(row, kit, "P", Page, Select::Pace, label(Label::Pace));
                 station_key(row, kit, "T", Page, Select::Guide, label(Label::Guide));
                 station_key(row, kit, "S", Page, Select::Case, label(Label::Case));
+                station_key(row, kit, "Y", Page, Select::Replay, label(Label::Replay));
             });
         });
 
@@ -450,11 +459,11 @@ fn title_scene(
     }
 }
 
-pub fn debrief_buttons(
+pub fn debrief_buttons<R: Component>(
     parent: &mut ChildSpawnerCommands,
     kit: &UiKit,
     outcome: impl Component,
-    report: impl Component,
+    report: impl Fn(usize) -> R,
 ) {
     use StationKey::{Action, Page};
     visor(parent, kit, false, |p| {
@@ -470,11 +479,27 @@ pub fn debrief_buttons(
             Node {
                 display: Display::None,
                 margin: UiRect::vertical(Val::Px(12.)),
+                flex_direction: FlexDirection::Column,
+                row_gap: Val::Px(14.),
                 ..measure()
             },
-            kit.text("", Face::Body, 20., ICE),
-            report,
-        ));
+        ))
+        .with_children(|p| {
+            p.spawn(Node {
+                column_gap: Val::Px(36.),
+                ..default()
+            })
+            .with_children(|row| {
+                for column in [0, 1] {
+                    row.spawn((
+                        kit.text("", Face::Body, 20., ICE),
+                        TextLayout::default().with_linebreak(LineBreak::NoWrap),
+                        report(column),
+                    ));
+                }
+            });
+            p.spawn((kit.text("", Face::Body, 20., ICE), report(2)));
+        });
         p.spawn(Node {
             margin: UiRect::top(Val::Px(15.)),
             ..line()
@@ -488,7 +513,8 @@ pub fn debrief_buttons(
                 Select::Details,
                 (kit.text("", Face::Strong, 21., WHITE), Label::More),
             );
-            key(row, kit, "Replay mission", "R", Page, Select::Retry);
+            key(row, kit, "Retry", "R", Page, Select::Retry);
+            key(row, kit, "Watch shift", "W", Page, Select::Watch);
             row.spawn(Node {
                 flex_grow: 1.,
                 ..default()
@@ -509,26 +535,74 @@ fn summary(seat: &SeatRes, campaign: &super::Campaign, expanded: bool) -> String
     let Some(end) = &seat.end else {
         return String::new();
     };
-    if end.outcome == "win" && campaign.challenge.is_some() {
-        // Challenges close with a single radio line instead of a story scene.
-        let letter = campaign.mission().dispatch();
-        format!("{}    “{}”", letter.sender, letter.reply)
-    } else if end.outcome == "win" {
-        if expanded && let Some(scene) = campaign.scene(campaign.chapter) {
-            return scene.finding;
+    let mut lines = Vec::new();
+    if campaign.kind() == "send_home"
+        && let Some(view) = &seat.latest
+    {
+        let cargo = crate::seat::hud::hold_counts(&view.obs);
+        let totals = cargo
+            .iter()
+            .map(|(name, stored, need)| format!("{name} {stored}/{need}"))
+            .collect::<Vec<_>>()
+            .join("    ");
+        let tanks = &view.obs.base.subsystems;
+        lines.push(format!("Hold    {totals}"));
+        lines.push(format!(
+            "Reserves    Heat {:.1}    Power {:.1}    Filters {:.1}    Integrity {:.0}%",
+            tanks.thermal.buffer,
+            tanks.power.buffer,
+            tanks.biofilter.buffer,
+            view.obs.base.integrity
+        ));
+        if end.outcome != "win" {
+            if view.obs.base.integrity <= 0. {
+                lines.push("Nansen fell before departure. Keep some loads for the tanks.".into());
+            } else if cargo
+                .iter()
+                .any(|(name, have, need)| name == "Frostglass" && have < need)
+            {
+                lines.push("Bring back the moon ice before the ridge thaws.".into());
+            } else {
+                lines.push("The hold went out short. Use Deliver to in Orders to share loads with the transport.".into());
+            }
         }
-        end.survival_ticks
-            .map(|tick| {
-                let time = crate::ui::words::mission_clock(tick as f64, campaign.pace() as f32);
-                format!("Nansen held for {time}.")
-            })
-            .unwrap_or_default()
-    } else {
-        end.score["retry"]
-            .as_str()
-            .unwrap_or("Try learning pace for more time at the controls.")
-            .into()
+        return lines.join("\n");
     }
+    if end.outcome == "win" {
+        if campaign.challenge.is_some() {
+            // Challenges close with a single radio line instead of a story scene.
+            let letter = campaign.mission().dispatch();
+            lines.push(format!("{}    “{}”", letter.sender, letter.reply));
+        } else if expanded && let Some(scene) = campaign.scene(campaign.mission().id) {
+            lines.push(scene.finding);
+        } else if let Some(tick) = end.survival_ticks {
+            let time = crate::ui::words::mission_clock(tick as f64, campaign.pace() as f32);
+            lines.push(format!("Nansen held for {time}."));
+        }
+    } else {
+        if let Some(cause) = end.score["cause"].as_str() {
+            lines.push(cause.into());
+        }
+        lines.push(
+            end.score["retry"]
+                .as_str()
+                .unwrap_or("Try Calm for more time at the controls.")
+                .into(),
+        );
+        if campaign.level() != super::campaign::Difficulty::Calm
+            && !lines.iter().any(|l| l.contains("Calm"))
+        {
+            lines.push("Calm, in Shift setup, gives you more time to decide.".into());
+        }
+    }
+    // The open report gives these in full.
+    if !expanded && let Some(headline) = end.score["headline"].as_str() {
+        lines.push(headline.into());
+    }
+    if !expanded && let Some(who) = end.score["reveal"].as_str().and_then(|r| r.lines().next()) {
+        lines.push(who.into());
+    }
+    lines.join("\n")
 }
 
 pub fn pause_buttons(parent: &mut ChildSpawnerCommands, kit: &UiKit) {
@@ -541,6 +615,7 @@ pub fn pause_buttons(parent: &mut ChildSpawnerCommands, kit: &UiKit) {
             ("M    Move", "V        Helmet view"),
             ("G    Gather", "P        Process"),
             ("D    Deposit", "B        Local actions"),
+            ("I    Stop order", "Z        Overview"),
             ("H    Sent commands", "F        Hold to speed up"),
         ] {
             p.spawn(pair()).with_children(|row| {
@@ -563,6 +638,15 @@ pub fn pause_buttons(parent: &mut ChildSpawnerCommands, kit: &UiKit) {
             StationKey::Start,
             MenuAction::Resume,
         );
+        // Resuming is the menu's own action, so it restores playback too.
+        key(
+            p,
+            kit,
+            "End shift",
+            "Fast-forward. Win if Nansen holds.",
+            StationKey::Pause,
+            (Select::End, MenuAction::Resume),
+        );
         key(
             p,
             kit,
@@ -580,6 +664,14 @@ pub fn pause_buttons(parent: &mut ChildSpawnerCommands, kit: &UiKit) {
             Select::Retry,
         );
         key(p, kit, "Expeditions", "", StationKey::Pause, Select::Home);
+        station_key(
+            p,
+            kit,
+            "",
+            StationKey::Pause,
+            Select::Lessons,
+            (kit.text("", Face::Strong, 19., color::INK), Label::Lessons),
+        );
         p.spawn(pair()).with_children(|row| {
             key(
                 row,
@@ -622,38 +714,170 @@ fn hint(mut commands: Commands, kit: UiKit) {
 #[derive(Component)]
 struct Hint;
 
-fn objective(c: &super::Campaign) -> &'static str {
+/// The briefing, with the shift clock's reading when each surge is due and
+/// what a load costs.
+fn objective(c: &super::Campaign) -> String {
+    const PART: &str = "fills part of the exposure gauge";
+    const TWICE: &str = "twice this shift";
+    let mut due = c.surges().into_iter().filter_map(|(from, _)| {
+        let left = crate::ui::words::time_left(from as f64, c.length(), c.pace() as f32)?;
+        Some(left.trim_end_matches(" left").to_string())
+    });
+    let mut told = task(c).to_string();
+    if c.kind() == "far_shore"
+        && let Some(&(_, shut, open)) = c.closures().first()
+    {
+        let clock = |tick| crate::ui::words::time_left(tick as f64, c.length(), c.pace() as f32);
+        if let (Some(from), Some(until)) = (clock(shut), clock(open)) {
+            let from = from.trim_end_matches(" left");
+            told.push_str(&format!(" Snow cuts the way home from {from} to {until}."));
+        }
+    }
+    if c.kind() == "send_home" {
+        if c.level() == super::campaign::Difficulty::Hard {
+            told = told.replace("heat, fuel and", "heat, fuel, filters and");
+        }
+        if let Some(when) = c.ice_melt()
+            && let Some(left) =
+                crate::ui::words::time_left(when as f64, c.length(), c.pace() as f32)
+        {
+            told += &format!(
+                " The ice melts with {left}. Send everyone once or take two full packs yourself and get treated. The others supply power, filters and heat. In Orders, Deliver to sets the split for everyone."
+            );
+        }
+    }
+    if c.kind() == "changing_habitat" && !c.closures().is_empty() {
+        told = told.replace(
+            ", with two icefalls to follow.",
+            ". An icefall follows on that trail, then snow shuts the one to Rime Shelf for a while. Vent Ridge has ore too, farther off.",
+        );
+    }
+    if c.kind() == "flood_recovery"
+        && let Some((_, first, drained)) = c.closures().first()
+    {
+        let clock = |tick| crate::ui::words::mission_clock(tick as f64, c.pace() as f32);
+        told += &format!(
+            " Expect water {} into the shift, for {}. Supply orders can take the bridge.",
+            clock(*first),
+            clock(drained - first)
+        );
+    }
+    if c.kind() == "cut_road"
+        && let [(_, first, drained), (_, second, _)] = c.closures()[..]
+    {
+        let left = |tick: u64| {
+            let left = crate::ui::words::time_left(tick as f64, c.length(), c.pace() as f32);
+            left.unwrap_or_default().replace(" left", "")
+        };
+        if let Ok(text) = c.mission().text(c.level())
+            && let Ok(config) = text.parse::<toml::Table>()
+            && let Some(goals) = config["scenario"]["success_criteria"].as_array()
+        {
+            let owed = |item: &str| {
+                goals
+                    .iter()
+                    .find(|g| g["item"].as_str() == Some(item))
+                    .and_then(|g| g["quantity"].as_integer())
+            };
+            if let (Some(filters), Some(heat)) = (owed("FilterCompound"), owed("HeatCell")) {
+                told = told.replace("Nansen is short of filters, and the samples for them spoil in the pack.", &format!("Deliver {filters} filters and {heat} heat cells. The samples spoil in your pack."));
+            }
+        }
+        told = told.replace(
+            "expects water across it twice this shift, and nobody can cross while it’s up.",
+            &format!(
+                "expects water across it from {} to {} on the shift clock, and again from {}. Nobody can cross while it’s up. Margulis can process samples at a field station in Moss Hollow or with Wegener at Nansen.",
+                left(first), left(drained), left(second)
+            ),
+        );
+    }
+    if let (Some(a), Some(b)) = (due.next(), due.next()) {
+        told = told.replace(TWICE, &format!("{TWICE}, with {a} and {b} left"));
+    }
+    if let Some(due) = c.landing() {
+        const SETTLE: &str = "will settle on Nansen";
+        if let Some(left) =
+            crate::ui::words::time_left(due.tick as f64, c.length(), c.pace() as f32)
+        {
+            told = told.replace(SETTLE, &format!("{SETTLE} with {left}"));
+        }
+        if due.signals == 4 {
+            told = told.replace("three signals", "all four of you signaling");
+        }
+    }
+    if let Some((.., share)) = c.dig_cost() {
+        let share = format!("fills about {:.0}% of the exposure gauge", share * 100.);
+        told = told.replace(PART, &share);
+    }
+    told
+}
+
+fn task(c: &super::Campaign) -> &'static str {
     match (c.kind(), c.crew()) {
         ("far_shore", true) => {
-            "Deliver heat. Kepler brings fuel. Meet Margulis at Moss Hollow. Signal together at Meltwater Basin and deliver three filter compounds."
+            "There’s a far shore past Meltwater Basin. Heat and fuel power the controls on Vent Ridge and Outer Ridge. Kepler hauls fuel. Meet Margulis at Moss Hollow, signal together on the water, then bring filters home. Keep Nansen running until morning."
         }
         ("first_supply", true) => {
-            "Bring heat back to Nansen. Kepler and Margulis will handle power and filters. Keep the station running until the shift ends."
+            "Four people live at Nansen, on half the heat, power and filters it should hold. Kepler is already out for power. The rest is yours, and whichever you leave longest may give out first."
+        }
+        ("night_shift", true) if c.level() == super::campaign::Difficulty::Hard => {
+            "Nansen has to last until morning. Filters are falling fastest. Margulis is on them. Snow will shut the only trail to power twice, and Kepler needs help before the second storm. Heat is yours."
+        }
+        ("night_shift", true) => {
+            "Nansen has to last until morning. Power is falling fastest, and snow will shut the only trail to it more than once. An empty reserve breaks the hull, and Kepler can't carry enough power alone."
+        }
+        ("one_more_reading", true) => {
+            "Keep Nansen running until morning. Margulis hauls filters. Heat and power are yours. A stalker hunts at Glass Basin. It goes for anyone who stands still too long. Outer Ridge has better crystal and no stalker, and it is a longer walk."
+        }
+        ("field_emergency", true) if c.level() == super::campaign::Difficulty::Hard => {
+            "Keep Nansen running until morning. Heat is yours. A leviathan will settle over the station early, and nobody can stay under it for long. It takes all four of you signaling together to drive it off. It leaves on its own, but the crew at the sites will wait for a call before coming home."
+        }
+        ("research_fieldwork", true) => match c.level() {
+            super::campaign::Difficulty::Hard => {
+                "There’s no crystal in the west, and Nansen is living on the power it has. The Desk will fund a pump or a culture bench. Either one clears a trail to more crystal, once someone goes and opens it. The other waits a year. Margulis hauls filters. Heat is yours. Bring fuel with Kepler before heavy snow closes the new trail for good."
+            }
+            _ => {
+                "There’s no crystal in the west, and Nansen is living on the power it has. The Desk will fund a pump or a culture bench. Either one clears a trail to more crystal, once someone goes and opens it. The other waits a year. Snow will shut the new trail for a while, a little past halfway. Heat is yours. Margulis hauls filters, and Kepler hauls power once there’s a way to it."
+            }
+        },
+        ("reconnect_expedition", true) => {
+            "Keep Nansen running until morning. Kepler hauls power, Margulis hauls filters and heat is yours, from Outer Ridge. A leviathan settled on Glass Basin twice last night, a third of the way through and at two thirds. It takes all four of you to drive it off, so they have to hear you call. A relay at Outer Ridge would carry your voice home."
         }
         ("changing_habitat", true) => {
-            "Visit Valley Site 1 to thaw the ore, then order a thermal trip. Kepler will deliver power. Let the weather clear the pollution."
+            "By our survey the good crystal at Glass Basin melts partway through the shift, with two icefalls to follow. Kepler is hauling power alone and can’t say whether he’ll have enough in by then. Heat and filters are owed too, and digging ore fouls the air they clean."
         }
         ("living_colony", true) => {
-            "Bring ore from Mineral ledge for heat. Margulis races the grazers to Trellis grove for two filter compounds."
+            "A bank of xenoflora seeds its neighbor while at least half of it is left. Moss Hollow is full. Meltwater Basin, beyond it, is bare. Nansen has asked for more filters than either one holds. Kepler hauls power. Heat and filters are yours."
         }
         ("flood_recovery", true) => {
-            "Bring heat from Split vent. Kepler will supply power. When the causeway floods, return by Ice bridge and the spur."
+            "Bring heat from Split vent and filters from Moss Hollow. Kepler supplies power. When the causeway floods, return by Ice bridge and the spur."
         }
         _ => c.mission().task,
     }
 }
 
+type Speakers<'w, 's> = Query<
+    'w,
+    's,
+    (&'static mut ImageNode, &'static mut Visibility),
+    (With<Speaker>, Without<Hint>),
+>;
+
+type DeskView<'w, 's> = (
+    Res<'w, SeatRes>,
+    Res<'w, crate::seat::controls::SeatDesk>,
+    Res<'w, Details>,
+    Option<Res<'w, crate::seat::evidence::Drawer>>,
+    Local<'s, super::reports::Lines>,
+);
+
 fn update(
     exp: Res<Expedition>,
-    (seat, desk, details): (
-        Res<SeatRes>,
-        Res<crate::seat::controls::SeatDesk>,
-        Res<Details>,
-    ),
+    (seat, desk, details, evidence, mut lines): DeskView,
     screen: Res<Screen>,
     mut labels: Query<(&Label, &mut Text)>,
-    mut hint: Query<&mut Visibility, With<Hint>>,
-    (kit, mut speakers): (UiKit, Query<&mut ImageNode, With<Speaker>>),
+    mut hint: Query<&mut Visibility, (With<Hint>, Without<Speaker>)>,
+    (kit, mut speakers, tutor): (UiKit, Speakers, Option<Res<super::lessons::Tutor>>),
     mut choices: Query<(&Select, &mut Node)>,
 ) {
     if !exp.is_changed()
@@ -661,6 +885,7 @@ fn update(
         && !seat.is_changed()
         && !desk.is_changed()
         && !details.is_changed()
+        && !tutor.as_ref().is_some_and(|t| t.is_changed())
     {
         return;
     }
@@ -672,7 +897,27 @@ fn update(
     // In the field the seat can change every frame. Leave the hidden
     // briefing and report alone until a menu actually opens.
     if *screen == Screen::Play && seat.end.is_none() {
-        let help = super::guide::coach(&seat, &exp, &desk);
+        // The lesson card speaks for itself. One voice at a time, except that
+        // Dewar's remark is about the time this line is counting.
+        let card = tutor.as_ref().and_then(|t| t.shown);
+        let line = if exp.settings.kind() == "conflicting_reports" {
+            lines.read(
+                &seat,
+                &exp.record,
+                evidence.is_some_and(|d| d.open),
+                exp.settings.pace() as f32,
+                card.is_some(),
+            )
+        } else {
+            None
+        };
+        let help = if card.is_some_and(|id| id != super::lessons::LessonId::Linger) {
+            String::new()
+        } else if let Some(text) = line {
+            text.into()
+        } else {
+            super::guide::coach(&seat, &exp, &desk)
+        };
         for mut visible in &mut hint {
             visible.set_if_neq(if help.is_empty() {
                 Visibility::Hidden
@@ -702,27 +947,33 @@ fn update(
     let c = &exp.settings;
     let ch = c.mission();
     let letter = ch.dispatch();
-    for mut speaker in &mut speakers {
-        let scientist = match letter.sender.as_str() {
-            "Kepler" => 1,
-            "Margulis" => 2,
-            "Wegener" => 3,
-            _ => 0,
-        };
-        let portrait = kit.art.portrait(scientist);
-        if speaker.image != portrait {
-            speaker.image = portrait;
+    for (mut speaker, mut shown) in &mut speakers {
+        let face = kit.art.speaker(&letter.sender);
+        shown.set_if_neq(if face.is_some() {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+        if let Some(face) = face
+            && speaker.image != face
+        {
+            speaker.image = face;
         }
     }
     for (choice, mut button) in &mut choices {
         let visible = match choice {
+            Select::Lessons => !exp.watching,
             Select::Save => {
-                seat.end.is_none() && seat.clock.as_ref().is_some_and(|c| c.state == "running")
+                !exp.watching
+                    && seat.end.is_none()
+                    && seat.clock.as_ref().is_some_and(|c| c.state == "running")
             }
+            Select::End => exp.can_end && seat.end.is_none(),
             Select::Load => exp.has_save,
             Select::Log => has_log(c),
-            Select::Case => c.challenge.is_some(),
-            Select::Mode => c.supports_crew(),
+            Select::Case => c.case_count() > 1,
+            Select::Mode => c.supports_crew() && c.supports_commander(),
+            Select::Replay => c.lessons.as_ref().is_some_and(|s| !s.is_empty()),
             _ => continue,
         };
         let display = if visible {
@@ -754,17 +1005,24 @@ fn update(
             Label::Continue => "Expeditions".into(),
             Label::Number => {
                 // Fixed roles cannot be changed in shift setup.
-                let team = if c.supports_crew() {
+                let team = if c.supports_crew() && c.supports_commander() {
                     ""
-                } else if ch.id == "field_emergency" {
-                    "   ·   Solo"
+                } else if c.supports_crew() {
+                    "   ·   Crew"
                 } else {
                     "   ·   Commander"
                 };
-                let status = if c.completed.iter().any(|id| id == ch.id) {
-                    "   ·   Completed"
+                let status = if let Some(best) = c.best() {
+                    let time = crate::ui::words::mission_clock(best.ticks as f64, c.pace() as f32);
+                    let medal = best
+                        .medal
+                        .map(|m| format!("   ·   {} medal", m.name()))
+                        .unwrap_or_default();
+                    format!("   ·   Best {time}{medal}")
+                } else if !c.won_elsewhere() && c.completed.iter().any(|id| id == ch.id) {
+                    "   ·   Completed".into()
                 } else {
-                    ""
+                    String::new()
                 };
                 let (index, count) = c.position();
                 let board = if c.challenge.is_some() {
@@ -782,7 +1040,7 @@ fn update(
             }
             Label::Name => ch.title.into(),
             Label::Dispatch => format!("{}    “{}”", letter.sender, c.opening()),
-            Label::Goal => exp.error.clone().unwrap_or_else(|| objective(c).into()),
+            Label::Goal => exp.error.clone().unwrap_or_else(|| objective(c)),
             Label::Board => if c.challenge.is_some() {
                 "Story"
             } else {
@@ -791,14 +1049,21 @@ fn update(
             .into(),
             Label::Case => format!("Seed {}", c.seed().unwrap_or_default()),
             Label::Guide => if c.guided {
-                "Field guide on"
+                "Lessons on"
             } else {
-                "Field guide off"
+                "Lessons off"
             }
             .into(),
-            Label::Crew if c.crew() => "Crew".into(),
-            Label::Crew => "Commander".into(),
-            Label::Pace => c.pace_name().into(),
+            Label::Replay => "Replay lessons".into(),
+            Label::Lessons => if c.guided {
+                "Turn off lessons"
+            } else {
+                "Turn on lessons"
+            }
+            .into(),
+            Label::Crew if c.crew() => "Crew: play Fourier".into(),
+            Label::Crew => "Commander: all four".into(),
+            Label::Pace => c.level().name().into(),
         };
         if text.0 != value {
             text.0 = value;
@@ -809,7 +1074,7 @@ fn update(
 fn has_log(c: &super::Campaign) -> bool {
     super::campaign::CHAPTERS
         .iter()
-        .any(|story| c.completed.iter().any(|id| id == story.id))
+        .any(|story| c.scene(story.id).is_some())
 }
 
 fn choose_mission(c: &mut super::Campaign, index: usize) -> bool {
@@ -817,7 +1082,11 @@ fn choose_mission(c: &mut super::Campaign, index: usize) -> bool {
     if index == current || index >= count {
         return false;
     }
-    *c.challenge.as_mut().unwrap_or(&mut c.chapter) = index;
+    if c.challenge.is_some() {
+        c.board(Some(index));
+    } else {
+        c.chapter = index;
+    }
     true
 }
 
@@ -825,7 +1094,19 @@ fn mission_shortcut(key: &KeyCode) -> Option<Select> {
     let crate::seat::desk::Intent::Digit(digit) = crate::seat::controls::key_intent(*key)? else {
         return None;
     };
-    Some(Select::Mission(digit.to_digit(10)?.checked_sub(1)? as usize))
+    // 0 is the tenth, where it sits on the keyboard.
+    Some(Select::Mission((digit.to_digit(10)? as usize + 9) % 10))
+}
+
+/// What a key does on the results screen. There is no shift left to pause.
+fn report_key(keys: &ButtonInput<KeyCode>) -> Option<Select> {
+    if keys.any_just_pressed([KeyCode::KeyN, KeyCode::Escape]) {
+        Some(Select::Home)
+    } else if keys.just_pressed(KeyCode::KeyW) {
+        Some(Select::Watch)
+    } else {
+        keys.just_pressed(KeyCode::KeyR).then_some(Select::Retry)
+    }
 }
 
 fn choose(
@@ -858,6 +1139,7 @@ fn choose(
             (KeyCode::KeyC, Select::Mode),
             (KeyCode::KeyS, Select::Case),
             (KeyCode::KeyT, Select::Guide),
+            (KeyCode::KeyY, Select::Replay),
             (KeyCode::KeyX, Select::Board),
             (KeyCode::KeyP, Select::Pace),
             (KeyCode::KeyL, Select::Load),
@@ -867,13 +1149,10 @@ fn choose(
         .find_map(|(k, s)| keys.just_pressed(k).then_some(s))
         .or_else(|| keys.get_just_pressed().find_map(mission_shortcut))
     } else if *screen == Screen::Play && seat.end.is_some() {
-        if keys.just_pressed(KeyCode::KeyN) {
-            Some(Select::Home)
-        } else if keys.just_pressed(KeyCode::KeyR) {
-            Some(Select::Retry)
-        } else {
-            None
-        }
+        let action = report_key(&keys);
+        // The title screen would take the same press as its own.
+        keys.reset(KeyCode::Escape);
+        action
     } else {
         None
     };
@@ -885,16 +1164,30 @@ fn choose(
     };
     if matches!(
         action,
-        Select::Case | Select::Guide | Select::Mode | Select::Pace
+        Select::Case | Select::Guide | Select::Replay | Select::Mode | Select::Pace
     ) {
         details.set_if_neq(Details(true));
     }
     if matches!(action, Select::Home | Select::Retry | Select::Load) {
         details.set_if_neq(Details(false));
     }
+    if exp.watching && matches!(action, Select::Save | Select::Lessons | Select::End) {
+        return;
+    }
+    if matches!(action, Select::Retry | Select::Home | Select::Load) {
+        exp.watching = false;
+    }
     let has_save = exp.has_save;
     let c = &mut exp.settings;
     match action {
+        Select::Lessons => {
+            // Mid-shift: keep playing, only the lessons change.
+            c.guided = !c.guided;
+            if let Err(e) = c.save() {
+                warn!("Cannot save campaign: {e}");
+            }
+            return;
+        }
         Select::Log => {
             if *screen == Screen::Title && has_log(c) {
                 details.set_if_neq(Details(false));
@@ -913,15 +1206,23 @@ fn choose(
         }
         Select::Previous => c.browse(false),
         Select::Next => c.browse(true),
-        Select::Board => c.challenge = c.challenge.is_none().then_some(0),
-        Select::Case if c.challenge.is_some() => c.case = 1 - c.case,
+        Select::Board => c.board(c.challenge.is_none().then_some(0)),
+        Select::Case if c.case_count() > 1 => c.case = (c.case + 1) % c.case_count(),
         Select::Case => return,
         Select::Guide => c.guided = !c.guided,
-        Select::Mode if c.supports_crew() => c.companions = !c.companions,
+        Select::Replay => {
+            c.lessons = Some(Default::default());
+            c.guided = true;
+        }
+        Select::Mode if c.supports_crew() && c.supports_commander() => c.companions = !c.companions,
         Select::Mode => return,
-        Select::Pace => c.slow = !c.slow,
+        Select::Pace => c.next_difficulty(),
         Select::Save => {
             exp.saving = true;
+            return;
+        }
+        Select::End => {
+            exp.ending = true;
             return;
         }
         Select::Load if has_save => {
@@ -929,6 +1230,15 @@ fn choose(
             return;
         }
         Select::Load => return,
+        Select::Watch => {
+            if seat.end.is_some() {
+                details.0 = false;
+                exp.watching = true;
+                exp.restart = true;
+                *screen = Screen::Play;
+            }
+            return;
+        }
         Select::Retry => *screen = Screen::Play,
         Select::Home => {
             if seat.end.as_ref().is_some_and(|e| e.outcome == "win")
@@ -1025,18 +1335,75 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_loss_above_calm_offers_calm() {
+        let mut seat = SeatRes(crate::seat::state::SeatState::new(false));
+        let tip = "Press O then 2 for a power run before the gauge turns amber.";
+        let mut shown = |difficulty, outcome: &str| {
+            seat.end = Some(thaw_protocol::SeatEnd {
+                seq: 2,
+                outcome: outcome.into(),
+                survival_ticks: Some(1996),
+                score: serde_json::json!({ "retry": tip }),
+                reveal_token: None,
+            });
+            let mut campaign = super::super::Campaign {
+                difficulty,
+                ..default()
+            };
+            assert!(campaign.select("night_shift"));
+            let text = summary(&seat, &campaign, false);
+            assert_eq!(text.contains(tip), outcome == "loss");
+            text.contains("Calm, in Shift setup")
+        };
+        use super::super::campaign::Difficulty::{Calm, Hard, Standard};
+        assert!(shown(Standard, "loss") && shown(Hard, "loss"));
+        assert!(!shown(Calm, "loss") && !shown(Standard, "win"));
+    }
+
+    #[test]
+    fn esc_leaves_the_results_for_the_title() {
+        let press = |key| {
+            let mut keys = ButtonInput::default();
+            keys.press(key);
+            report_key(&keys)
+        };
+        assert!(matches!(press(KeyCode::Escape), Some(Select::Home)));
+        assert!(matches!(press(KeyCode::KeyR), Some(Select::Retry)));
+        assert!(matches!(press(KeyCode::KeyW), Some(Select::Watch)));
+        assert!(press(KeyCode::KeyB).is_none());
+    }
+
+    #[test]
     fn setup_and_report_open_only_outside_live_play() {
         let mut app = App::new();
         app.insert_resource(Expedition {
             settings: default(),
             restart: false,
             saving: false,
+            watching: false,
             loading: false,
             has_save: false,
             fast: false,
             duration: 2400,
+            cut_off: Vec::new(),
+            sites: Vec::new(),
+            calls: None,
+            dose: None,
+            sets_out: Vec::new(),
+            walk_left: None,
+            leave_by: None,
+            way_round: None,
+            snow_site: None,
+            next: None,
+            snow: Vec::new(),
+            surges: vec![],
+            landing: None,
+            ice_melt: None,
+            seeds: Default::default(),
             error: None,
             record: default(),
+            can_end: false,
+            ending: false,
         })
         .insert_resource(Screen::Title)
         .insert_resource(SeatRes(crate::seat::state::SeatState::new(false)))
@@ -1105,24 +1472,178 @@ mod tests {
     }
 
     #[test]
+    fn case_selection_wraps_on_shorter_boards() {
+        let mut c = super::super::Campaign::default();
+        assert!(c.select("station_receipts_681"));
+        assert_eq!(c.case_count(), 3);
+        assert!(choose_mission(&mut c, 0));
+        assert_eq!(c.seed(), Some("714"));
+        assert!(c.select("station_receipts_681"));
+        c.browse(false);
+        assert_eq!(c.seed(), Some("714"));
+        assert!(c.select("station_receipts_681"));
+        c.board(None);
+        c.board(Some(0));
+        assert_eq!(c.seed(), Some("714"));
+    }
+
+    #[test]
     fn number_keys_follow_the_current_list_and_keep_the_challenge_seed_choice() {
         let mut c = super::super::Campaign::default();
-        let Some(Select::Mission(shore)) = mission_shortcut(&KeyCode::Numpad8) else {
+        let Some(Select::Mission(tenth)) = mission_shortcut(&KeyCode::Numpad0) else {
             panic!()
         };
-        assert!(choose_mission(&mut c, shore));
-        assert_eq!(c.mission().id, "far_shore");
+        assert!(choose_mission(&mut c, tenth));
+        assert_eq!(c.mission().id, "cut_road");
         c.challenge = Some(0);
         c.case = 1;
-        assert!(!choose_mission(&mut c, shore));
-        let Some(Select::Mission(channel)) = mission_shortcut(&KeyCode::Digit3) else {
+        assert!(!choose_mission(&mut c, tenth));
+        let Some(Select::Mission(channel)) = mission_shortcut(&KeyCode::Digit2) else {
             panic!()
         };
         assert!(choose_mission(&mut c, channel));
         assert_eq!(c.mission().id, "station_receipts_693");
         assert!(!choose_mission(&mut c, channel));
         c.challenge = None;
-        assert_eq!(c.mission().id, "far_shore");
-        assert!(mission_shortcut(&KeyCode::Digit0).is_none());
+        assert_eq!(c.mission().id, "cut_road");
+        assert!(!choose_mission(
+            &mut c,
+            super::super::campaign::CHAPTERS.len()
+        ));
+    }
+
+    /// The guide's countdown to the water only repeats these times.
+    #[test]
+    fn the_cut_road_briefing_gives_the_times_of_the_water() {
+        use super::super::campaign::Difficulty;
+        for (level, times, quota) in [
+            (
+                Difficulty::Calm,
+                ["2:04", "1:39", "0:40"],
+                "17 filters and 8 heat cells",
+            ),
+            (
+                Difficulty::Standard,
+                ["1:02", "0:45", "0:20"],
+                "18 filters and 10 heat cells",
+            ),
+            (
+                Difficulty::Hard,
+                ["1:02", "0:45", "0:42"],
+                "12 filters and 12 heat cells",
+            ),
+        ] {
+            let mut c = super::super::Campaign {
+                difficulty: level,
+                ..Default::default()
+            };
+            assert!(c.select("cut_road"));
+            let told = objective(&c);
+            assert!(told.contains(quota), "{told}");
+            let [from, to, again] = times;
+            let line = format!("from {from} to {to} on the shift clock, and again from {again}.");
+            assert!(told.contains(&line), "{level:?}: {told}");
+        }
+    }
+
+    /// The countdown on the map only repeats these times.
+    /// Calm has a second icefall where the others have snow.
+    #[test]
+    fn the_briefing_says_which_trails_the_weather_takes() {
+        use crate::expedition::{Campaign, campaign::Difficulty};
+        for difficulty in [Difficulty::Calm, Difficulty::Standard, Difficulty::Hard] {
+            let mut c = Campaign {
+                difficulty,
+                ..Campaign::default()
+            };
+            assert!(c.select("changing_habitat"));
+            let said = super::objective(&c);
+            let snow = c.closures().iter().any(|(route, ..)| *route == 0);
+            assert_eq!(snow, difficulty != Difficulty::Calm);
+            assert_eq!(said.contains("snow shuts the one to Rime Shelf"), snow);
+            assert_eq!(said.contains("two icefalls"), !snow);
+        }
+    }
+
+    #[test]
+    fn the_briefing_says_when_the_leviathan_lands_and_how_many_it_takes() {
+        use crate::expedition::{Campaign, campaign::Difficulty};
+        for (difficulty, due, takes) in [
+            (Difficulty::Calm, "1:25", "takes three signals close"),
+            (Difficulty::Standard, "0:45", "takes three signals close"),
+            (
+                Difficulty::Hard,
+                "0:41",
+                "takes all four of you signaling close",
+            ),
+        ] {
+            let mut c = Campaign {
+                difficulty,
+                ..Campaign::default()
+            };
+            assert!(c.select("three_signals"));
+            let said = super::objective(&c);
+            let lands = format!("will settle on Nansen with {due} left.");
+            assert!(said.contains(&lands), "{difficulty:?}: {said}");
+            assert!(said.contains(takes), "{difficulty:?}: {said}");
+        }
+        // On the others it comes unannounced.
+        let mut c = Campaign::default();
+        for id in ["field_emergency", "reconnect_expedition", "far_shore"] {
+            assert!(c.select(id));
+            assert_eq!(c.landing(), None, "{id}");
+        }
+    }
+
+    #[test]
+    fn the_briefing_gives_the_times_the_surges_start() {
+        use crate::expedition::{Campaign, campaign::Difficulty};
+        for (difficulty, due) in [
+            (Difficulty::Calm, "with 3:34 and 2:54 left"),
+            (Difficulty::Standard, "with 1:17 and 0:47 left"),
+            (Difficulty::Hard, "with 1:17 and 0:44 left"),
+        ] {
+            let mut c = Campaign {
+                difficulty,
+                ..Campaign::default()
+            };
+            assert!(c.select("basin_breathes"));
+            assert!(!c.supports_crew());
+            let said = super::objective(&c);
+            assert!(said.contains(due), "{difficulty:?}: {said}");
+            assert!(said.contains("surges twice"));
+            assert!(said.contains("gets into you twice as fast"));
+            let load = match difficulty {
+                Difficulty::Calm => "about 25%",
+                _ => "about 37%",
+            };
+            assert!(said.contains(load), "{difficulty:?}: {said}");
+            let text = c.mission().text(difficulty).unwrap();
+            let config: toml::Table = text.parse().unwrap();
+            let events = config["disasters"].as_array().unwrap();
+            assert_eq!(events.len(), 2);
+            // Exposure climbs with the ground's activity.
+            let zones = config["map"]["zones"].as_array().unwrap();
+            let green = (zones.iter())
+                .find(|z| z["zone_id"].as_integer() == Some(135))
+                .unwrap();
+            let thaw = green["initial_thaw_level"].as_float().unwrap() as f32;
+            let calm = crate::worldstate::thaw_activity(thaw);
+            let value = |table: &str, key: &str| {
+                let v = &config[table][key];
+                v.as_float().or(v.as_integer().map(|n| n as f64)).unwrap() as f32
+            };
+            let load = value("corruption", "base_rate") * value("params", "gather_duration") * calm
+                / value("corruption", "onset_threshold");
+            assert!(said.contains(&format!("about {:.0}%", load * 100.)));
+            for (event, (from, zones)) in events.iter().zip(c.surges()) {
+                assert_eq!(event["effect"]["type"].as_str(), Some("biosphere_surge"));
+                assert_eq!(event["trigger"]["tick"].as_integer(), Some(from as i64));
+                assert_eq!(zones, [100, 135]);
+                let boost = event["effect"]["activity_boost"].as_float().unwrap() as f32;
+                let faster = (calm + boost).min(1.0) / calm;
+                assert!((faster - 2.0).abs() < 0.05, "{difficulty:?}: {faster}");
+            }
+        }
     }
 }

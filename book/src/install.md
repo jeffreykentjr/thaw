@@ -19,6 +19,7 @@ You can also download the [latest release](https://github.com/jeffreykentjr/thaw
 | Linux x86_64 | `Thaw-X.Y.Z-linux-x86_64.tar.gz` or `Thaw-X.Y.Z-x86_64.AppImage` |
 | Linux arm64 | `Thaw-X.Y.Z-linux-arm64.tar.gz` or `Thaw-X.Y.Z-aarch64.AppImage` |
 | macOS, Apple silicon | `Thaw-X.Y.Z-macos-arm64.zip` |
+| Windows x86_64 (experimental) | `Thaw-X.Y.Z-windows-x86_64.zip` |
 
 On macOS 11 or later, unzip the download, move Thaw to Applications and open it. The app isn’t notarized, so macOS blocks the first launch. Open System Settings, then Privacy and Security, and click Open Anyway beside the message about Thaw. On macOS 14 and earlier, Control-click the app in Finder and choose Open instead. You need to do this once per version, and Homebrew installs skip it.
 
@@ -26,7 +27,7 @@ On Linux, extract the tarball and run `./Thaw`, or make the AppImage executable 
 
 ### Windows (experimental)
 
-A test build for Windows 10 and 11 on x86_64 is available. It needs a graphics driver with DirectX 12 or Vulkan. Download `Thaw-0.1.1-windows.1-windows-x86_64.zip` from the [Windows test release](https://github.com/jeffreykentjr/thaw/releases/tag/game-0.1.1-windows.1), unzip it and run `Thaw.exe`. The game isn’t signed, so Windows may show “Windows protected your PC” on the first launch. Choose **More info**, then **Run anyway**. Saves are in `%APPDATA%\thaw`. Report problems on [the Windows issue](https://github.com/jeffreykentjr/thaw/issues/1).
+On Windows 10 or 11 on x86_64, install a graphics driver with DirectX 12 or Vulkan. Unzip the Windows download and run `Thaw.exe`. The game isn’t signed, so Windows may show “Windows protected your PC” on the first launch. Choose **More info**, then **Run anyway**. Saves are in `%APPDATA%\thaw`. Report problems on [the Windows issue](https://github.com/jeffreykentjr/thaw/issues/1).
 
 The game opens at the expedition menu. Continue with [First supply](first-supply.md).
 
@@ -36,7 +37,7 @@ Start in a Thaw checkout. These instructions use Linux, a C++ build toolchain, C
 
 ```sh
 git lfs install --local
-git lfs pull --include="thaw-viewer/assets/**" --exclude=""
+git lfs pull --include="thaw-viewer/assets/**,thaw-viewer/src/expedition/scenes/**" --exclude=""
 (cd thaw-viewer && cargo run --release --features expedition)
 ```
 

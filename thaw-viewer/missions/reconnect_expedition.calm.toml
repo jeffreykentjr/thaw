@@ -1,0 +1,19 @@
+# Calm: the settings that differ from Standard.
+[outpost]
+initial_integrity = 42.0
+thermal = { initial_buffer = 45.0, buffer_max = 56.0, drain_rate = 0.0134 }
+power = { initial_buffer = 44.0, buffer_max = 45.0, drain_rate = 0.0193 }
+
+# On these the first visit holds from 1565 to 1575 and the second from 3275 to
+# 3300. Later, or on a slower heat drain, a call without the relay can win by luck.
+[[fauna.schedule]]
+kind = "leviathan"
+zone = 121
+at_tick = 1575
+departure_ticks = 1000
+
+[[fauna.schedule]]
+kind = "leviathan"
+zone = 121
+at_tick = 3275
+departure_ticks = 1000

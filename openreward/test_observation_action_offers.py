@@ -312,3 +312,32 @@ def test_live_fogged_seat_text_does_not_inherit_teammate_offers(tmp_path):
             marker = f"node_{offer['node_id']}"
             assert marker in own_text
             assert marker not in other_text
+
+
+def test_exposure_treatment_shows_phase_exposure_and_quarantine():
+    """quarantined_until without a station log is an exposure episode whose
+    quarantine treats exposure: nothing about it is hidden."""
+    own = _seat({"x": 0.0, "y": 0.0}, {
+        "can_quarantine": {"targets": [0], "file_ticks": 30, "duration_ticks": 600}})
+    own["self_state"].update(corruption_phase="blending", biosphere_exposure=3.25)
+    mate = _seat({"x": 5.0, "y": 5.0}, {})
+    mate["self_state"].update(corruption_phase="assimilated", biosphere_exposure=9.0)
+    own["quarantined_until"] = [{"agent_id": 0, "until_tick": None},
+                                {"agent_id": 1, "until_tick": 700}]
+    text = format_observation(0, own, {0: own, 1: mate}, {})
+    assert "Corruption: blending | Biosphere exposure: 3.25" in text
+    assert "QUARANTINE: Agent 0 free | Agent 1 until tick 700" in text
+    assert "STATION LOG" not in text
+    structured = render_observation_json(0, own, {0: own, 1: mate}, {})
+    assert structured["agent"]["corruption_phase"] == "blending"
+    assert structured["agent"]["biosphere_exposure"] == 3.25
+    assert structured["team"][0]["corruption_phase"] == "assimilated"
+    assert structured["available_actions"]["can_quarantine"]["targets"] == [0]
+    assert structured["quarantined_until"] == own["quarantined_until"]
+    assert "station_log" not in structured
+
+    hidden = copy.deepcopy(own)
+    hidden["station_log"] = []
+    hidden["self_state"].update(corruption_phase="hidden", biosphere_exposure=0.0)
+    text = format_observation(0, hidden, {0: hidden}, {})
+    assert "Biosphere exposure" not in text and "hidden" not in text

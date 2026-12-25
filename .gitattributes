@@ -1,5 +1,10 @@
 thaw-viewer/assets/LICENSES.md merge=union
 tools/viewer/spacious_station/candidate/assets/mesh/station-ice-six-console-aprons.glb filter=lfs diff=lfs merge=lfs -text
 thaw-viewer/assets/mesh/*.glb filter=lfs diff=lfs merge=lfs -text
+thaw-viewer/assets/materials/overgrowth_*.png filter=lfs diff=lfs merge=lfs -text
+thaw-viewer/assets/ui/fauna_grazer_striking_close.png filter=lfs diff=lfs merge=lfs -text
+thaw-viewer/assets/ui/fauna_ore_mite_close.png filter=lfs diff=lfs merge=lfs -text
 thaw-viewer/assets/ui/nansen.png filter=lfs diff=lfs merge=lfs -text
 thaw-viewer/assets/ui/rime.png filter=lfs diff=lfs merge=lfs -text
+thaw-viewer/src/expedition/scenes/*.webp filter=lfs diff=lfs merge=lfs -text
+thaw-viewer/assets/music/*.ogg filter=lfs diff=lfs merge=lfs -text

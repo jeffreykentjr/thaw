@@ -26,6 +26,7 @@ use bevy::prelude::*;
 use crate::art::iso_effects::node_contact;
 use crate::art::iso_surface::visible_ground_height;
 use crate::art::regions::Region;
+use crate::camera::{CameraRig, IsoCamera};
 use crate::overlay_fog::FogView;
 use crate::playback::Playback;
 use crate::replay::ReplayRes;
@@ -70,6 +71,60 @@ const STORM_RIM: u32 = 56;
 const STORM_REACH: f32 = 1.2;
 /// Shade blobs under a cell.
 const STORM_SHADES: u32 = 7;
+
+/// Snow falling in front of the eye, in first person on a slowed trail.
+struct Fall {
+    flakes: u32,
+    /// Half the side of the box it falls in, the box's height, and how far
+    /// ahead of the eye its middle stands.
+    reach: f32,
+    height: f32,
+    ahead: f32,
+    /// The smallest flake, and how much bigger the biggest is.
+    size: (f32, f32),
+}
+
+/// A few flakes close by, and a curtain of small ones behind them.
+const FALLS: [Fall; 2] = [
+    Fall {
+        flakes: 238,
+        reach: 38.0,
+        height: 40.0,
+        ahead: 30.0,
+        size: (0.26, 0.26),
+    },
+    Fall {
+        flakes: 256,
+        reach: 58.0,
+        height: 56.0,
+        ahead: 72.0,
+        size: (0.42, 0.3),
+    },
+];
+/// Broad soft puffs that close in the distance.
+const FALL_HAZE: u32 = 18;
+/// A flake against bright snow: the blue of snow in open shade. White ones
+/// show against rock, trail and sky.
+const FLAKE_SHADE: LinearRgba = LinearRgba::rgb(0.40, 0.66, 0.90);
+const FLAKE_LIT: LinearRgba = LinearRgba::rgb(1.15, 1.5, 1.75);
+/// How far off the trail the fall thins, and where it is gone.
+const FALL_NEAR: f32 = 16.0;
+const FALL_FAR: f32 = 40.0;
+
+/// Spores of a surge, the sulfur of the open pods that throw them
+/// (`art::surge`). Neither the teal of standing water nor a vent's orange.
+const SPORE: LinearRgba = LinearRgba::rgb(1.70, 1.35, 0.18);
+const BREATH: LinearRgba = LinearRgba::rgb(0.62, 0.55, 0.16);
+/// The ground under a surge: dark and bruised.
+const BRUISE: LinearRgba = LinearRgba::rgb(0.050, 0.010, 0.022);
+const SURGE_STAINS: u32 = 170;
+/// Low mist over a surging zone.
+const SURGE_MIST: u32 = 30;
+/// Motes a second from each open pod, and how long one lasts.
+const MOTE_RATE: f32 = 6.0;
+const MOTE_LIFE: f32 = 3.2;
+/// Seconds between breaths. Each travels from the middle to the rim.
+const BREATH_PERIOD: f32 = 5.0;
 
 fn wind_dir() -> Vec2 {
     WIND.normalize()
@@ -148,7 +203,10 @@ fn blown_snow(
 
 /// Storm cells over zones under weather, and blown snow along slowed
 /// routes.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn storms(
+    rig: Option<Res<CameraRig>>,
+    camera: Query<&Transform, With<IsoCamera>>,
     replay: Res<ReplayRes>,
     pb: Res<Playback>,
     fog: Res<FogView>,
@@ -195,7 +253,219 @@ pub(super) fn storms(
             &known,
             &replay,
         );
+        if rig.as_ref().is_some_and(|rig| rig.mode.is_ego())
+            && let Ok(camera) = camera.single()
+        {
+            let eye = camera.translation.xz();
+            let strength = strength * on_trail(a, b, eye);
+            if strength > 0.01 {
+                let ground = visible_ground_height(eye, &known, &replay);
+                trail_fall(
+                    &mut buffer,
+                    id,
+                    Vec3::new(eye.x, ground, eye.y),
+                    camera.forward().xz().normalize_or_zero(),
+                    strength,
+                    clock.t,
+                );
+            }
+        }
     }
+}
+
+/// How far into the trail from `a` to `b` a point is: 1 out on it, 0 at the
+/// sites it joins and well off to the side.
+fn on_trail(a: Vec2, b: Vec2, p: Vec2) -> f32 {
+    let run = b - a;
+    let s = (p - a).dot(run) / run.length_squared().max(1.0);
+    let off = p.distance(a.lerp(b, s.clamp(0.0, 1.0)));
+    fade(0.02, 0.14, s) * fade(0.98, 0.86, s) * fade(FALL_FAR, FALL_NEAR, off)
+}
+
+/// Snow driven past the eye of a scientist caught on a slowed trail. The
+/// flakes hang in the world and wrap at the edge of a box ahead of the eye,
+/// so walking and turning pass through them.
+fn trail_fall(buffer: &mut FxBuffer, id: u32, foot: Vec3, look: Vec2, strength: f32, t: f32) {
+    let seed = id.wrapping_mul(0x1b87_3593) ^ 0x00fa_11ed;
+    let dir = wind_dir();
+    for (n, fall) in FALLS.iter().enumerate() {
+        let seed = seed.wrapping_add(n as u32 * 7919);
+        let middle = foot.xz() + look * fall.ahead;
+        for i in 0..fall.flakes {
+            let speed = 26.0 + 16.0 * hash3(seed, i, 1);
+            let drop = 15.0 + 9.0 * hash3(seed, i, 2);
+            let sway = Vec2::from_angle(hash3(seed, i, 3) * std::f32::consts::TAU)
+                * 1.5
+                * (t * (0.8 + hash3(seed, i, 4)) + i as f32).sin();
+            let start = Vec2::new(hash3(seed, i, 5), hash3(seed, i, 6)) * 2.0 * fall.reach;
+            let local = (start + dir * speed * t + sway - middle)
+                .rem_euclid(Vec2::splat(2.0 * fall.reach))
+                - Vec2::splat(fall.reach);
+            let at = middle + local;
+            // None against the lens, and none popping in at the rim.
+            let alpha = strength
+                * fade(8.0, 20.0, at.distance(foot.xz()))
+                * fade(fall.reach, fall.reach * 0.8, local.length())
+                * (0.8 + 0.2 * hash3(seed, i, 7));
+            if alpha <= 0.01 {
+                continue;
+            }
+            let y =
+                fall.height - (hash3(seed, i, 8) * fall.height + t * drop).rem_euclid(fall.height);
+            let size = fall.size.0 + fall.size.1 * hash3(seed, i, 9).powi(2);
+            let color = if hash3(seed, i, 11) < 0.3 {
+                FLAKE_SHADE
+            } else {
+                FLAKE_LIT
+            };
+            buffer.particles.push(
+                Particle::new(
+                    Vec3::new(at.x, foot.y + y, at.y),
+                    size,
+                    color.with_alpha(alpha),
+                    atlas::smoke(0.0),
+                )
+                .stretched(
+                    Vec3::new(dir.x * speed, -drop, dir.y * speed).normalize(),
+                    size * (1.0 + 0.3 * hash3(seed, i, 10)),
+                ),
+            );
+        }
+    }
+    for i in 0..FALL_HAZE {
+        let angle = (i as f32 + hash3(seed, i, 12)) / FALL_HAZE as f32 * std::f32::consts::TAU;
+        let away = Vec2::from_angle(angle + t * 0.05) * (52.0 + 26.0 * hash3(seed, i, 13));
+        buffer.particles.push(
+            Particle::new(
+                Vec3::new(
+                    foot.x + away.x,
+                    foot.y + 10.0 + 8.0 * hash3(seed, i, 14),
+                    foot.z + away.y,
+                ),
+                46.0 + 16.0 * hash3(seed, i, 15),
+                HAZE.with_alpha(0.16 * strength),
+                atlas::smoke(hash3(seed, i, 16)),
+            )
+            .spin(hash3(seed, i, 17) * std::f32::consts::TAU)
+            .clear_of_actors(),
+        );
+    }
+}
+
+/// How lit a surge is `share` of the way from its middle to its rim at `t`
+/// seconds: a wave leaves the middle each breath.
+pub(crate) fn surge_wave(share: f32, t: f32) -> f32 {
+    let phase = (t / BREATH_PERIOD - share * 0.8).rem_euclid(1.0);
+    fade(0.0, 0.18, phase) * fade(0.75, 0.2, phase)
+}
+
+/// The mist and spores of a biosphere surge.
+pub(super) fn surges(
+    replay: Res<ReplayRes>,
+    pb: Res<Playback>,
+    fog: Res<FogView>,
+    seat_frames: Option<Res<SeatFrames>>,
+    clock: Res<FxClock>,
+    pods: Query<(&crate::art::surge::Clutch, &Transform, &Visibility)>,
+    mut buffer: ResMut<FxBuffer>,
+) {
+    for (pod, pose, visible) in &pods {
+        if *visible != Visibility::Hidden
+            && let Some(mouth) = pod.mouth(pose)
+        {
+            spore_motes(&mut buffer, mouth, pod.seed(), pod.share, &clock);
+        }
+    }
+    let view = View::new(&replay, seat_frames.as_deref(), &fog);
+    let known = known_regions(&replay, &fog);
+    for region in &known {
+        let surge = view.surge(region.zone, pb.tick);
+        if surge > 0.01 {
+            let strength = crate::art::surge::rise(surge);
+            surge_cell(&mut buffer, region, strength, &clock, &known, &replay);
+        }
+    }
+}
+
+fn surge_cell(
+    buffer: &mut FxBuffer,
+    region: &Region,
+    strength: f32,
+    clock: &FxClock,
+    known: &[Region],
+    replay: &ReplayRes,
+) {
+    let seed = region.zone.wrapping_mul(0x2f6b_1c95) ^ 0x0b10_5e2e;
+    let t = clock.t;
+    // Spread by the golden angle, so patches never line up in rings.
+    let spot = |i: u32, count: u32, salt: u32| {
+        let share = ((i as f32 + 0.5) / count as f32).sqrt();
+        let angle = i as f32 * 2.399_963 + hash3(seed, i, salt) * 1.1;
+        (
+            region.center + Vec2::from_angle(angle) * region.radius * share,
+            share,
+        )
+    };
+    // The stain covers all of the zone, roads and bare soil included, since
+    // all of it is dangerous. Small marks bend with the ground and slide
+    // under what stands on it.
+    for i in 0..SURGE_STAINS {
+        let (p, _) = spot(i, SURGE_STAINS, 1);
+        buffer.decals.push(Decal {
+            rotation: hash3(seed, i, 3) * std::f32::consts::TAU,
+            lift: 0.04,
+            ..Decal::new(
+                p,
+                region.radius * (0.06 + 0.07 * hash3(seed, i, 2)),
+                BRUISE.with_alpha((0.35 + 0.4 * hash3(seed, i, 4)) * strength.sqrt()),
+                atlas::SHADOW,
+            )
+        });
+    }
+    for i in 0..SURGE_MIST {
+        let (p, share) = spot(i, SURGE_MIST, 11);
+        let drift = Vec2::from_angle(hash3(seed, i, 12) * std::f32::consts::TAU)
+            * 3.0
+            * (t * 0.23 + hash3(seed, i, 13) * std::f32::consts::TAU).sin();
+        let p = p + drift;
+        let ground = visible_ground_height(p, known, replay);
+        buffer.particles.push(
+            Particle::new(
+                Vec3::new(p.x, ground + 2.5 + 3.0 * hash3(seed, i, 14), p.y),
+                region.radius * (0.22 + 0.16 * hash3(seed, i, 15)),
+                BREATH.with_alpha(0.07 * strength * (0.5 + 0.5 * surge_wave(share, t))),
+                atlas::dust(0.3 + 0.4 * hash3(seed, i, 16)),
+            )
+            .spin(hash3(seed, i, 17) * std::f32::consts::TAU)
+            .glow(0.35)
+            .clear_of_actors(),
+        );
+    }
+}
+
+/// Bright motes that leave one open pod and scatter downwind.
+fn spore_motes(buffer: &mut FxBuffer, mouth: Vec3, seed: u32, share: f32, clock: &FxClock) {
+    let wind = wind_dir();
+    let grow = clock.pull_back.max(1.0).sqrt();
+    let breath = 0.55 + 0.45 * surge_wave(share, clock.t);
+    // Offset per pod, so neighbors never throw together.
+    let t = clock.t + MOTE_LIFE * (1.0 + hash3(seed, 0, 1));
+    stream(MOTE_RATE, MOTE_LIFE, t, |i, age| {
+        let aside = Vec2::from_angle(hash3(seed, i, 2) * std::f32::consts::TAU);
+        let spread = 0.7 + 3.2 * hash3(seed, i, 3) * age;
+        let p = mouth.xz() + wind * 5.0 * age * age + aside * spread;
+        let rise = (4.0 + 7.0 * hash3(seed, i, 4)) * (1.0 - (1.0 - age) * (1.0 - age));
+        let size = 0.28 + 0.62 * hash3(seed, i, 5).powi(2);
+        buffer.particles.push(
+            Particle::new(
+                Vec3::new(p.x, mouth.y + rise, p.y),
+                size * grow,
+                SPORE.with_alpha(breath * fade(0.0, 0.06, age) * fade(1.0, 0.5, age)),
+                atlas::dust(0.1),
+            )
+            .glow(0.7),
+        );
+    });
 }
 
 fn storm_cell(
@@ -1190,6 +1460,42 @@ mod tests {
     }
 
     #[test]
+    fn snow_falls_round_the_eye_only_out_on_the_trail() {
+        let (a, b) = (Vec2::ZERO, Vec2::new(300.0, 0.0));
+        assert_eq!(on_trail(a, b, a), 0.0);
+        assert_eq!(on_trail(a, b, b), 0.0);
+        assert_eq!(on_trail(a, b, Vec2::new(150.0, 5.0)), 1.0);
+        assert_eq!(on_trail(a, b, Vec2::new(150.0, 60.0)), 0.0);
+
+        let flakes = |foot: Vec3, t: f32| {
+            let mut buffer = FxBuffer::default();
+            trail_fall(&mut buffer, 3, foot, Vec2::X, 1.0, t);
+            buffer.particles
+        };
+        let foot = Vec3::new(150.0, 2.0, 5.0);
+        let all = flakes(foot, 4.0);
+        assert!(all.len() > 200 && all.len() <= 2 * 256, "{}", all.len());
+        let here: Vec<Particle> = all.into_iter().filter(|p| p.stretch.is_some()).collect();
+        for flake in &here {
+            // Drawn with a solid shape, and never thinned near the eye the
+            // way broad steam is.
+            assert_eq!(flake.cell, atlas::smoke(0.0));
+            assert!(flake.size.max_element() < super::super::particles::NEAR_EYE_BROAD);
+            assert!(flake.pos.xz().distance(foot.xz()) > 8.0, "on the lens");
+            assert!((0.0..=FALLS[1].height).contains(&(flake.pos.y - foot.y)));
+        }
+        let ahead = here.iter().filter(|f| f.pos.x > foot.x).count();
+        assert!(ahead > here.len() * 8 / 10, "most of it is in view");
+        // Some of it is above the eye, which stands about 17 up.
+        assert!(here.iter().filter(|f| f.pos.y - foot.y > 20.0).count() > 40);
+        // A step leaves the flakes where they hang.
+        let mut step = flakes(foot + Vec3::X, 4.0);
+        step.retain(|p| p.stretch.is_some());
+        let stayed = |f: &&Particle| here.iter().any(|h| h.pos.distance(f.pos) < 1e-2);
+        assert!(step.iter().filter(stayed).count() > step.len() * 8 / 10);
+    }
+
+    #[test]
     fn a_storm_needs_its_zone_in_view() {
         let mut open = world(FogView::default(), 300.0);
         open.run_system_once(storms).unwrap();
@@ -1399,6 +1705,47 @@ mod tests {
             }
         }
         f
+    }
+
+    #[test]
+    fn a_surge_draws_only_where_observed_activity_outruns_the_thaw() {
+        let draw = |thaw: f32, bio: f32, seen: bool| {
+            let mut w = world(fogged_seat_view(), 200.0);
+            if !seen {
+                w.resource_mut::<FogView>()
+                    .zones
+                    .insert(1, FogState::Remembered);
+            }
+            let mut replay = Replay {
+                map: w.resource::<ReplayRes>().map.clone(),
+                ..default()
+            };
+            for tick in [0, 100, 200] {
+                replay.push_frame(Frame {
+                    tick,
+                    zones: Some(vec![crate::replay::ZoneFrame {
+                        id: 1,
+                        terrain: "thawed".into(),
+                        thaw,
+                        bio,
+                    }]),
+                    ..default()
+                });
+            }
+            w.insert_resource(ReplayRes(replay));
+            w.insert_resource(SeatFrames(vec![seat_frame(0, seen.then_some(0.0))]));
+            w.run_system_once(surges).unwrap();
+            counts(&w)
+        };
+        // Full thaw is naturally lively, so that alone is no surge.
+        assert_eq!(draw(1.0, 1.0, true), (0, 0));
+        assert_eq!(draw(0.85, 0.5, true), (0, 0));
+        assert_eq!(draw(0.5, 0.6, false), (0, 0), "out of sight");
+        let (particles, decals) = draw(0.5, 0.6, true);
+        assert_eq!(
+            (particles, decals),
+            (SURGE_MIST as usize, SURGE_STAINS as usize)
+        );
     }
 
     #[test]

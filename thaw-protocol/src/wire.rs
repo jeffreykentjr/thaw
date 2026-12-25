@@ -809,7 +809,8 @@ pub struct Observation {
     /// The last deposits at the station, oldest first. Public: not fogged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub station_log: Option<Vec<StationLogEntry>>,
-    /// Every scientist's quarantine, by agent id. Public: not fogged.
+    /// Every scientist's quarantine, by agent id. Public: not fogged. Also
+    /// present where quarantine treats exposure corruption.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quarantined_until: Option<Vec<QuarantinedUntil>>,
     /// The opt-in shared board, already scoped to this team by the sim.
@@ -1214,8 +1215,9 @@ pub struct AvailableActions {
     pub can_repair: Vec<RepairTarget>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub can_maintain: Vec<String>,
-    /// P4 (0.10.0): present only on configs with a corruption schedule,
-    /// when a quarantine can be filed now.
+    /// P4 (0.10.0): present only on configs with a corruption schedule or
+    /// where quarantine treats exposure corruption, when a quarantine can be
+    /// filed now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub can_quarantine: Option<QuarantineInfo>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

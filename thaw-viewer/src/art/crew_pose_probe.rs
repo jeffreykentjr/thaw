@@ -12,9 +12,11 @@ use std::{collections::BTreeMap, fs, path::Path};
 #[test]
 #[ignore = "explicit record and fresh geometry output; CPU installed buffer budget, not a rendered pose verdict"]
 fn optional_station_geometry_budget() {
-    crate::palette::set_isometric(true);
+    // Without its inputs the probe stops here, before it changes a setting
+    // that every other test in the process reads.
     let record = std::env::var("THAW_GEOMETRY_RECORD").unwrap();
     let output = std::env::var("THAW_GEOMETRY_OUTPUT").unwrap();
+    crate::palette::set_isometric(true);
     let replay = crate::adapter::replay_from_recording(&fs::read(&record).unwrap()).unwrap();
     let mut app = super::station_layout::tests::rear_candidate_app_with_replay(
         crate::replay::ReplayRes(replay),

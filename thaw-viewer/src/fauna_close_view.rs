@@ -37,7 +37,11 @@ struct CloseState {
 
 #[derive(Resource, Clone)]
 struct Portraits {
-    grazer: Handle<Image>,
+    /// The herd animal, and any species without a portrait of its own.
+    herd: Handle<Image>,
+    striking: Handle<Image>,
+    mite: Handle<Image>,
+    carrier: Handle<Image>,
     stalker: Handle<Image>,
     leviathan: Handle<Image>,
     font: Handle<Font>,
@@ -113,7 +117,8 @@ fn place_close_view(
             top + computed.size().y * computed.inverse_scale_factor() + 8.0,
         )
     } else {
-        (410.0, 40.0)
+        // Under the guide line, which reaches this far left at 720p.
+        (410.0, 96.0)
     };
     for mut node in &mut panels {
         node.left = Val::Px(left);
@@ -146,7 +151,10 @@ fn spawn_close_view(
         (16.0, top)
     };
     let portraits = Portraits {
-        grazer: assets.load("embedded://ui/fauna_grazer_close.png"),
+        herd: assets.load("embedded://ui/fauna_grazer_close.png"),
+        striking: assets.load("embedded://ui/fauna_grazer_striking_close.png"),
+        mite: assets.load("embedded://ui/fauna_ore_mite_close.png"),
+        carrier: assets.load("embedded://ui/fauna_seed_carrier_close.png"),
         stalker: assets.load("embedded://ui/fauna_stalker_close.png"),
         leviathan: assets.load("embedded://ui/fauna_leviathan_close.png"),
         font: assets.load("embedded://ui/fauna_close_font.ttf"),
@@ -154,8 +162,8 @@ fn spawn_close_view(
     let font = portraits.font.clone();
     commands.insert_resource(portraits);
 
-    // The chip that opens the close view, in the HUD's world-marker style:
-    // an ice pip and tracked condensed caps with a drop shadow, no plate.
+    // The chip that opens the close view, in tracked condensed caps on
+    // the plate the place names use. Pale text alone is lost on snow.
     commands
         .spawn((
             CloseChip,
@@ -168,30 +176,15 @@ fn spawn_close_view(
                 top: Val::Px(top),
                 height: Val::Px(24.0),
                 align_items: AlignItems::Center,
-                column_gap: Val::Px(7.0),
+                padding: UiRect::horizontal(Val::Px(8.0)),
                 ..default()
             },
+            BackgroundColor(Color::srgba(0.025, 0.085, 0.10, 0.8)),
         ))
         .with_children(|p| {
             p.spawn((
-                Node {
-                    width: Val::Px(7.0),
-                    height: Val::Px(7.0),
-                    border_radius: BorderRadius::MAX,
-                    ..default()
-                },
-                BackgroundColor(crate::ui::tokens::color::ICE),
-                BoxShadow::new(
-                    crate::ui::tokens::color::TEXT_SHADOW,
-                    Val::Px(1.0),
-                    Val::Px(1.0),
-                    Val::Px(0.0),
-                    Val::Px(1.0),
-                ),
-            ));
-            p.spawn((
                 ChipCount,
-                Text::new("WILDLIFE"),
+                Text::new("Y  WILDLIFE"),
                 fonts.font(crate::ui::Face::Caption, 14.0),
                 bevy::text::LetterSpacing::Rem(0.14),
                 TextColor(crate::ui::tokens::color::ICE),
@@ -460,13 +453,16 @@ fn update_close_view(
         let portrait = match a.kind.as_str() {
             "stalker" => &portraits.stalker,
             "leviathan" => &portraits.leviathan,
-            _ => &portraits.grazer,
+            "grazer" => &portraits.striking,
+            "ore_mite" => &portraits.mite,
+            "seed_carrier" => &portraits.carrier,
+            _ => &portraits.herd,
         };
         for mut node in &mut image {
             node.image = portrait.clone();
         }
         for mut value in &mut name {
-            **value = a.kind.to_uppercase();
+            **value = a.kind.replace('_', " ").to_uppercase();
         }
         let zone = a
             .zone
@@ -478,7 +474,7 @@ fn update_close_view(
         }
     }
     for mut value in &mut chip_count {
-        **value = format!("WILDLIFE {}", animals.len());
+        **value = format!("Y  WILDLIFE {}", animals.len());
     }
 }
 
