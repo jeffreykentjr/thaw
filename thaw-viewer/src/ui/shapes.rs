@@ -101,6 +101,15 @@ impl ShapeMaterial {
         self.u.extra.z = if on { 1.0 } else { 0.0 };
     }
 
+    /// The pointer lifts the fill even on a key whose rim is already lit.
+    pub fn set_hovered(&mut self, on: bool) {
+        self.u.fill = if on {
+            linear(Color::srgba(0.10, 0.29, 0.36, 0.96))
+        } else {
+            linear(super::tokens::glass::KEY_FILL)
+        };
+    }
+
     /// A command key's resting rim opacity: 0 draws no rim (a disabled key).
     pub fn set_rim(&mut self, alpha: f32) {
         self.u.track.w = alpha;

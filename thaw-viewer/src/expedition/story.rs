@@ -7,7 +7,6 @@ use super::{
     record::Record,
 };
 use serde::{Deserialize, Serialize};
-use thaw_protocol::{ItemType, SeatEpisode, SeatScenarioGoal as Goal};
 
 /// The mission whose scene ends with the player's choice of chart.
 pub(super) const CROSSING: &str = "far_shore";
@@ -75,29 +74,10 @@ impl Campaign {
         self.journal.first_filing = Some(Filing::Cleared(id));
     }
 
-    pub(super) fn record_win(&mut self, episode: &SeatEpisode, record: &Record) {
-        // The seat's record and goal list are parallel. Shuffling the episode's
-        // criteria must not make a heat delivery look like a filter delivery.
-        let mut heat = None;
-        let mut power = None;
-        let mut filters = None;
-        for (group, &at) in episode.scenario_goal_groups.iter().zip(&record.at) {
-            let [goal] = group.goals.as_slice() else {
-                continue;
-            };
-            match goal {
-                Goal::DeliverItemQuantity {
-                    item: ItemType::HeatCell,
-                } => heat = at,
-                Goal::DeliverItemQuantity {
-                    item: ItemType::FuelRod,
-                } => power = at,
-                Goal::DeliverItemQuantity {
-                    item: ItemType::FilterCompound,
-                } => filters = at,
-                _ => {}
-            }
-        }
+    pub(super) fn record_win(&mut self, record: &Record) {
+        // A gauge rises with the first load, even if the order takes several
+        // trips or the shift has no order for that reserve.
+        let [heat, power, filters] = record.first_refill;
         let deliveries = || {
             let mut deliveries = [
                 (heat?, Cargo::Heat),
@@ -113,7 +93,9 @@ impl Campaign {
                     deliveries().and_then(|[a, b, _]| (a.0 < b.0).then_some(a.1))
             }
             "living_colony" => {
-                self.journal.filters_before_heat = filters.zip(heat).map(|(a, b)| a < b)
+                self.journal.filters_before_heat = filters
+                    .zip(heat)
+                    .and_then(|(a, b)| (a != b).then_some(a < b))
             }
             "research_fieldwork" => {
                 self.journal.pump = record.funded.as_deref().map(|id| id == "pump")
@@ -182,6 +164,9 @@ impl Campaign {
 
     pub(super) fn opening(&self) -> &'static str {
         match self.kind() {
+            "night_shift" if self.level() == super::campaign::Difficulty::Hard => {
+                "The filters are falling fastest. I’ve sent Margulis. How many heat cells can you get here by morning?"
+            }
             "changing_habitat" if self.finished("first_supply") => {
                 "Fourier’s old probe site is wet. I’ll look for a matching band in the crystal."
             }
@@ -231,8 +216,8 @@ impl Campaign {
     }
 }
 
-/// Whoever Curie brought round, or Kepler if nobody had turned.
-fn patient(id: Option<u32>) -> &'static str {
+/// The crew member in the receipt, or Kepler in a scene with no patient.
+fn crew_name(id: Option<u32>) -> &'static str {
     match id {
         Some(0) => "Fourier",
         Some(2) => "Margulis",
@@ -273,8 +258,8 @@ impl Journal {
                 ("Margulis", "Those grazers eat the same folds we put through our filters."),
                 ("Fourier", "They all stopped chewing at once. Can you feel that through your boots?"),
                 match self.filters_before_heat {
-                    Some(true) => "Both filter compounds reached Nansen ahead of the heat cell.",
-                    Some(false) => "The heating loop was supplied by the time the second filter came in.",
+                    Some(true) => "The first filters came in before anyone stoked the furnace.",
+                    Some(false) => "The pipes were already warm when the first filters came in.",
                     None => "Nansen has its filters. The herd has gone quiet.",
                 }.into(),
             ),
@@ -313,7 +298,7 @@ impl Journal {
                 };
                 (
                     "Four names",
-                    (patient(self.patient), asked),
+                    (crew_name(self.patient), asked),
                     ("Curie", answer),
                     "Curie wants all four of you back tomorrow, one at a time.".into(),
                 )
@@ -337,29 +322,31 @@ impl Journal {
                 "Wegener pinned both drawings above the bench.".into(),
             ),
             "three_signals" => {
-                // The player is Fourier, and may have been last.
-                let (asks, ran) = match self.last_voice {
-                    Some(0) => ("Kepler", "Fourier"),
-                    Some(1) => ("Fourier", "Kepler"),
-                    Some(3) => ("Fourier", "Wegener"),
-                    _ => ("Fourier", "Margulis"),
+                let (ask, answer) = match self.last_voice {
+                    Some(id @ 0..=3) => {
+                        let speaker = if id == 0 { "Kepler" } else { "Fourier" };
+                        ((speaker, "I heard the last call from the other side of the dome. Who was that?"),
+                         (crew_name(Some(id)), "Me. I ran."))
+                    }
+                    _ => (("Fourier", "Did you hear the last call through the roof?"),
+                          ("Kepler", "I heard the echo after it went quiet.")),
                 };
                 (
-                    "The third voice",
-                    (asks, "I heard the last call from the other side of the dome. Who was that?"),
-                    (ran, "Me. I ran."),
+                    "The last voice",
+                    ask,
+                    answer,
                     "Two of the roof’s five ribs are bent. Dewar has written down which.".into(),
                 )
             }
             "conflicting_reports" => (
                 "In pencil",
-                ("Wegener", match self.first_filing {
+                (if matches!(self.first_filing, Some(Filing::Cleared(3))) { "Fourier" } else { "Wegener" }, match self.first_filing {
                     Some(Filing::Isolated(_) | Filing::Cleared(_)) => "I’m leaving the shoreline blank until two people have stood there.",
                     Some(Filing::NoOne) => "We kept everyone on shift. I’m still leaving the shoreline blank.",
                     None => "Both reports are in the book. Which line do I draw on the chart?",
                 }),
                 match self.first_filing {
-                    Some(Filing::Cleared(id)) => (patient(Some(id)), "I'd have done the same. Ask me first next time."),
+                    Some(Filing::Cleared(id)) => (crew_name(Some(id)), "I'd have done the same. Ask me first next time."),
                     _ => ("Margulis", "Give me two sighting rods. Fourier and I can settle it from the bank."),
                 },
                 match self.first_filing {
@@ -446,62 +433,58 @@ mod tests {
     }
 
     #[test]
-    fn the_first_delivery_is_the_one_the_player_made_first() {
-        let mut c = at("first_supply");
-        let mut episode = Host::new(c.clone(), 1, LinkQueue::default())
-            .unwrap()
-            .episode;
-        episode.scenario_goal_groups.reverse();
-        let mut record = Record::default();
-        for group in &episode.scenario_goal_groups {
-            record.at.push(match group.goals.as_slice() {
-                [
-                    Goal::DeliverItemQuantity {
-                        item: ItemType::HeatCell,
-                    },
-                ] => Some(300),
-                [
-                    Goal::DeliverItemQuantity {
-                        item: ItemType::FuelRod,
-                    },
-                ] => Some(150),
-                [
-                    Goal::DeliverItemQuantity {
-                        item: ItemType::FilterCompound,
-                    },
-                ] => Some(200),
-                _ => None,
-            });
+    fn the_field_book_uses_first_loads_even_before_the_order_is_complete() {
+        for id in ["first_supply", "living_colony"] {
+            let mut c = at(id);
+            let host = Host::new(c.clone(), 1, LinkQueue::default()).unwrap();
+            let mut obs = host.game.observations()[0].clone();
+            let mut record = Record::default();
+            let observe = |record: &mut Record, obs: &thaw_protocol::Observation| {
+                record.watch(&host.episode, std::slice::from_ref(obs), None);
+            };
+            observe(&mut record, &obs);
+            obs.tick += 1;
+            obs.base_status.biofilter.buffer += 4.;
+            observe(&mut record, &obs);
+            obs.tick += 1;
+            obs.base_status.thermal.buffer += 4.;
+            obs.base_status.power.buffer += 3.;
+            observe(&mut record, &obs);
+            assert!(record.at.iter().all(Option::is_none));
+            c.complete();
+            c.record_win(&record);
+            if id == "first_supply" {
+                assert_eq!(reload(&c).journal.first_delivery, Some(Cargo::Filters));
+            } else {
+                assert_eq!(reload(&c).journal.filters_before_heat, Some(true));
+            }
+            let first = c.scene(id).unwrap().lines;
+            record.first_refill = [Some(1), Some(2), Some(3)];
+            c.complete();
+            c.record_win(&record);
+            assert_eq!(c.completed.len(), 1);
+            if id == "first_supply" {
+                assert_eq!(reload(&c).journal.first_delivery, Some(Cargo::Heat));
+                assert_ne!(first, c.scene(id).unwrap().lines);
+            } else {
+                assert_eq!(reload(&c).journal.filters_before_heat, Some(false));
+            }
+            record.first_refill.fill(Some(1));
+            c.record_win(&record);
+            assert_eq!(c.journal.first_delivery, None);
+            assert_eq!(c.journal.filters_before_heat, None);
         }
-        c.complete();
-        c.record_win(&episode, &record);
-        assert_eq!(reload(&c).journal.first_delivery, Some(Cargo::Power));
-        let first = c.scene("first_supply").unwrap().lines;
-        for tick in record.at.iter_mut().flatten() {
-            *tick = 400 - *tick;
-        }
-        c.complete();
-        c.record_win(&episode, &record);
-        assert_eq!(c.completed.len(), 1);
-        assert_eq!(reload(&c).journal.first_delivery, Some(Cargo::Heat));
-        assert_ne!(first, c.scene("first_supply").unwrap().lines);
-        record.at.fill(Some(100));
-        c.record_win(&episode, &record);
-        assert_eq!(c.journal.first_delivery, None, "simultaneous arrivals");
     }
 
     #[test]
     fn the_crew_remembers_a_quarantine_without_claiming_the_target_was_guilty() {
         let mut c = at("conflicting_reports");
-        let episode = Host::new(c.clone(), 1, LinkQueue::default())
-            .unwrap()
-            .episode;
         c.complete();
         let mut record = Record::default();
-        c.record_win(&episode, &record);
+        c.record_win(&record);
         let stayed = c.scene(c.mission().id).unwrap();
         record.filings.push((1, 815));
-        c.record_win(&episode, &record);
+        c.record_win(&record);
         let filed = reload(&c).scene(c.mission().id).unwrap();
         assert_ne!(stayed.lines, filed.lines);
         assert!(filed.finding.contains("Kepler"));
@@ -510,21 +493,40 @@ mod tests {
         let cleared = reload(&c).scene(c.mission().id).unwrap();
         assert_eq!(cleared.lines[1].0, "Kepler");
         assert!(cleared.lines[1].1.contains("Ask me first"));
+        c.clear_filing(3);
+        let cleared = reload(&c).scene(c.mission().id).unwrap();
+        assert_eq!(cleared.lines[1].0, "Wegener");
+        assert_ne!(cleared.lines[0].0, cleared.lines[1].0);
     }
 
     #[test]
     fn the_field_book_never_fills_in_a_missing_personal_signal_receipt() {
+        let mut c = at("three_signals");
+        c.complete();
+        c.record_win(&Record::default());
+        let scene = reload(&c).scene("three_signals").unwrap();
+        assert!(scene.lines.iter().all(|(_, line)| !line.contains("I ran")));
+        for id in 0..=3 {
+            c.record_win(&Record {
+                last_signal: Some(id),
+                ..Default::default()
+            });
+            let scene = reload(&c).scene("three_signals").unwrap();
+            assert_ne!(scene.lines[0].0, scene.lines[1].0);
+            assert_eq!(
+                scene.lines[1].0,
+                crate::ui::words::scientist_name(id as usize)
+            );
+        }
+
         let mut c = at("far_shore");
-        let episode = Host::new(c.clone(), 1, LinkQueue::default())
-            .unwrap()
-            .episode;
         let mut record = Record {
             responders: vec![0, 2],
             repelled: true,
             ..Record::default()
         };
         c.complete();
-        c.record_win(&episode, &record);
+        c.record_win(&record);
         assert!(
             c.scene(c.mission().id)
                 .unwrap()
@@ -532,7 +534,7 @@ mod tests {
                 .contains("Margulis")
         );
         record.responders.pop();
-        c.record_win(&episode, &record);
+        c.record_win(&record);
         assert!(
             !c.scene(c.mission().id)
                 .unwrap()

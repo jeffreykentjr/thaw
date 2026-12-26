@@ -524,7 +524,7 @@ impl<'a> Offer<'a> {
             }
             ActionKind::Deposit => {
                 if deposit_options(self.obs).is_empty() {
-                    Err(Off::Unavailable("nothing to deposit here".into()))
+                    Err(Off::Unavailable(NO_DELIVERY.into()))
                 } else {
                     Ok(())
                 }
@@ -566,7 +566,7 @@ impl<'a> Offer<'a> {
                 {
                     Ok(())
                 } else {
-                    Err(Off::Unavailable("no teammate in reach to give to".into()))
+                    Err(Off::Unavailable(give_reason(self.obs).into()))
                 }
             }
             ActionKind::Note => {
@@ -1067,6 +1067,23 @@ pub fn take_options(obs: Option<&SeatObservation>) -> Vec<(Gesture, String)> {
             (Gesture::TakeRaw(*slot), what)
         })
         .collect()
+}
+
+pub(super) const EMPTY_PACK: &str = "pack empty. Finish gathering before walking back";
+pub(super) const NO_HANDOFF: &str = "bring raw cargo within reach of a teammate";
+pub(super) const NO_DELIVERY: &str = "nothing to deposit here";
+
+pub(super) fn give_reason(obs: Option<&SeatObservation>) -> &'static str {
+    if obs.is_some_and(|o| {
+        o.agent
+            .inventory
+            .iter()
+            .all(|s| s.item.is_none() || s.quantity <= 0.)
+    }) {
+        EMPTY_PACK
+    } else {
+        NO_HANDOFF
+    }
 }
 
 /// Every (teammate, raw slot) the seat can hand over, from `can_give_raw`:

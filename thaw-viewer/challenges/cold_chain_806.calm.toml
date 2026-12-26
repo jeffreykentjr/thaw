@@ -1,0 +1,8 @@
+# Five minutes to change scientists and recover from a missed handoff.
+max_ticks = 4500
+
+[outpost]
+# Heat lasts four minutes. One full delivery carries the crew to the
+# deadline, but a field suit processing its own ore takes too long.
+thermal = { initial_buffer = 18.0, buffer_max = 40.0, drain_rate = 0.005 }
+biofilter = { initial_buffer = 36.0, buffer_max = 40.0, drain_rate = 0.008 }

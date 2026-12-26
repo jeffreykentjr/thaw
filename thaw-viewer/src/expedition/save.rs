@@ -198,6 +198,40 @@ fn encode(host: &Host) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
+fn previous_mission(id: &str, level: Difficulty) -> Option<&'static campaign::Chapter> {
+    use campaign::{CHAPTERS, Chapter};
+    use std::sync::LazyLock;
+
+    // Only the files that changed since 0.2.0. The fingerprint must match
+    // the entire chapter, including its difficulty and shift schedules.
+    static NIGHT: LazyLock<Chapter> = LazyLock::new(|| Chapter {
+        config: include_str!("previous/night_shift.toml"),
+        calm: Some(include_str!("previous/night_shift.calm.toml")),
+        hard: Some(include_str!("previous/night_shift.hard.toml")),
+        ..*CHAPTERS.iter().find(|c| c.id == "night_shift").unwrap()
+    });
+    static BASIN: LazyLock<Chapter> = LazyLock::new(|| Chapter {
+        config: include_str!("previous/basin_breathes.toml"),
+        calm: Some(include_str!("previous/basin_breathes.calm.toml")),
+        hard: Some(include_str!("previous/basin_breathes.hard.toml")),
+        ..*CHAPTERS.iter().find(|c| c.id == "basin_breathes").unwrap()
+    });
+    static REPORTS: LazyLock<Chapter> = LazyLock::new(|| Chapter {
+        config: include_str!("previous/conflicting_reports.toml"),
+        calm: Some(include_str!("previous/conflicting_reports.calm.toml")),
+        ..*CHAPTERS
+            .iter()
+            .find(|c| c.id == "conflicting_reports")
+            .unwrap()
+    });
+    match (id, level) {
+        ("night_shift", _) => Some(&NIGHT),
+        ("basin_breathes", _) => Some(&BASIN),
+        ("conflicting_reports", _) => Some(&REPORTS),
+        _ => None,
+    }
+}
+
 fn restore(
     bytes: Vec<u8>,
     current: &Campaign,
@@ -242,8 +276,13 @@ fn restore(
         let entry = UNMARKED.iter().find(|(id, _)| *id == shift.mission)?;
         Some(entry.1)
     });
-    if saved != Some(config.mission().fingerprint(config.level()).as_str()) {
-        return Err(CHANGED.into());
+    let saved = saved.ok_or(CHANGED)?;
+    if saved != config.mission().fingerprint(config.level()) {
+        let prior = previous_mission(&shift.mission, config.level()).ok_or(CHANGED)?;
+        if saved != prior.fingerprint(config.level()) {
+            return Err(CHANGED.into());
+        }
+        config.restored = Some(prior);
     }
     // Keep all replay traffic, including selection changes, off the live link.
     let mut host = Host::new(config, generation, LinkQueue::default())?;
@@ -512,6 +551,55 @@ mod tests {
         }
         let again = restore(encode(&resumed).unwrap(), &current, 3, LinkQueue::default()).unwrap();
         same_state(&host, &again);
+    }
+
+    #[test]
+    fn saved_shifts_keep_their_original_targets_and_treatment_rules() {
+        for (id, level) in [
+            ("night_shift", Difficulty::Hard),
+            ("night_shift", Difficulty::Calm),
+            ("night_shift", Difficulty::Standard),
+            ("basin_breathes", Difficulty::Hard),
+            ("basin_breathes", Difficulty::Calm),
+            ("basin_breathes", Difficulty::Standard),
+            ("conflicting_reports", Difficulty::Standard),
+            ("conflicting_reports", Difficulty::Calm),
+            ("conflicting_reports", Difficulty::Hard),
+        ] {
+            let mut config = Campaign {
+                difficulty: level,
+                ..Campaign::default()
+            };
+            assert!(config.select(id));
+            let current = config.mission().fingerprint(level);
+            assert_eq!(config.second_reading(), id == "conflicting_reports");
+            config.restored = previous_mission(id, level);
+            let expected = config.mission().fingerprint(level);
+            assert_ne!(current, expected);
+            let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+            if id == "conflicting_reports" {
+                host.deal_reports(5).unwrap();
+            }
+            host.start_shift().unwrap();
+            for generation in 2..=3 {
+                host.advance().unwrap();
+                let next = restore(
+                    encode(&host).unwrap(),
+                    &Campaign::default(),
+                    generation,
+                    LinkQueue::default(),
+                )
+                .unwrap();
+                same_state(&host, &next);
+                assert_eq!(next.config.mission().fingerprint(level), expected);
+                assert!(!next.config.second_reading());
+                assert_eq!(next.report_shift, host.report_shift);
+                host = next;
+            }
+            let mut profile = host.config;
+            assert!(profile.select(id));
+            assert_eq!(profile.mission().fingerprint(level), current);
+        }
     }
 
     #[test]

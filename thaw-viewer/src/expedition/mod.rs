@@ -3,6 +3,7 @@
 mod basin;
 mod campaign;
 mod cinema;
+mod cold_chain;
 mod commands;
 mod crew;
 mod ear;
@@ -37,12 +38,15 @@ use thaw_sim::local::LocalGame;
 #[derive(Resource)]
 pub struct Expedition {
     pub settings: Campaign,
+    /// A resumed shift can use older fuel orders than the next briefing.
+    second_reading: bool,
     pub restart: bool,
     pub saving: bool,
     pub watching: bool,
     pub loading: bool,
     pub has_save: bool,
     pub fast: bool,
+    slowed: Option<&'static str>,
     duration: u64,
     /// When snow shuts a trail, from the mission file.
     snow: Vec<(u64, u64)>,
@@ -53,7 +57,7 @@ pub struct Expedition {
     /// The time the transport briefing gives for the ice to melt.
     ice_melt: Option<u64>,
     /// What each living patch must keep to seed its neighbors, by zone.
-    seeds: std::collections::BTreeMap<u32, f64>,
+    patches: std::collections::BTreeMap<u32, campaign::Patch>,
     /// Supply runs that snow stops, as `orders::cut_off` gives them.
     cut_off: Vec<(&'static str, usize)>,
     /// Where each supply order would go, as `orders::sites` gives them.
@@ -135,7 +139,7 @@ struct Host {
     notes: Vec<Option<Action>>,
     report_shift: Option<u64>,
     playing: bool,
-    wait_for_release: bool,
+    wait_for_release: Option<&'static str>,
     // The last alarm that fast-forward stopped for, or that began without it.
     heeded: Option<u64>,
     last_seen: bool,
@@ -234,7 +238,7 @@ impl Host {
                 .collect(),
             report_shift: None,
             playing: false,
-            wait_for_release: false,
+            wait_for_release: None,
             heeded: None,
             last_seen: false,
             ending: false,
@@ -262,13 +266,23 @@ impl Host {
         self.link.push(LinkEvent::Message(Box::new(msg)));
     }
 
-    fn hello(&mut self) {
-        let mut tools: Vec<_> = view::TOOLS
+    // A companion can hear a call even if the player only controls
+    // Fourier. A solo shift has no radio destination.
+    fn field_tools(&self) -> impl Iterator<Item = &'static str> {
+        let radio = self.episode.agent_count > 1;
+        view::TOOLS
             .iter()
+            .copied()
+            .filter(move |&name| radio || name != "send_message")
+    }
+
+    fn hello(&mut self) {
+        let radio = self.episode.agent_count > 1;
+        let mut tools: Vec<_> = self.field_tools()
             .map(|name| SeatTool {
-                name: (*name).into(),
+                name: name.into(),
                 description: name.replace('_', " "),
-                parameters: if *name == "send_message" {
+                parameters: if name == "send_message" {
                     json!({"type":"object","properties":{"kind":{"enum":commands::kinds(self.game.metadata())},"at_tick":{"default":"now"}}})
                 } else {
                     json!({"type":"object"})
@@ -298,8 +312,8 @@ impl Host {
                 interrupts: true,
                 queue_max: 0,
                 auto_wait_default: false,
-                messaging: true,
-                wake_on_message: true,
+                messaging: radio,
+                wake_on_message: radio,
                 wake_on_threat: true,
                 fogged: true,
                 reminder_s: 0.,
@@ -324,6 +338,18 @@ impl Host {
             system_prompt: self.config.mission().task.into(),
             tools,
         }));
+    }
+
+    /// Blight ends on success. Only the winning result confirms the
+    /// delivery rate has recovered, so use that tick for the medal.
+    fn winning_time(&self) -> Option<u64> {
+        if self.game.outcome()?.outcome != "win" {
+            return None;
+        }
+        if self.config.kind() == "blight" {
+            return Some(self.game.tick());
+        }
+        self.record.done(&self.episode)
     }
 
     fn publish(&mut self) {
@@ -376,10 +402,7 @@ impl Host {
                 pace,
             );
             let (cause, retry) = why.unzip();
-            let done = self
-                .record
-                .done(&self.episode)
-                .filter(|_| score.outcome == "win");
+            let done = self.winning_time();
             // The win is saved after this message, so count it here too.
             let mut campaign = self.config.clone();
             if let Some(done) = done {
@@ -451,11 +474,10 @@ impl Host {
         }));
         self.turn += 1;
         let mut tools = if self.playing {
-            view::TOOLS
+            self.field_tools().collect::<Vec<_>>()
         } else {
-            &["start_game", "select_scientist"]
-        }
-        .to_vec();
+            vec!["start_game", "select_scientist"]
+        };
         if self.playing && self.research.is_some() {
             tools.push(research::TOOL);
         }
@@ -618,15 +640,22 @@ impl Host {
                     }
                     return Ok("adjusted");
                 }
-                if turns
-                    && out
-                    && order.lane().is_some()
-                    && let Some(now) = &mut self.orders[k]
-                    && now.lane() != order.lane()
-                {
-                    now.last_trip();
-                    self.next[k] = Some(order);
-                    return Ok("next");
+                if let Some(now) = &mut self.orders[k] {
+                    let switch =
+                        turns && out && order.lane().is_some() && now.lane() != order.lane();
+                    // Switching the furnace from heat to construction mid-load
+                    // interrupts the conversion and leaves a kit in the pack.
+                    let build = self.rules >= crew::FINISH_TRIP
+                        && ((out && order.construction())
+                            || (now.construction() && order.lane().is_some()));
+                    if switch || build {
+                        order.mark_relay(obs);
+                        if out {
+                            now.last_trip();
+                        }
+                        self.next[k] = Some(order);
+                        return Ok("next");
+                    }
                 }
                 if !order.treats_another(self.selected) {
                     self.next[k] = None;
@@ -901,11 +930,14 @@ impl Host {
             return false;
         };
         let good = goal.item.observation_id();
-        views.iter().filter_map(|o| o.self_state.as_ref()).any(|s| {
-            s.inventory
-                .iter()
-                .any(|slot| slot.quantity > 0 && slot.item_type.as_deref() == Some(&*good))
-        })
+        let packed = views
+            .iter()
+            .filter_map(|o| o.self_state.as_ref())
+            .flat_map(|s| &s.inventory)
+            .filter(|slot| slot.item_type.as_deref() == Some(&*good))
+            .map(|slot| slot.quantity)
+            .sum::<u32>();
+        packed >= goal.required - goal.delivered
     }
 
     // A serious event drops the shift to normal speed. A held F does not
@@ -916,16 +948,16 @@ impl Host {
         let arriving = last_load && !self.last_seen;
         self.last_seen = last_load;
         if !held {
-            self.wait_for_release = false;
-            self.heeded = self.record.alarm;
-        } else if (self.record.signal_offer.is_some() && !self.record.repelled)
-            || self.record.alarm != self.heeded
-            || arriving
-        {
-            self.heeded = self.record.alarm;
-            self.wait_for_release = true;
+            self.wait_for_release = None;
+        } else if self.record.signal_offer.is_some() && !self.record.repelled {
+            self.wait_for_release = Some("Repel signal ready.");
+        } else if self.record.alarm != self.heeded {
+            self.wait_for_release = Some(self.record.alarm_reason);
+        } else if arriving {
+            self.wait_for_release = Some("Last delivery ready.");
         }
-        held && !self.wait_for_release
+        self.heeded = self.record.alarm;
+        held && self.wait_for_release.is_none()
     }
 
     fn advance_due(&mut self, fast: bool) -> Result<(), String> {
@@ -1006,6 +1038,7 @@ impl Host {
                     self.episode.outpost.zone_id,
                     obs,
                     handing,
+                    self.config.second_reading(),
                     &mut self.orders[k],
                 );
             } else if k >= self.granted && self.rules > 1 {
@@ -1155,6 +1188,7 @@ impl Host {
                 batch.push((k as u32, report));
             }
         }
+        let had_relay = self.record.relay;
         self.game.step(batch)?;
         self.answer_sends();
         self.record.watch(
@@ -1168,13 +1202,55 @@ impl Host {
         }
         // Fast time stops while there is still time to walk home.
         let tick = self.game.tick();
+        // On these solo supply routes, home is where players decide whether
+        // to switch reserves or head back out of radio range. Do not stop
+        // partway through unloading a pack or for another scientist's cargo.
+        if self.config.kind() == "reconnect_expedition" && self.record.relay && !had_relay {
+            self.record
+                .warn(tick, "Relay online. Check who can hear you.");
+        }
+        if matches!(
+            self.config.kind(),
+            "reconnect_expedition" | "one_more_reading"
+        ) && self.record.alarm != Some(tick)
+        {
+            let selected = &self.game.observations()[self.selected as usize];
+            if selected.last_action_outcome.as_ref().is_some_and(|r| {
+                r.outcome_tick == tick
+                    && r.result == "success"
+                    && r.action_executed.action_type == "deposit"
+            }) && selected
+                .self_state
+                .as_ref()
+                .is_some_and(|s| s.inventory.iter().all(|slot| slot.quantity == 0))
+            {
+                self.record
+                    .warn(tick, "Pack delivered. Check the next trip.");
+            }
+        }
         if (self.landing).is_some_and(|l| tick + campaign::WARNING == l.tick) {
-            self.record.alarm = Some(tick);
+            self.record.warn(tick, "Time to call the crew home.");
+        } else if self.surges.iter().any(|(start, _)| *start == tick + 120) {
+            // The briefing publishes these times. Leave room to cancel a dig.
+            let warning = if self.episode.exposure.is_some() {
+                "Surge coming. Check exposure before digging."
+            } else {
+                "Growth surge coming. Check the map for affected sites."
+            };
+            self.record.warn(tick, warning);
         }
         self.memory
             .remember(&self.game.observations()[..self.granted]);
         Ok(())
     }
+}
+
+/// A solo shift and a command shift both have no automatic companions.
+/// Only offer Tab when the current player controls another suit.
+pub(crate) fn can_switch_scientists(obs: &thaw_protocol::SeatObservation) -> bool {
+    obs.controlled_scientists
+        .iter()
+        .any(|s| s.scientist != obs.agent.id)
 }
 
 fn unlocked(obs: &Observation) -> &[String] {
@@ -1188,18 +1264,20 @@ pub fn install(app: &mut App) -> SeatLink {
     let settings = Campaign::load();
     app.insert_resource(Expedition {
         settings,
+        second_reading: false,
         restart: true,
         saving: false,
         watching: false,
         loading: false,
         has_save: save::exists(),
         fast: false,
+        slowed: None,
         duration: 0,
         snow: Vec::new(),
         surges: Vec::new(),
         landing: None,
         ice_melt: None,
-        seeds: Default::default(),
+        patches: Default::default(),
         cut_off: Vec::new(),
         sites: Vec::new(),
         calls: None,
@@ -1233,6 +1311,11 @@ fn forecast(
     mut desk: Option<ResMut<crate::seat::controls::SeatDesk>>,
 ) {
     let Some(mut seat) = seat else { return };
+    if let Some(desk) = &mut desk
+        && desk.notice.is_some()
+    {
+        desk.refresh_cargo_notice(&seat);
+    }
     if seat.read_only != expedition.watching {
         seat.read_only = expedition.watching;
     }
@@ -1257,8 +1340,10 @@ fn forecast(
     } else {
         expedition.calls
     };
-    if seat.calls != calls {
+    let show_reach = expedition.settings.kind() == "reconnect_expedition" || calls.is_some();
+    if seat.calls != calls || seat.show_reach != show_reach {
         seat.calls = calls;
+        seat.show_reach = show_reach;
     }
     if !seat.dispatched && expedition.record.dispatched {
         // A saved shift already has a destination when the desk first opens.
@@ -1290,24 +1375,55 @@ fn forecast(
     });
     let take_loads =
         (settings.kind() == "conflicting_reports").then_some(expedition.record.hand_over);
-    let offers = (settings.water(), benches, field_site, take_loads);
+    let crystal_spares = settings.kind() == "aftershock";
+    if (crystal_spares || settings.kind() == "far_shore")
+        && let Some(desk) = &mut desk
+    {
+        desk.offer_site_actions(&seat);
+    }
+    let offers = (
+        settings.water(),
+        benches,
+        field_site,
+        take_loads,
+        crystal_spares,
+    );
     if offers
         != (
             seat.water,
             seat.benches.clone(),
             seat.field_site.clone(),
             seat.take_loads,
+            seat.crystal_spares,
         )
     {
-        (seat.water, seat.benches, seat.field_site, seat.take_loads) = offers;
+        (
+            seat.water,
+            seat.benches,
+            seat.field_site,
+            seat.take_loads,
+            seat.crystal_spares,
+        ) = offers;
         if let Some(desk) = &mut desk {
             desk.relabel(&seat);
         }
     }
-    if seat.cut_off != expedition.cut_off
+    let harvest = seat
+        .latest
+        .as_ref()
+        .filter(|_| settings.kind() == "living_colony")
+        .map(|v| guide::harvest(&expedition.patches, &v.obs));
+    if seat.harvest != harvest
+        || seat.cut_off != expedition.cut_off
         || seat.dose != expedition.dose
         || seat.sites != expedition.sites
     {
+        // A single filter trip starts at one load. A full pack can
+        // strip the colony, so it takes an explicit choice here.
+        if seat.harvest.is_none() && harvest.is_some() {
+            seat.loads = Some(1);
+        }
+        seat.harvest = harvest;
         seat.cut_off = expedition.cut_off.clone();
         seat.dose = expedition.dose;
         seat.sites = expedition.sites.clone();
@@ -1387,9 +1503,10 @@ fn run(
         if camera.mode.is_ego() {
             camera.toggle_ego();
         }
-        let preview = *screen == Screen::Title
-            && !expedition.loading
-            && host.as_ref().as_ref().is_some_and(|h| !h.playing);
+        // A finished shift still has a usable scene behind the briefing.
+        // Keep it while the player chooses. Publishing a new session here
+        // covers the menu until that chapter's terrain is ready.
+        let preview = *screen == Screen::Title && !expedition.loading && host.is_some();
         let generation = host.as_ref().as_ref().map_or(1, |h| h.generation + 1);
         link.outbox.clear();
         link.queue.drain();
@@ -1415,14 +1532,12 @@ fn run(
             Ok(mut h) => {
                 if loading {
                     expedition.settings = Campaign {
+                        restored: None,
                         night: expedition.settings.night,
                         ..h.config.clone()
                     };
                     *screen = Screen::Play;
                 }
-                // Building a local host is cheap. Keep the current 3D scene
-                // alive while choosing a chapter or seed, and install the
-                // selected map only once when the player presses Start.
                 if h.playing && !expedition.watching {
                     expedition.settings.started(&h.config);
                 }
@@ -1432,6 +1547,7 @@ fn run(
                     h.publish();
                 }
                 phase.0 = 0.;
+                expedition.second_reading = h.config.second_reading();
                 expedition.duration = h.episode.max_ticks.unwrap_or_default();
                 expedition.snow = h.config.snow();
                 expedition.snow_site = h.config.snow_site();
@@ -1444,8 +1560,13 @@ fn run(
                 };
                 let info = h.game.metadata();
                 expedition.calls = ear::counted(info).then_some(info.outpost.zone_id);
-                expedition.seeds = h.config.seeds();
-                seeds.0.clone_from(&expedition.seeds);
+                expedition.patches = h.config.patches();
+                seeds.0 = expedition
+                    .patches
+                    .iter()
+                    .map(|(&id, p)| (id, p.keep))
+                    .collect();
+                expedition.slowed = None;
                 expedition.record = h.record.clone();
                 expedition.can_end = false;
                 expedition.ending = false;
@@ -1512,11 +1633,14 @@ fn run(
                 h.playing = false;
             }
             dirty |= h.game.tick() != before;
-            if fast && (h.wait_for_release || !h.playing || h.game.outcome().is_some()) {
+            if fast && (h.wait_for_release.is_some() || !h.playing || h.game.outcome().is_some()) {
                 expedition.fast = false;
             }
         }
         phase.0 = h.due as f32;
+    }
+    if expedition.slowed != h.wait_for_release {
+        expedition.slowed = h.wait_for_release;
     }
     if h.selected != previous && h.config.kind() == "far_shore" {
         camera.change_seat();
@@ -1595,10 +1719,17 @@ fn run(
         }
         if h.game.outcome().is_some_and(|o| o.outcome == "win") {
             expedition.settings.complete();
-            if let Some(done) = h.record.done(&h.episode) {
-                expedition.settings.keep_best(done);
+            if let Some(done) = h.winning_time() {
+                if h.config.restored.is_some() {
+                    let mut prior = expedition.settings.clone();
+                    prior.restored = h.config.restored;
+                    prior.keep_best(done);
+                    expedition.settings.best = prior.best;
+                } else {
+                    expedition.settings.keep_best(done);
+                }
             }
-            expedition.settings.record_win(&h.episode, &h.record);
+            expedition.settings.record_win(&h.record);
             if h.config.kind() == "conflicting_reports"
                 && let Some(score) = h.game.outcome()
                 && let Some(&(id, _)) = h.record.filings.iter().find(|&&(id, at)| {

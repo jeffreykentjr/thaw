@@ -104,6 +104,8 @@ pub struct Beat {
     pub surface: Option<GatherSurface>,
     /// The resource lane for its color: the node's, or the cargo's.
     pub lane: &'static str,
+    /// Occupied slot handed over from the pack in the preceding observation.
+    pub(crate) handoff: Option<usize>,
     /// The zone the scientist was in.
     pub zone: Option<u32>,
     /// A gather that throws sparks: the first at its node in `REARM`
@@ -300,6 +302,30 @@ fn nearest_node(map: &MapData, a: &AgentFrame) -> Option<u64> {
             d(p).total_cmp(&d(q)).then(p.id.cmp(&q.id))
         })
         .map(|n| n.id)
+}
+
+/// A deposit removes one whole stack. A second change could be spoilage or
+/// another action between observations, so leave the model unspecified then.
+fn handed_over(prev: &Watch, k: usize, actor: &AgentFrame) -> Option<usize> {
+    let own = *prev.own.get(k)?;
+    if own != actor.own_action_observed
+        || (own && !(actor.own_inventory_complete && *prev.inventory_complete.get(k)?))
+        || actor.last_result.as_deref() != Some("success")
+    {
+        return None;
+    }
+    removed_stack(prev.carrying.get(k)?, &actor.carrying)
+}
+
+/// A delivery or direct handoff takes exactly one intact stack.
+pub(crate) fn removed_stack(before: &[String], after: &[String]) -> Option<usize> {
+    if before.len() != after.len() + 1 {
+        return None;
+    }
+    // Take the outermost tub if several identical stacks could have left.
+    (0..before.len())
+        .rev()
+        .find(|&i| before[..i] == after[..i] && before[i + 1..] == after[i..])
 }
 
 fn cargo_lane(carrying: &[String]) -> &'static str {
@@ -638,7 +664,14 @@ impl DerivedTable for BeatTable {
                         .then(|| node_id(target.as_deref()).or_else(|| nearest_node(map, a)))
                         .flatten()
                 };
-                let lane = if own_gather {
+                let handoff = if kind == BeatKind::Deposit {
+                    handed_over(&prev, k, a)
+                } else {
+                    None
+                };
+                let lane = if kind == BeatKind::Deposit {
+                    handoff.map_or("", |i| cargo_lane(&prev.carrying[k][i..]))
+                } else if own_gather {
                     match a.gather_receipt.as_ref().map(|r| r.material) {
                         Some(ContactMaterial::Crystal) => "power",
                         Some(ContactMaterial::Ore) => "thermal",
@@ -715,6 +748,7 @@ impl DerivedTable for BeatTable {
                         .then(|| a.gather_receipt.as_ref()?.surface)
                         .flatten(),
                     lane,
+                    handoff,
                     zone: a.zone,
                     burst,
                     result,
@@ -781,6 +815,7 @@ impl DerivedTable for BeatTable {
                         node,
                         surface: observed.surface,
                         lane,
+                        handoff,
                         zone: a.zone,
                         burst,
                         result,
@@ -977,6 +1012,7 @@ pub(crate) fn gather_surface(
         node: Some(id),
         surface: None,
         lane: "",
+        handoff: None,
         zone: Some(node.zone_id),
         burst: false,
         result: false,
@@ -1001,10 +1037,21 @@ pub(crate) fn gather_surface(
         true,
     )?;
     let (eye, approach) = if !crate::art::presentation::replaces_resource(&node.resource_type) {
-        crate::ego::gather_surface_approach(replay, Some(fog), node, from.xz(), heading)
+        crate::ego::gather_surface_approach(replay, Some(fog), node, from.xz(), heading, tick)
             .map_or((eye, None), |(surface, approach)| (surface, Some(approach)))
     } else {
         (eye, None)
+    };
+    // The map uses the face nearest the scientist, independent of the helmet
+    // heading. Keep custom assets on their own authored contact points.
+    let world = if approach.is_some() {
+        let ground = |p| visible_ground_height(p, &known, replay);
+        crate::art::work_surface::resource_from(replay, node, ground, from.xz())
+            .map_or(world, |point| {
+                crate::art::work_surface::at_growth(replay, node, tick, ground, point)
+            })
+    } else {
+        world
     };
     (at.is_finite() && world.is_finite() && eye.is_finite()).then_some(GatherSurface {
         at,
@@ -1772,9 +1819,10 @@ pub(super) fn play_beats(
                 .agents
                 .get(k)
                 .is_some_and(|a| verb(&a.action) == "move");
-            (!walking).then_some((beat.kind, beat.event_tick, u, target, eye.is_some()))
+            (!walking).then_some((beat, u, target, eye.is_some()))
         })();
-        if let Some((kind, event_tick, u, target, eye)) = played {
+        if let Some((beat, u, target, eye)) = played {
+            let (kind, event_tick) = (beat.kind, beat.event_tick);
             if let Some(slot) = targets.as_deref_mut().and_then(|t| t.0.get_mut(k)) {
                 *slot = Some((kind, event_tick, target));
             }
@@ -1791,7 +1839,9 @@ pub(super) fn play_beats(
                     kind,
                     target,
                     weight: crate::art::motion_plan::reach_weight(u),
-                    cargo: crate::art::motion_plan::cargo_to_hand(kind, u),
+                    cargo: beat
+                        .handoff
+                        .map(|i| (i, crate::art::motion_plan::cargo_to_hand(kind, u))),
                 });
             }
             // The squash is not applied: a non-uniform scale on the suit

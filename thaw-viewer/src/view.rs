@@ -223,6 +223,25 @@ fn spawn_camera(mut commands: Commands, rig: Res<CameraRig>) {
     }
 }
 
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+fn opening_clearance(shelf: Vec2, window: Vec2) -> Vec2 {
+    // Center-relative pixels, y up. Allow room for the name under the ring.
+    let left = (window.x * 0.35).min(445.) - window.x * 0.5;
+    let bottom = (window.y * 0.4).min(280.) - window.y * 0.5;
+    (Vec2::new(left, bottom) - shelf).clamp(Vec2::ZERO, window * Vec2::new(0.10, 0.065))
+}
+
+#[cfg(all(test, feature = "expedition", not(target_arch = "wasm32")))]
+#[test]
+fn opening_ring_clears_the_log_and_lesson_in_a_short_window() {
+    let window = Vec2::new(1152., 648.);
+    let shelf = Vec2::new(285., 428.);
+    let shift = opening_clearance(Vec2::new(shelf.x - 576., 324. - shelf.y), window);
+    assert!(shelf.x + shift.x - 35. > 319.);
+    assert!(shelf.y - shift.y + 60. < 471.);
+    assert_eq!(opening_clearance(Vec2::ZERO, window), Vec2::ZERO);
+}
+
 #[allow(clippy::too_many_arguments)]
 fn fit_camera(
     #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))] briefing: (
@@ -296,6 +315,23 @@ fn fit_camera(
     #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
     let offset_px = if at_title {
         Vec2::Y * (h * 0.125)
+    } else {
+        offset_px
+    };
+    // In First supply the first click is on Rime Shelf. Keep its marker
+    // beside the crew log and above the lesson even in a short window.
+    // Fit from the full map so panning and zooming never chase the marker.
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    let offset_px = if !at_title
+        && briefing
+            .0
+            .as_ref()
+            .is_some_and(|exp| exp.settings.kind() == "first_supply")
+        && let Some(shelf) = replay.map.zones.iter().find(|z| z.id == 107)
+    {
+        let delta = Vec2::new(shelf.x, shelf.y) - (bounds.min + bounds.max) / 2.;
+        let position = rig.project_delta(delta) / scale + offset_px;
+        offset_px + opening_clearance(position, Vec2::new(w, h))
     } else {
         offset_px
     };

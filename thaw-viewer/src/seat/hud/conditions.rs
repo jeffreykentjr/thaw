@@ -213,30 +213,60 @@ fn site_label(air: &Air, obs: &SeatObservation, id: u32, pace: f32) -> String {
         } else if r.clearing {
             ", clearing".into()
         } else {
-            String::new()
+            ", costs filters".into()
         };
         lines.push(format!("Air {}% dirty{state}", dirt(r.level)));
     }
     lines.join("\n")
 }
 
-/// The time to the next surge the briefing gave for a site. Once the ground is
-/// seen to surge, only that.
-fn surge(due: &[(u64, Vec<u32>)], obs: &SeatObservation, id: u32, pace: f32) -> Option<String> {
-    let zone = obs.world.iter().find(|z| z.zone_id == Some(id));
-    let now = zone.and_then(|z| {
-        let (activity, thaw) = (z.biosphere_activity?, z.thaw_level?);
-        Some(crate::worldstate::surging(activity as f32, thaw as f32))
-    });
-    if now.is_some_and(|s| s > 0.) {
-        return Some("Surging".into());
+/// The map labels every site. The helmet warns only about the ground underfoot
+/// or the next stop on the trail.
+enum SurgeLabel {
+    Map(u32),
+    Helmet,
+}
+
+fn surge(
+    due: &[(u64, Vec<u32>)],
+    ep: &SeatEpisode,
+    obs: &SeatObservation,
+    label: SurgeLabel,
+    pace: f32,
+) -> Option<String> {
+    let (id, what) = match label {
+        SurgeLabel::Map(id) => (id, "Surge"),
+        SurgeLabel::Helmet => match obs.agent.location.as_ref() {
+            Some(l) if l.kind == "on_route" => (l.heading_to_zone?, "Surge ahead"),
+            loc => (
+                loc.and_then(|l| l.zone_id).or(obs.agent.zone)?,
+                "Surge here",
+            ),
+        },
+    };
+    if matches!(label, SurgeLabel::Map(_)) {
+        let zone = obs.world.iter().find(|z| z.zone_id == Some(id));
+        let now = zone.and_then(|z| {
+            let (activity, thaw) = (z.biosphere_activity?, z.thaw_level?);
+            Some(crate::worldstate::surging(activity as f32, thaw as f32))
+        });
+        if now.is_some_and(|s| s > 0.) {
+            return Some("Surging".into());
+        }
     }
     let next = due
         .iter()
         .filter(|(from, at)| *from > obs.tick && at.contains(&id))
         .map(|(from, _)| from - obs.tick)
         .min()?;
-    Some(format!("Surge in {}", words::span_about(next, pace)))
+    if matches!(label, SurgeLabel::Helmet) && next as f32 > 10. * pace {
+        return None;
+    }
+    let mut warning = format!("{what} in {}", words::span_about(next, pace));
+    if ep.exposure.is_some() && next as f32 <= 5. * pace {
+        warning.push_str("\nMoss exposure doubles");
+    }
+    Some(warning)
 }
 
 /// A leviathan the briefing gave a time for, until it lands. Then it is there
@@ -270,6 +300,7 @@ pub(super) fn surroundings(obs: &SeatObservation, pace: f32) -> Option<String> {
     allow(dead_code)
 )]
 pub(super) enum Condition {
+    HelmetSurge,
     Weather,
     Filters,
     Noise,
@@ -325,14 +356,24 @@ fn lines(
     seat: Res<SeatRes>,
     air: Res<Air>,
     ground: Res<Ground>,
+    rig: Option<Res<crate::camera::CameraRig>>,
     mut rows: Query<(&Condition, &mut Text, &mut Node)>,
 ) {
     let (Some(hello), Some(view)) = (seat.hello.as_ref(), seat.latest.as_ref()) else {
         return;
     };
     let pace = hello.arm.pace_tps as f32;
+    let helmet = rig.is_some_and(|r| r.mode.is_ego());
     for (row, mut text, mut node) in &mut rows {
         let words = match row {
+            Condition::HelmetSurge if helmet => surge(
+                &seat.surges,
+                &hello.episode,
+                &view.obs,
+                SurgeLabel::Helmet,
+                pace,
+            ),
+            Condition::HelmetSurge => None,
             Condition::Weather => exposure_to_weather(&view.obs, pace),
             Condition::Filters => filter_drain(&air, &hello.episode, view.obs.tick, pace),
             Condition::Noise => ground.noise(&view.obs),
@@ -380,6 +421,123 @@ fn map_label(fonts: &crate::ui::UiFonts, place: Place, words: String, ink: Color
     )
 }
 
+/// Who the selected scientist can reach from here. The radio supplies
+/// recipients, not a radius. Never put a listening teammate on the map
+/// just because the radio can reach them through the fog.
+fn reach(ep: &SeatEpisode, obs: &SeatObservation) -> Option<(Place, String, Color)> {
+    let place = match obs.agent.location.as_ref().and_then(|l| l.route_id) {
+        Some(id) => Place::Trail(id),
+        None => Place::Site(obs.agent.zone?),
+    };
+    let offer = obs.available_actions.can_send_message.as_ref()?;
+    let heard: Vec<_> = obs
+        .team
+        .iter()
+        .filter_map(|mate| mate.agent_id)
+        .filter(|&id| id != obs.agent.id && offer.agents_in_comm_range.contains(&id))
+        .map(|id| words::scientist_name(id as usize))
+        .collect();
+    let count = heard.len();
+    let crew = ep.agent_count.saturating_sub(1) as usize;
+    let (label, ink) = if count == 0 {
+        ("Radio out of range".into(), color::AMBER)
+    } else if count == crew {
+        (format!("Radio reaches all {count}"), color::OK)
+    } else {
+        (format!("In range: {}", heard.join(", ")), color::AMBER)
+    };
+    Some((place, label, ink))
+}
+
+/// The simulator assigns a structure to the closest site. Only show
+/// operational status for a relay the crew can currently see.
+fn relay_site(ep: &SeatEpisode, relay: &thaw_protocol::seat::SeatStructureView) -> Option<u32> {
+    if relay.structure_type != "CommRelay" {
+        return None;
+    }
+    let distance = |z: &thaw_protocol::seat::SeatZone| {
+        (z.position.x - relay.position.x).hypot(z.position.y - relay.position.y)
+    };
+    ep.zones
+        .iter()
+        .min_by(|a, b| distance(a).total_cmp(&distance(b)))
+        .map(|z| z.zone_id)
+}
+
+/// A cracked relay can still carry calls. The mission sets the health
+/// target, but only a relay in the current view supplies a reading.
+fn relay_lines(
+    ep: &SeatEpisode,
+    obs: &SeatObservation,
+    show_reach: bool,
+) -> impl Iterator<Item = MapLine> {
+    use thaw_protocol::seat::SeatScenarioGoal;
+    use thaw_protocol::types::StructureType;
+    obs.visible_structures.iter().filter_map(move |relay| {
+        let id = relay_site(ep, relay)?;
+        let target = ep
+            .scenario_goal_groups
+            .iter()
+            .flat_map(|g| &g.goals)
+            .find_map(|goal| match goal {
+                SeatScenarioGoal::MaintainStructureHealth {
+                    structure: StructureType::CommRelay,
+                    zone_id,
+                    min_health_fraction,
+                } if *zone_id == id => Some(*min_health_fraction),
+                _ => None,
+            });
+        if !show_reach && target.is_none() {
+            return None;
+        }
+        let state = if relay.operational {
+            "online"
+        } else {
+            "offline"
+        };
+        let ink = if relay.operational && relay.health_fraction >= target.unwrap_or(1.) {
+            color::OK
+        } else {
+            color::AMBER
+        };
+        let health = words::percent(relay.health_fraction);
+        Some((
+            Place::Site(id),
+            format!("Relay {state}, {health} health"),
+            ink,
+        ))
+    })
+}
+
+fn harvest_label(bank: &super::super::state::Harvest, tick: u64, pace: f32) -> String {
+    let mut label = match bank.spare {
+        0 => "No safe loads".into(),
+        1 => "1 safe load".into(),
+        n => format!("{n} safe loads"),
+    };
+    if let Some(at) = bank.next_tick.filter(|&at| at > tick) {
+        let time = words::span(at - tick, pace);
+        label.push_str(&format!("\nNext in {time} if untouched"));
+    }
+    label
+}
+
+type MapLine = (Place, String, Color);
+
+/// Keep a single label at each site or trail. A warning takes precedence.
+fn add_line(wanted: &mut Vec<MapLine>, (place, line, ink): MapLine) {
+    match wanted.iter_mut().find(|(p, ..)| *p == place) {
+        Some((_, words, current)) => {
+            words.push('\n');
+            words.push_str(&line);
+            if ink == color::AMBER {
+                *current = ink;
+            }
+        }
+        None => wanted.push((place, line, ink)),
+    }
+}
+
 /// A site's label sits under its name and a trail's past the middle of the
 /// trail. Each exists only while it has something to say.
 #[allow(clippy::too_many_arguments)]
@@ -407,28 +565,47 @@ fn map_labels(
     for zone in &ep.zones {
         let mut more = ground.label(ep, zone.zone_id, view.obs.tick, pace, choosing);
         let due = landing(seat.landing, view.obs.tick, zone.zone_id, pace);
-        for words in surge(&seat.surges, &view.obs, zone.zone_id, pace)
-            .into_iter()
-            .chain(due)
+        for words in surge(
+            &seat.surges,
+            ep,
+            &view.obs,
+            SurgeLabel::Map(zone.zone_id),
+            pace,
+        )
+        .into_iter()
+        .chain(due)
         {
             more.losing = true;
             more.text = [words, more.text].join("\n").trim_end().into();
         }
-        if more.text.is_empty() {
-            continue;
-        }
         let place = Place::Site(zone.zone_id);
-        match wanted.iter_mut().find(|(p, ..)| *p == place) {
-            Some((_, words, _)) => *words = format!("{words}\n{}", more.text),
-            None => {
-                let ink = if more.losing {
-                    color::AMBER
-                } else {
-                    color::INK
-                };
-                wanted.push((place, more.text, ink));
-            }
+        if !more.text.is_empty() {
+            let ink = if more.losing {
+                color::AMBER
+            } else {
+                color::INK
+            };
+            add_line(&mut wanted, (place, more.text, ink));
         }
+        if let Some(bank) = seat.harvest.as_ref().and_then(|h| h.get(&zone.zone_id)) {
+            let ink = if bank.spare == 0 {
+                color::AMBER
+            } else {
+                color::OK
+            };
+            add_line(
+                &mut wanted,
+                (place, harvest_label(bank, view.obs.tick, pace), ink),
+            );
+        }
+    }
+    for line in relay_lines(ep, &view.obs, seat.show_reach) {
+        add_line(&mut wanted, line);
+    }
+    if seat.show_reach
+        && let Some(line) = reach(ep, &view.obs)
+    {
+        add_line(&mut wanted, line);
     }
     for (label, place, mut text, mut ink, parent) in &mut shown {
         match wanted.iter().position(|(p, ..)| p == place) {
@@ -652,7 +829,10 @@ mod tests {
             filter_drain(&air, &ep, obs.tick, PACE).unwrap(),
             "Dirty air at Vent Ridge\ndrains the filters"
         );
-        assert_eq!(site_label(&air, &obs, 1, PACE), "Air 50% dirty");
+        assert_eq!(
+            site_label(&air, &obs, 1, PACE),
+            "Air 50% dirty, costs filters"
+        );
         obs.tick = 330;
         obs.world[0].extraction_pollution = Some(0.4);
         air.read("a", &obs);
@@ -673,6 +853,96 @@ mod tests {
     }
 
     #[test]
+    fn relay_health_and_radio_service_are_separate_and_need_a_current_sighting() {
+        use thaw_protocol::seat::{SeatScenarioGoal, SeatScenarioGoalGroup, SeatStructureView};
+        use thaw_protocol::types::StructureType;
+        let (mut ep, mut obs) = quiet();
+        let ridge = ep.zones.last_mut().unwrap();
+        ridge.position.x += 100.;
+        obs.visible_structures = vec![SeatStructureView {
+            structure_id: 7,
+            position: ridge.position.clone(),
+            structure_type: "CommRelay".into(),
+            health_fraction: 0.65,
+            operational: true,
+        }];
+        ep.scenario_goal_groups.clear();
+        assert!(relay_lines(&ep, &obs, false).next().is_none());
+        let cracked: MapLine = (
+            Place::Site(1),
+            "Relay online, 65% health".into(),
+            color::AMBER,
+        );
+        assert_eq!(relay_lines(&ep, &obs, true).next().as_ref(), Some(&cracked));
+
+        ep.scenario_goal_groups.push(SeatScenarioGoalGroup {
+            any_of: false,
+            goals: vec![SeatScenarioGoal::MaintainStructureHealth {
+                structure: StructureType::CommRelay,
+                zone_id: 1,
+                min_health_fraction: 0.85,
+            }],
+        });
+        assert_eq!(relay_lines(&ep, &obs, false).collect::<Vec<_>>(), [cracked]);
+        obs.visible_structures[0].health_fraction = 0.90;
+        assert_eq!(
+            relay_lines(&ep, &obs, false).next(),
+            Some((Place::Site(1), "Relay online, 90% health".into(), color::OK))
+        );
+        obs.visible_structures[0].operational = false;
+        assert_eq!(
+            relay_lines(&ep, &obs, true).collect::<Vec<_>>(),
+            [(
+                Place::Site(1),
+                "Relay offline, 90% health".into(),
+                color::AMBER
+            )]
+        );
+        // A goal reading alone cannot place a relay on the map.
+        obs.scenario_structure_health_progress =
+            Some(vec![thaw_protocol::wire::ScenarioStructureHealthProgress {
+                structure: StructureType::CommRelay,
+                zone_id: 1,
+                present: true,
+                health_fraction: 0.90,
+                required_fraction: 0.85,
+            }]);
+        obs.visible_structures.clear();
+        assert!(relay_lines(&ep, &obs, false).next().is_none());
+        assert!(relay_lines(&ep, &obs, true).next().is_none());
+    }
+
+    #[test]
+    fn a_call_names_only_listeners_and_tracks_the_selected_scientist() {
+        let (mut ep, mut obs) = quiet();
+        ep.agent_count = 4;
+        obs.agent.id = 0;
+        let mate = &mut obs.team[0];
+        mate.agent_id = Some(1);
+        mate.in_view = Some(false);
+        mate.zone = None;
+        obs.available_actions.can_send_message = Some(thaw_protocol::seat::SeatSendInfo {
+            bandwidth_remaining: Some(1.),
+            agents_in_comm_range: vec![1],
+        });
+        let (place, label, _) = reach(&ep, &obs).unwrap();
+        assert_eq!(place, Place::Site(1));
+        assert_eq!(label, "In range: Kepler");
+        walk(&mut obs, 1., None);
+        obs.available_actions
+            .can_send_message
+            .as_mut()
+            .unwrap()
+            .agents_in_comm_range
+            .clear();
+        let (place, label, _) = reach(&ep, &obs).unwrap();
+        assert!(matches!(place, Place::Trail(_)));
+        assert_eq!(label, "Radio out of range");
+        obs.available_actions.can_send_message = None;
+        assert!(reach(&ep, &obs).is_none());
+    }
+
+    #[test]
     fn the_station_counts_down_to_a_landing_until_it_happens() {
         let told = |tick, id| landing(Some((1250, 100)), tick, id, 30.);
         assert_eq!(told(950, 100).unwrap(), "Leviathan lands in 10 s");
@@ -684,29 +954,67 @@ mod tests {
     #[test]
     fn a_site_counts_down_to_a_surge_and_then_shows_only_what_is_seen() {
         let due = vec![(400, vec![100, 135]), (1300, vec![135])];
-        let mut obs = fixtures::session()
-            .into_iter()
-            .find_map(|m| match m {
-                thaw_protocol::SeatServerMessage::View(v) => Some(v.obs),
-                _ => None,
-            })
-            .unwrap();
+        let (mut ep, mut obs) = quiet();
+        ep.exposure = Some(thaw_protocol::seat::SeatExposure {
+            onset: 1.,
+            treatment: None,
+        });
         let mut told = |tick: u64, id: u32, activity: f64| {
             obs.tick = tick;
             obs.world = serde_json::from_value(serde_json::json!([
                 {"zone_id": 135, "thaw_level": 0.85, "biosphere_activity": activity, "resources": []}
             ]))
             .unwrap();
-            surge(&due, &obs, id, 30.)
+            surge(&due, &ep, &obs, SurgeLabel::Map(id), PACE)
         };
         assert_eq!(told(100, 135, 0.5).unwrap(), "Surge in 10 s");
         assert_eq!(told(100, 100, 0.5).unwrap(), "Surge in 10 s");
         assert_eq!(told(100, 107, 0.5), None);
+        assert_eq!(
+            told(250, 135, 0.5).unwrap(),
+            "Surge in 5 s\nMoss exposure doubles"
+        );
         // The time has come and the ground is quiet, so it says nothing of it.
         assert_eq!(told(400, 100, 0.5), None);
         assert_eq!(told(400, 135, 0.5).unwrap(), "Surge in 30 s");
         // One the briefing never mentioned shows as soon as it is seen.
         assert_eq!(told(50, 135, 1.0).unwrap(), "Surging");
         assert_eq!(told(1400, 135, 0.5), None);
+    }
+
+    #[test]
+    fn helmet_warns_only_about_an_announced_surge_here_or_ahead() {
+        let (mut ep, mut obs) = quiet();
+        ep.exposure = None;
+        obs.world.clear();
+        let due = [(600, vec![1])];
+        let warning = |obs: &SeatObservation| surge(&due, &ep, obs, SurgeLabel::Helmet, PACE);
+        obs.tick = 299;
+        assert_eq!(warning(&obs), None);
+        obs.tick = 300;
+        assert_eq!(warning(&obs).unwrap(), "Surge here in 10 s");
+        assert_eq!(surge(&[], &ep, &obs, SurgeLabel::Helmet, PACE), None);
+        walk(&mut obs, 1., None);
+        assert_eq!(warning(&obs), None);
+        obs.agent.location.as_mut().unwrap().heading_to_zone = Some(0);
+        assert_eq!(warning(&obs), None);
+        obs.agent.location.as_mut().unwrap().heading_to_zone = Some(1);
+        obs.tick = 450;
+        assert_eq!(warning(&obs).unwrap(), "Surge ahead in 5 s");
+        assert_eq!(
+            surge(&due, &ep, &obs, SurgeLabel::Map(1), PACE).unwrap(),
+            "Surge in 5 s"
+        );
+        obs.tick = 600;
+        assert_eq!(warning(&obs), None);
+        ep.exposure = Some(thaw_protocol::seat::SeatExposure {
+            onset: 1.,
+            treatment: None,
+        });
+        obs.tick = 450;
+        assert_eq!(
+            surge(&due, &ep, &obs, SurgeLabel::Helmet, PACE).unwrap(),
+            "Surge ahead in 5 s\nMoss exposure doubles"
+        );
     }
 }

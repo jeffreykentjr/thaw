@@ -467,8 +467,8 @@ pub fn shown_cargo(replay: &Replay, agent: usize, tick: f32) -> Option<&[String]
         && beat.kind == BeatKind::Deposit
         && u < IMPACT
     {
-        let before = replay.frame(beat.event_tick as f32 - 0.5);
-        if before.tick < beat.event_tick
+        let before = replay.frame(beat.observed_tick() as f32 - 0.5);
+        if before.tick < beat.observed_tick()
             && let Some(state) = before.agents.get(agent)
         {
             return Some(&state.carrying);

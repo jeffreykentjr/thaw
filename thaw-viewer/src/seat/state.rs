@@ -212,6 +212,14 @@ impl SnowRoute {
     }
 }
 
+/// How much can be taken now without stopping the neighboring bank's growth.
+/// The next load assumes neither bank is picked in the meantime.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Harvest {
+    pub spare: u32,
+    pub next_tick: Option<u64>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct SeatState {
     pub hello: Option<SeatHello>,
@@ -261,6 +269,8 @@ pub struct SeatState {
     pub cut_off: Vec<(&'static str, usize)>,
     /// The site each supply lane's orders would go to, for the orders list.
     pub sites: Vec<(&'static str, String)>,
+    /// The living colony's current readings, by site.
+    pub harvest: Option<BTreeMap<u32, Harvest>>,
     /// Water shuts the trails here, not snow.
     pub water: bool,
     /// Load the transport while the reserve is over this percentage. None
@@ -272,10 +282,14 @@ pub struct SeatState {
     pub ice_melted: bool,
     /// Where people can be called to by name, on a mission with that call.
     pub calls: Option<u32>,
+    /// The selected scientist needs to keep the crew in radio range.
+    pub show_reach: bool,
     /// Who works a bench and takes raw loads.
     pub benches: Vec<u32>,
     /// This shift lets the player take every raw delivery.
     pub take_loads: Option<bool>,
+    /// Aftershock lets a repair order fetch crystal and make its own spares.
+    pub crystal_spares: bool,
     /// Where a field station can still go up.
     pub field_site: Option<(u32, String)>,
     /// A supply lane whose site gets into people, and the share of a gauge

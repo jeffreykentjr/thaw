@@ -48,9 +48,9 @@ struct Portraits {
 }
 
 #[derive(Component)]
-struct CloseCard;
+pub(crate) struct CloseCard;
 #[derive(Component)]
-struct CloseChip;
+pub(crate) struct CloseChip;
 #[derive(Component)]
 struct CloseButton;
 #[derive(Component)]

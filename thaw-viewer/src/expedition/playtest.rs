@@ -139,8 +139,9 @@ enum Idea {
     Deliver,
     /// Feed whichever reserve will run low first.
     Triage,
-    /// Stop harvesting and let polluted ground recover.
+    /// Leave the ground clean at shift end.
     CleanAir,
+    Repair,
     /// Reach the shared grove before the herd strips it.
     ArriveEarly,
     /// Keep moving by another route when the direct one floods.
@@ -195,7 +196,8 @@ const WORN: f64 = 0.6;
 /// Ticks to walk to the green from Nansen.
 const WALK: u64 = 90;
 
-const IDEAS: [(&str, Idea); 19] = [
+const IDEAS: [(&str, Idea); 20] = [
+    ("repair", Idea::Repair),
     ("together", Idea::Together),
     ("choose", Idea::Choose),
     ("forecast", Idea::Forecast),
@@ -221,7 +223,9 @@ fn idea_of(kind: &str) -> Idea {
     match kind {
         "changing_habitat" => Idea::Melting,
         "living_colony" => Idea::LeaveSeed,
-        "cut_road" => Idea::Handoff,
+        "aftershock" => Idea::Repair,
+        "cut_road" | "cold_chain" => Idea::Handoff,
+        "seed_reserve" => Idea::CleanAir,
         "field_emergency" | "far_shore" => Idea::Repel,
         "three_signals" => Idea::Together,
         "research_fieldwork" => Idea::Choose,
@@ -355,7 +359,11 @@ const PLAYERS: [&str; 6] = [
     "expert",
     "skip-idea",
 ];
-const PLANS: [&str; 44] = [
+const PLANS: [&str; 48] = [
+    "relay-first",
+    "relay-first-quick",
+    "cache",
+    "cache-quick",
     "camp-quick",
     "big-trip-quick",
     "camp",
@@ -419,6 +427,22 @@ fn player(name: &str, idea: Idea) -> Option<(Player, Style)> {
         )
     };
     Some(match name {
+        "relay-first" => (Player::Active, named("relay-first")),
+        "relay-first-quick" => (
+            Player::Active,
+            Style {
+                name: "relay-first-quick",
+                ..Style::EXPERT
+            },
+        ),
+        "cache" => (Player::Active, named("cache")),
+        "cache-quick" => (
+            Player::Active,
+            Style {
+                name: "cache-quick",
+                ..Style::EXPERT
+            },
+        ),
         "take-loads" => (Player::Active, named("take-loads")),
         "first-warning" => (Player::Active, named("first-warning")),
         "ice-crew" => (Player::Active, named("ice-crew")),
@@ -832,7 +856,7 @@ fn unfunded(obs: &SeatObservation) -> bool {
     !["pump", "culture_bench"].iter().any(|id| has(done, id))
 }
 
-fn slot(obs: &SeatObservation, item: &str) -> Option<u32> {
+pub(super) fn slot(obs: &SeatObservation, item: &str) -> Option<u32> {
     obs.agent
         .inventory
         .iter()
@@ -858,7 +882,7 @@ fn held(obs: &SeatObservation, item: &str) -> usize {
         .count()
 }
 
-fn process(obs: &SeatObservation, input: u32) -> Option<Gesture> {
+pub(super) fn process(obs: &SeatObservation, input: u32) -> Option<Gesture> {
     input::process_options(Some(obs))
         .into_iter()
         .map(|(g, _)| g)
@@ -883,7 +907,7 @@ pub(super) fn make(obs: &SeatObservation, home: u32, site: u32, raw: &str) -> Op
     gather(obs, raw)
 }
 
-fn gather(obs: &SeatObservation, raw: &str) -> Option<Gesture> {
+pub(super) fn gather(obs: &SeatObservation, raw: &str) -> Option<Gesture> {
     let node = obs.available_actions.can_gather.iter().find(|g| {
         g.resource_type
             .as_ref()
@@ -1270,6 +1294,18 @@ impl Mind {
     /// Reserves that want another trip, most urgent first.
     fn needs(&self, seen: &Seen, style: &Style) -> Vec<Lane> {
         let loads = self.loads(seen);
+        // Once a trip is in, compare its duration with the clock. If a
+        // detour would leave too few short runs, finish the heat order.
+        if seen.kind == "night_shift"
+            && style.wary
+            && style.skip != Some(Idea::Triage)
+            && loads[Heat as usize] == 0
+            && let Some(left) = seen.shipment(Heat).filter(|&n| n > 0)
+            && let Some(trip) = self.trip
+            && seen.left() < (left + 1) as f64 * trip
+        {
+            return vec![Heat];
+        }
         let signal = seen.awaits_leviathan() && style.skip != Some(Idea::Repel);
         let mut rows = Vec::new();
         for lane in Lane::ALL {
@@ -1282,6 +1318,13 @@ impl Mind {
             // The haulers bring full packs from opposite ends of the basin.
             // Let them cover their lanes unless a reserve is actually low.
             if seen.landing.is_some() && lane != Heat && level >= LOW * max {
+                continue;
+            }
+            // A quota must not switch the one-reserve player to another lane.
+            if seen.kind == "night_shift"
+                && style.skip == Some(Idea::Triage)
+                && self.favorite.is_some_and(|first| first != lane)
+            {
                 continue;
             }
             let goal = guide::missing(seen.obs, lane.good()) && loads[i] == 0;
@@ -1551,7 +1594,9 @@ impl Mind {
                     && style.skip != Some(Idea::Deliver)
                 {
                     return Some(if loads > 1 {
-                        supply_line(lane, false, (!full).then_some(loads))
+                        // Night shift offers a full pack through the repeating order.
+                        let repeat = seen.kind == "night_shift" && seen.shipment(Heat).is_some();
+                        supply_line(lane, repeat, (!full).then_some(loads))
                     } else {
                         supply(lane.key())
                     });
@@ -1628,6 +1673,16 @@ impl Mind {
             && let Some(id) = target
         {
             let away = obs.agent.zone? != seen.home();
+            // Let the order finish the current walk. Cancelling it on
+            // the trail would leave us waiting there for an arrival.
+            if obs
+                .agent
+                .location
+                .as_ref()
+                .is_some_and(|l| l.kind == "on_route")
+            {
+                return None;
+            }
             if !obs.orders.is_empty() && away {
                 return step(Gesture::Controller {
                     tool: "cancel_order".into(),
@@ -1675,22 +1730,47 @@ impl Mind {
             lane
         } else if amount(Heat) < 25. && seen.left() > 450. {
             Heat
+        } else if style.wary
+            && isolated.is_none()
+            && seen.shipment(Power) == Some(1)
+            && seen
+                .shipment(Filter)
+                .is_some_and(|n| n <= obs.agent.inventory.len())
+        {
+            // Leave the last filter pack to Margulis. Check fuel before
+            // returning to work on the emptiest reserve.
+            Power
         } else {
             let lane = Lane::ALL.into_iter().max_by_key(|&l| seen.shipment(l))?;
             if seen.shipment(lane) == Some(0) {
                 if amount(low) > top_up {
                     return None;
                 }
-                low
+                if style.pack && isolated.is_none() {
+                    // Once the shipments are in, an experienced player
+                    // compares time to empty, not just the gauge levels.
+                    let lasts = |l: Lane| amount(l) / self.drain[l as usize].max(1e-9);
+                    Lane::ALL
+                        .into_iter()
+                        .min_by(|&a, &b| lasts(a).total_cmp(&lasts(b)))?
+                } else {
+                    low
+                }
             } else {
                 lane
             }
         };
-        // Finish an interrupted pack before starting a different trip.
         let carrying = Lane::ALL
             .into_iter()
             .find(|l| guide::cargo(obs, l.raw()) || guide::cargo(obs, l.good()));
-        step(supply_line(carrying.unwrap_or(choice), false, None))
+        // Come back a load early around the halfway mark to compare
+        // receipts before committing to another full trip.
+        let lane = carrying.unwrap_or(choice);
+        let check = style.wary
+            && lane == Filter
+            && isolated.is_none()
+            && seen.shipment(Filter).is_some_and(|n| (8..=12).contains(&n));
+        step(supply_line(lane, false, check.then_some(3)))
     }
 
     /// Use the public manifest to send Fourier where a fourth pack helps
@@ -1821,6 +1901,55 @@ impl Mind {
     }
 
     /// The next command, or `None` when there's nothing worth doing.
+    /// The shelf is a second trip if the glass is still at Nansen when
+    /// the relay goes up. Compare that with packing a repair kit first.
+    fn aftershock(&self, seen: &Seen, style: &Style) -> Option<Gesture> {
+        let obs = seen.obs;
+        let home = seen.ep.outpost.zone_id;
+        let relay = obs.scenario_structure_health_progress.as_ref()?.first()?;
+        let build = || Gesture::Controller {
+            tool: "standing_order".into(),
+            arguments: json!({"kind":"build_relay"}),
+        };
+        if !relay.present && style.name.starts_with("relay-first") {
+            return Some(build());
+        }
+        if guide::missing(obs, "ceramic") {
+            return deposit(obs, "ceramic").or_else(|| make(obs, home, home, "obsidian"));
+        }
+        if (!relay.present || relay.health_fraction < relay.required_fraction)
+            && style.skip != Some(Idea::Repair)
+        {
+            if slot(obs, "glass").is_none() {
+                return make(obs, home, 135, "silica");
+            }
+            if relay.present {
+                if obs.agent.zone != Some(relay.zone_id) {
+                    return Some(Gesture::MoveZone(relay.zone_id));
+                }
+                let target = obs.available_actions.can_repair.first()?;
+                return Some(Gesture::Repair(target.structure_id));
+            }
+        }
+        if !relay.present {
+            return Some(build());
+        }
+        // Walk back from the repairs before launching round trips. Once the
+        // required fuel is in, a cautious player builds a reserve for dawn.
+        if obs.agent.zone != Some(home) {
+            return Some(Gesture::MoveZone(home));
+        }
+        let (power, capacity) = seen.tank(Power);
+        let extra = style
+            .keep
+            .is_some_and(|keep| power - seen.left() * self.drain[Power as usize] < keep * capacity)
+            && obs
+                .known_nodes
+                .iter()
+                .any(|node| node.zone == Some(121) && node.quantity >= 1.);
+        (guide::missing(obs, "FuelRod") || extra).then(|| supply("power"))
+    }
+
     fn plan(&self, seen: &Seen, style: &Style) -> Option<Step> {
         let obs = seen.obs;
         let me = obs.agent.id;
@@ -1833,15 +1962,34 @@ impl Mind {
                 job,
             })
         };
+        if seen.kind == "aftershock" {
+            return free
+                .contains(&me)
+                .then(|| self.aftershock(seen, style))
+                .flatten()
+                .and_then(|g| act(me, Some(g), None));
+        }
         let job_of = |k: u32| self.jobs.get(&k).copied();
         if seen.kind == "far_shore" {
             return self.shore(seen, style, &free);
+        }
+        if seen.kind == "seed_reserve" {
+            return free
+                .contains(&me)
+                .then(|| self.reserve(seen, style))
+                .flatten();
         }
         if seen.kind == "conflicting_reports" {
             return self.reports(seen, style);
         }
         if seen.kind == "send_home" {
             return self.send_home(seen, style);
+        }
+        if seen.kind == "cold_chain" && style.skip != Some(Idea::Handoff) {
+            let cache = matches!(style.name, "cache" | "cache-quick");
+            let react = (style.react.1 * seen.pace).ceil() as u64;
+            let gesture = super::cold_chain::plan(obs, cache, react)?;
+            return act(me, Some(gesture), None);
         }
         if seen.kind == "cut_road" {
             return free.contains(&me).then(|| self.cut_road(seen, style));
@@ -2012,6 +2160,8 @@ impl Mind {
                 }
             } else if let Some(n) = self.hurry(seen, lane, style).filter(|_| style.pack) {
                 n.min(obs.agent.inventory.len())
+            } else if seen.kind == "night_shift" && style.pack && !shipped && lane == Heat {
+                self.pack(seen, style, lane).min(seen.shipment(lane)?)
             } else if seen.kind == "field_emergency" && style.keep.is_some() {
                 // Two loads leave time to get home before it comes.
                 let most = if style.pack { usize::MAX } else { 2 };
@@ -2068,6 +2218,43 @@ impl Mind {
             );
         }
         None
+    }
+
+    /// Mine during dormancy. Taking the last ore after the filter shipment
+    /// instead leaves the same four loads delivered but the ground dirty.
+    fn reserve(&self, seen: &Seen, style: &Style) -> Option<Step> {
+        let obs = seen.obs;
+        let heat = seen.shipment(Heat)?;
+        let filters = seen.shipment(Filter)?;
+        let skip = style.skip == Some(Idea::CleanAir);
+        let lane = if heat > 0 && !(skip && heat == 1 && filters > 0) {
+            Heat
+        } else {
+            let patch = guide::stock(obs, basin::MOSS)?;
+            let (level, max) = seen.tank(Filter);
+            let low = level - self.drain[Filter as usize] * seen.left() < LOW * max;
+            let dirty = obs
+                .scenario_pollution_progress
+                .iter()
+                .flatten()
+                .any(|g| g.current_level > g.max_level);
+            if patch.quantity < 1. || filters == 0 && (skip || !dirty && !low) {
+                return None;
+            }
+            Filter
+        };
+        // After the ore, the player can make short return trips or ask
+        // for two loads per trip and keep the filter order running.
+        let together = matches!(style.name, "big-trip" | "big-trip-quick") && lane == Filter;
+        Some(Step {
+            who: obs.agent.id,
+            gesture: if together {
+                supply_line(lane, true, Some(2))
+            } else {
+                supply(lane.key())
+            },
+            job: None,
+        })
     }
 
     /// Name the branch to fund, then send someone to open the trail it clears.
@@ -3024,8 +3211,7 @@ impl Meter {
         let obs = seen.obs;
         let mut new = false;
         let mut first = |what: String| new |= self.news.insert(what);
-        if seen.kind == "long_watch" {
-            let (_, left) = campaign::season(obs.tick);
+        if let Some((_, left)) = campaign::season(seen.kind, obs.tick) {
             first(format!("season ends {}", obs.tick + left));
         }
         let s = &obs.base.subsystems;
@@ -3652,6 +3838,7 @@ thaw-viewer --playtest-expedition [options]
                     full-packs, posts: other plans that might win
                     camp, big-trip: put up a field station or call everyone south
                     camp-quick, big-trip-quick: the same plans at the expert pace
+                    cache, cache-quick: pass raw loads through the station cache
                     take-loads: ask for raw loads and work the bench in person
                     first-warning: isolate the first scientist to report
                     pump-quick, bench-quick: expert on either research branch
@@ -3936,6 +4123,16 @@ mod tests {
 
     #[test]
     #[ignore = "full mission playthroughs"]
+    fn aftershock_needs_glass_whichever_job_goes_first() {
+        for player in ["competent", "relay-first", "skip-idea"] {
+            let c = case("aftershock_919", player, None);
+            let row = run(&c).unwrap();
+            assert_eq!(row["outcome"] == "win", player != "skip-idea", "{row}");
+        }
+    }
+
+    #[test]
+    #[ignore = "full mission playthroughs"]
     fn both_routes_to_the_far_shore_keep_nansen_running() {
         for level in Difficulty::ALL {
             let plans = if level == Difficulty::Hard {
@@ -4136,6 +4333,23 @@ mod tests {
             // Left alone, the station falls before the shift is over.
             let (outcome, end, last) = play(level, "idle");
             assert!(outcome != "win" && end < last, "{level:?} {outcome} {end}");
+        }
+    }
+
+    #[test]
+    #[ignore = "full mission playthroughs"]
+    fn mining_last_costs_the_seed_reserve() {
+        for level in Difficulty::ALL {
+            for player in ["expert", "skip-idea", "one-order", "idle"] {
+                let mut shift = case("seed_reserve_913", player, None);
+                shift.config.difficulty = level;
+                let result = run(&shift).unwrap();
+                assert_eq!(
+                    result["outcome"] == "win",
+                    player == "expert",
+                    "{level:?} {player}: {result}"
+                );
+            }
         }
     }
 

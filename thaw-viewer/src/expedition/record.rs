@@ -60,6 +60,8 @@ pub(super) struct Record {
     pub filings: Vec<(u32, u64)>,
     /// The player has asked the crew to hand over raw loads.
     pub hand_over: bool,
+    /// First rise on each gauge, including deliveries short of a whole order.
+    pub first_refill: [Option<u64>; 3],
     /// The lowest each gauge has read, as a share of its tank.
     pub lowest: [Option<f32>; 3],
     /// When each gauge reached zero, while it still stands there.
@@ -82,8 +84,13 @@ pub(super) struct Record {
     /// Exposure each load cost on the crew's last trip to active ground, for
     /// ground as active as it gets, and where that was.
     pub dose: Option<(u32, f32)>,
+    /// When the crew first saw the blight. The recovery window starts here.
+    pub blight: Option<u64>,
+    /// The last rise in public delivery counts since the blight.
+    pub post_blight_delivery: Option<u64>,
     /// The last tick on which something serious began.
     pub alarm: Option<u64>,
+    pub alarm_reason: &'static str,
     pub since: Since,
 }
 
@@ -126,6 +133,7 @@ impl Stay {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Since {
     loaded: Vec<bool>,
+    delivered: Option<u64>,
     /// Where each scientist was last seen to move to, and when.
     stood: Vec<((f32, f32), u64)>,
     levels: [Option<f32>; 3],
@@ -145,6 +153,11 @@ pub(super) struct Since {
 }
 
 impl Record {
+    pub(super) fn warn(&mut self, tick: u64, reason: &'static str) {
+        self.alarm = Some(tick);
+        self.alarm_reason = reason;
+    }
+
     pub fn watch(
         &mut self,
         episode: &SeatEpisode,
@@ -159,6 +172,9 @@ impl Record {
         self.watch_doubts(granted);
         self.watch_station(obs);
         self.watch_field(granted);
+        if self.blight.is_some() {
+            self.watch_recovery(tick, obs.scenario_item_progress.as_deref());
+        }
         self.watch_signals(granted);
         self.watch_trips(granted);
         self.watch_still(granted);
@@ -173,6 +189,8 @@ impl Record {
             .iter()
             .flat_map(|o| &o.visible_structures)
             .any(|s| s.structure_type == "FieldStation");
+        let funded = self.funded.is_some();
+        let opened = self.opened;
         for goal in episode.scenario_goal_groups.iter().flat_map(|g| &g.goals) {
             if let Goal::CompleteAnyResearch { node_ids } = goal {
                 let done = obs.research_unlocked.as_deref().unwrap_or_default();
@@ -181,6 +199,18 @@ impl Record {
         }
         self.opened |= (obs.available_actions.can_interact.iter())
             .any(|c| c.unavailable_reason.as_deref() == Some("already used"));
+        // Funding and opening are separate decisions. Give the player a
+        // chance to send the next order before fast time reaches the snow.
+        if self.funded.is_some() && (!funded || (!opened && self.opened)) {
+            self.warn(
+                tick,
+                if opened != self.opened {
+                    "Trail opened."
+                } else {
+                    "Research funded."
+                },
+            );
+        }
         self.at.resize(episode.scenario_goal_groups.len(), None);
         if let Some(signal) = granted
             .iter()
@@ -320,6 +350,25 @@ impl Record {
             + obs.team.iter().filter(able).count()
     }
 
+    // The blight challenges report all three goods. The counts include
+    // earlier deliveries, so take a baseline on the announcement tick.
+    // Quantity cannot tell us how many separate deposits the crew made.
+    fn watch_recovery(
+        &mut self,
+        tick: u64,
+        progress: Option<&[thaw_protocol::wire::ScenarioItemProgress]>,
+    ) {
+        let total = progress
+            .filter(|rows| !rows.is_empty())
+            .map(|rows| rows.iter().map(|p| u64::from(p.delivered)).sum::<u64>());
+        if let (Some(old), Some(new)) = (self.since.delivered, total)
+            && new > old
+        {
+            self.post_blight_delivery = Some(tick);
+        }
+        self.since.delivered = total;
+    }
+
     fn watch_station(&mut self, obs: &Observation) {
         let base = &obs.base_status;
         for (i, lane) in [&base.thermal, &base.power, &base.biofilter]
@@ -330,6 +379,9 @@ impl Record {
                 continue;
             }
             let level = lane.buffer / lane.buffer_max;
+            if self.since.levels[i].is_some_and(|old| level > old) {
+                self.first_refill[i].get_or_insert(obs.tick);
+            }
             let low = self.lowest[i].map_or(level, |l| l.min(level));
             self.lowest[i] = Some(low);
             if level > 0. {
@@ -343,7 +395,10 @@ impl Record {
                     .iter()
                     .any(|mark| old > *mark && level <= *mark)
             }) {
-                self.alarm = Some(obs.tick);
+                self.warn(
+                    obs.tick,
+                    ["Heat warning.", "Power warning.", "Filter warning."][i],
+                );
             }
             self.since.levels[i] = Some(level);
         }
@@ -358,20 +413,28 @@ impl Record {
                 if matches!(f.fauna_type.as_str(), "leviathan" | "stalker")
                     && self.since.sighted.insert(f.fauna_id)
                 {
-                    self.alarm = Some(tick);
+                    self.warn(
+                        tick,
+                        if f.fauna_type == "leviathan" {
+                            "Leviathan sighted."
+                        } else {
+                            "Stalker sighted."
+                        },
+                    );
                 }
             }
             for r in &o.visible_routes {
                 let shut = r.terrain == "flooded" || !r.traversable;
                 if self.since.routes.insert(r.route_id, shut) == Some(false) && shut {
-                    self.alarm = Some(tick);
+                    self.warn(tick, "A trail just closed.");
                 }
             }
             if o.events
                 .iter()
-                .any(|e| e["event_type"] == "disaster" && e["effect"] == "plague")
+                .any(|e| e["effect"].as_str().is_some_and(crate::replay::is_blight))
             {
-                self.alarm = Some(tick);
+                self.blight.get_or_insert(tick);
+                self.warn(tick, "Blight reported.");
             }
         }
     }
@@ -413,10 +476,10 @@ impl Record {
         }
         if let Some(who) = affected.iter().find(|id| !self.since.affected.contains(id)) {
             self.turned.get_or_insert((*who, tick));
-            self.alarm = Some(tick);
+            self.warn(tick, "Someone needs treatment.");
         }
         if !surging.is_empty() && self.since.surging.is_empty() {
-            self.alarm = Some(tick);
+            self.warn(tick, "The ground is surging.");
         }
         (self.since.affected, self.since.surging) = (affected, surging);
     }
@@ -514,7 +577,16 @@ impl Record {
                     still: self.still(id, o.tick),
                     lost: hit["data"]["energy_lost"].as_f64().unwrap_or_default(),
                 });
-                self.alarm = Some(o.tick);
+                self.warn(o.tick, "Stalker strike.");
+            }
+            // The stalker may have been visible across the map for a long
+            // time. Slow down again once it is stalking a stationary worker.
+            if self.still(id, o.tick) == 30
+                && o.visible_fauna.iter().any(|f| {
+                    f.fauna_type == "stalker" && Some(f.current_zone) == own.location.zone_id
+                })
+            {
+                self.warn(o.tick, "Stalker nearby. Move now.");
             }
             let last = &mut self.since.stood[id as usize];
             // The simulator's own measure of standing still.
@@ -692,7 +764,7 @@ pub(super) fn result(
     let clock = |tick: u64| words::mission_clock(tick as f64, pace);
     let mut lines = Vec::new();
     if let Some(done) = done {
-        lines.push(format!("Goals met\t{}", clock(done)));
+        lines.push(format!("Time to goals\t{}", clock(done)));
         if let Some(par) = par {
             lines.push(format!("Par\t{}", clock(par)));
         }
@@ -737,7 +809,7 @@ pub(super) fn headline(
     pace: f32,
     integrity: f32,
 ) -> String {
-    let mut line = format!("Goals met at {}.", words::mission_clock(done as f64, pace));
+    let mut line = format!("Goals met in {}.", words::mission_clock(done as f64, pace));
     if best.is_some_and(|b| b.ticks == done) {
         line += " Your best time.";
     }
@@ -811,7 +883,8 @@ fn label(goal: &Goal) -> String {
         Goal::CompleteResearch { .. } => "Thermal research".into(),
         Goal::CompleteAnyResearch { .. } => "Research".into(),
         Goal::MaintainStructureHealth { .. } => "Relay health".into(),
-        Goal::CleanZonePollution { .. } => "Clear air in the valley".into(),
+        Goal::CleanZonePollution { .. } => "Clear air at the work site".into(),
+        Goal::RecoverFromPlague { .. } => "Delivery rate after blight".into(),
         Goal::SurviveTicks { .. } => "Station survival".into(),
         Goal::RepelLeviathan { .. } => "Leviathan response".into(),
         _ => "Field objective".into(),
@@ -819,8 +892,10 @@ fn label(goal: &Goal) -> String {
 }
 
 const MELT: &str =
-    "One hauler can’t bring all the power before the good crystal melts. Send a second one early.";
-const HIGH_ROAD: &str = "Use Ice bridge and the spur after the flood. Send two scientists early. The processor takes one shipment at a time.";
+    "Help Kepler before the good crystal melts. Press O then 2 for a power run to Glass Basin.";
+const BENCH: &str = "Before the flood, press O then 7 to keep bringing raw samples to Margulis and Wegener at the bench. Press I to stop for a heat run.";
+const COLD_CHAIN: &str = "Use M and G with Fourier or Margulis. At Nansen give the load to Kepler or Wegener with U. Switch with Tab, then P to process and D to deliver.";
+const HIGH_ROAD: &str = "Start for Split vent early. When the causeway floods, use Ice bridge and the spur. Only one load can be processed at a time.";
 
 /// What brought the station down, and the one thing to try next time. Losing
 /// the station settles the shift, whatever was still on the list.
@@ -878,12 +953,14 @@ fn fall(
         ));
     }
     let tip = match (first, kind) {
+        (_, "cold_chain") => COLD_CHAIN,
+        (2, "cut_road") => BENCH,
         (_, "research_fieldwork") => branch(record, first),
         (_, "basin_breathes") => {
             "Send two people at a time, and have someone treated while the others are out. A trip should end before a surge starts."
         }
         (_, "field_emergency") => {
-            "Nothing comes in while a leviathan is over Nansen. If a reserve won't last until it leaves, call the crew home with C and signal together."
+            "Deliveries slow while a leviathan is over Nansen. If a reserve won't last until it leaves, call the crew home with C and signal together."
         }
         (1, "far_shore") => {
             "Use the pump at Vent Ridge to open Glass Basin early. Then O and 2 brings power."
@@ -947,17 +1024,50 @@ fn short(goal: &Goal) -> String {
             "The relay was damaged when the shift ended.".into()
         }
         Goal::CleanZonePollution { .. } => {
-            "The valley air was still too dirty when the shift ended.".into()
+            "The site was still polluted when the shift ended.".into()
         }
         Goal::RepelLeviathan { .. } => "The leviathan was not driven off in time.".into(),
+        Goal::RecoverFromPlague { .. } => {
+            "Deliveries failed to recover in time after the blight.".into()
+        }
         _ => "Time ran out before the last goal was met.".into(),
     }
 }
 
 fn retry(goal: &Goal, kind: &str) -> &'static str {
     match goal {
+        Goal::DeliverItemQuantity { .. } if kind == "cold_chain" => COLD_CHAIN,
+        Goal::DeliverItemQuantity {
+            item: thaw_protocol::ItemType::FilterCompound,
+        } if kind == "cut_road" => BENCH,
+        Goal::DeliverItemQuantity { item } if kind == "first_supply" => {
+            match item.observation_id().as_str() {
+                "HeatCell" => {
+                    "Press O then 1 to bring four heat cells from Rime Shelf. Check the delivery count and repeat for eight."
+                }
+                "FuelRod" => {
+                    "Press O then 2 for a power run to Glass Basin. Each load brings three fuel rods. Nansen needs six."
+                }
+                _ => {
+                    "Press O then 3 to bring four filters from Moss Hollow. Check the delivery count and repeat for eight."
+                }
+            }
+        }
+        Goal::DeliverItemQuantity { item }
+            if kind == "conflicting_reports" && item.observation_id() == "FuelRod" =>
+        {
+            "Kepler needs help with power. Press O then 2 to bring crystal from Glass Basin."
+        }
+        Goal::DeliverItemQuantity { .. } | Goal::CleanZonePollution { .. }
+            if kind == "seed_reserve" =>
+        {
+            "Press O then 1 twice, waiting for each delivery. Then use O then 3 twice before the grazers eat the samples. Mining last leaves the air dirty."
+        }
         Goal::DeliverItemQuantity { .. } if kind == "conflicting_reports" => {
             "Keep Margulis on filters unless her deliveries lower the gauge. If you file, take over that person's job."
+        }
+        Goal::RecoverFromPlague { .. } => {
+            "Let Kepler bring the first crystal. Keep bringing heat and filters after the blight while he switches to Outer Ridge."
         }
         Goal::RepelLeviathan { .. } if kind == "far_shore" => {
             "Meet at Moss Hollow. Cross to Meltwater Basin together. Use R with each scientist. In Crew, Margulis answers automatically."
@@ -972,10 +1082,10 @@ fn retry(goal: &Goal, kind: &str) -> &'static str {
             "Each harvest raises pollution. Leave Valley Site 1 alone after the shipment and give the weather time to clear the air."
         }
         Goal::MaintainStructureHealth { .. } => {
-            "Make glass from silica before the quake. Wait beside the relay, then press B and choose Repair."
+            "Gather silica at Moss Hollow. Process it into glass at Nansen, then take it to Rime Shelf and use B to repair the relay."
         }
         Goal::BuildStructure { .. } => {
-            "Process obsidian into ceramic at Nansen. The relay belongs on the ridge."
+            "Process obsidian into ceramic at Nansen. Use Build relay in Orders to install it on Rime Shelf."
         }
         Goal::CompleteResearch { .. } => {
             "Deliver heat from Gate camp first. That funds the crossing."
@@ -986,14 +1096,15 @@ fn retry(goal: &Goal, kind: &str) -> &'static str {
             "After the two signals, press O then 6 to bring full packs of filters back from the shore."
         }
         Goal::DeliverItemQuantity { item } if item.observation_id() == "HeatCell" => match kind {
+            "night_shift" => {
+                "Help Kepler early, then press O and 4 for a full pack of heat. Four loads make 16 cells."
+            }
             "far_shore" => "Heat comes first here. Press O then 1 for a trip to Rime Shelf.",
             "flood_recovery" => HIGH_ROAD,
             "living_colony" => {
                 "Heat is yours here. Press O then 4 for a full pack while the patches grow back."
             }
-            _ => {
-                "Try O then 1 for a full heat trip. The heat cell only counts once it's delivered at Nansen."
-            }
+            _ => "Press O then 1 for one heat run. Only finished loads delivered at Nansen count.",
         },
         _ if kind == "far_shore" => {
             "Heat powers Vent Ridge. Fuel powers Outer Ridge. Use B at each control and take living samples from Meltwater Basin."
@@ -1008,7 +1119,7 @@ fn retry(goal: &Goal, kind: &str) -> &'static str {
             "Choose sooner, and open the trail as soon as it's paid for. Then haul power beside Kepler. One hauler can't bring it all."
         }
         _ if kind == "living_colony" => {
-            "Leave half of Moss Hollow every time. Meltwater Basin then fills up and seeds it back. Press O and set the loads for repeating trips, then 6 to keep supplying filters."
+            "Leave half of Moss Hollow every time. Meltwater Basin then fills up and seeds it back. Press O and set loads with 7. Press 3 for one filter trip or 6 to repeat."
         }
         Goal::DeliverItemQuantity { item } => match item.observation_id().as_str() {
             "FuelRod" => {
@@ -1093,6 +1204,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_recovery_receipt_needs_an_observed_increase_after_the_blight() {
+        let mut log = Record::default();
+        let mut items = [thaw_protocol::wire::ScenarioItemProgress {
+            item: thaw_protocol::types::ItemType::FuelRod,
+            delivered: 4,
+            required: 12,
+        }];
+        log.watch_recovery(305, Some(&items));
+        log.watch_recovery(306, Some(&items));
+        assert_eq!(log.post_blight_delivery, None);
+        items[0].delivered = 8;
+        log.watch_recovery(400, Some(&items));
+        log.watch_recovery(401, Some(&items));
+        assert_eq!(log.post_blight_delivery, Some(400));
+        log.watch_recovery(402, None);
+        items[0].delivered = 12;
+        log.watch_recovery(403, Some(&items));
+        assert_eq!(log.post_blight_delivery, Some(400));
+    }
+
+    #[test]
     fn a_result_shows_par_and_medal_only_when_a_par_is_recorded() {
         let record = Record {
             lowest: [Some(0.5), Some(0.31), None],
@@ -1108,7 +1240,7 @@ mod tests {
         let plain = result(&record, Some(900), None, Some(&best), 10.);
         assert_eq!(
             plain,
-            "Goals met\t1:30\nYour best\t1:00\nLowest reserve\tPower 31%\nYour supply trips\t4"
+            "Time to goals\t1:30\nYour best\t1:00\nLowest reserve\tPower 31%\nYour supply trips\t4"
         );
         let par = result(&record, Some(600), Some(500), Some(&best), 10.);
         assert!(par.contains("Par\t0:50\nYour best\tThis shift\nMedal\tSilver"));
@@ -1138,6 +1270,24 @@ mod tests {
         assert_eq!(
             fall(&Record::default(), "first_supply", false, (2400, 10.)),
             None
+        );
+    }
+
+    #[test]
+    fn both_filter_failures_on_the_cut_road_point_to_the_bench_order() {
+        let goal = Goal::DeliverItemQuantity {
+            item: thaw_protocol::ItemType::FilterCompound,
+        };
+        let tip = retry(&goal, "cut_road");
+        assert!(tip.contains("O then 7") && tip.contains("bench"));
+        assert_ne!(tip, retry(&goal, "first_supply"));
+        let record = Record {
+            empty: [None, None, Some(1500)],
+            ..Default::default()
+        };
+        assert_eq!(
+            fall(&record, "cut_road", false, (2700, 30.)).unwrap().1,
+            tip
         );
     }
 

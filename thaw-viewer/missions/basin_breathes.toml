@@ -91,13 +91,13 @@ exposure_threshold = 0.1
 base_rate = 0.0165
 onset_threshold = 1.0
 assimilation_rate = 0.003
-decay_rate = 0.0001
+decay_rate = 0.0004
 mimic_ceiling = 0.3
 sabotage_ceiling = 0.7
 
 [corruption.quarantine]
 file_ticks = 30
-duration_ticks = 160
+duration_ticks = 240
 blocks_work = true
 
 [agents.bandwidth]
@@ -111,7 +111,7 @@ effect = { type = "biosphere_surge", zones = [100, 135], activity_boost = 0.5, p
 
 [[disasters]]
 id = 1
-trigger = { type = "at_tick", tick = 1300 }
+trigger = { type = "at_tick", tick = 1420 }
 effect = { type = "biosphere_surge", zones = [100, 135], activity_boost = 0.5, permanent = false, duration_ticks = 800 }
 
 [scenario]

@@ -50,14 +50,15 @@ pub(super) fn support(
     home: u32,
     obs: &Observation,
     handing: bool,
+    second_reading: bool,
     order: &mut Option<Order>,
 ) {
-    if obs
+    let mut isolated = obs
         .quarantined_until
         .iter()
         .flatten()
-        .any(|q| q.agent_id as usize == id && q.until_tick.is_some_and(|t| t > obs.tick))
-    {
+        .filter(|q| q.until_tick.is_some_and(|t| t > obs.tick));
+    if isolated.clone().any(|q| q.agent_id as usize == id) {
         *order = obs
             .self_state
             .as_ref()
@@ -72,17 +73,34 @@ pub(super) fn support(
             "thermal" => "HeatCell",
             _ => "FilterCompound",
         };
-        let owed = obs
+        let shipment = obs
             .scenario_item_progress
             .iter()
             .flatten()
-            .any(|g| g.item.observation_id() == good && g.delivered < g.required);
+            .find(|g| g.item.observation_id() == good);
+        let owed = shipment.is_some_and(|g| g.delivered < g.required);
+        // Kepler leaves the last load for a second reading. Fourier already
+        // checks all loads at the bench. If someone is isolated, Fourier
+        // covers that job instead and the others finish their own shipments.
+        let mut supply = json!({"kind":"supply_trip","lane":lane,"fill":true});
+        let reserve = orders::reserve(obs, lane).0;
+        if second_reading
+            && lane == "power"
+            && owed
+            && !handing
+            && isolated.next().is_none()
+            && let Some(g) = shipment
+        {
+            // Bring nine rods at first and check the seam again when
+            // power falls. That gives the station two independent receipts.
+            if g.delivered >= 12 || (g.delivered >= 9 && reserve > 40.) {
+                return;
+            }
+            supply["loads"] = json!(if g.delivered >= 9 { 1 } else { 3 });
+        }
         let threshold = if handing { 40. } else { 45. };
-        if owed || orders::reserve(obs, lane).0 <= threshold {
-            *order = Order::new(
-                &json!({"kind":"supply_trip","lane":lane,"fill":true}),
-                obs.tick,
-            );
+        if owed || reserve <= threshold {
+            *order = Order::new(&supply, obs.tick);
         }
     }
     if let Some(run) = order {

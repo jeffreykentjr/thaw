@@ -67,6 +67,47 @@ fn conflicting_reports_shows_the_same_shift_up_to_the_first_possible_onset() {
 }
 
 #[test]
+fn kepler_requests_a_second_reading_only_when_fourier_is_free_to_help() {
+    let host = seated("conflicting_reports");
+    let mut obs = host.game.observations()[1].clone();
+    obs.base_status.power.buffer = 20.;
+    let goes = |obs: &thaw_protocol::Observation, handing| {
+        let mut order = None;
+        super::reports::support(1, "power", 100, obs, handing, true, &mut order);
+        order.is_some()
+    };
+    let deliver = |obs: &mut thaw_protocol::Observation, count| {
+        obs.scenario_item_progress
+            .iter_mut()
+            .flatten()
+            .find(|g| g.item.observation_id() == "FuelRod")
+            .unwrap()
+            .delivered = count;
+    };
+    assert!(goes(&obs, false));
+    deliver(&mut obs, 9);
+    obs.base_status.power.buffer = 41.;
+    assert!(!goes(&obs, false));
+    obs.base_status.power.buffer = 40.;
+    assert!(goes(&obs, false));
+    deliver(&mut obs, 12);
+    assert!(!goes(&obs, false));
+    assert!(goes(&obs, true));
+    let mut previous = None;
+    super::reports::support(1, "power", 100, &obs, false, false, &mut previous);
+    assert!(previous.is_some(), "saved shifts still send Kepler");
+    obs.quarantined_until = Some(vec![thaw_protocol::QuarantinedUntil {
+        agent_id: 2,
+        until_tick: Some(obs.tick + 1),
+    }]);
+    assert!(goes(&obs, false));
+    obs.tick += 1;
+    assert!(!goes(&obs, false));
+    deliver(&mut obs, 15);
+    assert!(goes(&obs, false));
+}
+
+#[test]
 fn reports_pair_a_falling_gauge_with_only_one_delivery() {
     let host = seated("conflicting_reports");
     let first = &host.game.observations()[0];
@@ -166,7 +207,9 @@ fn every_authored_case_starts_on_the_selected_board() {
         let host = Host::new(config, 1, LinkQueue::default())
             .unwrap_or_else(|e| panic!("{}: {e}", chapter.id));
         assert_eq!(host.config.mission().id, chapter.id);
-        assert_eq!(host.granted, if host.config.crew() { 1 } else { 4 });
+        let team = if chapter.id == "aftershock_919" { 1 } else { 4 };
+        assert_eq!(host.episode.agent_count as usize, team, "{}", chapter.id);
+        assert_eq!(host.granted, if host.config.crew() { 1 } else { team });
     }
 }
 
@@ -845,6 +888,60 @@ fn seated(id: &str) -> Host {
     Host::new(config, 1, LinkQueue::default()).unwrap()
 }
 
+#[test]
+fn solo_shifts_have_no_recipient_but_a_single_player_with_companions_can_call() {
+    for (id, radio) in [
+        ("aftershock_919", false),
+        ("field_emergency", true),
+        ("cold_chain_806", true),
+    ] {
+        let mut host = seated(id);
+        host.hello();
+        let hello = host
+            .link
+            .drain()
+            .into_iter()
+            .find_map(|part| {
+                if let LinkEvent::Message(msg) = part
+                    && let Server::Hello(hello) = *msg
+                {
+                    Some(hello)
+                } else {
+                    None
+                }
+            })
+            .unwrap();
+        assert_eq!(hello.arm.messaging, radio, "{id}");
+        assert_eq!(hello.arm.wake_on_message, radio, "{id}");
+        assert_eq!(
+            hello.tools.iter().any(|t| t.name == "send_message"),
+            radio,
+            "{id}"
+        );
+        host.start_shift().unwrap();
+        host.publish();
+        let turn = host
+            .link
+            .drain()
+            .into_iter()
+            .find_map(|part| {
+                if let LinkEvent::Message(msg) = part
+                    && let Server::Turn(turn) = *msg
+                {
+                    Some(turn)
+                } else {
+                    None
+                }
+            })
+            .unwrap();
+        assert_eq!(
+            turn.tools.iter().any(|t| t == "send_message"),
+            radio,
+            "{id}"
+        );
+    }
+}
+
 fn order(host: &Host, lane: &str) -> thaw_protocol::SeatCommand {
     thaw_protocol::SeatCommand {
         tool: "standing_order".into(),
@@ -902,6 +999,44 @@ fn a_paused_shift_takes_no_order_and_no_time() {
     assert!(run(&mut app).1);
 }
 
+#[test]
+fn the_next_briefing_waits_until_start_to_replace_the_scene() {
+    use crate::ui::screens::Screen;
+    use bevy::prelude::*;
+    let mut app = App::new();
+    app.init_resource::<Time<Real>>()
+        .init_resource::<ButtonInput<KeyCode>>()
+        .init_resource::<crate::seat::controls::SeatDesk>()
+        .init_resource::<crate::camera::CameraRig>()
+        .init_resource::<super::Cinema>()
+        .init_resource::<crate::audio::Seeds>();
+    let link = super::install(&mut app);
+    let queue = link.queue.clone();
+    let mut prior = seated("basin_breathes");
+    prior.start_shift().unwrap();
+    prior.link = queue.clone();
+    app.insert_resource(link).insert_non_send(Some(prior));
+    let mut exp = app.world_mut().resource_mut::<super::Expedition>();
+    assert!(exp.settings.select("reconnect_expedition"));
+    exp.restart = true;
+    app.world_mut().run_system_cached(super::run).unwrap();
+    assert!(queue.drain().is_empty(), "briefing triggered a map rebuild");
+
+    app.insert_resource(Screen::Play);
+    app.world_mut().run_system_cached(super::run).unwrap();
+    let next = app.world().non_send::<Option<Host>>().as_ref().unwrap();
+    assert!(next.playing);
+    assert_eq!(next.config.kind(), "reconnect_expedition");
+    let mut seat = crate::seat::state::SeatState::new(false);
+    for part in queue.drain() {
+        if let LinkEvent::Message(msg) = part {
+            seat.apply(*msg);
+        }
+    }
+    assert_eq!(seat.hello.unwrap().session_id, "local-2");
+    assert!(seat.latest.is_some());
+}
+
 /// The title keeps its game while the player browses, but a new difficulty has
 /// settings of its own.
 #[test]
@@ -946,16 +1081,32 @@ fn a_difficulty_picked_on_the_title_is_the_one_played() {
 }
 
 #[test]
+fn a_surge_stops_fast_time_before_the_ground_changes() {
+    let mut host = seated("basin_breathes");
+    host.start_shift().unwrap();
+    let start = host.game.tick();
+    host.surges = vec![(start + 123, vec![135])];
+    assert!(host.fast_forward(true));
+    host.due = 8.;
+    host.advance_due(true).unwrap();
+    assert_eq!(host.game.tick(), start + 3);
+    assert_eq!(host.due, 0.);
+    assert!(host.wait_for_release.unwrap().contains("Surge"));
+}
+
+#[test]
 fn fast_forward_stops_once_for_each_serious_event() {
     let mut host = seated("first_supply");
     host.start_shift().unwrap();
     assert!(host.fast_forward(true));
-    host.record.alarm = Some(40);
+    host.record.warn(40, "Power warning.");
     assert!(!host.fast_forward(true));
+    assert_eq!(host.wait_for_release, Some("Power warning."));
     // Holding on does not resume it. A fresh press does.
     assert!(!host.fast_forward(true));
     assert!(!host.fast_forward(false));
     assert!(host.fast_forward(true));
+    assert_eq!(host.wait_for_release, None);
     // News that came at normal speed does not block the next press.
     host.fast_forward(false);
     host.record.alarm = Some(90);
@@ -1377,6 +1528,80 @@ fn the_next_order_and_load_count_start_at_nansen() {
     assert!(host.next[0].is_none() && host.orders[0].is_none());
 }
 
+#[test]
+fn building_waits_for_the_heat_delivery_and_keeps_its_turn() {
+    let mut host = seated("cut_road");
+    host.start_shift().unwrap();
+    let mut heat = order(&host, "thermal");
+    heat.arguments["repeat"] = true.into();
+    host.accept(&heat).unwrap();
+    let processing = |h: &Host| {
+        h.orders[0]
+            .as_ref()
+            .is_some_and(|o| o.status(0).phase == "processing")
+    };
+    for _ in 0..400 {
+        host.advance().unwrap();
+        if processing(&host) {
+            break;
+        }
+    }
+    assert!(processing(&host));
+    let mut build = order(&host, "thermal");
+    build.arguments = serde_json::json!({"kind":"build_station","zone":135});
+    assert_eq!(host.accept(&build), Ok("next"));
+    for _ in 0..100 {
+        host.advance().unwrap();
+        if host.orders[0].as_ref().is_some_and(|o| o.construction()) {
+            break;
+        }
+    }
+    assert!(host.orders[0].as_ref().unwrap().construction());
+    assert!(host.record.stopped.is_none());
+    assert!(
+        host.game.observations()[0]
+            .scenario_item_progress
+            .iter()
+            .flatten()
+            .any(|g| g.item.observation_id() == "HeatCell" && g.delivered > 0)
+    );
+    let mut dig = order(&host, "biofilter");
+    dig.arguments["hand"] = serde_json::json!([2, 3]);
+    assert_eq!(host.accept(&dig), Ok("next"));
+    assert!(host.orders[0].as_ref().unwrap().construction());
+    assert!(host.next[0].as_ref().unwrap().lane().is_some());
+    host.cancel();
+    assert!(host.orders[0].is_none() && host.next[0].is_none());
+}
+
+#[test]
+fn a_repair_finishes_making_spares_before_a_fuel_order() {
+    let mut host = seated("aftershock_919");
+    host.start_shift().unwrap();
+    let mut repair = order(&host, "power");
+    repair.arguments = serde_json::json!({"kind":"maintain", "subsystem":"Thermal"});
+    assert_eq!(host.accept(&repair), Ok("assigned"));
+    let fuel = order(&host, "power");
+    assert_eq!(host.accept(&fuel), Ok("next"));
+}
+
+#[test]
+fn only_new_shifts_queue_supply_behind_a_relay() {
+    for (rules, result) in [
+        (super::crew::OUTSIDE, "assigned"),
+        (super::crew::FINISH_TRIP, "next"),
+    ] {
+        let mut host = seated("reconnect_expedition");
+        host.rules = rules;
+        host.start_shift().unwrap();
+        let mut build = order(&host, "thermal");
+        build.arguments = serde_json::json!({"kind":"build_relay"});
+        assert_eq!(host.accept(&build), Ok("assigned"));
+        let heat = order(&host, "thermal");
+        assert_eq!(host.accept(&heat), Ok(result));
+    }
+}
+
 /// Whoever leaves Glass Basin by the time shown gets through before the snow,
 /// and whoever leaves later doesn't.
 #[test]
@@ -1787,13 +2012,17 @@ fn a_stalker_strikes_a_full_pack_and_spares_two_loads() {
         }
         host.accept(&command).unwrap();
         let mut longest = 0;
+        let mut warned = false;
         while host.game.tick() < 1000 && host.record.struck.is_none() {
             host.advance().unwrap();
             let own = host.game.observations()[0].self_state.clone().unwrap();
             if own.location.zone_id == Some(121) {
                 longest = longest.max(host.record.still(0, host.game.tick()));
+                warned |= host.record.still(0, host.game.tick()) == 30
+                    && host.record.alarm == Some(host.game.tick());
             }
         }
+        assert!(warned, "a warning before the third load");
         assert_eq!(
             host.record.struck.is_none(),
             safe,
@@ -2064,16 +2293,51 @@ fn a_visit_says_how_long_and_how_many() {
     {
         (mate.in_view, mate.zone) = (Some(true), Some(100));
         mate.is_exhausted = Some(false);
+        mate.route_id = None;
+        mate.action = Some("idle".into());
+    }
+    // Even the player's own signal point cannot call either companion.
+    for animal in &mut obs.visible_fauna {
+        animal.repel_points = Some(1);
+    }
+    assert!(line(&obs).contains("Press C"));
+    for mate in obs.team.iter().filter(|m| m.in_view == Some(true)) {
+        obs.radio.push(thaw_protocol::SeatRadioMessage {
+            sender: mate.agent_id.unwrap(),
+            tick: obs.tick,
+            received_tick: obs.tick,
+            payload: serde_json::json!({"Ping": {"kind": "go", "zone_id": 100}}),
+        });
     }
     assert_eq!(
         line(&obs),
         "3 of you are here and it takes 3. Press R to signal together."
     );
+    let mut away = obs.clone();
+    away.agent.zone = Some(107);
+    away.available_actions.can_repel = None;
+    for animal in &mut away.visible_fauna {
+        animal.repel_threshold = None;
+    }
+    assert!(line(&away).starts_with("2 answered. Meet them at Nansen"));
+    // A new sighting can arrive before the old replies expire.
+    obs.tick += 1;
+    obs.radio.push(thaw_protocol::SeatRadioMessage {
+        sender: 1,
+        tick: obs.tick,
+        received_tick: obs.tick,
+        payload: serde_json::json!(thaw_protocol::MessagePayload::FaunaAlert {
+            zone_id: 100,
+            fauna_type: thaw_protocol::FaunaKind::Leviathan,
+        }),
+    });
+    assert!(line(&obs).contains("Press C"));
     let energy = obs.agent.energy;
     obs.agent.energy = 0.;
     assert!(line(&obs).starts_with("Out of charge."));
     obs.agent.energy = energy;
     obs.available_actions.can_repel = None;
+    obs.radio.clear();
     assert!(line(&obs).starts_with("A leviathan is over Nansen for 0:"));
     for animal in &mut obs.visible_fauna {
         animal.zone_id = Some(107);
@@ -2116,6 +2380,7 @@ fn an_order_opens_the_trail_that_research_clears() {
             assert_eq!(control.name, "Trail to Glass Basin");
             assert!(super::guide::trail_keys(&desk.seat, control).starts_with("O then "));
             assert_eq!(desk.host.record.funded.as_deref(), Some("pump"));
+            assert_eq!(desk.host.record.alarm, Some(desk.host.game.tick()));
             assert!(!desk.host.record.opened);
             let open = serde_json::json!({"kind": "open_trail", "control": control.interaction_id});
             desk.issue(&order("standing_order", open)).unwrap();
@@ -2132,6 +2397,7 @@ fn an_order_opens_the_trail_that_research_clears() {
         );
     }
     assert!(asked && desk.host.record.opened);
+    assert_eq!(desk.host.record.alarm, Some(desk.host.game.tick()));
     for _ in 0..60 {
         desk.host.advance().unwrap();
         desk.sync(|_| {}).unwrap();
@@ -2140,6 +2406,28 @@ fn an_order_opens_the_trail_that_research_clears() {
     assert_ne!(kepler.unwrap().location.zone_id, Some(100));
     let radio = &desk.seat.latest.as_ref().unwrap().obs.radio;
     assert!(radio.iter().any(|m| m.sender == 3));
+}
+
+#[test]
+fn a_reported_blight_stops_fast_forward_and_starts_the_recovery_clock() {
+    let mut host = seated("blight_527");
+    host.start_shift().unwrap();
+    assert!(host.fast_forward(true));
+    while host.record.blight.is_none() && host.game.tick() < 320 {
+        host.advance().unwrap();
+    }
+    let at = host.game.tick();
+    assert!(
+        host.game.observations()[0]
+            .events
+            .iter()
+            .any(|e| e["effect"] == "plague:cryo_crystal")
+    );
+    assert_eq!(host.record.blight, Some(at));
+    assert_eq!(host.record.alarm, Some(at));
+    assert!(!host.fast_forward(true));
+    host.advance().unwrap();
+    assert_eq!(host.record.blight, Some(at));
 }
 
 #[test]

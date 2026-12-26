@@ -81,9 +81,8 @@ pub struct Reach {
     /// How far the hands have gone from the clip pose to the work, 0 to 1
     /// (`motion_plan::reach_weight`).
     pub weight: f32,
-    /// How far the carried cargo has gone from the chest to the right hand
-    /// (`motion_plan::cargo_to_hand`).
-    pub cargo: f32,
+    /// Which pack slot travels to the wrist, and how far it has gone.
+    pub cargo: Option<(usize, f32)>,
 }
 
 /// A carried canister's mount on scientist `agent`'s chest, as
@@ -92,6 +91,7 @@ pub struct Reach {
 #[derive(Component, Clone, Copy, Debug)]
 pub struct CargoRest {
     pub agent: usize,
+    pub slot: usize,
     pub rest: Transform,
 }
 
@@ -477,12 +477,12 @@ pub(super) fn reach_arms(
         }
         // The carried cargo slides toward the right hand in the chest's
         // frame and back to its mount; it is handed over at the impact.
-        let Some(hand) = right_wrist else {
+        let (Some(hand), Some((slot, weight))) = (right_wrist, reach.cargo) else {
             continue;
         };
         let parts: Vec<(Entity, Transform)> = cargo
             .iter()
-            .filter(|(_, mount)| mount.agent == agent)
+            .filter(|(_, mount)| mount.agent == agent && mount.slot == slot)
             .map(|(e, mount)| (e, mount.rest))
             .collect();
         if parts.is_empty() {
@@ -503,7 +503,7 @@ pub(super) fn reach_arms(
             / parts.len() as f32;
         let shift = chest
             .inverse()
-            .transform_vector3((hand - centroid) * reach.cargo);
+            .transform_vector3((hand - centroid) * weight);
         for (entity, rest) in parts {
             if let Ok(mut t) = transforms.get_mut(entity) {
                 t.translation = rest.translation + shift;
@@ -655,6 +655,42 @@ mod reach {
     }
 
     #[test]
+    fn only_the_delivered_container_moves_to_the_wrist() {
+        let mut world = World::new();
+        world.insert_resource(Reaches(vec![Some(Reach {
+            kind: BeatKind::Deposit,
+            target: Vec3::new(6.0, 4.0, 8.0),
+            weight: 1.0,
+            cargo: Some((1, 1.0)),
+        })]));
+        let [root, _, _, wrist] = arm(&mut world);
+        let chest = world
+            .spawn((Transform::from_xyz(0., 2., 0.), ChildOf(root)))
+            .id();
+        let tubs = [0, 1, 2].map(|slot| {
+            let rest = Transform::from_xyz(slot as f32 - 1., 1., -1.);
+            world
+                .spawn((
+                    CargoRest {
+                        agent: 0,
+                        slot,
+                        rest,
+                    },
+                    rest,
+                    ChildOf(chest),
+                ))
+                .id()
+        });
+        let before = tubs.map(|entity| wrist_world(&mut world, entity));
+        world.run_system_once(reach_arms).unwrap();
+        let after = tubs.map(|entity| wrist_world(&mut world, entity));
+        assert_eq!([before[0], before[2]], [after[0], after[2]]);
+        assert!(after[1].distance(wrist_world(&mut world, wrist)) < 1e-4);
+        world.run_system_once(rest_cargo).unwrap();
+        assert_eq!(tubs.map(|entity| wrist_world(&mut world, entity)), before);
+    }
+
+    #[test]
     fn a_full_reach_puts_the_wrist_on_the_work_and_none_leaves_the_clip() {
         let target = Vec3::new(6.0, 4.0, 8.0);
         let run = |weight: f32| {
@@ -663,7 +699,7 @@ mod reach {
                 kind: BeatKind::Process,
                 target,
                 weight,
-                cargo: 0.0,
+                cargo: None,
             })]));
             let [_, upper, lower, wrist] = arm(&mut world);
             world.run_system_once(reach_arms).unwrap();

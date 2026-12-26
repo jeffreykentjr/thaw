@@ -14,28 +14,37 @@ pub struct Dispatch {
     pub reply: String,
 }
 
-/// The watch shares its calendar across difficulties. Read the durations
-/// from the authored cycle once for the clock and the lab.
-pub(super) fn season(tick: u64) -> (&'static str, u64) {
-    static CYCLE: LazyLock<Vec<(String, u64)>> = LazyLock::new(|| {
-        let watch: toml::Table = include_str!("../../challenges/long_watch_412.toml")
-            .parse()
-            .expect("watch calendar");
-        watch["world_seasons"]["phases"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|phase| {
-                let name = phase["name"].as_str().unwrap().to_owned();
-                let ticks = phase["duration_ticks"].as_integer().unwrap();
-                (name, ticks.try_into().unwrap())
-            })
-            .collect()
-    });
-    let mut elapsed = tick % CYCLE.iter().map(|(_, duration)| duration).sum::<u64>();
-    for (name, duration) in CYCLE.iter() {
+/// Both missions publish the calendar. Their difficulties share the same
+/// phases, even when the last shift ends before the cycle is over.
+fn cycle(config: &str) -> Vec<(String, u64)> {
+    let calendar: toml::Table = config.parse().expect("mission calendar");
+    calendar["world_seasons"]["phases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|phase| {
+            let name = phase["name"].as_str().unwrap().to_owned();
+            let ticks = phase["duration_ticks"].as_integer().unwrap();
+            (name, ticks.try_into().unwrap())
+        })
+        .collect()
+}
+
+/// The phase of the next tick and how much of it remains.
+pub(super) fn season(kind: &str, tick: u64) -> Option<(&'static str, u64)> {
+    static WATCH: LazyLock<Vec<(String, u64)>> =
+        LazyLock::new(|| cycle(include_str!("../../challenges/long_watch_412.toml")));
+    static RESERVE: LazyLock<Vec<(String, u64)>> =
+        LazyLock::new(|| cycle(include_str!("../../challenges/seed_reserve_913.toml")));
+    let phases = match kind {
+        "long_watch" => &*WATCH,
+        "seed_reserve" => &*RESERVE,
+        _ => return None,
+    };
+    let mut elapsed = tick % phases.iter().map(|(_, duration)| duration).sum::<u64>();
+    for (name, duration) in phases {
         if elapsed < *duration {
-            return (name, duration - elapsed);
+            return Some((name, duration - elapsed));
         }
         elapsed -= duration;
     }
@@ -160,6 +169,7 @@ impl Chapter {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
 pub struct Chapter {
     pub id: &'static str,
     pub title: &'static str,
@@ -203,8 +213,30 @@ impl Difficulty {
     }
 }
 
-/// What each living patch must keep to seed its neighbors, by zone.
+/// Each bank sows the other on fixed ticks while it has enough plants.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Patch {
+    pub keep: f64,
+    pub interval: u64,
+    pub amount: f64,
+}
+
+impl Patch {
+    /// First tick when this bank will have added the requested amount.
+    pub(super) fn after(&self, tick: u64, quantity: f64) -> u64 {
+        let pulses = (quantity / self.amount).ceil() as u64;
+        (tick / self.interval + pulses) * self.interval
+    }
+}
+
 pub(super) fn seeds_in(config: &str) -> std::collections::BTreeMap<u32, f64> {
+    patches_in(config)
+        .into_iter()
+        .map(|(id, p)| (id, p.keep))
+        .collect()
+}
+
+fn patches_in(config: &str) -> std::collections::BTreeMap<u32, Patch> {
     let config: toml::Table = config.parse().unwrap_or_default();
     let sites = config.get("resources").and_then(toml::Value::as_array);
     let number = |v: &toml::Value| v.as_float().or(v.as_integer().map(|n| n as f64));
@@ -213,8 +245,21 @@ pub(super) fn seeds_in(config: &str) -> std::collections::BTreeMap<u32, f64> {
         .flatten()
         .filter_map(|site| {
             let zone = site.get("zone_id")?.as_integer()?;
-            let keep = number(site.get("spread")?.get("source_threshold")?)?;
-            Some((zone.try_into().ok()?, keep))
+            let spread = site.get("spread")?;
+            let keep = number(spread.get("source_threshold")?)?;
+            let interval = u64::try_from(spread.get("interval_ticks")?.as_integer()?).ok()?;
+            let amount = number(spread.get("amount")?)?;
+            if interval == 0 || amount <= 0. {
+                return None;
+            }
+            Some((
+                zone.try_into().ok()?,
+                Patch {
+                    keep,
+                    interval,
+                    amount,
+                },
+            ))
         })
         .collect()
 }
@@ -265,7 +310,7 @@ pub const CHAPTERS: &[Chapter] = &[
     tuned!(
         "first_supply",
         "First supply",
-        "Four people live at Nansen, on half the heat, power and filters it should hold. The rest is out on the ice. Whichever one you leave longest may give out first."
+        "Deliver 8 heat cells, 6 fuel rods and 8 filters to Nansen. Press O to send a scientist on a supply run. Press Tab to switch scientists while the first one works."
     ),
     tuned!(
         "night_shift",
@@ -287,7 +332,7 @@ pub const CHAPTERS: &[Chapter] = &[
         ..tuned!(
             "field_emergency",
             "Field emergency",
-            "Keep Nansen running until morning. Heat is yours. A leviathan will settle over the station, and nobody can stay under it for long. Three of you signaling together drive it off. It leaves on its own, but the crew at the sites will wait for a call before coming home."
+            "Keep Nansen running until morning. Heat is yours. A leviathan will settle over the station, and nobody can stay under it for long. Three of you signaling together drive it off. While it is overhead, a rally brings the crew back early. Otherwise, they wait at the sites until it leaves."
         )
     },
     tuned!(
@@ -326,7 +371,7 @@ pub const CHAPTERS: &[Chapter] = &[
     tuned!(
         "conflicting_reports",
         "Conflicting reports",
-        "The reports from the field disagree, and the radio is dropping words. Someone may be affected, or nobody may be. Anyone you isolate at Nansen stops work for the rest of the shift. Kepler brings power from Glass Basin, Margulis filters from Moss Hollow and Wegener heat from Rime Shelf. Help with filters or take all raw loads at Nansen."
+        "Someone may be affected, or nobody may be. Isolation lasts all shift. Help Margulis with filters. Kepler leaves the last three fuel rods to you unless you’re covering for someone in isolation. Or take all raw loads at Nansen."
     ),
     tuned!(
         "far_shore",
@@ -384,13 +429,34 @@ pub const CHALLENGES: &[&[Chapter]] = &[
         "../../challenges/",
         "long_watch_412",
         "The long watch",
-        "Keep Nansen running as long as you can. Ore is yours. Kepler hauls crystal and Margulis hauls filters. Stock crystal before peak growth and filters before dormancy. Carriers plant seeds at Meltwater Basin. The thaw keeps coming."
+        "Keep Nansen running as long as you can. Ore is yours. Kepler hauls crystal and Margulis hauls filters. Stock crystal before peak growth and filters before dormancy. Carriers plant seeds at Meltwater Basin. The map counts down to growth surges."
     )],
     &[tuned!(
         "../../challenges/",
         "blight_527",
         "Blight",
         "Kepler is bringing the first crystal home from Glass Basin. Blight will take everything left there. Keep deliveries coming after it hits. Move to Outer Ridge for crystal or collect samples in the basin. Watch for grazers."
+    )],
+    &[Chapter {
+        custom_materials: true,
+        ..tuned!(
+            "../../challenges/",
+            "aftershock_919",
+            "Aftershock",
+            "Fourier is alone. Two loads of obsidian remain at Nansen. Deliver one as ceramic to heat the station and unlock glassmaking. Use the other to build a relay at Rime Shelf. The first transmission will crack the relay and open Glass Basin. Repair it with glass from Moss Hollow silica. Bring fuel home and keep the relay sound until morning."
+        )
+    }],
+    &[tuned!(
+        "../../challenges/",
+        "cold_chain_806",
+        "Cold chain",
+        "Fourier and Margulis wear field suits. Use M and G for ore at Rime Shelf and samples at Moss Hollow. At Nansen press U to hand a load to Kepler or Wegener in a bench suit. Or store with S and take with K. Each thaw costs one unit per stored load."
+    )],
+    &[tuned!(
+        "../../challenges/",
+        "seed_reserve_913",
+        "The seed reserve",
+        "Mine two loads of ore at Moss Hollow. Each one pollutes the patch and slows its growth. Collect samples there to clean it and supply filters. Growth stops at frost, when the grazers come. Leave the air clean at shift end. Kepler handles power."
     )],
 ];
 
@@ -444,6 +510,10 @@ pub(super) struct Best {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Campaign {
+    /// Only the running host carries a previous mission. The profile, a
+    /// restart and the next launch always use the current edition.
+    #[serde(skip)]
+    pub(super) restored: Option<&'static Chapter>,
     pub chapter: usize,
     pub challenge: Option<usize>,
     pub case: usize,
@@ -465,6 +535,7 @@ pub struct Campaign {
 impl Default for Campaign {
     fn default() -> Self {
         Self {
+            restored: None,
             chapter: 0,
             challenge: None,
             case: 0,
@@ -779,7 +850,7 @@ impl Campaign {
             "one_more_reading" => &[(2, &["biofilter"])],
             "changing_habitat" | "flood_recovery" | "far_shore" => &[(1, &["power"])],
             // Margulis watches the patches, so they and the ore are the player's.
-            "living_colony" | "blight" | "cut_road" => &[(1, &["power"])],
+            "living_colony" | "blight" | "cut_road" | "seed_reserve" => &[(1, &["power"])],
             // The heat is past everyone's hearing, and it's the player's.
             "field_emergency" | "reconnect_expedition" | "three_signals" => {
                 &[(1, &["power"]), (2, &["biofilter"])]
@@ -809,6 +880,7 @@ impl Campaign {
                 | "send_home"
                 | "long_watch"
                 | "blight"
+                | "seed_reserve"
                 | "changing_habitat"
                 | "living_colony"
                 | "cut_road"
@@ -821,8 +893,8 @@ impl Campaign {
         )
     }
     /// What each living patch must keep to seed its neighbors, by zone.
-    pub(super) fn seeds(&self) -> std::collections::BTreeMap<u32, f64> {
-        seeds_in(&self.mission().text(self.level()).unwrap_or_default())
+    pub(super) fn patches(&self) -> std::collections::BTreeMap<u32, Patch> {
+        patches_in(&self.mission().text(self.level()).unwrap_or_default())
     }
     /// When snow shuts a trail in this mission, and when it opens again.
     pub(super) fn snow(&self) -> Vec<(u64, u64)> {
@@ -952,6 +1024,9 @@ impl Campaign {
         }
     }
     pub fn mission(&self) -> &'static Chapter {
+        if let Some(prior) = self.restored {
+            return prior;
+        }
         match self.challenge {
             Some(i) => &CHALLENGES[i][self.case],
             None => &CHAPTERS[self.chapter],
@@ -964,6 +1039,10 @@ impl Campaign {
         } else {
             id
         }
+    }
+
+    pub(super) fn second_reading(&self) -> bool {
+        self.kind() == "conflicting_reports" && self.restored.is_none()
     }
     pub fn seed(&self) -> Option<&'static str> {
         self.challenge
@@ -985,6 +1064,7 @@ impl Campaign {
         }
     }
     pub fn select(&mut self, id: &str) -> bool {
+        self.restored = None;
         if let Some(i) = CHAPTERS.iter().position(|c| c.id == id) {
             self.chapter = i;
             self.challenge = None;
@@ -1014,6 +1094,9 @@ impl Campaign {
     }
     /// The lab's expert time for this mission, team and difficulty, in ticks.
     pub(super) fn par(&self) -> Option<u64> {
+        if self.restored.is_some() {
+            return None;
+        }
         static PARS: LazyLock<BTreeMap<String, u64>> = LazyLock::new(|| {
             serde_json::from_str(include_str!("pars.json")).expect("Invalid par times")
         });
@@ -1025,7 +1108,11 @@ impl Campaign {
     fn best_key(&self) -> String {
         let team = if self.crew() { "crew" } else { "commander" };
         let level = self.level().name().to_lowercase();
-        format!("{}/{team}/{level}", self.mission().id)
+        let mut key = format!("{}/{team}/{level}", self.mission().id);
+        if self.restored.is_some() {
+            key.push_str("/0.2.0");
+        }
+        key
     }
 
     pub(super) fn best(&self) -> Option<&Best> {
@@ -1037,6 +1124,12 @@ impl Campaign {
             b.fingerprint == self.mission().fingerprint(self.level())
                 && b.pace.unwrap_or(before) == self.pace()
         })
+    }
+
+    /// A matching time from a release before this mission had a par
+    /// earns the same medal as that time would earn today.
+    pub(super) fn best_medal(&self, best: &Best) -> Option<Medal> {
+        best.medal.max(Medal::earned(best.ticks, self.par()))
     }
 
     /// This mission has a kept win at another difficulty or with another crew,
@@ -1052,15 +1145,18 @@ impl Campaign {
 
     /// Keep the longest watch or the fastest delivery.
     pub(super) fn keep_best(&mut self, ticks: u64) {
-        let medal = Medal::earned(ticks, self.par());
         let old = self.best().cloned();
+        let medal = old
+            .as_ref()
+            .and_then(|b| self.best_medal(b))
+            .max(Medal::earned(ticks, self.par()));
         let best = Best {
             ticks: match &old {
                 None => ticks,
                 Some(b) if self.endurance() => b.ticks.max(ticks),
                 Some(b) => b.ticks.min(ticks),
             },
-            medal: old.and_then(|b| b.medal).max(medal),
+            medal,
             fingerprint: self.mission().fingerprint(self.level()),
             pace: Some(self.pace()),
         };
@@ -1287,6 +1383,22 @@ mod profile_tests {
                 best.pace = None;
             }
             assert_eq!(c.best().is_some(), kept, "{mission} {level:?}");
+        }
+    }
+
+    #[test]
+    fn old_wins_earn_medals_even_before_a_slower_replay() {
+        let mut c = Campaign::default();
+        assert!(c.select("research_fieldwork"));
+        let par = c.par().unwrap();
+        c.keep_best(par);
+        c.best.values_mut().next().unwrap().medal = None;
+        assert_eq!(c.best_medal(c.best().unwrap()), Some(super::Medal::Gold));
+        c.keep_best(par * 2);
+        assert_eq!(c.best().unwrap().medal, Some(super::Medal::Gold));
+        for id in ["field_emergency", "long_watch_412", "send_home"] {
+            assert!(c.select(id));
+            assert!(c.par().is_none());
         }
     }
 

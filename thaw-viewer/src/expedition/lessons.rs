@@ -17,7 +17,7 @@
 use super::{
     Expedition,
     campaign::{Landing, WARNING},
-    guide::{begun, cargo, hearing, leviathan, missing},
+    guide::{begun, cargo, hearing, leviathan, missing, rally},
 };
 use crate::seat::treatment;
 use crate::{
@@ -164,9 +164,50 @@ impl Ctx<'_> {
         self.obs
             .is_some_and(|o| begun(o, "HeatCell") || !missing(o, "HeatCell"))
     }
-    fn everyone_hears(&self, obs: &SeatObservation) -> bool {
-        self.ep
-            .is_some_and(|e| hearing(obs) + 1 >= e.agent_count as usize)
+    fn delivery_line(&self) -> String {
+        let mut line = text(LessonId::Delivered).line.clone();
+        let Some(obs) = self.obs else { return line };
+        let mut due = Vec::new();
+        for goal in obs.scenario_item_progress.iter().flatten() {
+            let left = goal.required.saturating_sub(goal.delivered);
+            if left == 0 {
+                continue;
+            }
+            match goal.item.observation_id().as_str() {
+                "HeatCell" => due.push(format!("{left} heat cells")),
+                "FilterCompound" => due.push(format!("{left} filters")),
+                _ => {}
+            }
+        }
+        if !due.is_empty() {
+            line.push_str(&format!(" We still need {}.", due.join(" and ")));
+        }
+        line
+    }
+    fn needs_relay(&self) -> bool {
+        let Some((o, ep)) = self.obs.zip(self.ep) else {
+            return false;
+        };
+        let crew = ep.agent_count.saturating_sub(1) as usize;
+        hearing(o) < crew
+            && !super::guide::can_raise(o)
+            && leviathan(o).is_some_and(|zone| rally(o, zone).answered < crew)
+    }
+    fn can_signal(&self) -> bool {
+        let Some(o) = self.obs.filter(|o| o.agent.energy > 0.) else {
+            return false;
+        };
+        let Some(zone) = input::repel_zone(&o.available_actions) else {
+            return false;
+        };
+        if !matches!(self.kind, "field_emergency" | "reconnect_expedition") {
+            return true;
+        }
+        o.available_actions
+            .can_repel
+            .as_ref()
+            .and_then(|r| r["repel_threshold"].as_u64())
+            .is_some_and(|n| rally(o, zone).ready + 1 >= n as usize)
     }
     fn home(&self) -> Option<u32> {
         self.ep.map(|e| e.outpost.zone_id)
@@ -272,7 +313,10 @@ pub(super) fn reading_secs(line: &str) -> f32 {
     (line.split_whitespace().count() as f32 * 0.32 + 2.0).max(4.0)
 }
 
-fn read(_: &Ctx, a: &Active) -> bool {
+fn read(c: &Ctx, a: &Active) -> bool {
+    if a.id == LessonId::Delivered {
+        return a.age >= reading_secs(&c.delivery_line());
+    }
     a.age >= reading_secs(&text(a.id).line)
 }
 
@@ -416,7 +460,9 @@ static LESSONS: &[Lesson] = &[
         anchor: Anchor::Chip(Chip::Orders),
         zone: nowhere,
         when: |c| {
-            c.started && !c.crew && c.kind != "field_emergency" && c.kind != "reconnect_expedition"
+            c.started
+                && c.obs.is_some_and(super::can_switch_scientists)
+                && !matches!(c.kind, "field_emergency" | "reconnect_expedition")
         },
         done: |c, _| c.orders_open,
         past: never,
@@ -489,13 +535,7 @@ static LESSONS: &[Lesson] = &[
         key: Some("R"),
         anchor: Anchor::Chip(Chip::Kind(ActionKind::Repel)),
         zone: nowhere,
-        when: |c| {
-            !c.repelled
-                && c.landing.is_none()
-                && c.obs.is_some_and(|o| {
-                    o.agent.energy > 0. && input::repel_zone(&o.available_actions).is_some()
-                })
-        },
+        when: |c| !c.repelled && c.landing.is_none() && c.can_signal(),
         done: |c, _| {
             c.repelled
                 || c.obs
@@ -559,17 +599,8 @@ static LESSONS: &[Lesson] = &[
         anchor: Anchor::Chip(Chip::Kind(ActionKind::Message)),
         zone: nowhere,
         // A leviathan has come and a call from here would miss someone.
-        when: |c| {
-            c.kind == "reconnect_expedition"
-                && c.obs.is_some_and(|o| {
-                    leviathan(o).is_some() && !c.everyone_hears(o) && !super::guide::can_raise(o)
-                })
-        },
-        done: |c, _| {
-            c.obs.is_none_or(|o| {
-                leviathan(o).is_none() || c.everyone_hears(o) || super::guide::can_raise(o)
-            })
-        },
+        when: |c| c.kind == "reconnect_expedition" && c.needs_relay(),
+        done: |c, _| !c.needs_relay(),
         past: never,
         while_busy: true,
     },
@@ -806,6 +837,9 @@ impl Tutor {
     pub(super) fn showing(&self, c: &Ctx) -> Option<LessonId> {
         let a = self.active.as_ref()?;
         let l = lesson(a.id);
+        if c.orders_open && matches!(l.anchor, Anchor::Chip(_)) {
+            return None;
+        }
         (a.age >= SETTLE && (l.while_busy || !c.busy())).then_some(a.id)
     }
 
@@ -1170,6 +1204,7 @@ fn draw(
     for (part, mut t) in &mut parts {
         let value = match part {
             Part::Speaker => words.speaker.to_uppercase(),
+            Part::Line if id == LessonId::Delivered && tutor.fix.is_none() => c.delivery_line(),
             Part::Line => line.into(),
             Part::KeyCap => key.unwrap_or_default().into(),
             Part::Prompt => prompt.unwrap_or_default().into(),
@@ -1559,6 +1594,25 @@ mod tests {
     }
 
     #[test]
+    fn the_signal_card_leaves_room_to_rally_the_crew_first() {
+        let mut w = World::new();
+        w.obs.available_actions.can_repel = Some(serde_json::json!({
+            "in_leviathan_zone": true, "leviathan_zone": 100, "repel_threshold": 3
+        }));
+        w.obs.radio.clear();
+        let prompt = |w: &World, kind| (lesson(LessonId::Leviathan).when)(&Ctx { kind, ..w.ctx() });
+        assert!(prompt(&w, "aftershock"));
+        assert!(!prompt(&w, "field_emergency"));
+        assert!(!prompt(&w, "reconnect_expedition"));
+        for mate in w.obs.team.iter_mut().take(2) {
+            mate.in_view = Some(true);
+            mate.zone = Some(100);
+            mate.action = Some("repelling".into());
+        }
+        assert!(prompt(&w, "field_emergency"));
+    }
+
+    #[test]
     fn a_departed_leviathan_is_not_evidence_in_field_emergency() {
         use thaw_protocol::{FaunaKind, MessagePayload, SeatRadioMessage};
         let mut w = World::new();
@@ -1606,6 +1660,30 @@ mod tests {
     }
 
     #[test]
+    fn fourier_does_not_need_to_switch_scientists_when_alone() {
+        let w = World::new();
+        let commander = lesson(LessonId::Commander);
+        for (mission, kind, expected) in [
+            ("aftershock_919", "aftershock", false),
+            ("cold_chain_806", "cold_chain", true),
+        ] {
+            let (obs, ep) = opening(mission);
+            assert_eq!(crate::expedition::can_switch_scientists(&obs), expected);
+            assert_eq!(
+                (commander.when)(&Ctx {
+                    kind,
+                    obs: Some(&obs),
+                    ep: Some(&ep),
+                    crew: false,
+                    started: true,
+                    ..w.ctx()
+                }),
+                expected
+            );
+        }
+    }
+
+    #[test]
     fn curie_asks_for_whoever_comes_home_half_exposed() {
         let mut w = World::new();
         (w.obs, w.ep) = opening("basin_breathes");
@@ -1620,6 +1698,18 @@ mod tests {
         assert!(!ctx(&w));
         w.obs.controlled_scientists[2].exposure = Some(0.5);
         assert!(ctx(&w));
+        let tutor = Tutor {
+            active: Some(Active {
+                id: LessonId::Treat,
+                age: SETTLE,
+                view: w.view,
+                helmet_on: false,
+            }),
+            ..default()
+        };
+        assert_eq!(tutor.showing(&w.ctx()), Some(LessonId::Treat));
+        w.orders_open = true;
+        assert_eq!(tutor.showing(&w.ctx()), None);
         // Out on the ice nobody can treat them.
         w.obs.controlled_scientists[2].zone = Some(135);
         assert!(!ctx(&w));
@@ -1740,6 +1830,19 @@ mod tests {
         run(&mut t, &w, &mut seen, 2.);
         assert_eq!(t.shown, Some(LessonId::Delivered));
         assert!(t.off_bar(), "it asks for no key");
+        assert!(
+            w.ctx()
+                .delivery_line()
+                .contains("4 heat cells and 8 filters")
+        );
+        for g in w.obs.scenario_item_progress.iter_mut().flatten() {
+            if g.item.observation_id() == "HeatCell" {
+                g.delivered = g.required;
+            }
+        }
+        let line = w.ctx().delivery_line();
+        assert!(line.contains("8 filters"));
+        assert!(!line.contains("heat cells"));
     }
 
     #[test]

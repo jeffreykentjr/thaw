@@ -445,8 +445,7 @@ pub fn hex_key_visuals(
 ) {
     for (key, interaction, button) in &keys {
         let look = button_look(*interaction, *button);
-        let lit = matches!(look, ButtonLook::Hover | ButtonLook::Pressed);
-        let selected = button.active || lit;
+        let selected = matches!(look, ButtonLook::Hover | ButtonLook::Pressed);
         // Enabled keys read in ink with a rim; a disabled key is dim at 45%
         // with no rim; only the selected key lights in ice.
         let tint = match look {
@@ -465,16 +464,18 @@ pub fn hex_key_visuals(
         if let Ok(node) = nodes.get(key.hex)
             && let Some(mut m) = shapes.get_mut(&node.0)
         {
-            m.set_selected(selected);
-            // A disabled key keeps its fill and a faint rim, lighter than
-            // the enabled keys rather than a heavy dark slab.
-            m.set_rim(if look == ButtonLook::Disabled {
-                0.20
-            } else {
-                0.55
-            });
+            light_key(&mut m, *interaction, *button);
         }
     }
+}
+
+/// An open turn already lights Move. Only a pointer on the key lifts
+/// the color of its face, so the two states remain distinct.
+fn light_key(m: &mut ShapeMaterial, interaction: UiInteraction, button: UiButton) {
+    let pointed = !button.disabled && interaction != UiInteraction::None;
+    m.set_selected(!button.disabled && (button.active || pointed));
+    m.set_hovered(pointed);
+    m.set_rim(if button.disabled { 0.20 } else { 0.55 });
 }
 
 /// Spawn a menu button: a label, optionally a hotkey on the right.
@@ -1281,6 +1282,30 @@ mod tests {
             active: true,
         };
         assert_eq!(button_look(UiInteraction::None, on), ButtonLook::Hover);
+    }
+
+    #[test]
+    fn a_hover_changes_even_an_armed_key_and_clears_when_the_pointer_leaves() {
+        let armed = UiButton {
+            active: true,
+            disabled: false,
+        };
+        let mut key = ShapeMaterial::hex(false);
+        light_key(&mut key, UiInteraction::None, armed);
+        let resting = key.u;
+        light_key(&mut key, UiInteraction::Hovered, armed);
+        assert_ne!(key.u.fill, resting.fill);
+        light_key(&mut key, UiInteraction::None, armed);
+        assert_eq!(key.u, resting);
+        light_key(
+            &mut key,
+            UiInteraction::Hovered,
+            UiButton {
+                disabled: true,
+                ..armed
+            },
+        );
+        assert_eq!(key.u.fill, resting.fill);
     }
 
     #[test]

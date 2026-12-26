@@ -786,13 +786,31 @@ impl DayLook {
     }
 }
 
+/// The package capture asks for WARP explicitly. A Windows desktop with
+/// a graphics card keeps the native look, as does DX12 alone.
+pub(crate) fn forced_warp() -> bool {
+    cfg!(target_os = "windows")
+        && warp_requested(
+            std::env::var("WGPU_BACKEND").ok().as_deref(),
+            std::env::var("WGPU_FORCE_FALLBACK_ADAPTER").ok().as_deref(),
+        )
+}
+
+fn warp_requested(backend: Option<&str>, fallback: Option<&str>) -> bool {
+    backend.is_some_and(|s| s.eq_ignore_ascii_case("dx12")) && fallback == Some("1")
+}
+
 /// The preset this build uses unless `THAW_LOOK_PRESET` says otherwise.
+/// On WARP, reuse the smaller shadow map and single-sample HDR target.
 pub fn default_preset() -> &'static str {
-    if cfg!(all(target_arch = "wasm32", not(feature = "webgpu"))) {
-        "webgl2"
-    } else {
-        "full"
-    }
+    preset_for(
+        cfg!(all(target_arch = "wasm32", not(feature = "webgpu"))),
+        forced_warp(),
+    )
+}
+
+fn preset_for(webgl: bool, warp: bool) -> &'static str {
+    if webgl || warp { "webgl2" } else { "full" }
 }
 
 #[cfg(test)]
@@ -2426,6 +2444,20 @@ fn fit_ego_shadows_and_fog(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_an_explicit_dx12_software_request_selects_warp() {
+        assert!(warp_requested(Some("dx12"), Some("1")));
+        assert!(!warp_requested(Some("dx12"), None));
+        assert!(!warp_requested(Some("dx12"), Some("0")));
+        assert!(!warp_requested(Some("vulkan"), Some("1")));
+        let native = parse(EMBEDDED, preset_for(false, false)).unwrap();
+        let warp = parse(EMBEDDED, preset_for(false, true)).unwrap();
+        assert_eq!(native.preset, "full");
+        assert!(warp.quality.shadow_map_size < native.quality.shadow_map_size);
+        assert_eq!(warp.quality.cascades, 1);
+        assert!(warp.quality.smaa.is_some());
+    }
 
     #[test]
     fn the_ego_look_parses_and_its_cascades_hug_the_eye() {

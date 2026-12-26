@@ -77,8 +77,10 @@ MISSIONS = (
     "first_supply", "night_shift", "changing_habitat", "living_colony", "field_emergency",
     "one_more_reading", "research_fieldwork", "basin_breathes", "reconnect_expedition",
     "cut_road", "three_signals", "conflicting_reports", "far_shore", "send_home",
-    "flood_recovery_714", "flood_recovery_733",
+    "flood_recovery_714", "flood_recovery_733", "aftershock_919",
+    "cold_chain_806",
     "station_receipts_654", "station_receipts_693", "station_receipts_681", "long_watch_412", "blight_527",
+    "seed_reserve_913",
 )
 PLAYERS = ("idle", "one-order", "novice", "competent", "expert", "skip-idea")
 # One repeating order, for a full pack or for two loads, is still one order.
@@ -95,6 +97,15 @@ PLANS = {
 # breathes everyone takes turns in the green, or three go and the fourth hauls.
 # Open the living basin funds one of two branches, and each has to win.
 OWN_PLANS = {
+    ("seed_reserve_913", "calm"): ("competent", "big-trip"),
+    ("seed_reserve_913", "standard"): ("competent", "big-trip"),
+    ("seed_reserve_913", "hard"): ("expert", "big-trip-quick"),
+    ("aftershock_919", "calm"): ("competent", "relay-first"),
+    ("aftershock_919", "standard"): ("competent", "relay-first"),
+    ("aftershock_919", "hard"): ("expert", "relay-first-quick"),
+    ("cold_chain_806", "calm"): ("competent", "cache"),
+    ("cold_chain_806", "standard"): ("competent", "cache"),
+    ("cold_chain_806", "hard"): ("expert", "cache-quick"),
     ("far_shore", "calm"): ("camp", "big-trip"),
     ("far_shore", "standard"): ("camp", "big-trip"),
     ("far_shore", "hard"): ("camp-quick", "big-trip-quick"),

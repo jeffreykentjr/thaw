@@ -319,6 +319,38 @@ def run(command: list[str], **kwargs: object) -> int:
     return rc
 
 
+def ui_rect(log: Path, name: str) -> tuple[int, int, int, int] | None:
+    """The rendered control bounds in physical pixels."""
+    pattern = re.compile(rf'capture ui: {re.escape(name)} (-?\d+) (-?\d+) (\d+) (\d+)')
+    for line in log.read_text(errors='replace').splitlines():
+        if match := pattern.fullmatch(line):
+            x, y, w, h = map(int, match.groups())
+            if w and h:
+                return x, y, w, h
+    return None
+
+
+def check_move_hover(out: Path) -> None:
+    """Compare the same key in both frames, wherever this layout put it."""
+    hover = ui_rect(out / 'hud_hover_move.log', 'move_key')
+    turn = ui_rect(out / 'hud_turn.log', 'move_key')
+    if not hover or not turn or hover != turn:
+        say('WARNING: hud_hover_move has no matching Move key rectangle in hud_turn', sys.stderr)
+        return
+    x, y, w, h = hover
+    crop = f'{w}x{h}{x:+d}{y:+d}'
+    compare = subprocess.run(['magick', 'compare', '-metric', 'AE', '-fuzz', '2%',
+                              '(', str(out / 'hud_hover_move.png'), '-crop', crop, ')',
+                              '(', str(out / 'hud_turn.png'), '-crop', crop, ')', 'null:'],
+                             cwd=VIEWER_DIR, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    # ImageMagick 7.1 prints the pixel count before the fraction in parentheses.
+    found = [m.group(1) for line in compare.stdout.splitlines()
+             for m in [re.match(r'\s*([0-9][0-9.e+]*)', line)] if m]
+    key_diff = '\n'.join(found)
+    if not key_diff or below(key_diff, 50):
+        say(f'WARNING: hud_hover_move shows no hover on the Move key ({key_diff} px differ)', sys.stderr)
+
+
 def capture(opts: Options, python: str) -> None:
     """Take the stills and clips, then the derived frames and the capture checks."""
     out = opts.out
@@ -339,12 +371,7 @@ def capture(opts: Options, python: str) -> None:
     if (out / 'hud_log.png').is_file():
         # A 2x crop of the call log card for judging it, from the card's own
         # UI rectangle as the capture logged it, with a 12 px margin.
-        rect = None
-        for line in (out / 'hud_log.log').read_text(errors='replace').splitlines():
-            match = re.fullmatch(r'capture ui: log_stack ([0-9-]*) ([0-9-]*) ([0-9]*) ([0-9]*)', line)
-            if match:
-                rect = [int(v) for v in match.groups()]
-                break
+        rect = ui_rect(out / 'hud_log.log', 'log_stack')
         if rect:
             lx, ly, lw, lh = rect
             run(['magick', str(out / 'hud_log.png'), '-crop', f'{lw + 24}x{lh + 24}+{lx - 12}+{ly - 12}',
@@ -352,19 +379,7 @@ def capture(opts: Options, python: str) -> None:
         else:
             say('WARNING: hud_log.log has no call log rectangle; no hud_log_panel.png', sys.stderr)
     if (out / 'hud_hover_move.png').is_file() and (out / 'hud_turn.png').is_file():
-        # The Move key (1920x1080 layout: x 615-690, y 950-1040) must look
-        # hovered, not like the plain turn frame. ImageMagick 7.1 prints the
-        # differing pixel count and then the fraction in parentheses; the
-        # shell script read the fraction, so it always warned.
-        compare = subprocess.run(['magick', 'compare', '-metric', 'AE', '-fuzz', '2%',
-                                  '(', str(out / 'hud_hover_move.png'), '-crop', '75x90+615+950', ')',
-                                  '(', str(out / 'hud_turn.png'), '-crop', '75x90+615+950', ')', 'null:'],
-                                 cwd=VIEWER_DIR, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        found = [m.group(1) for line in compare.stdout.splitlines()
-                 for m in [re.match(r'\s*([0-9][0-9.e+]*)', line)] if m]
-        key_diff = '\n'.join(found)
-        if not key_diff or below(key_diff, 50):
-            say(f'WARNING: hud_hover_move shows no hover on the Move key ({key_diff} px differ)', sys.stderr)
+        check_move_hover(out)
     # The 900-pixel review frames are the 1080p frames scaled down, so the HUD
     # reads as it would on a small view of the real layout; *_win900 are
     # native renders in a 900-pixel window, whose HUD lays out anew.

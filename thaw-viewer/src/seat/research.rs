@@ -321,7 +321,7 @@ fn rows(board: &Board, seat: &SeatState) -> Vec<Row> {
                     .get(&n.id)
                     .into_iter()
                     .flatten()
-                    .map(|c| format!("Opens: {c}")),
+                    .map(|c| format!("Enables control for {c}")),
             );
             Row {
                 id: n.id.clone(),
@@ -354,7 +354,7 @@ fn rows(board: &Board, seat: &SeatState) -> Vec<Row> {
                     if board.picked.as_ref() == Some(&n.id) {
                         format!("Press {} again to confirm", i + 1)
                     } else {
-                        format!("{}  Choose", i + 1)
+                        format!("{}  Select", i + 1)
                     }
                 }),
                 status,
@@ -627,6 +627,13 @@ fn draw(
             Visibility::Hidden
         };
     }
+    // A delivery can settle the choice while the other card is selected.
+    let rows = rows(&board, &seat);
+    if let Some(id) = &board.picked
+        && !rows.iter().any(|row| &row.id == id && row.choose.is_some())
+    {
+        board.picked = None;
+    }
     let flag = |on: bool| if on { Display::Flex } else { Display::None };
     for mut node in &mut cards {
         node.display = flag(board.open);
@@ -643,19 +650,20 @@ fn draw(
         })
     });
     for (mut text, mut ink) in &mut toggle {
+        let pending = board.open && board.picked.is_some();
         text.0 = match (board.open, undecided) {
+            (true, _) if pending => "Unconfirmed. L cancels",
             (true, _) => "Close research  L",
             (_, true) => "Choose research  L",
             _ => "Research  L",
         }
         .into();
-        ink.0 = if undecided && !board.open {
+        ink.0 = if pending || (undecided && !board.open) {
             color::AMBER
         } else {
             color::INK
         };
     }
-    let rows = rows(&board, &seat);
     for (column, mut node) in &mut columns {
         node.display = flag(rows.get(column.0).is_some());
     }
@@ -722,7 +730,7 @@ mod tests {
         assert_eq!(shown[0].needs, "Deliver a heat cell to Nansen");
         assert_eq!(shown[0].gives, "Heat drain -50%");
         assert_eq!(shown[0].closes, "Closes Biofilter focus");
-        assert_eq!(shown[0].choose.as_deref(), Some("1  Choose"));
+        assert_eq!(shown[0].choose.as_deref(), Some("1  Select"));
         assert_eq!(shown[1].gives, "Effect unknown until delivered");
 
         // The first press asks, and picking another branch asks again.
@@ -732,7 +740,7 @@ mod tests {
             Some("Press 1 again to confirm")
         );
         assert!(press(&mut board, &mut seat, 1).is_none());
-        assert_eq!(rows(&board, &seat)[0].choose.as_deref(), Some("1  Choose"));
+        assert_eq!(rows(&board, &seat)[0].choose.as_deref(), Some("1  Select"));
 
         let obs = &mut seat.latest.as_mut().unwrap().obs;
         obs.research_chosen = vec!["biofilter_focus".into()];

@@ -50,7 +50,7 @@ For a specific task, jump to [compare two views](#comparison-c),
 On a Mac, install with `brew install --cask jeffreykentjr/thaw/thaw`. Otherwise
 download the game for your system from the GitHub release and open **Thaw**
 ([install notes](../docs/release/desktop.md)). The desktop game includes the simulator,
-art, sounds, fourteen story missions and four challenges. Play without a service, model API or account.
+art, sounds, fourteen story missions and seven challenges. Play without a service, model API or account.
 On Ubuntu with X11 the game needs `libxkbcommon-x11-0` at runtime. To build
 from source, [fetch the art](#start-here) and use the repository's Rust toolchain. On Ubuntu install
 `pkg-config libudev-dev libwayland-dev libasound2-dev` first. Run from the
@@ -85,9 +85,10 @@ available. In Commander, Tab changes scientist. Give each a standing order
 with O and switch to another while the first continues working. Press P at
 mission selection to step through Calm, Standard and Hard. Calm runs at 15
 ticks a second, or 10 for First supply. Standard and Hard run at 30. The
-difficulty also changes supplies, hazards or the work the crew has to do. Holding F speeds up the clock until a scientist you control can
-signal a leviathan. Time returns to your chosen pace for the response.
-Release F and press it again after the threat passes to speed up.
+difficulty also changes supplies, hazards or the work the crew has to do. Hold F to speed up the clock.
+A warning, a chance to signal or an important delivery brings you back to
+your chosen pace. The guide explains what happened while you hold the key.
+Release F and press it again to speed up.
 
 | Mission | Crew | What changes |
 | --- | --- | --- |
@@ -117,6 +118,12 @@ where available. Each case has its own record.
   supplies ahead of each lean season to improve your personal best.
 * **Blight** wipes out the crystal at Glass Basin. Find a new source at
   Outer Ridge and restore the pace of deliveries.
+* **Aftershock** leaves Fourier alone with two loads of obsidian. Fund
+  glassmaking and repair a damaged relay before morning.
+* **Cold chain** gives the crew different suits for fieldwork and processing.
+  Hand samples directly to a coworker or use the cache between thaws.
+* **The seed reserve** puts the last filter crop beside a mine. Clean up
+  the pollution before frost stops the crop from growing.
 
 See [the mission guide](../book/src/missions.md) for routes and controls.
 All missions are available immediately. Each shift starts with its own

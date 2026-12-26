@@ -28,3 +28,6 @@ success_criteria = [
     { type = "deliver_item_quantity", item = "FuelRod", quantity = 6 },
     { type = "deliver_item_quantity", item = "FilterCompound", quantity = 20 },
 ]
+
+[corruption.quarantine]
+duration_ticks = 160

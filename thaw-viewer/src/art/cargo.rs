@@ -13,7 +13,7 @@ use bevy::world_serialization::WorldAssetRoot;
 use super::iso_world::{AgentPartKind, IsoAgentPart};
 use super::motion_plan::shown_cargo;
 use crate::focus::Focus;
-use crate::fx::beats::{BeatKind, BeatTable, IMPACT};
+use crate::fx::beats::{BeatKind, BeatTable};
 use crate::live::ViewState;
 use crate::overlay_fog::FogView;
 use crate::playback::Playback;
@@ -104,12 +104,20 @@ pub(crate) fn packed(carrying: &[String]) -> impl Iterator<Item = Cargo> {
 /// What the hand holds in the deposit under the playhead, or carries now.
 /// After the impact the frame shows what is left, so look just before it.
 fn in_hand(replay: &Replay, agent: usize, tick: f32) -> Option<Cargo> {
-    let at = replay
+    if let Some((beat, _)) = replay
         .table::<BeatTable>()
         .and_then(|table| table.active(agent, tick))
-        .filter(|(beat, u)| beat.kind == BeatKind::Deposit && *u >= IMPACT)
-        .map_or(tick, |(beat, _)| beat.start + (IMPACT - 0.01) * beat.length);
-    packed(shown_cargo(replay, agent, at)?).next()
+        && beat.kind == BeatKind::Deposit
+    {
+        let before = replay.try_frame(beat.observed_tick() as f32 - 0.5)?;
+        let carrying = &before.agents.get(agent)?.carrying;
+        return Some(
+            beat.handoff
+                .and_then(|i| packed(carrying).nth(i))
+                .unwrap_or(Cargo::Sealed),
+        );
+    }
+    packed(shown_cargo(replay, agent, tick)?).next()
 }
 
 /// Give each occupied pack slot, and the glove, the model of its item.
@@ -454,6 +462,60 @@ mod tests {
         assert_eq!(Cargo::of("GeothermalOre"), Cargo::of("geothermal_ore"));
         // An unknown good is a closed tub, never a guess.
         assert_eq!(Cargo::of("amber_resin"), Cargo::Sealed);
+    }
+
+    #[test]
+    fn a_delivery_keeps_its_model_even_with_spare_material_in_front() {
+        use crate::fx::beats::IMPACT;
+        use crate::replay::{AgentFrame, Frame};
+        let mut replay = Replay::default();
+        replay.episode.agent_count = 1;
+        replay.episode.tick_rate = Some(60.);
+        replay.register::<BeatTable>();
+        let mut me = AgentFrame {
+            action: "noop".into(),
+            own_action_observed: true,
+            own_inventory_complete: true,
+            carrying: vec![
+                "building_material x2".into(),
+                "filter_compound x3".into(),
+                "geothermal_ore x5".into(),
+            ],
+            ..default()
+        };
+        replay.push_frame(Frame {
+            tick: 90,
+            agents: vec![me.clone()],
+            ..default()
+        });
+        me.last = Some("deposit".into());
+        me.last_result = Some("success".into());
+        me.last_tick = Some(100);
+        me.carrying.remove(1);
+        replay.push_frame(Frame {
+            tick: 101,
+            agents: vec![me.clone()],
+            ..default()
+        });
+        let table = replay.table::<BeatTable>().unwrap();
+        assert!(table.active(0, 100.).is_none());
+        let (beat, _) = table.active(0, 101.).unwrap();
+        assert_eq!((beat.handoff, beat.lane), (Some(1), "biofilter"));
+        let contact = beat.start + IMPACT * beat.length;
+        for t in [contact - 1., contact + 1.] {
+            assert_eq!(in_hand(&replay, 0, t), Some(Cargo::Filter));
+        }
+        assert_eq!(shown_cargo(&replay, 0, contact - 1.).unwrap().len(), 3);
+        assert_eq!(shown_cargo(&replay, 0, contact + 1.).unwrap().len(), 2);
+
+        // A correction with an incomplete inventory must remove the inference.
+        me.own_inventory_complete = false;
+        replay.push_frame(Frame {
+            tick: 101,
+            agents: vec![me],
+            ..default()
+        });
+        assert_eq!(in_hand(&replay, 0, contact), Some(Cargo::Sealed));
     }
 
     #[test]

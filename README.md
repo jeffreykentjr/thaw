@@ -21,7 +21,7 @@ and compare.
 ## Play
 
 Thaw is also a human-playable game for Linux and macOS, with fourteen
-story missions and four challenges. The simulation runs inside the game,
+story missions and seven challenges. The simulation runs inside the game,
 with no server, account or model API.
 
 On a Mac, install it with [Homebrew](https://brew.sh):

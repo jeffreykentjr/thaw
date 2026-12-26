@@ -32,6 +32,7 @@ pub struct CompanionRadio {
 const MELT: &str = "There's water running under the old face. If we're going, it's now.";
 const DEPART: &str = "Who takes the ice, Fourier? Set Deliver to in Orders and we'll follow it.";
 const POWER_STOP: &str = "Power run stopped. Fourier, can you bring the fuel rods?";
+const GATED: &str = "Open a trail at Rime Shelf so I can haul crystal.";
 const SNOWED_IN: &str = "The trail's snowed under. I'll go when it clears.";
 const FILTER_STOP: &str = "Filter run stopped. Fourier, can you bring the filter compounds?";
 const PACKED: &str = "Crystal packed. I'll bring it back for fuel rods.";
@@ -168,7 +169,12 @@ impl CompanionRadio {
             .scenario_pollution_progress
             .as_deref()
             .and_then(|goals| goals.first());
-        let snowed_in = obs
+        let blocked = if mission == "research_fieldwork" {
+            GATED
+        } else {
+            SNOWED_IN
+        };
+        let trail_shut = obs
             .visible_routes
             .iter()
             .filter(|r| !r.traversable && r.terrain != "flooded")
@@ -186,8 +192,8 @@ impl CompanionRadio {
         let drained = !wet && (self.wet || self.drained);
         self.drained = drained && !self.reported.contains(DRAINED);
         self.wet = wet;
-        if snowed_in {
-            // The trail explains the stop, and it clears by itself.
+        if trail_shut {
+            // Report the cause of the stop once.
             self.stopped = false;
         }
         // Nobody but the player hauls crystal where both runs are theirs.
@@ -231,7 +237,7 @@ impl CompanionRadio {
                 PACKING
             }
             1 if crystal && !self.reported.contains(READING) => READING,
-            1 if snowed_in && !self.reported.contains(SNOWED_IN) => SNOWED_IN,
+            1 if trail_shut && !self.reported.contains(blocked) => blocked,
             2 if self.held && !self.reported.contains(WHICH) => WHICH,
             2 if self.funded.as_deref() == Some("culture_bench")
                 && !self.reported.contains(BENCH) =>
@@ -260,10 +266,7 @@ impl CompanionRadio {
             1 if self.stopped => POWER_STOP,
             2 if self.stopped => FILTER_STOP,
             1 if !shore
-                && obs
-                    .visible_fauna
-                    .iter()
-                    .any(|f| matches!(f.fauna_type.as_str(), "ore_mite" | "trellis_grazer"))
+                && obs.visible_fauna.iter().any(|f| f.fauna_type == "ore_mite")
                 && !self.reported.contains(FORAGERS) =>
             {
                 FORAGERS
@@ -423,7 +426,22 @@ mod tests {
         else {
             panic!("Kepler should say the trail is shut");
         };
-        assert!(matches!(message.payload, MessagePayload::Note { text } if text == SNOWED_IN));
+        assert!(matches!(&message.payload, MessagePayload::Note { text } if text == SNOWED_IN));
+        // Research gates need the player to act. Preserve the cost and
+        // timing of Kepler's first call when replaying an older shift.
+        let mut gated = CompanionRadio::default();
+        let mission = "research_fieldwork";
+        let Some(Action::SendMessage { message: gate, .. }) =
+            gated.report(1, &obs, false, true, mission)
+        else {
+            panic!("Kepler should point out the trail controls");
+        };
+        assert_eq!(
+            gate.payload.bandwidth_cost(),
+            message.payload.bandwidth_cost()
+        );
+        assert!(matches!(gate.payload, MessagePayload::Note { text } if text == GATED));
+        assert!(gated.report(1, &obs, false, true, mission).is_none());
         // Once it clears there is nothing left to ask for.
         obs.visible_routes[k].traversable = true;
         assert!(radio.report(1, &obs, false, true, "").is_none());

@@ -4,3 +4,6 @@ payload_corruption_chance = 0.05
 
 [corruption.program]
 spoil_factor = 1.25
+
+[params]
+gather_duration = 40

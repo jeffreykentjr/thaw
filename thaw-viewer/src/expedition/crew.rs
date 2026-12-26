@@ -29,8 +29,9 @@ pub(super) const WAY_ROUND: u32 = 10;
 pub(super) const FIELD_BENCH: u32 = 11;
 /// Companions stay out from under a leviathan at the station unless called.
 pub(super) const OUTSIDE: u32 = 12;
-/// Companions keep supplying their lowest reserve.
-pub(super) const RULES: u32 = OUTSIDE;
+/// Supply and construction take turns, even when both need the furnace.
+pub(super) const FINISH_TRIP: u32 = 13;
+pub(super) const RULES: u32 = FINISH_TRIP;
 /// Below this share of its tank a reserve is low, as on the station panel.
 const LOW: f32 = 0.25;
 

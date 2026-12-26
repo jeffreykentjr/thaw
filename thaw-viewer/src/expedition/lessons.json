@@ -47,7 +47,7 @@
   },
   "delivered": {
     "speaker": "Wegener",
-    "line": "Heat is climbing. Nansen needs one more load of that and two of filters. Kepler has the power."
+    "line": "Heat received. Kepler has the power."
   },
   "crew": {
     "speaker": "Wegener",
@@ -80,7 +80,7 @@
   "colony": {
     "speaker": "Margulis",
     "line": "Moss Hollow is yours to pick. Leave half. That’s not kindness, it’s next week.",
-    "prompt": "Orders. Set the loads for repeating trips, then keep supplying filters."
+    "prompt": "Orders. Set loads with 7, then 3 for one filter trip or 6 to repeat."
   },
   "leviathan": {
     "speaker": "Wegener",
@@ -104,7 +104,7 @@
   "funding": {
     "speaker": "Dewar",
     "line": "I can pay for one of you. Whoever it is, the other one’s bill still comes to me.",
-    "prompt": "Choose the pump or the culture bench"
+    "prompt": "Press 1 for pump or 2 for bench, then the same key again"
   },
   "relay": {
     "speaker": "Wegener",
@@ -118,8 +118,8 @@
   },
   "linger": {
     "speaker": "Dewar",
-    "line": "You’ve been standing a while.",
-    "prompt": "Orders. Set how many loads to bring."
+    "line": "It’s watching you. Keep moving.",
+    "prompt": "Orders. Set loads for the next trip."
   },
   "treat": {
     "speaker": "Curie",

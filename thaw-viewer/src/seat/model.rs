@@ -69,6 +69,8 @@ pub struct SeatControl {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SeatFrame {
     pub tick: u64,
+    /// The scientist's own processing or delivery receipt at this view.
+    pub cargo_receipt: Option<String>,
     pub fogged: bool,
     /// Current sightings from this seat's observation. Never inferred from
     /// the spectator replay or from the display-only fauna offsets.
@@ -643,6 +645,7 @@ pub fn frames_from_view(
         me.target = if let Some(label) = match executed.as_deref() {
             Some("gather") => Some("node"),
             Some("repair") => Some("structure"),
+            Some("give_raw") => Some("scientist"),
             _ => None,
         } {
             outcome
@@ -807,6 +810,18 @@ pub fn frames_from_view(
     };
     let seat_frame = SeatFrame {
         tick,
+        cargo_receipt: obs.agent.last_action_outcome.as_ref().and_then(|r| {
+            if r["result"] != "success"
+                || r["outcome_tick"].as_u64()? > tick
+                || !matches!(
+                    r["action_executed"]["action_type"].as_str(),
+                    Some("process" | "deposit")
+                )
+            {
+                return None;
+            }
+            Some(r["detail"].as_str()?.to_owned())
+        }),
         fogged,
         visible_fauna: obs.visible_fauna.clone(),
         pollution: obs
@@ -1244,6 +1259,48 @@ mod tests {
                 .cloned()
                 .collect()
         }
+    }
+
+    #[test]
+    fn only_successful_observed_work_gives_a_cargo_receipt() {
+        let mut f = ContactFixture::new();
+        let mut receipt = |tick, result: &str, work: &str| {
+            f.obs.agent.last_action_outcome = Some(serde_json::json!({
+                "action_executed": {"action_type": work},
+                "outcome_tick": tick, "result": result, "detail":"produced 2 units of HeatCell"
+            }));
+            frames_from_view(&f.replay, &mut f.world, &f.hello, 110, &f.obs)
+                .1
+                .cargo_receipt
+        };
+        assert_eq!(receipt(111, "success", "process"), None);
+        assert_eq!(receipt(110, "pending", "process"), None);
+        assert_eq!(receipt(110, "success", "gather"), None);
+        assert_eq!(
+            receipt(110, "success", "process").as_deref(),
+            Some("produced 2 units of HeatCell")
+        );
+    }
+
+    #[test]
+    fn the_helmet_and_map_sample_the_remaining_colony_at_its_observed_size() {
+        let contact = |left| {
+            let mut f = ContactFixture::new();
+            f.node(1001, "XenofloraSample");
+            let patch = &mut f.obs.world[0].resources[0];
+            patch.regen_rate = Some(0.);
+            patch.quantity = Some(left);
+            f.receipt(Some(1001), 110, "started");
+            f.push(110);
+            let me = &f.replay.frames.last().unwrap().agents[f.hello.seat as usize];
+            me.gather_receipt.as_ref().unwrap().surface.unwrap()
+        };
+        let full = contact(10.);
+        let cut = contact(5.);
+        assert_eq!(cut.at, full.at);
+        assert!(cut.approach.is_some());
+        assert!(cut.world.y + 1. < full.world.y);
+        assert!(cut.eye.y + 1. < full.eye.y);
     }
 
     fn contact_map_growth_oracle(kind: &str, later_id: u64, later_kind: &str) {

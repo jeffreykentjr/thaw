@@ -407,6 +407,11 @@ pub struct EventFrame {
     pub fauna: Option<EventFauna>,
 }
 
+/// A blight report can name the material, as in `plague:cryo_crystal`.
+pub(crate) fn is_blight(effect: &str) -> bool {
+    effect == "plague" || effect.starts_with("plague:")
+}
+
 /// The `data` of `fauna_struck` and `leviathan_repelled`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct EventFauna {

@@ -1,4 +1,4 @@
-//! First-person work points on bundled triangle surfaces.
+//! Work points on bundled triangle surfaces.
 //!
 //! Points are exported scene coordinates, sampled with asset_contact_points.py.
 //! The placement helpers are also used by the actual scene roots. Surface tests
@@ -84,6 +84,26 @@ pub(crate) const MOSS_COLONY: &[[f32; 3]] = &[
 pub(crate) const STATION_PANEL: [f32; 3] = [-13.280_409, 6.712_666, 12.378_139];
 /// The effect anchor in that same exported scene.
 pub(crate) const STATION_DOOR: [f32; 3] = [-13.505_739, 3.0, 13.505_739];
+
+/// The living patch shrinks about its root as it runs out. Apply the same
+/// scale to the work point while freezing this observation for either view.
+pub(crate) fn at_growth(
+    replay: &Replay,
+    node: &ResourceNode,
+    tick: f32,
+    ground: impl Fn(Vec2) -> f32,
+    point: Vec3,
+) -> Vec3 {
+    if node.resource_type == "xenoflora_sample" {
+        let scale = super::iso_geothermal_site::growth(replay, node.id, tick);
+        if scale < 1.
+            && let Some(model) = super::iso_geothermal_site::colony_placement(replay, node, ground)
+        {
+            return model.translation.lerp(point, scale);
+        }
+    }
+    point
+}
 
 pub(crate) fn resource(
     replay: &Replay,

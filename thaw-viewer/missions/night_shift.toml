@@ -122,5 +122,6 @@ effect = { type = "set_route_open", route_id = 2, open = true }
 [scenario]
 end_on_success = true
 success_criteria = [
+    { type = "deliver_item_quantity", item = "HeatCell", quantity = 12 },
     { type = "survive_ticks", ticks = 1900 },
 ]

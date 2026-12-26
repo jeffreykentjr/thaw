@@ -1208,9 +1208,8 @@ fn project_actors(
 }
 
 /// Screen rectangles of HUD panels that shotset crops for close review, as
-/// `(name, x, y, width, height)` in physical pixels: today the seat's call
-/// log (`seat::controls::LogBox`, as `log`) and the panel stack it sits in
-/// (`log_stack`).
+/// `(name, x, y, width, height)` in physical pixels. Shotset checks the
+/// Move key and crops the call log with its surrounding panel stack.
 #[derive(Resource, Default)]
 pub struct UiRects(pub Vec<(&'static str, Vec4)>);
 
@@ -1244,6 +1243,7 @@ impl Plugin for UiRectsPlugin {
 fn record_ui_rects(
     mut rects: ResMut<UiRects>,
     logs: Query<Entity, With<crate::seat::controls::LogBox>>,
+    chips: Query<(Entity, &crate::seat::controls::Chip)>,
     nodes: Query<(
         &ComputedNode,
         &bevy::ui::UiGlobalTransform,
@@ -1264,6 +1264,13 @@ fn record_ui_rects(
             )
         })
     };
+    for (entity, chip) in &chips {
+        if *chip == crate::seat::controls::Chip::Kind(crate::seat::input::ActionKind::Move)
+            && let Some(r) = rect(entity)
+        {
+            rects.0.push(("move_key", r));
+        }
+    }
     for log in &logs {
         let Some(r) = rect(log) else {
             continue;

@@ -2,6 +2,7 @@
 //! The only source of field readings is the selected scientist's seat.
 use super::*;
 use crate::expedition::Expedition;
+use crate::fauna_close_view::{CloseCard, CloseChip};
 use crate::seat::controls::{Blocks, ControlsRoot};
 use crate::seat::state::call_words;
 use crate::ui::screens::{MenuButton, Screen};
@@ -129,6 +130,10 @@ fn pilot(commands: &mut Commands, kit: &UiKit) {
                 });
             });
             exposure::own(p, kit);
+            p.spawn((
+                kit.text("", Face::Strong, 17.0, WARNING),
+                conditions::Condition::HelmetSurge,
+            ));
             p.spawn((
                 kit.text("", Face::Strong, 17.0, WARNING),
                 conditions::Condition::Weather,
@@ -447,7 +452,7 @@ fn objectives(
     obs: &SeatObservation,
     episode: &SeatEpisode,
     pace: f32,
-    game: &Expedition,
+    achieved: impl Fn(usize) -> bool,
 ) -> String {
     let site = |id| {
         episode
@@ -461,7 +466,7 @@ fn objectives(
     for (index, group) in episode.scenario_goal_groups.iter().enumerate() {
         let mut alternatives = Vec::new();
         for goal in &group.goals {
-            if game.goal_tick(index).is_some() {
+            if achieved(index) {
                 let label = match goal {
                     SeatScenarioGoal::DeliverItemQuantity { item } => {
                         format!("Delivered {}", scenario_item_words(item))
@@ -575,6 +580,14 @@ fn objectives(
                 SeatScenarioGoal::RepelLeviathan { max_ticks } => format!(
                     "Repel the leviathan within {} of arrival",
                     words::span(*max_ticks, pace)
+                ),
+                SeatScenarioGoal::RecoverFromPlague {
+                    resource_type,
+                    recovery_ticks,
+                } => format!(
+                    "Restore 80% of the delivery rate within {} of the {} blight",
+                    words::mission_clock(*recovery_ticks as f64, pace),
+                    crate::seat::state::resource_words(resource_type)
                 ),
                 _ => return scenario_progress_words(obs, episode).unwrap_or_default(),
             };
@@ -707,7 +720,7 @@ fn reveal(seat: Res<SeatRes>, game: Res<Expedition>, mut signals: Query<(&Signal
             Signal::Sent => sent.is_some(),
             Signal::Order => own_order(&view.obs).is_some(),
             Signal::Finish => game.can_end,
-            Signal::Commander => !game.settings.crew(),
+            Signal::Commander => crate::expedition::can_switch_scientists(&view.obs),
             Signal::Fault => alert_words(&view.obs).is_some(),
         };
         let display = if on { Display::Flex } else { Display::None };
@@ -770,7 +783,7 @@ fn readings(
                 }
             }
             Dial::Fault => alert_words(obs).map(|(label, _)| label).unwrap_or_default(),
-            Dial::Tasks => objectives(obs, &hello.episode, pace, &game),
+            Dial::Tasks => objectives(obs, &hello.episode, pace, |i| game.goal_tick(i).is_some()),
             Dial::Name(i) => teammate(hello, i)
                 .map(|m| {
                     let name = words::scientist_name(m.agent_id as usize);
@@ -829,6 +842,8 @@ fn dim_instruments(
             With<ControlsRoot>,
             With<EndCard>,
             With<ToastLaneRoot>,
+            With<CloseChip>,
+            With<CloseCard>,
         )>,
     >,
 ) {
@@ -847,11 +862,48 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pause_and_report_do_not_leave_play_controls_above_the_map() {
+    fn blight_uses_the_shift_clock_and_keeps_other_delivery_progress() {
+        use thaw_protocol::seat::SeatScenarioGoalGroup;
+        use thaw_protocol::types::ItemType;
+        let mut seat = SeatState::new(false);
+        for message in crate::seat::fixtures::session() {
+            seat.apply(message);
+        }
+        let episode = &mut seat.hello.as_mut().unwrap().episode;
+        episode.scenario_goal_groups = vec![SeatScenarioGoalGroup {
+            any_of: false,
+            goals: vec![
+                SeatScenarioGoal::RecoverFromPlague {
+                    resource_type: "CryoCrystal".into(),
+                    recovery_ticks: 1550,
+                },
+                SeatScenarioGoal::DeliverItemQuantity {
+                    item: ItemType::FuelRod,
+                },
+            ],
+        }];
+        let obs = &mut seat.latest.as_mut().unwrap().obs;
+        obs.scenario_item_progress = Some(vec![thaw_protocol::wire::ScenarioItemProgress {
+            item: ItemType::FuelRod,
+            delivered: 4,
+            required: 12,
+        }]);
+        for (pace, window) in [(15., "1:43"), (30., "0:51")] {
+            let text = objectives(obs, episode, pace, |_| false);
+            assert!(text.contains(&format!("within {window} of the cryo crystal blight")));
+            assert!(text.contains("4/12"));
+            assert!(!text.contains("ticks"));
+        }
+    }
+
+    #[test]
+    fn menus_and_report_hide_play_controls_and_wildlife() {
         let mut app = App::new();
         app.insert_resource(SeatRes(SeatState::new(false)))
-            .insert_resource(Screen::Paused)
+            .insert_resource(Screen::Play)
             .add_systems(Update, dim_instruments);
+        let chip = app.world_mut().spawn((CloseChip, Visibility::Visible)).id();
+        let card = app.world_mut().spawn((CloseCard, Visibility::Visible)).id();
         let panel = app
             .world_mut()
             .spawn((SeatPanel, Visibility::Inherited))
@@ -862,14 +914,24 @@ mod tests {
             .id();
         let report = app.world_mut().spawn((EndCard, Visibility::Inherited)).id();
         app.update();
-        for entity in [panel, controls, report] {
+        for entity in [chip, card] {
             assert_eq!(
                 app.world().get::<Visibility>(entity),
-                Some(&Visibility::Hidden)
+                Some(&Visibility::Visible)
             );
-            app.world_mut()
-                .entity_mut(entity)
-                .insert(Visibility::Inherited);
+        }
+        for screen in [Screen::Paused, Screen::Title] {
+            app.insert_resource(screen);
+            app.update();
+            for entity in [panel, controls, report, chip, card] {
+                assert_eq!(
+                    app.world().get::<Visibility>(entity),
+                    Some(&Visibility::Hidden)
+                );
+                app.world_mut()
+                    .entity_mut(entity)
+                    .insert(Visibility::Inherited);
+            }
         }
         app.insert_resource(Screen::Play);
         app.world_mut().resource_mut::<SeatRes>().end = Some(SeatEnd {
@@ -880,7 +942,7 @@ mod tests {
             reveal_token: None,
         });
         app.update();
-        for entity in [panel, controls] {
+        for entity in [panel, controls, chip, card] {
             assert_eq!(
                 app.world().get::<Visibility>(entity),
                 Some(&Visibility::Hidden)

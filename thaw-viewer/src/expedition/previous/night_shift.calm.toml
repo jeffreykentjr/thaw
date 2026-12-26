@@ -1,0 +1,37 @@
+# Calm: the settings that differ from Standard.
+max_ticks = 2100
+
+[outpost]
+thermal = { initial_buffer = 20.0, buffer_max = 40.0, drain_rate = 0.0115 }
+power = { initial_buffer = 20.0, buffer_max = 40.0, drain_rate = 0.029 }
+biofilter = { initial_buffer = 20.0, buffer_max = 40.0, drain_rate = 0.022 }
+
+[params]
+tick_compression = 6.0
+
+# Snow shuts the Glass Basin trail twice. Power can't be fetched until it is
+# dug out.
+[[disasters]]
+id = 0
+trigger = { type = "at_tick", tick = 975 }
+effect = { type = "set_route_open", route_id = 2, open = false }
+
+[[disasters]]
+id = 1
+trigger = { type = "after_disaster", disaster_id = 0, delay = 250 }
+effect = { type = "set_route_open", route_id = 2, open = true }
+
+[[disasters]]
+id = 2
+trigger = { type = "at_tick", tick = 1650 }
+effect = { type = "set_route_open", route_id = 2, open = false }
+
+[[disasters]]
+id = 3
+trigger = { type = "after_disaster", disaster_id = 2, delay = 200 }
+effect = { type = "set_route_open", route_id = 2, open = true }
+
+[scenario]
+success_criteria = [
+    { type = "survive_ticks", ticks = 2100 },
+]

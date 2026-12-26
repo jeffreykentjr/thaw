@@ -2970,9 +2970,16 @@ pub(crate) fn gather_surface_approach(
     node: &crate::replay::ResourceNode,
     from: Vec2,
     heading: Vec2,
+    tick: f32,
 ) -> Option<(Vec3, crate::fx::contact::GatherApproach)> {
-    let (surface, at) =
-        observed_gather_geometry(replay, fog, node, from, heading, |p| ground(replay, fog, p))?;
+    let height = |p| ground(replay, fog, p);
+    let (full, mut at) = observed_gather_geometry(replay, fog, node, from, heading, height)?;
+    let surface = crate::art::work_surface::at_growth(replay, node, tick, height, full);
+    if surface != full {
+        let reach = gather_reach(&node.resource_type);
+        let spot = gather_stand(replay, fog, from, surface.xz(), heading, reach, true);
+        at = from + (spot - from).clamp_length_max(LEAN_MAX);
+    }
     let drop = (ground(replay, fog, at) + EYE_HEIGHT
         - surface.y
         - gather_eye_clearance(replay, Some(node.id)))
@@ -4889,6 +4896,28 @@ pub fn cargo_place(u: f32, glove: Transform, released: Transform) -> Option<Tran
     })
 }
 
+/// Keep the same grip as the hand at the instant of release. The replay
+/// grip is farther left than the player's on narrow screens.
+fn cargo_from_grip(
+    u: f32,
+    pose: Transform,
+    reach: impl FnOnce(f32) -> Transform,
+    away: f32,
+    height: f32,
+    player: bool,
+) -> Option<Transform> {
+    use crate::fx::beats::{HOLD_END, IMPACT};
+    if u >= HOLD_END {
+        return None;
+    }
+    let released = if u < IMPACT {
+        pose
+    } else {
+        withdraw_view_model_for_view(reach(IMPACT), away, height, player)
+    };
+    cargo_place(u, pose, released)
+}
+
 /// The view-model's contact this frame, for the motion log
 /// (`devtools::log_motion_frame`): the beat's kind, the tick its impact
 /// lands on (its start plus `IMPACT` of its length), and the contact point
@@ -5171,10 +5200,10 @@ pub fn pose_view_model(
             Without<ViewModelPart>,
         ),
     >,
-    (mut materials, mut contact_log, colonies): (
+    (mut materials, mut contact_log, sampler): (
         ResMut<Assets<StandardMaterial>>,
         Option<ResMut<ViewModelContact>>,
-        contact::ColonyContact,
+        contact::SamplerContact,
     ),
 ) {
     if let Some(log) = contact_log.as_deref_mut() {
@@ -5314,7 +5343,7 @@ pub fn pose_view_model(
     if beat.kind == BeatKind::Gather
         && let Ok(camera) = eye.single()
     {
-        colonies.constrain(&replay, fog, tick, camera, &mut pose);
+        sampler.constrain(&replay, fog, tick, camera, &mut pose);
     }
     if *transform != pose {
         *transform = pose;
@@ -5354,22 +5383,7 @@ pub fn pose_view_model(
         crate::art::motion_plan::shown_cargo(&replay, k, at).is_some_and(|c| !c.is_empty())
     };
     let place = carried
-        .then(|| {
-            let released = match target {
-                Some((eye, site)) => view_model_reach(
-                    beat.kind,
-                    crate::fx::beats::IMPACT,
-                    raise,
-                    settled,
-                    vfov,
-                    aspect,
-                    eye,
-                    Some(site),
-                ),
-                None => pose,
-            };
-            cargo_place(u, pose, released)
-        })
+        .then(|| cargo_from_grip(u, pose, reach, away, window.height(), player_hand))
         .flatten();
     for (mut t, mut cargo_vis) in &mut cargo {
         let (want_vis, want) = match place {
@@ -10149,6 +10163,30 @@ mod own_work {
         );
         assert!(left.scale.x < CARGO_SCALE + 1e-3);
         assert!(cargo_place(HOLD_END, glove, released).is_none());
+    }
+
+    #[test]
+    fn a_narrow_helmet_releases_the_container_at_the_players_grip() {
+        use crate::fx::beats::IMPACT;
+        let aspect = 4. / 3.;
+        let grasp = |phase| {
+            view_model_reach_player(
+                BeatKind::Deposit,
+                phase,
+                1.,
+                0.5,
+                vertical_fov(aspect),
+                aspect,
+                Transform::IDENTITY,
+                Some(Vec3::new(0., -2., -6.)),
+            )
+        };
+        let at = |phase| {
+            cargo_from_grip(phase, grasp(phase), grasp, 0., 600., true)
+                .unwrap()
+                .translation
+        };
+        assert!(at(IMPACT).distance(at(IMPACT - 0.0001)) < 0.01);
     }
 
     #[test]

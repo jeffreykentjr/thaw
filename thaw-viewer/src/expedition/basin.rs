@@ -6,7 +6,10 @@ use super::{
     guide::{cargo, missing},
     orders::needed,
 };
-use crate::seat::{desk::Mode, input};
+use crate::seat::{
+    desk::{Choice, Mode},
+    input,
+};
 use serde_json::json;
 use thaw_protocol::{Action, EpisodeInfo, MessagePayload, Observation, SeatObservation};
 
@@ -375,7 +378,7 @@ pub fn coach(exp: &Expedition, obs: &SeatObservation, mode: &Mode) -> String {
         .iter()
         .find(|c| c.available)
     {
-        return format!("Press B and choose {}.", control.name);
+        return crossing_key(mode, control.interaction_id, &control.name);
     }
     line.into()
 }
@@ -395,4 +398,38 @@ pub fn signal(exp: &Expedition, obs: &SeatObservation) -> String {
         (false, false) => "Press R. Two scientists must signal here in quick succession.",
     };
     format!("{sent} / 2    {action}")
+}
+
+/// The open action list keeps its bindings while the scientist walks.
+/// Never recommend a number from a newer observation than that list.
+fn crossing_key(mode: &Mode, id: u32, name: &str) -> String {
+    let Mode::Pick(None, choices) = mode else {
+        return format!("Press B and choose {name}.");
+    };
+    let target = Choice::Do(input::Gesture::Interact(id));
+    if let Some(i) = choices.iter().position(|(c, _)| *c == target) {
+        return format!("Press {} for {name}.", i + 1);
+    }
+    format!("Press Esc, then B to refresh Actions and choose {name}.")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn arrival_does_not_change_an_action_key_under_the_player() {
+        let old = (Choice::Do(input::Gesture::Interact(2)), "First pump".into());
+        let new = (
+            Choice::Do(input::Gesture::Interact(7)),
+            "Second pump".into(),
+        );
+        let shown = Mode::Pick(None, vec![old.clone()]);
+        assert!(crossing_key(&shown, 7, "Second pump").contains("Esc"));
+        let refreshed = Mode::Pick(None, vec![old, new]);
+        assert_eq!(
+            crossing_key(&refreshed, 7, "Second pump"),
+            "Press 2 for Second pump."
+        );
+    }
 }

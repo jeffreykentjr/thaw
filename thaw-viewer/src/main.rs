@@ -1136,9 +1136,11 @@ fn main() {
                     // hand, a teammate's cargo), and a pipeline compiled in
                     // the background could leave one out of its first frame
                     // in some runs. A first-person capture waits for it.
-                    synchronous_pipeline_compilation: (args.screenshot.is_some()
-                        || args.clip.is_some())
-                        && args.camera.is_ego(),
+                    // WARP shares memory with the CPU. Avoid compiling
+                    // the whole first frame's pipelines in parallel there.
+                    synchronous_pipeline_compilation: look::forced_warp()
+                        || ((args.screenshot.is_some() || args.clip.is_some())
+                            && args.camera.is_ego()),
                     ..default()
                 }),
         )

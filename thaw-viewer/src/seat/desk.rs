@@ -256,6 +256,64 @@ impl Desk {
         }
     }
 
+    /// A key pressed before the load is ready must not leave a refusal
+    /// on screen after the same action has become available.
+    #[cfg(any(feature = "expedition", test))]
+    pub fn refresh_cargo_notice(&mut self, seat: &SeatState) {
+        use super::input::{EMPTY_PACK, NO_DELIVERY, NO_HANDOFF, give_reason};
+        let obs = seat.latest.as_ref().map(|v| &v.obs);
+        match self.notice.as_deref() {
+            Some(NO_DELIVERY) if !deposit_options(obs).is_empty() => self.notice = None,
+            Some(EMPTY_PACK | NO_HANDOFF) if !give_options(obs).is_empty() => self.notice = None,
+            Some(EMPTY_PACK) if give_reason(obs) != EMPTY_PACK => self.notice = None,
+            _ => {}
+        }
+    }
+
+    /// A scientist may reach a crossing or a damaged relay with Actions
+    /// already open. Add the new choice without moving any existing key.
+    #[cfg(any(feature = "expedition", test))]
+    pub fn offer_site_actions(&mut self, seat: &SeatState) {
+        let (Mode::Pick(None, shown), false, Some(hello), Some(view)) = (
+            &mut self.mode,
+            self.orders_open,
+            seat.hello.as_ref(),
+            seat.latest.as_ref(),
+        ) else {
+            return;
+        };
+        let offers = &view.obs.available_actions;
+        let missing = |action| {
+            let target = Choice::Do(action);
+            !shown.iter().any(|(c, _)| *c == target)
+        };
+        if shown.len() >= PICK_MAX
+            || shown.iter().any(|(c, _)| matches!(c, Choice::Page(_)))
+            || !(offers
+                .can_interact
+                .iter()
+                .any(|c| c.available && missing(Gesture::Interact(c.interaction_id)))
+                || offers
+                    .can_repair
+                    .iter()
+                    .any(|r| missing(Gesture::Repair(r.structure_id))))
+        {
+            return;
+        }
+        for (choice, label) in context_options(seat, hello, 0) {
+            if matches!(
+                choice,
+                Choice::Do(Gesture::Interact(_) | Gesture::Repair(_))
+            ) && !shown.iter().any(|(c, _)| *c == choice)
+            {
+                shown.push((choice, label));
+                if shown.len() == PICK_MAX {
+                    break;
+                }
+            }
+        }
+    }
+
     /// Tell the running supply order how many loads to bring from now on.
     fn tell_loads(
         &mut self,
@@ -634,6 +692,10 @@ impl Desk {
                 Vec::new()
             }
             ActionKind::Message => {
+                if !hello.arm.messaging && hello.episode.agent_count == 1 {
+                    self.note("You're the only scientist on this shift.");
+                    return Vec::new();
+                }
                 if self.mode == Mode::Compose
                     || matches!(self.mode, Mode::Pick(Some(ActionKind::Message), _))
                 {
@@ -713,11 +775,11 @@ impl Desk {
                             ActionKind::Process => "nothing to process here",
                             ActionKind::Store => "nothing to store here",
                             ActionKind::Take => "nothing to take here",
-                            ActionKind::Give => "no teammate in reach to give to",
+                            ActionKind::Give => super::input::give_reason(obs),
                             ActionKind::Claim => "no open team note to claim",
                             ActionKind::Release => "you hold no claimed note",
                             ActionKind::ShareRoute => "no route in view to share",
-                            _ => "nothing to deposit here",
+                            _ => super::input::NO_DELIVERY,
                         };
                         self.note(why);
                         Vec::new()
@@ -1330,9 +1392,9 @@ pub fn orders_options(seat: &SeatState, hello: &SeatHello, page: usize) -> Vec<(
         }
         if let Some(route) = seat.snow_route {
             let (next, words) = match route {
-                SnowRoute::Auto => (SnowRoute::Wait, "automatic"),
-                SnowRoute::Wait => (SnowRoute::Detour, "wait for the trail"),
-                SnowRoute::Detour => (SnowRoute::Auto, "walk around if possible"),
+                SnowRoute::Auto => (SnowRoute::Wait, "auto. Select to wait"),
+                SnowRoute::Wait => (SnowRoute::Detour, "wait. Select to detour"),
+                SnowRoute::Detour => (SnowRoute::Auto, "detour if possible. Select for auto"),
             };
             options.insert(last + 1, (Choice::Trail(next), format!("Snow: {words}")));
         }
@@ -1352,6 +1414,8 @@ pub fn orders_options(seat: &SeatState, hello: &SeatHello, page: usize) -> Vec<(
             .is_some_and(|v| v.obs.agent.zone != Some(home));
         let from = if out && supplying(seat, hello).is_some() {
             "from next"
+        } else if seat.harvest.is_some() {
+            "per filter or repeat"
         } else if !seat.benches.is_empty() {
             "per bench or repeat"
         } else {
@@ -1600,10 +1664,28 @@ fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, Stri
             };
             o.extraction.is_some() && o.known_nodes.iter().any(ice)
         });
+        // A fixed number of loads need not commit the player to opening
+        // another trip as soon as the first one is in.
+        let colony = seat.harvest.is_some() && hello.session_id.starts_with("local-");
+        let bank = site("biofilter")
+            .and_then(|name| {
+                hello
+                    .episode
+                    .zones
+                    .iter()
+                    .find(|z| z.name.as_deref() == Some(name))
+            })
+            .and_then(|z| seat.harvest.as_ref()?.get(&z.zone_id));
+        let warning = if bank.is_some_and(|b| b.spare < seat.loads.unwrap_or(slots)) {
+            " (seed risk)"
+        } else {
+            ""
+        };
         let lanes = ["thermal", "power", "biofilter", "ice"];
         for (i, lane) in lanes.into_iter().take(3 + usize::from(ice)).enumerate() {
             let mut arguments = serde_json::json!({"kind": "supply_trip", "lane": lane});
-            let pack = ice && hello.session_id.starts_with("local-");
+            let filters = colony && lane == "biofilter";
+            let pack = filters || (ice && hello.session_id.starts_with("local-"));
             if pack {
                 arguments["fill"] = true.into();
                 if let Some(loads) = seat.loads {
@@ -1624,7 +1706,9 @@ fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, Stri
                         None => format!("Supply {lane}: gather, return, process and deliver"),
                     };
                     let count = if pack { seat.loads.unwrap_or(slots) } else { 1 };
-                    let once = if pack {
+                    let once = if filters {
+                        format!(" once ({count}){warning}")
+                    } else if pack {
                         format!(" once ({count})")
                     } else {
                         String::new()
@@ -1693,17 +1777,25 @@ fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, Stri
                         tool: "standing_order".into(),
                         arguments,
                     },
-                    format!(
-                        "Keep {} {words}{}{}",
-                        if lane == "ice" {
-                            "fetching"
+                    if colony && lane == "biofilter" {
+                        if warning.is_empty() {
+                            "Repeat filters until stopped".into()
                         } else {
-                            "supplying"
-                        },
-                        // One line has room for the figure alone.
-                        dose(lane, seat.loads.unwrap_or(slots), ")"),
-                        snow(lane, seat.loads.map_or(usize::MAX, |n| n as usize))
-                    ),
+                            format!("Repeat filters{warning}")
+                        }
+                    } else {
+                        format!(
+                            "Keep {} {words}{}{}",
+                            if lane == "ice" {
+                                "fetching"
+                            } else {
+                                "supplying"
+                            },
+                            // One line has room for the figure alone.
+                            dose(lane, seat.loads.unwrap_or(slots), ")"),
+                            snow(lane, seat.loads.map_or(usize::MAX, |n| n as usize))
+                        )
+                    },
                 ));
             }
             // Keep key 8 for taking the loads, then processing them, even
@@ -1816,11 +1908,12 @@ fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, Stri
         // In a mission about exposure the list has no room for a relay nobody
         // wants. A relay at the station reaches nobody new. Unless one is ordered for
         // somewhere else, offer it only out in the field.
-        let ordered = obs.is_some_and(|o| {
+        let site = obs.and_then(|o| {
             o.scenario_structure_progress
                 .iter()
                 .flatten()
-                .any(|g| !g.built)
+                .find(|g| !g.built)
+                .map(|g| g.zone_id)
         });
         let home = obs.is_some_and(|o| o.agent.zone == Some(hello.episode.outpost.zone_id));
         let stands = obs.is_some_and(|o| {
@@ -1828,16 +1921,59 @@ fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, Stri
                 .iter()
                 .any(|s| s.structure_type == "CommRelay")
         });
-        if hello.episode.exposure.is_none() && (ordered || !(home || stands)) {
+        if hello.episode.exposure.is_none() && (site.is_some() || !(home || stands)) {
             gestures.push((
                 Gesture::Controller {
                     tool: "standing_order".into(),
                     arguments: serde_json::json!({"kind": "build_relay"}),
                 },
-                "Build relay: make material and construct here".into(),
+                if let Some(id) = site {
+                    let zone = hello.episode.zones.iter().find(|z| z.zone_id == id);
+                    let name = super::model::zone_name(
+                        zone.and_then(|z| z.name.as_deref()),
+                        id,
+                        hello.episode.outpost.zone_id,
+                    );
+                    format!("Build relay at {name}")
+                } else {
+                    "Build a relay here".into()
+                },
             ));
         }
         if let Some(obs) = obs {
+            let maintain = |subsystem: &str| Gesture::Controller {
+                tool: "standing_order".into(),
+                arguments: serde_json::json!({"kind": "maintain", "subsystem": subsystem}),
+            };
+            // Actions need spares in hand. In Aftershock the order can also
+            // fetch crystal, process it at Nansen and then do the work.
+            let make_spares = seat.crystal_spares
+                && hello.session_id.starts_with("local-")
+                && !seat.read_only
+                && controller.scientists.contains(&hello.seat)
+                && tools.iter().any(|t| t == "maintain");
+            if make_spares {
+                let packed = obs
+                    .agent
+                    .inventory
+                    .iter()
+                    .any(|s| s.item.as_deref() == Some("BuildingMaterial") && s.quantity > 0.);
+                let systems = &obs.base.subsystems;
+                for (name, words, health) in [
+                    ("Thermal", "heat", systems.thermal.health),
+                    ("Power", "power", systems.power.health),
+                    ("Biofilter", "filters", systems.biofilter.health),
+                ] {
+                    if health < 100. {
+                        let label = if packed {
+                            format!("Repair {words} with spares. No tank refill.")
+                        } else {
+                            format!("Repair {words}. 1 crystal load makes spares. No tank refill.")
+                        };
+                        gestures.push((maintain(name), label));
+                    }
+                }
+            }
             for option in &obs.available_actions.can_gather {
                 if let Some(node) = option.node_id {
                     gestures.push((
@@ -1874,14 +2010,13 @@ fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, Stri
                     ));
                 }
             }
-            for subsystem in &obs.available_actions.can_maintain {
-                gestures.push((
-                    Gesture::Controller {
-                        tool: "standing_order".into(),
-                        arguments: serde_json::json!({"kind": "maintain", "subsystem": subsystem}),
-                    },
-                    format!("order: keep maintaining {subsystem}"),
-                ));
+            if !make_spares {
+                for subsystem in &obs.available_actions.can_maintain {
+                    gestures.push((
+                        maintain(subsystem),
+                        format!("order: keep maintaining {subsystem}"),
+                    ));
+                }
             }
         }
         if !stopped {
@@ -2355,6 +2490,12 @@ mod tests {
         s.snow_route = Some(SnowRoute::Auto);
         for value in [json!(null), json!("wait"), json!("detour"), json!(null)] {
             let orders = page(&s);
+            let next = match value.as_str() {
+                Some("wait") => "Select to detour",
+                Some("detour") => "Select for auto",
+                _ => "Select to wait",
+            };
+            assert!(orders.iter().any(|(_, line)| line.ends_with(next)));
             let mut trips = 0;
             for (c, _) in orders {
                 match c {
@@ -2459,6 +2600,102 @@ mod tests {
         }
     }
 
+    fn damaged_station() -> SeatState {
+        let mut s = idle_at_outpost();
+        let hello = s.hello.as_mut().unwrap();
+        hello.session_id = "local-1".into();
+        hello.controller = Some(thaw_protocol::seat::SeatController {
+            name: "player".into(),
+            scientists: vec![hello.seat],
+        });
+        let id = s.open_turn().unwrap().turn_id;
+        s.turns.get_mut(&id).unwrap().tools = vec!["standing_order".into(), "maintain".into()];
+        s.crystal_spares = true;
+        let obs = &mut s.latest.as_mut().unwrap().obs;
+        obs.orders.clear();
+        obs.scenario_structure_progress = None;
+        obs.available_actions.can_interact.clear();
+        obs.available_actions.can_maintain.clear();
+        obs.agent.inventory.clear();
+        let systems = &mut obs.base.subsystems;
+        systems.power.health = 75.;
+        systems.thermal.health = 100.;
+        systems.biofilter.health = 100.;
+        systems.biofilter.buffer = 0.;
+        s
+    }
+
+    #[test]
+    fn aftershock_can_order_spares_for_damage_but_not_for_an_empty_tank() {
+        let mut s = damaged_station();
+        let choices = all_context_options(&s, s.hello.as_ref().unwrap());
+        assert!(
+            !choices
+                .iter()
+                .any(|(c, _)| matches!(c, Choice::Do(Gesture::Maintain(_))))
+        );
+        let mut desk = Desk::new();
+        desk.handle(Intent::Orders, &mut s, &env());
+        let Mode::Pick(None, options) = &desk.mode else {
+            panic!("orders picker missing")
+        };
+        let (index, (_, label)) = options.iter().enumerate().find(|(_, (c, _))| {
+            matches!(c, Choice::Do(Gesture::Controller { arguments, .. }) if arguments["kind"] == "maintain")
+        }).expect("repair order on the first page");
+        assert!(label.contains("1 crystal load makes spares") && label.contains("No tank refill"));
+        assert_eq!(repair_orders(&s), 1);
+        let out = desk.handle(Intent::Pick(index + 1), &mut s, &env());
+        assert_eq!(command(&out).tool, "standing_order");
+        assert_eq!(
+            command(&out).arguments,
+            json!({"kind":"maintain","subsystem":"Power"})
+        );
+    }
+
+    fn repair_orders(s: &SeatState) -> usize {
+        all_context_options(s, s.hello.as_ref().unwrap()).iter().filter(|(c, _)| {
+            matches!(c, Choice::Do(Gesture::Controller { arguments, .. }) if arguments["kind"] == "maintain")
+        }).count()
+    }
+
+    #[test]
+    fn aftershock_spares_respect_the_seat_and_do_not_duplicate_a_ready_repair() {
+        let mut s = damaged_station();
+        s.crystal_spares = false;
+        assert_eq!(repair_orders(&s), 0);
+        s.crystal_spares = true;
+        s.read_only = true;
+        assert_eq!(repair_orders(&s), 0);
+        s.read_only = false;
+        s.hello.as_mut().unwrap().session_id = "remote".into();
+        assert_eq!(repair_orders(&s), 0);
+        s.hello.as_mut().unwrap().session_id = "local-1".into();
+        let controller = s.hello.as_mut().unwrap().controller.take().unwrap();
+        assert_eq!(repair_orders(&s), 0);
+        s.hello.as_mut().unwrap().controller = Some(controller);
+        let turn = s.open_turn().unwrap().turn_id;
+        for tool in ["maintain", "standing_order"] {
+            s.turns.get_mut(&turn).unwrap().tools = vec![tool.into()];
+            assert_eq!(repair_orders(&s), 0);
+        }
+        let mut s = damaged_station();
+        let obs = &mut s.latest.as_mut().unwrap().obs;
+        obs.available_actions.can_maintain.push("Power".into());
+        obs.agent.inventory.push(thaw_protocol::seat::SeatSlot {
+            slot: 0,
+            item: Some("BuildingMaterial".into()),
+            quantity: 1.,
+            quality: 1.,
+        });
+        assert_eq!(repair_orders(&s), 1);
+        let choices = all_context_options(&s, s.hello.as_ref().unwrap());
+        assert!(
+            choices.iter().any(
+                |(c, _)| matches!(c, Choice::Do(Gesture::Maintain(target)) if target == "power")
+            )
+        );
+    }
+
     #[test]
     fn orders_are_separate_from_local_actions_and_keep_their_page() {
         use thaw_protocol::seat::SeatController;
@@ -2526,8 +2763,18 @@ mod tests {
             shown(&s, "Build a field station at Moss Hollow"),
             "{labels:?}"
         );
+        // The Cut road briefing and retry both point to O then 7.
+        let bench_trip = |s: &SeatState| {
+            let page = orders_options(s, s.hello.as_ref().unwrap(), 0);
+            assert!(matches!(&page[6].0,
+                Choice::Do(Gesture::Controller {arguments, ..})
+                if arguments["lane"] == "biofilter" && arguments["hand"] == json!([2, 3])
+                && arguments["repeat"] == true));
+        };
         assert!(shown(&s, "samples for the bench"));
+        bench_trip(&s);
         s.field_site = None;
+        bench_trip(&s);
         assert!(!shown(&s, "field station"));
         assert!(shown(&s, "ore for the bench"));
         s.loads = Some(3);
@@ -2580,6 +2827,50 @@ mod tests {
                 .iter()
                 .any(|(_, label)| label == "Have the crew deliver again")
         );
+    }
+
+    #[test]
+    fn the_colony_offers_the_selected_loads_once_or_until_stopped() {
+        let mut s = idle_at_outpost();
+        let hello = s.hello.as_mut().unwrap();
+        hello.session_id = "local-1".into();
+        hello.controller = Some(thaw_protocol::seat::SeatController {
+            name: "player".into(),
+            scientists: vec![hello.seat],
+        });
+        let patch = &mut hello.episode.zones[0];
+        patch.name = Some("Moss Hollow".into());
+        s.harvest.get_or_insert_default().insert(
+            patch.zone_id,
+            super::super::state::Harvest {
+                spare: 2,
+                next_tick: None,
+            },
+        );
+        s.sites = vec![("biofilter", "Moss Hollow".into())];
+        let turn = s.open_turn().unwrap().turn_id;
+        s.turns
+            .get_mut(&turn)
+            .unwrap()
+            .tools
+            .push("standing_order".into());
+        for (loads, warning) in [(2, false), (3, true)] {
+            s.loads = Some(loads);
+            let options = orders_options(&s, s.hello.as_ref().unwrap(), 0);
+            for (index, repeat) in [(2, false), (5, true)] {
+                let (choice, label) = &options[index];
+                let Choice::Do(Gesture::Controller { arguments, .. }) = choice else {
+                    panic!()
+                };
+                assert_eq!(arguments["lane"], "biofilter");
+                assert_eq!(arguments["loads"], loads);
+                assert_eq!(arguments["fill"], true);
+                assert_eq!(arguments["repeat"] == true, repeat);
+                assert_eq!(label.contains("seed risk"), warning);
+                assert_eq!(label.contains("once"), !repeat);
+            }
+            assert!(matches!(options[6].0, Choice::Loads(_)));
+        }
     }
 
     #[test]
@@ -2926,6 +3217,9 @@ mod tests {
                     .is_some_and(|v| !deposit_options(Some(&v.obs)).is_empty())
         });
         let mut d = Desk::new();
+        d.note(super::super::input::NO_DELIVERY);
+        d.refresh_cargo_notice(&s);
+        assert!(d.notice.is_none());
         let mut out = d.handle(Intent::Open(ActionKind::Deposit), &mut s, &e);
         if matches!(d.mode, Mode::Pick(..)) {
             out = d.handle(Intent::Pick(1), &mut s, &e);
@@ -3023,6 +3317,42 @@ mod tests {
             .expect("the composer entry");
         assert!(d.handle(Intent::Pick(i + 1), &mut s, &e).is_empty());
         assert_eq!(d.mode, Mode::Compose);
+    }
+
+    #[test]
+    fn arrival_appends_the_crossing_once_without_reassigning_keys() {
+        let mut s = idle_at_outpost();
+        let id = s.open_turn().unwrap().turn_id;
+        s.turns.get_mut(&id).unwrap().tools.push("interact".into());
+        let radio = (Choice::Open(ActionKind::Message), "Radio".to_owned());
+        let mut desk = Desk::new();
+        desk.mode = Mode::Pick(None, vec![radio.clone()]);
+        s.latest
+            .as_mut()
+            .unwrap()
+            .obs
+            .available_actions
+            .can_interact = vec![
+            serde_json::from_value(json!({
+                "interaction_id": 1, "name": "Release the ice gate",
+                "description": "Open the crossing", "zone_id": 0, "available": true
+            }))
+            .unwrap(),
+        ];
+        desk.orders_open = true;
+        desk.offer_site_actions(&s);
+        assert_eq!(desk.mode, Mode::Pick(None, vec![radio.clone()]));
+        desk.orders_open = false;
+        desk.offer_site_actions(&s);
+        desk.offer_site_actions(&s);
+        let Mode::Pick(None, options) = &desk.mode else {
+            panic!("expected Actions")
+        };
+        assert_eq!(options.len(), 2);
+        assert_eq!(options[0], radio);
+        assert_eq!(options[1].0, Choice::Do(Gesture::Interact(1)));
+        let sent = desk.handle(Intent::Pick(2), &mut s, &env());
+        assert_eq!(command(&sent).tool, "interact");
     }
 
     #[test]
@@ -3387,6 +3717,21 @@ mod tests {
         let obs = s.latest.as_ref().map(|v| &v.obs);
         assert_eq!(store_options(obs)[0].1, "geothermal ore x5");
         assert_eq!(take_options(obs)[0].1, "cryo crystal x3");
+    }
+
+    #[test]
+    fn a_handoff_needs_cargo_before_it_needs_a_teammate() {
+        let mut s = board_state();
+        let obs = &mut s.latest.as_mut().unwrap().obs;
+        obs.available_actions.can_give_raw.clear();
+        obs.agent.inventory.clear();
+        let mut d = Desk::new();
+        d.handle(Intent::Open(ActionKind::Give), &mut s, &env());
+        assert_eq!(d.notice.as_deref(), Some(super::super::input::EMPTY_PACK));
+        d.refresh_cargo_notice(&s);
+        assert!(d.notice.is_some());
+        d.refresh_cargo_notice(&board_state());
+        assert!(d.notice.is_none());
     }
 
     #[test]

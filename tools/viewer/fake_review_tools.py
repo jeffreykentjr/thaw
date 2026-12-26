@@ -67,6 +67,8 @@ def viewer(args: list[str]) -> int:
     shift = 40 if name.startswith('seat_1040') else 0
     print(f'capture actor: 0 {960 + shift}.5 540.0')
     print('capture actor: 1 700.0 -12.25')
+    if name in ('hud_hover_move.png', 'hud_turn.png'):
+        print('capture ui: move_key 705 951 78 86')
     if name.startswith('hud_log') and not os.environ.get('FAKE_NO_LOG_RECT'):
         print('capture ui: log_stack 100 200 300 400')
     if os.environ.get('FAKE_VIEWER_MISSING') and os.environ['FAKE_VIEWER_MISSING'] in name:

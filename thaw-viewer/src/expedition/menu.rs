@@ -41,6 +41,7 @@ enum Label {
     Replay,
     Lessons,
     Name,
+    Switch,
     Dispatch,
     Goal,
     Crew,
@@ -611,12 +612,12 @@ pub fn pause_buttons(parent: &mut ChildSpawnerCommands, kit: &UiKit) {
         p.spawn((kit.text("", Face::Strong, 20., KEYS), Label::Name));
         p.spawn(kit.hairline());
         for (left, right) in [
-            ("O    Orders", "Tab    Switch scientist"),
-            ("M    Move", "V        Helmet view"),
-            ("G    Gather", "P        Process"),
-            ("D    Deposit", "B        Local actions"),
-            ("I    Stop order", "Z        Overview"),
-            ("H    Sent commands", "F        Hold to speed up"),
+            ("O    Orders", None),
+            ("M    Move", Some("V        Helmet view")),
+            ("G    Gather", Some("P        Process")),
+            ("D    Deposit", Some("B        Local actions")),
+            ("I    Stop order", Some("Z        Overview")),
+            ("H    Sent commands", Some("F        Hold to speed up")),
         ] {
             p.spawn(pair()).with_children(|row| {
                 row.spawn((
@@ -626,7 +627,11 @@ pub fn pause_buttons(parent: &mut ChildSpawnerCommands, kit: &UiKit) {
                         ..default()
                     },
                 ));
-                row.spawn(kit.text(right, Face::Strong, 18., KEYS));
+                if let Some(right) = right {
+                    row.spawn(kit.text(right, Face::Strong, 18., KEYS));
+                } else {
+                    row.spawn((kit.text("", Face::Strong, 18., KEYS), Label::Switch));
+                }
             });
         }
         p.spawn(kit.hairline());
@@ -733,6 +738,9 @@ fn objective(c: &super::Campaign) -> String {
             told.push_str(&format!(" Snow cuts the way home from {from} to {until}."));
         }
     }
+    if c.kind() == "cold_chain" && c.level() == super::campaign::Difficulty::Hard {
+        told.push_str(" Both orders need a whole load.");
+    }
     if c.kind() == "send_home" {
         if c.level() == super::campaign::Difficulty::Hard {
             told = told.replace("heat, fuel and", "heat, fuel, filters and");
@@ -786,7 +794,7 @@ fn objective(c: &super::Campaign) -> String {
         told = told.replace(
             "expects water across it twice this shift, and nobody can cross while it’s up.",
             &format!(
-                "expects water across it from {} to {} on the shift clock, and again from {}. Nobody can cross while it’s up. Margulis can process samples at a field station in Moss Hollow or with Wegener at Nansen.",
+                "expects water across it from {} to {} on the shift clock, and again from {}. Press O then 7 to bring samples to the bench. Margulis can work at Moss Hollow if you build a field station, or with Wegener at Nansen.",
                 left(first), left(drained), left(second)
             ),
         );
@@ -818,19 +826,22 @@ fn task(c: &super::Campaign) -> &'static str {
             "There’s a far shore past Meltwater Basin. Heat and fuel power the controls on Vent Ridge and Outer Ridge. Kepler hauls fuel. Meet Margulis at Moss Hollow, signal together on the water, then bring filters home. Keep Nansen running until morning."
         }
         ("first_supply", true) => {
-            "Four people live at Nansen, on half the heat, power and filters it should hold. Kepler is already out for power. The rest is yours, and whichever you leave longest may give out first."
+            "Deliver 8 heat cells, 6 fuel rods and 8 filters to Nansen. Kepler brings the fuel. Gather ore at Rime Shelf, bring it home, press P to process and D to deliver. Moss Hollow has samples for filters."
         }
         ("night_shift", true) if c.level() == super::campaign::Difficulty::Hard => {
-            "Nansen has to last until morning. Filters are falling fastest. Margulis is on them. Snow will shut the only trail to power twice, and Kepler needs help before the second storm. Heat is yours."
+            "Keep Nansen running and deliver 16 heat cells by morning. That’s four loads from Rime Shelf. Margulis hauls filters. Snow will shut the power trail twice, and Kepler needs help before the second storm."
+        }
+        ("night_shift", true) if c.level() == super::campaign::Difficulty::Calm => {
+            "Keep Nansen running and deliver 8 heat cells by morning. Two full loads from Rime Shelf will do. Margulis hauls filters. Help Kepler with power before snow closes the trail."
         }
         ("night_shift", true) => {
-            "Nansen has to last until morning. Power is falling fastest, and snow will shut the only trail to it more than once. An empty reserve breaks the hull, and Kepler can't carry enough power alone."
+            "Keep Nansen running and deliver 12 heat cells by morning. That’s three loads from Rime Shelf. Power is falling fastest. Help Kepler before snow closes the trail."
         }
         ("one_more_reading", true) => {
             "Keep Nansen running until morning. Margulis hauls filters. Heat and power are yours. A stalker hunts at Glass Basin. It goes for anyone who stands still too long. Outer Ridge has better crystal and no stalker, and it is a longer walk."
         }
         ("field_emergency", true) if c.level() == super::campaign::Difficulty::Hard => {
-            "Keep Nansen running until morning. Heat is yours. A leviathan will settle over the station early, and nobody can stay under it for long. It takes all four of you signaling together to drive it off. It leaves on its own, but the crew at the sites will wait for a call before coming home."
+            "Keep Nansen running until morning. Heat is yours. A leviathan will settle over the station early, and nobody can stay under it for long. It takes all four of you signaling together to drive it off. While it is overhead, a rally brings the crew back early. Otherwise, they wait at the sites until it leaves."
         }
         ("research_fieldwork", true) => match c.level() {
             super::campaign::Difficulty::Hard => {
@@ -1009,13 +1020,15 @@ fn update(
                     ""
                 } else if c.supports_crew() {
                     "   ·   Crew"
+                } else if c.kind() == "aftershock" {
+                    "   ·   Solo"
                 } else {
                     "   ·   Commander"
                 };
                 let status = if let Some(best) = c.best() {
                     let time = crate::ui::words::mission_clock(best.ticks as f64, c.pace() as f32);
-                    let medal = best
-                        .medal
+                    let medal = c
+                        .best_medal(best)
                         .map(|m| format!("   ·   {} medal", m.name()))
                         .unwrap_or_default();
                     format!("   ·   Best {time}{medal}")
@@ -1039,6 +1052,15 @@ fn update(
                 format!("{board} {} of {count}{team}{clock}{status}", index + 1)
             }
             Label::Name => ch.title.into(),
+            Label::Switch
+                if seat
+                    .latest
+                    .as_ref()
+                    .is_some_and(|v| super::can_switch_scientists(&v.obs)) =>
+            {
+                "Tab    Switch scientist".into()
+            }
+            Label::Switch => String::new(),
             Label::Dispatch => format!("{}    “{}”", letter.sender, c.opening()),
             Label::Goal => exp.error.clone().unwrap_or_else(|| objective(c)),
             Label::Board => if c.challenge.is_some() {
@@ -1061,6 +1083,7 @@ fn update(
                 "Turn on lessons"
             }
             .into(),
+            Label::Crew if c.kind() == "aftershock" => "Fourier alone".into(),
             Label::Crew if c.crew() => "Crew: play Fourier".into(),
             Label::Crew => "Commander: all four".into(),
             Label::Pace => c.level().name().into(),
@@ -1335,6 +1358,54 @@ mod tests {
     use super::*;
 
     #[test]
+    fn first_supply_names_the_orders_and_the_crew_member_doing_the_work() {
+        let mut c = super::super::Campaign::default();
+        assert!(c.select("first_supply"));
+        for difficulty in super::super::campaign::Difficulty::ALL {
+            c.difficulty = difficulty;
+            let mission: toml::Table = c.mission().text(c.level()).unwrap().parse().unwrap();
+            let goals = mission["scenario"]["success_criteria"].as_array().unwrap();
+            for crew in [true, false] {
+                c.companions = crew;
+                let told = objective(&c);
+                assert_eq!(told.contains("Kepler"), crew);
+                assert_eq!(told.contains("Tab"), !crew);
+                for goal in goals {
+                    let unit = match goal["item"].as_str().unwrap() {
+                        "HeatCell" => "heat cells",
+                        "FuelRod" => "fuel rods",
+                        "FilterCompound" => "filters",
+                        _ => unreachable!(),
+                    };
+                    let qty = goal["quantity"].as_integer().unwrap();
+                    assert!(told.contains(&format!("{qty} {unit}")), "{told}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn dewar_names_the_fastest_reserve_and_the_morning_order_matches_the_shift() {
+        let mut c = super::super::Campaign::default();
+        assert!(c.select("night_shift"));
+        for difficulty in super::super::campaign::Difficulty::ALL {
+            c.difficulty = difficulty;
+            let text = c.mission().text(c.level()).unwrap();
+            let mission: toml::Table = text.parse().unwrap();
+            let drain = |lane: &str| mission["outpost"][lane]["drain_rate"].as_float().unwrap();
+            let filters = drain("biofilter") > drain("power");
+            assert_eq!(c.opening().contains("filters"), filters);
+            assert_eq!(c.opening().contains("Power"), !filters);
+            let goals = mission["scenario"]["success_criteria"].as_array().unwrap();
+            let cells = goals
+                .iter()
+                .find(|g| g.get("item").and_then(toml::Value::as_str) == Some("HeatCell"));
+            let quantity = cells.unwrap()["quantity"].as_integer().unwrap();
+            assert!(task(&c).contains(&format!("{quantity} heat cells")));
+        }
+    }
+
+    #[test]
     fn a_loss_above_calm_offers_calm() {
         let mut seat = SeatRes(crate::seat::state::SeatState::new(false));
         let tip = "Press O then 2 for a power run before the gauge turns amber.";
@@ -1378,12 +1449,14 @@ mod tests {
         let mut app = App::new();
         app.insert_resource(Expedition {
             settings: default(),
+            second_reading: false,
             restart: false,
             saving: false,
             watching: false,
             loading: false,
             has_save: false,
             fast: false,
+            slowed: None,
             duration: 2400,
             cut_off: Vec::new(),
             sites: Vec::new(),
@@ -1399,7 +1472,7 @@ mod tests {
             surges: vec![],
             landing: None,
             ice_melt: None,
-            seeds: Default::default(),
+            patches: Default::default(),
             error: None,
             record: default(),
             can_end: false,
@@ -1600,7 +1673,7 @@ mod tests {
         use crate::expedition::{Campaign, campaign::Difficulty};
         for (difficulty, due) in [
             (Difficulty::Calm, "with 3:34 and 2:54 left"),
-            (Difficulty::Standard, "with 1:17 and 0:47 left"),
+            (Difficulty::Standard, "with 1:17 and 0:43 left"),
             (Difficulty::Hard, "with 1:17 and 0:44 left"),
         ] {
             let mut c = Campaign {

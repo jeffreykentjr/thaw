@@ -658,7 +658,10 @@ fn seat_alerts(before: &Frame, after: &Frame, replay: &Replay) -> Vec<Heard> {
         .events
         .iter()
         .filter(|e| e.tick.is_none_or(|t| t <= after.tick))
-        .any(|e| e.kind.as_deref() == Some("disaster") && e.effect.as_deref() == Some("plague"))
+        .any(|e| {
+            e.kind.as_deref() == Some("disaster")
+                && e.effect.as_deref().is_some_and(crate::replay::is_blight)
+        })
     {
         push(Cue::Plague, station);
     }
@@ -1630,6 +1633,10 @@ mod tests {
             ..default()
         });
         assert_eq!(next(&frozen, &blight), vec![Cue::Plague]);
+        blight.events[0].effect = Some("plague:cryo_crystal".into());
+        assert_eq!(next(&frozen, &blight), vec![Cue::Plague]);
+        blight.events[0].tick = Some(blight.tick + 1);
+        assert!(next(&frozen, &blight).is_empty());
     }
 
     fn stalker_views(seen: impl Fn(u64) -> bool, struck: Option<u64>) -> Replay {
@@ -2138,7 +2145,12 @@ mod tests {
 
             assert_eq!(
                 crate::ui::toasts::cue_toast(cue).unwrap().title,
-                "Sample gathered"
+                match material {
+                    ContactMaterial::Generic => "Load gathered",
+                    ContactMaterial::Ore => "Ore gathered",
+                    ContactMaterial::Crystal => "Crystal gathered",
+                    ContactMaterial::Biological => "Sample gathered",
+                }
             );
         }
     }

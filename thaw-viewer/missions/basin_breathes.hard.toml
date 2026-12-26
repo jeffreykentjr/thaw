@@ -21,3 +21,9 @@ success_criteria = [
     { type = "deliver_item_quantity", item = "FuelRod", quantity = 6 },
     { type = "deliver_item_quantity", item = "FilterCompound", quantity = 24 },
 ]
+
+[corruption]
+decay_rate = 0.0001
+
+[corruption.quarantine]
+duration_ticks = 160

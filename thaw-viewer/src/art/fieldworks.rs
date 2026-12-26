@@ -176,6 +176,152 @@ fn machinery(parts: &mut Layout, structure: &StructureFrame, root: &Transform, t
     }
 }
 
+/// The inspection collar sits above the link lamp and below the dish bearing.
+/// Face one bank toward the build site, where the crew stands for repairs.
+fn console_pose(root: &Transform, site: &StructureFrame) -> Transform {
+    let toward = Vec2::new(site.x, site.y) - root.translation.xz();
+    root.mul_transform(
+        Transform::from_xyz(0., 12.42, 0.)
+            .with_rotation(Quat::from_rotation_y(toward.x.atan2(toward.y))),
+    )
+}
+
+/// One repair restores a quarter. Keep the partial cell so the last ten
+/// percent of damage still reads after a repair at Rime Shelf.
+fn cells(hp: f32) -> [f32; 4] {
+    std::array::from_fn(|i| (hp * 4. - i as f32).clamp(0., 1.))
+}
+
+/// A sealed four-sided console. The face tilts up toward the helmet. Tall
+/// enamel bars show intact sections, short amber dashes show missing ones.
+fn relay_console(hp: f32) -> Mesh {
+    use bevy::asset::RenderAssetUsages;
+    use bevy::mesh::PrimitiveTopology;
+    let mut positions = Vec::new();
+    let mut normals = Vec::new();
+    let mut colors = Vec::new();
+    let steel = [0.21, 0.32, 0.37, 1.];
+    let enamel = [0.72, 0.86, 0.84, 1.];
+    let seal = [0.009, 0.018, 0.028, 1.];
+    let intact = [0.27, 1., 0.93, 1.];
+    let damage = [1., 0.34, 0.035, 1.];
+    for side in 0..4 {
+        let turn = Quat::from_rotation_y(side as f32 * std::f32::consts::FRAC_PI_2);
+        let mut quad = |a: Vec3, b: Vec3, c: Vec3, d: Vec3, color: [f32; 4]| {
+            let normal = turn * (b - a).cross(c - a).normalize();
+            for p in [a, b, c, a, c, d] {
+                positions.push((turn * p).to_array());
+                normals.push(normal.to_array());
+                colors.push(color);
+            }
+        };
+        // The rolled edges tuck into the mast. Each side meets the next at
+        // the corners, including the sloped face between the two lips.
+        let profile: [(f32, f32, [f32; 4]); 6] = [
+            (-0.77, 0.7, steel),
+            (-0.69, 2.08, enamel),
+            (-0.58, 2.08, seal),
+            (0.58, 1.79, steel),
+            (0.71, 1.73, enamel),
+            (0.78, 0.7, steel),
+        ];
+        for span in profile.windows(2) {
+            let (y, r, color) = span[0];
+            let (top, end, _) = span[1];
+            quad(
+                Vec3::new(-r, y, r),
+                Vec3::new(r, y, r),
+                Vec3::new(end, top, end),
+                Vec3::new(-end, top, end),
+                color,
+            );
+        }
+        let mut mark = |left: f32, right: f32, half: f32, color| {
+            let p = |x, y| Vec3::new(x, y, 1.96 - y * 0.25);
+            quad(
+                p(left, -half),
+                p(right, -half),
+                p(right, half),
+                p(left, half),
+                color,
+            );
+        };
+        for x in [-1.7, 1.7] {
+            mark(x - 0.045, x + 0.045, 0.42, steel);
+        }
+        for (i, fill) in cells(hp).into_iter().enumerate() {
+            let left = -1.47 + 0.76 * i as f32;
+            let edge = left + fill * 0.66;
+            if edge > left {
+                mark(left, edge, 0.44, intact);
+            }
+            if edge < left + 0.66 {
+                mark(edge, left + 0.66, 0.13, damage);
+            }
+        }
+    }
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
+}
+
+#[derive(Component)]
+pub(super) struct RelayConsole {
+    id: u32,
+    hp: f32,
+}
+
+type ConsoleParts = (
+    Entity,
+    &'static mut RelayConsole,
+    &'static Mesh3d,
+    &'static Transform,
+);
+
+#[derive(bevy::ecs::system::SystemParam)]
+pub(super) struct Consoles<'w, 's> {
+    meshes: ResMut<'w, Assets<Mesh>>,
+    materials: ResMut<'w, Assets<StandardMaterial>>,
+    shown: Query<'w, 's, ConsoleParts, Without<Fitting>>,
+}
+
+impl Consoles<'_, '_> {
+    fn draw(&mut self, commands: &mut Commands, mut wanted: BTreeMap<u32, (Transform, f32)>) {
+        for (entity, mut panel, mesh, pose) in &mut self.shown {
+            let Some((at, hp)) = wanted.remove(&panel.id) else {
+                commands.entity(entity).despawn();
+                continue;
+            };
+            if *pose != at {
+                commands.entity(entity).insert(at);
+            }
+            if panel.hp != hp
+                && let Some(mut current) = self.meshes.get_mut(&mesh.0)
+            {
+                *current = relay_console(hp);
+                panel.hp = hp;
+            }
+        }
+        for (id, (pose, hp)) in wanted {
+            commands.spawn((
+                DespawnOnExit(ViewState::Ready),
+                RenderLayers::layer(0),
+                RelayConsole { id, hp },
+                Mesh3d(self.meshes.add(relay_console(hp))),
+                MeshMaterial3d(self.materials.add(StandardMaterial {
+                    unlit: true,
+                    ..default()
+                })),
+                pose,
+            ));
+        }
+    }
+}
+
 const PIVOT_DISTANCE: f32 = 8.65;
 const ARM_HEIGHT: f32 = 5.61;
 
@@ -346,9 +492,11 @@ pub(super) fn update(
         ),
     >,
     mut parts: Query<(&Fitting, &mut Transform, &mut Visibility)>,
+    mut consoles: Consoles,
 ) {
     let tick = playback.tick;
     let mut layout = Layout::new();
+    let mut panels = BTreeMap::new();
     if let Some(frame) = replay.try_frame(tick) {
         for (plant, root) in &colonies {
             let id = plant.0;
@@ -376,6 +524,9 @@ pub(super) fn update(
                 && let Some(structure) = site.mechanism(frame)
             {
                 machinery(&mut layout, structure, root, tick);
+                if structure.kind == "comm_relay" && structure.hp.is_finite() {
+                    panels.insert(structure.id, (console_pose(root, structure), structure.hp));
+                }
             }
         }
         let seats = seats.as_deref();
@@ -517,6 +668,7 @@ pub(super) fn update(
             }
         }
     }
+    consoles.draw(&mut commands, panels);
     for (part, mut pose, mut visibility) in &mut parts {
         let active = layout.remove(part).flatten();
         if let Some(at) = active {
@@ -798,17 +950,123 @@ mod tests {
     }
 
     #[test]
-    fn reconnect_foundation_clears_builder_and_workshop() {
-        let mut replay = Replay::default();
-        let at = Vec2::new(76.369, -31.055);
-        let zone = |id, p: Vec2| Zone {
+    fn repair_fills_one_cell_and_keeps_the_fractional_damage() {
+        assert_eq!(cells(0.), [0.; 4]);
+        let before = cells(0.65);
+        let after = cells(0.9);
+        assert_eq!(&before[..2], &[1., 1.]);
+        assert!((before[2] - 0.6).abs() < 1e-5);
+        assert_eq!(before[3], 0.);
+        assert_eq!(&after[..3], &[1.; 3]);
+        assert!((after[3] - 0.6).abs() < 1e-5);
+        assert_eq!(cells(1.), [1.; 4]);
+    }
+
+    fn zone(id: u32, p: Vec2) -> Zone {
+        Zone {
             id,
             name: String::new(),
             x: p.x,
             y: p.y,
             is_outpost: id == 100,
             terrain: None,
+        }
+    }
+
+    #[test]
+    fn shelf_console_faces_the_helmet_and_clears_the_lamps_and_bearing() {
+        let mut replay = Replay::default();
+        let at = Vec2::new(-355., 0.);
+        replay.map.zones = vec![zone(100, Vec2::ZERO), zone(107, at)];
+        let mast = presentation::structure_position(&replay, at, "comm_relay");
+        let mesh = relay_console(0.65);
+        let Some(bevy::mesh::VertexAttributeValues::Float32x3(points)) =
+            mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            panic!("console positions");
         };
+        for hp in [0.65, 0.9, 1.] {
+            let s = StructureFrame {
+                id: 3,
+                kind: "comm_relay".into(),
+                x: at.x,
+                y: at.y,
+                hp,
+                op: true,
+            };
+            let root = Transform::from_xyz(mast.x, 0.2 - presentation::damage_sink(hp), mast.y)
+                .with_rotation(presentation::damage_lean(s.id, hp));
+            let panel = console_pose(&root, &s);
+            let eye = Vec3::new(at.x, crate::ego::EYE_HEIGHT, at.y);
+            let front = panel.rotation * Vec3::Z;
+            assert!(front.dot((eye - panel.translation).normalize()) > 0.7);
+            for p in points {
+                let v = Vec3::from_array(*p);
+                let local =
+                    (root.rotation.inverse() * (panel.transform_point(v) - root.translation)).y;
+                assert!((10.67..13.3).contains(&local));
+                assert!(v.xz().length() < presentation::structure_half_width(&s.kind));
+                let ray = panel.transform_point(v) - eye;
+                let down = (-ray.y).atan2(ray.xz().length());
+                let limit =
+                    crate::ego::PITCH_DEG.to_radians() + crate::ego::vertical_fov(16. / 9.) * 0.5;
+                assert!(down < limit);
+            }
+        }
+    }
+
+    #[test]
+    fn console_updates_in_place_on_repair_and_rewind_then_leaves_with_the_mast() {
+        #[derive(Resource)]
+        struct Reading(Option<f32>);
+        let mut app = App::new();
+        app.init_resource::<Assets<Mesh>>()
+            .init_resource::<Assets<StandardMaterial>>()
+            .insert_resource(Reading(Some(0.65)))
+            .add_systems(
+                Update,
+                |mut commands: Commands, reading: Res<Reading>, mut panels: Consoles| {
+                    let visible = reading
+                        .0
+                        .into_iter()
+                        .map(|hp| (3, (Transform::from_xyz(1., hp, 3.), hp)));
+                    panels.draw(&mut commands, visible.collect());
+                },
+            );
+        app.update();
+        let mut shown = app
+            .world_mut()
+            .query_filtered::<Entity, With<RelayConsole>>();
+        let entity = shown.single(app.world()).unwrap();
+        let handle = app.world().get::<Mesh3d>(entity).unwrap().0.clone();
+        for hp in [0.9, 0.65] {
+            app.world_mut().resource_mut::<Reading>().0 = Some(hp);
+            app.update();
+            assert_eq!(shown.single(app.world()).unwrap(), entity);
+            assert_eq!(
+                app.world().get::<Transform>(entity).unwrap().translation.y,
+                hp
+            );
+            let meshes = app.world().resource::<Assets<Mesh>>();
+            let actual = meshes.get(&handle).unwrap();
+            assert_eq!(
+                actual
+                    .attribute(Mesh::ATTRIBUTE_POSITION)
+                    .and_then(bevy::mesh::VertexAttributeValues::as_float3),
+                relay_console(hp)
+                    .attribute(Mesh::ATTRIBUTE_POSITION)
+                    .and_then(bevy::mesh::VertexAttributeValues::as_float3)
+            );
+        }
+        app.world_mut().resource_mut::<Reading>().0 = None;
+        app.update();
+        assert_eq!(shown.iter(app.world()).count(), 0);
+    }
+
+    #[test]
+    fn reconnect_foundation_clears_builder_and_workshop() {
+        let mut replay = Replay::default();
+        let at = Vec2::new(76.369, -31.055);
         replay.map.zones = vec![zone(100, Vec2::ZERO), zone(107, at)];
         for kind in ["comm_relay", "field_station"] {
             let center = presentation::structure_position(&replay, at, kind);

@@ -353,7 +353,7 @@ struct QueueMark(usize);
 struct QueueMarkLabel(usize);
 
 #[derive(Component)]
-struct ComposerCard;
+pub(super) struct ComposerCard;
 
 #[derive(Component, Clone, Copy)]
 struct ComposerSlot(usize);
@@ -1557,7 +1557,22 @@ fn chip_words(which: Chip) -> (&'static str, ()) {
 /// Keep the exact offered action and key index. Shorter names leave room
 /// to see the field site beside the list on compact displays.
 fn field_choice<'a>(choice: &super::desk::Choice, label: &'a str) -> std::borrow::Cow<'a, str> {
-    use super::desk::{CAUGHT, EXPOSED, SHUT};
+    use super::desk::{CAUGHT, Choice, EXPOSED, SHUT};
+    // The Actions list can contain identical loads and all four names at
+    // once. Identify the pack slot without consuming a second line per row.
+    if let Choice::Do(Gesture::Process { slot, station: 0 }) = choice
+        && let Some(raw) = label.strip_suffix(" at the station")
+    {
+        let raw = raw.strip_prefix("process ").unwrap_or(raw);
+        return format!("Process {raw} (slot {slot})").into();
+    }
+    if matches!(choice, Choice::Do(Gesture::Quarantine(_)))
+        && let Some(person) = label
+            .strip_prefix("quarantine ")
+            .and_then(|s| s.strip_suffix(" (filing takes time)"))
+    {
+        return format!("File to isolate {person}").into();
+    }
     let note = [CAUGHT, SHUT, EXPOSED]
         .into_iter()
         .find(|note| label.ends_with(note))
@@ -1585,7 +1600,6 @@ fn short_choice<'a>(choice: &super::desk::Choice, label: &'a str) -> &'a str {
                 Some("biofilter") => "Filter compound run",
                 _ => label,
             },
-            Some("build_relay") => "Build a relay here",
             Some("process") => "Process all raw cargo",
             Some("deposit") => "Deliver finished supplies",
             _ => label,
@@ -3506,6 +3520,24 @@ mod tests {
             false,
         );
         assert_eq!(note, "Route closed");
+    }
+
+    #[test]
+    fn local_actions_name_matching_loads_and_fit_the_quarantine_filing() {
+        use super::super::desk::Choice;
+        for slot in 0..2 {
+            let choice = Choice::Do(Gesture::Process { slot, station: 0 });
+            assert_eq!(
+                field_choice(&choice, "process xenoflora sample x5 at the station"),
+                format!("Process xenoflora sample x5 (slot {slot})")
+            );
+        }
+        let filing = Choice::Do(Gesture::Quarantine(3));
+        assert_eq!(
+            field_choice(&filing, "quarantine Wegener (filing takes time)"),
+            "File to isolate Wegener"
+        );
+        assert_eq!(field_choice(&filing, "Treat Wegener"), "Treat Wegener");
     }
 
     #[test]

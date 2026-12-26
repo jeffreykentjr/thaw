@@ -456,6 +456,47 @@ pub fn creature_gap(radius: f32) -> f32 {
     CORE * radius + SUIT_RADIUS + 0.25
 }
 
+/// Opposite pushes can leave an animal between two suits, inside both.
+/// The nearest clear place is on a single suit's rim or at the intersection
+/// of two rims. Only consider suits already drawn by this view.
+fn clear_group(at: Vec2, gap: f32, suits: &[Vec2]) -> Vec2 {
+    let clear = |p: Vec2| {
+        suits
+            .iter()
+            .all(|s| p.distance_squared(*s) >= (gap - 0.001).powi(2))
+    };
+    if suits.len() < 2 || clear(at) {
+        return at;
+    }
+    let mut nearest = at;
+    let mut distance = f32::INFINITY;
+    let mut consider = |p: Vec2| {
+        let d = at.distance_squared(p);
+        if d < distance && clear(p) {
+            nearest = p;
+            distance = d;
+        }
+    };
+    for (i, &a) in suits.iter().enumerate() {
+        let direction = (at - a).try_normalize().unwrap_or(Vec2::X);
+        consider(a + direction * gap);
+        for &b in &suits[i + 1..] {
+            let half = (b - a) * 0.5;
+            let height_squared = gap * gap - half.length_squared();
+            if height_squared < 0. {
+                continue;
+            }
+            let Some(normal) = half.perp().try_normalize() else {
+                continue;
+            };
+            let side = normal * height_squared.sqrt();
+            consider(a + half + side);
+            consider(a + half - side);
+        }
+    }
+    nearest
+}
+
 /// A ground creature's step back from the drawn scientists, for a
 /// footprint radius `radius` in world units: straight back from each suit
 /// it comes within its core of, so one walking through a suit is deflected
@@ -464,6 +505,7 @@ pub fn creature_gap(radius: f32) -> f32 {
 pub fn creature_push(at: Vec2, radius: f32, scientists: &[Vec2]) -> Vec2 {
     let gap = creature_gap(radius);
     let mut push = Vec2::ZERO;
+    let mut deepest = 0.0_f32;
     for (i, s) in scientists.iter().enumerate() {
         let away = at - *s;
         let d = away.length();
@@ -475,9 +517,17 @@ pub fn creature_push(at: Vec2, radius: f32, scientists: &[Vec2]) -> Vec2 {
         } else {
             Vec2::from_angle(i as f32 * 2.399_963)
         };
-        push += dir * overlap(gap, d);
+        let step = overlap(gap, d);
+        deepest = deepest.max(step);
+        push += dir * step;
     }
-    push
+    // Two teammates sharing a stand must not double the animal's step.
+    if deepest == 0. || scientists.len() < 2 {
+        return push;
+    }
+    let step = push.clamp_length_max(deepest);
+    let candidate = at + step;
+    step + (clear_group(candidate, gap, scientists) - candidate)
 }
 
 /// The scientists a creature steps back from, at each sample of the push
@@ -596,7 +646,9 @@ impl<'a> CreatureSamples<'a> {
             let away = at + offset - other;
             offset += away.normalize_or_zero() * overlap(radius + SUIT_RADIUS, away.length());
         }
-        Some((offset, towards))
+        let candidate = at + offset;
+        let clear = clear_group(candidate, radius + SUIT_RADIUS, &self.now);
+        Some((offset + (clear - candidate), towards))
     }
 
     /// The step back of creature `id`, recorded at `recorded` and drawn at
@@ -1031,6 +1083,24 @@ mod tests {
             stalking_step(Vec2::X * 50., Vec2::ZERO, radius, Vec2::ZERO),
             None
         );
+    }
+
+    #[test]
+    fn an_animal_steps_out_of_a_group_even_when_opposite_pushes_cancel() {
+        let radius = 17.1;
+        let gap = creature_gap(radius);
+        let a = Vec2::X * (gap * 0.5);
+        let pair = [a, -a];
+        let shown = creature_push(Vec2::ZERO, radius, &pair);
+        assert!(shown.length() < gap);
+        assert!(pair.iter().all(|p| shown.distance(*p) >= gap - 0.001));
+        // A third suit occupies one exit. The other exit stays open.
+        let group = [a, -a, shown];
+        let again = clear_group(Vec2::ZERO, gap, &group);
+        assert!(group.iter().all(|p| again.distance(*p) >= gap - 0.001));
+        assert!(again.dot(shown) < 0.);
+        let same = creature_push(Vec2::ZERO, radius, &[a, a]);
+        assert!((same.distance(a) - gap).abs() < 0.001);
     }
 
     #[test]

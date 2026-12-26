@@ -1,4 +1,9 @@
 {
+  "aftershock_919": {
+    "sender": "Wegener",
+    "opening": "We have enough ceramic for the mounting and one firing of the kiln. Anything breaks up there, try glass.",
+    "reply": "Your signal came in twice. Once through a wall of static, then clear enough to hear the wind."
+  },
   "send_home": {
     "sender": "Dewar",
     "opening": "Everything on this shelf is spoken for. If you want it for the heating, come and argue with me. I might lose.",
@@ -88,6 +93,16 @@
     "sender": "Dewar",
     "opening": "No list tonight. Keep us going, and I’ll keep count.",
     "reply": "Five winters. I’ve filled the book."
+  },
+  "cold_chain_806": {
+    "sender": "Kepler",
+    "opening": "I can fit the valve in these gloves. I can’t get them round a pick. Meet me at the bench?",
+    "reply": "The furnace is lit and the filters are in. Next time I’ll take the heavy boots."
+  },
+  "seed_reserve_913": {
+    "sender": "Margulis",
+    "opening": "I found hoofprints beside the vent. Last frost they ate the whole bank in a night. Save a cutting for the filters.",
+    "reply": "The air sampler came back clear. I put it beside the first cutting. Both smell of wet stone."
   },
   "blight_527": {
     "sender": "Kepler",

@@ -305,6 +305,7 @@ pub(crate) struct WaitingCard;
 #[derive(Resource, Default)]
 pub(crate) struct ViewWarmup {
     entry: Option<(u64, Option<crate::camera::CameraMode>)>,
+    timeline: Option<u64>,
     pending: bool,
 }
 
@@ -324,16 +325,42 @@ impl ViewWarmup {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn update_view_warmup(
     link: Res<SeatLink>,
     replay: Res<ReplayRes>,
     rig: Option<Res<crate::camera::CameraRig>>,
     ready: Option<Res<crate::art::player_readiness::PlayerReadiness>>,
     mut warmup: ResMut<ViewWarmup>,
+    local: Option<Res<LocalPanels>>,
+    seat: Res<SeatRes>,
+    screen: Option<Res<crate::ui::screens::Screen>>,
+    state: Res<State<ViewState>>,
+    probe: Option<Res<super::controls::UiProbe>>,
 ) {
+    let camera = rig.filter(|_| !link.capture).map(|rig| rig.mode);
+    // A discovered resource refreshes the installed scene in place. Keep
+    // the clock and controls together while the new detail is built.
+    let timeline = replay.timeline();
+    let same_shift = warmup.timeline.replace(timeline) == Some(timeline);
+    let playing = local.is_some()
+        && replay.live
+        && camera.is_some()
+        && *state.get() == ViewState::Ready
+        && screen.is_some_and(|s| *s == crate::ui::screens::Screen::Play)
+        && super::controls::controls_live(&seat)
+        && !probe.is_some_and(|p| p.0);
+    if playing
+        && same_shift
+        && !warmup.pending
+        && let Some((generation, previous)) = &mut warmup.entry
+        && *previous == camera
+    {
+        *generation = replay.generation;
+    }
     warmup.observe(
         replay.generation,
-        rig.filter(|_| !link.capture).map(|rig| rig.mode),
+        camera,
         ready.is_some_and(|ready| ready.ready()),
     );
 }
@@ -423,6 +450,11 @@ fn fit_channel(
     }
 }
 
+type CommandPanels = Or<(
+    With<super::controls::PreviewCard>,
+    With<super::controls::ComposerCard>,
+)>;
+
 /// Place notices below the measured scientist card. In a short window the
 /// crew occupies that gap, so use the right column below mission progress.
 fn stack_left(
@@ -430,10 +462,7 @@ fn stack_left(
     scale: Res<UiScale>,
     slots: Query<(&Slot, &Node, &ComputedNode, &Visibility)>,
     roots: Query<&ComputedNode, With<ToastLaneRoot>>,
-    lists: Query<
-        (&Node, &ComputedNode, Option<&InheritedVisibility>),
-        With<super::controls::PreviewCard>,
-    >,
+    lists: Query<(&Node, &ComputedNode, Option<&InheritedVisibility>), CommandPanels>,
     mut lane: ResMut<ToastLane>,
 ) {
     let size = logical(&window, scale.0);
@@ -459,16 +488,21 @@ fn stack_left(
             (*slot == Slot::Comms && *vis != Visibility::Hidden)
                 .then(|| size.y - bottom - computed.size().y * computed.inverse_scale_factor())
         });
-        // An open order list stands on the crew's panel.
-        let list_top = lists.iter().find_map(|(node, computed, seen)| {
+        // The radio composer replaces the orders, log and queue panel.
+        // Either can move beside the crew in a short window. Leave notices
+        // on the left when a panel no longer occupies that column.
+        let list_tops = lists.iter().filter_map(|(node, computed, seen)| {
             let Val::Px(bottom) = node.bottom else {
                 return None;
             };
+            if matches!(node.left, Val::Px(x) if x >= edge + lane.width) {
+                return None;
+            }
             let tall = computed.size().y * computed.inverse_scale_factor();
             (tall > 0. && node.display != Display::None && seen.is_none_or(|v| v.get()))
                 .then_some(size.y - bottom - tall)
         });
-        let below = [crew_top, list_top].into_iter().flatten();
+        let below = crew_top.into_iter().chain(list_tops);
         if below
             .min_by(f32::total_cmp)
             .is_some_and(|panel| top + height + space::MD > panel)
@@ -600,13 +634,9 @@ fn layout_hud(
             Slot::Who => {
                 node.left = Val::Px(e);
                 node.top = Val::Px(top);
-                node.width = Val::Px(if local && compact {
-                    278.0
-                } else if compact {
-                    WHO_COMPACT
-                } else {
-                    WHO_WIDTH
-                });
+                // Even without the portrait the cargo pips, count and
+                // sample total need more space than the reserve gauges.
+                node.width = Val::Px(if compact { 278.0 } else { WHO_WIDTH });
                 node.min_height = if compact || local {
                     Val::Auto
                 } else {
@@ -2097,9 +2127,8 @@ fn scenario_progress_words(
                         resource_type,
                         recovery_ticks,
                     } => Some(format!(
-                        "Recover {} within {} ticks after plague",
-                        crate::seat::state::resource_words(resource_type),
-                        recovery_ticks
+                        "Restore 80% of the delivery rate within {recovery_ticks} ticks after plague on {}",
+                        crate::seat::state::resource_words(resource_type)
                     )),
                     SeatScenarioGoal::CompleteResearch { node_ids }
                     | SeatScenarioGoal::CompleteAnyResearch { node_ids } => {
@@ -2353,28 +2382,59 @@ fn road_cargo(carried: &[String]) -> String {
         .join(", ")
 }
 
-/// The pack's fill, saying which loads still have to go through the furnace.
+/// Pips count occupied slots. The number beside a good counts its units,
+/// so a partly spoiled load shrinks even before it frees a slot.
 fn cargo_count(carried: &[String], slots: usize) -> String {
-    let raw = carried
-        .iter()
-        .filter(|item| {
-            [
-                "geothermal_ore",
-                "cryo_crystal",
-                "xenoflora_sample",
-                "obsidian",
-                "moon_ice",
-            ]
-            .iter()
-            .any(|raw| item.starts_with(raw))
-        })
-        .count();
-    let mut words = format!("{}/{slots}", carried.len());
+    let fill = format!("{}/{slots}", carried.len());
+    let (mut raw, mut ready, mut material) = (0u64, 0u64, 0u64);
+    let mut first = None;
+    let mut mixed = false;
+    for item in carried {
+        let Some((name, quantity)) = item.rsplit_once(" x") else {
+            return fill;
+        };
+        let Ok(n) = quantity.parse::<u32>() else {
+            return fill;
+        };
+        mixed |= *first.get_or_insert(name) != name;
+        match name {
+            "geothermal_ore" | "cryo_crystal" | "xenoflora_sample" | "obsidian" | "moon_ice"
+            | "silica" => raw += u64::from(n),
+            "building_material" | "glass" | "ceramic" => material += u64::from(n),
+            "heat_cell" | "fuel_rod" | "filter_compound" | "frostglass" => ready += u64::from(n),
+            _ => return fill,
+        }
+    }
+    if !mixed && let Some(first) = first {
+        let n = raw + ready + material;
+        let name = match first {
+            "geothermal_ore" => "ore",
+            "cryo_crystal" => "crystal",
+            "xenoflora_sample" if n == 1 => "sample",
+            "xenoflora_sample" => "samples",
+            "moon_ice" => "ice",
+            "heat_cell" => "heat",
+            "fuel_rod" => "fuel",
+            "filter_compound" if n == 1 => "filter",
+            "filter_compound" => "filters",
+            "building_material" => "material",
+            good => good,
+        };
+        return format!("{fill}  {n} {name}");
+    }
+    let part = if material == 1 { "part" } else { "parts" };
+    if material > 0 && ready > 0 && raw > 0 {
+        return format!("{fill} {material} {part} + mixed");
+    }
+    let mut words = fill;
     if raw > 0 {
         words.push_str(&format!("  {raw} raw"));
     }
-    if carried.len() > raw {
-        words.push_str(&format!("  {} ready", carried.len() - raw));
+    if ready > 0 {
+        words.push_str(&format!(" {ready} ready"));
+    }
+    if material > 0 {
+        words.push_str(&format!(" {material} {part}"));
     }
     words
 }
@@ -3596,23 +3656,40 @@ mod tests {
             .y = 44.0;
         app.update();
         assert_eq!(app.world().resource::<ToastLane>().left, edge_for(640.0));
-        app.world_mut().spawn((
-            super::super::controls::PreviewCard,
-            InheritedVisibility::VISIBLE,
-            Node {
-                bottom: Val::Px(280.0),
-                ..default()
-            },
-            ComputedNode {
-                size: Vec2::new(200.0, 40.0),
-                ..default()
-            },
-        ));
+        let panel = app
+            .world_mut()
+            .spawn((
+                super::super::controls::PreviewCard,
+                InheritedVisibility::VISIBLE,
+                Node {
+                    bottom: Val::Px(280.0),
+                    ..default()
+                },
+                ComputedNode {
+                    size: Vec2::new(200.0, 40.0),
+                    ..default()
+                },
+            ))
+            .id();
         app.update();
         assert_eq!(
             app.world().resource::<ToastLane>().left,
             640.0 - edge_for(640.0) - 200.0
         );
+        // Writing a rally occupies the same space as the order picker.
+        app.world_mut()
+            .entity_mut(panel)
+            .remove::<super::super::controls::PreviewCard>()
+            .insert(super::super::controls::ComposerCard);
+        app.update();
+        assert_eq!(
+            app.world().resource::<ToastLane>().left,
+            640.0 - edge_for(640.0) - 200.0
+        );
+        // A side-by-side composer frees the gap on the left again.
+        app.world_mut().get_mut::<Node>(panel).unwrap().left = Val::Px(232.);
+        app.update();
+        assert_eq!(app.world().resource::<ToastLane>().left, edge_for(640.0));
     }
 
     #[test]
@@ -3850,6 +3927,68 @@ mod tests {
     }
 
     #[test]
+    fn a_discovery_keeps_live_controls_open_only_after_local_view_entry() {
+        use crate::camera::{CameraMode, CameraRig};
+        use crate::ui::screens::Screen;
+
+        let (mut seat, mut replay, _) = session_state(Some(60));
+        replay.live = true;
+        seat.end = None;
+        seat.read_only = false;
+        let mut app = App::new();
+        app.insert_resource(SeatRes(seat))
+            .insert_resource(ReplayRes(replay))
+            .insert_resource(SeatLink::new("Nansen", default()))
+            .insert_resource(LocalPanels)
+            .insert_resource(Screen::Play)
+            .insert_resource(State::new(ViewState::Ready))
+            .init_resource::<CameraRig>()
+            .init_resource::<ViewWarmup>()
+            .add_systems(Update, (update_view_warmup, update_cards).chain());
+        let cover = app
+            .world_mut()
+            .spawn((WaitingCard, Visibility::Hidden))
+            .id();
+        let check = |app: &mut App, blocked| {
+            app.update();
+            assert_eq!(app.world().resource::<ViewWarmup>().preparing(), blocked);
+            assert_eq!(
+                *app.world().get::<Visibility>(cover).unwrap() != Visibility::Hidden,
+                blocked
+            );
+        };
+        let discover = |app: &mut App| {
+            let mut replay = app.world_mut().resource_mut::<ReplayRes>();
+            replay.generation += 1;
+            replay.discoveries += 1;
+        };
+        check(&mut app, true);
+        discover(&mut app);
+        check(&mut app, true);
+        // Stand in for the first complete render. Subsequent frames have
+        // unfinished constructors and still need working orders.
+        app.world_mut().resource_mut::<ViewWarmup>().pending = false;
+        discover(&mut app);
+        check(&mut app, false);
+        check(&mut app, false);
+        discover(&mut app);
+        app.world_mut().resource_mut::<CameraRig>().mode = CameraMode::Ego;
+        check(&mut app, true);
+        app.world_mut().resource_mut::<ViewWarmup>().pending = false;
+        app.world_mut().resource_mut::<SeatRes>().read_only = true;
+        discover(&mut app);
+        check(&mut app, true);
+        app.world_mut().resource_mut::<ViewWarmup>().pending = false;
+        app.world_mut().resource_mut::<SeatRes>().read_only = false;
+        app.world_mut().resource_mut::<ReplayRes>().generation += 1;
+        check(&mut app, true);
+        app.world_mut().resource_mut::<ViewWarmup>().pending = false;
+        app.insert_resource(super::super::controls::UiProbe(true));
+        discover(&mut app);
+        check(&mut app, true);
+    }
+
+    #[test]
     fn the_actual_waiting_card_covers_preparation_and_preserves_loading_failures() {
         let (mut state, replay, _) = session_state(Some(60));
         state.end = None;
@@ -3989,13 +4128,28 @@ mod tests {
             cargo_count(&items, 4)
         };
         assert_eq!(pack(&[]), "0/4");
+        assert_eq!(pack(&["building_material x2"]), "1/4  2 material");
+        assert_eq!(pack(&["ceramic x1"]), "1/4  1 ceramic");
+        assert_eq!(pack(&["filter_compound x1"]), "1/4  1 filter");
+        assert_eq!(
+            pack(&["filter_compound x2", "filter_compound x3"]),
+            "2/4  5 filters"
+        );
+        assert_eq!(
+            pack(&["xenoflora_sample x5", "xenoflora_sample x3"]),
+            "2/4  8 samples"
+        );
+        assert_eq!(
+            pack(&["building_material x2", "geothermal_ore x5"]),
+            "2/4  5 raw 2 parts"
+        );
         assert_eq!(
             pack(&["geothermal_ore x5", "cryo_crystal x5"]),
-            "2/4  2 raw"
+            "2/4  10 raw"
         );
         assert_eq!(
             pack(&["geothermal_ore x5", "heat_cell x4"]),
-            "2/4  1 raw  1 ready"
+            "2/4  5 raw 4 ready"
         );
     }
 

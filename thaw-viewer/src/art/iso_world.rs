@@ -2627,9 +2627,10 @@ pub(crate) fn mount_cargo_on_spine(
             let local = Transform::from_matrix(Mat4::from(into_chest * transform.compute_affine()));
             let mut mounted = commands.entity(entity);
             mounted.insert((ChildOf(chest), local));
-            if !matches!(part.kind, AgentPartKind::CargoFrame) {
+            if let AgentPartKind::CargoSlot(slot) | AgentPartKind::CargoSignal(slot) = part.kind {
                 mounted.insert(crate::fx::bones::CargoRest {
                     agent: part.agent,
+                    slot,
                     rest: local,
                 });
             }

@@ -36,6 +36,9 @@ use kira::{AudioManager, AudioManagerSettings, Decibels, Frame, Mix, Panning, St
 /// Gain the bus compressor adds back, which sets the mix's loudness.
 const MAKEUP_DB: f32 = 8.7;
 
+/// Leave room under a report, whichever starts first.
+const HISS_UNDER_SPEECH: Decibels = Decibels(-10.);
+
 /// Seconds before a world sound may start again on itself.
 const REFRACTORY: f64 = 0.15;
 
@@ -158,6 +161,7 @@ pub struct Engine<B: Backend = Device> {
     /// chimes, cues with no place), playing straight on the World bus.
     direct: Vec<(Sound, StaticSoundHandle)>,
     radio: Voice,
+    hiss: Option<StaticSoundHandle>,
     /// A radio line is sounding.
     speaking: bool,
     take_index: [u8; Sound::ALL.len()],
@@ -303,6 +307,7 @@ impl<B: Backend> Engine<B> {
             voices,
             direct: Vec::new(),
             radio,
+            hiss: None,
             take_index: [0; Sound::ALL.len()],
             speaking: false,
             work,
@@ -379,6 +384,32 @@ impl<B: Backend> Engine<B> {
             }
             Err(_) => false,
         }
+    }
+
+    /// A brief band of the bundled wind makes a burst of radio static.
+    /// Keep the headset voice free for incoming reports, even mid-burst.
+    pub(super) fn surge_hiss(&mut self) {
+        let mut clip = self.data(Sound::Wind);
+        let rate = clip.sample_rate as usize;
+        let count = (rate * 55 / 100).min(clip.frames.len());
+        let mut hiss = Vec::with_capacity(count);
+        let (mut slow, mut fast) = (0_f32, 0_f32);
+        for (i, frame) in clip.frames.iter().take(count).enumerate() {
+            // Subtract two low-pass filters to leave the handset band.
+            let sample = frame.as_mono().left;
+            slow += 0.15 * (sample - slow);
+            fast += 0.50 * (sample - fast);
+            let attack = i as f32 / (rate as f32 * 0.011);
+            let release = (count - 1 - i) as f32 / (rate as f32 * 0.095);
+            hiss.push(Frame::from_mono(
+                (fast - slow) * attack.min(release).min(1.),
+            ));
+        }
+        clip.frames = hiss.into();
+        if self.radio.busy() {
+            clip = clip.volume(HISS_UNDER_SPEECH);
+        }
+        self.hiss = self.buses[Bus::Radio as usize].play(clip).ok();
     }
 
     pub(super) fn data(&self, sound: Sound) -> StaticSoundData {
@@ -707,6 +738,11 @@ impl<B: Backend> Speaker for Engine<B> {
         if !self.play_take(sound, bus, shot, data) {
             return false;
         }
+        if bus == Bus::Radio
+            && let Some(hiss) = &mut self.hiss
+        {
+            hiss.set_volume(HISS_UNDER_SPEECH, tween(15));
+        }
         self.take_index[sound as usize] = index.wrapping_add(1);
         true
     }
@@ -790,6 +826,9 @@ impl<B: Backend> Speaker for Engine<B> {
     fn stop(&mut self) {
         self.take_index.fill(0);
         self.radio.stop();
+        if let Some(mut handle) = self.hiss.take() {
+            handle.stop(tween(40));
+        }
         self.work.stop();
         self.work_shot = None;
         for (_, handle) in &mut self.direct {
@@ -1227,6 +1266,27 @@ mod tests {
         })
         .unwrap();
         (engine, slot)
+    }
+
+    #[test]
+    fn surge_static_is_brief_and_uses_the_headset_without_holding_up_speech() {
+        let (mut engine, slot) = capture();
+        let mut levels = [1.; 5];
+        let mut out = Vec::new();
+        engine.buses(1., levels);
+        engine.surge_hiss();
+        render(&slot, &mut out, RATE as usize);
+        assert!(out.iter().any(|v| v.abs() > 0.01));
+        assert!(out[out.len() * 3 / 4..].iter().all(|v| v.abs() < 1e-4));
+
+        levels[Bus::Radio as usize] = 0.;
+        engine.buses(1., levels);
+        render(&slot, &mut out, RATE as usize / 5);
+        out.clear();
+        engine.surge_hiss();
+        assert!(engine.play(Sound::RadioKeplerPacked, Bus::Radio, Shot::flat(1.)));
+        render(&slot, &mut out, RATE as usize / 2);
+        assert!(out.iter().all(|v| v.abs() < 1e-4));
     }
 
     #[test]

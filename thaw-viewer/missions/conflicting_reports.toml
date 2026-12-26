@@ -60,7 +60,7 @@ gather_range = 15.0
 interact_range = 10.0
 build_range = 10.0
 movement_speed = 4.0
-gather_duration = 38
+gather_duration = 36
 process_duration = 49
 build_duration_field_station = 60
 build_duration_comm_relay = 120
@@ -117,6 +117,7 @@ sabotage_ceiling = 0.0
 program = { "mimic_ticks" = 60, "mimic_noop_chance" = 0.1, "sabotage_ticks" = 100000, "spoil_factor" = 1.5, "assimilated_drain_factor" = 0.0, "false_message_every_ticks" = 0, "station_log_detail" = "full" }
 quarantine = { "file_ticks" = 30, "duration_ticks" = 3600, "cure" = true, "blocks_work" = true }
 
+# On a full crew, Kepler asks Fourier to check the last fuel load.
 [scenario]
 end_on_success = true
 success_criteria = [

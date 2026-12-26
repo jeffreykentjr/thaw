@@ -100,6 +100,25 @@ fn in_storm(seen: &SeatFrame) -> bool {
     seen.icefall || seen.zone.is_some_and(|zone| seen.weather.contains(&zone))
 }
 
+/// Match the fast-forward warning. Only the briefing's public forecast
+/// can give advance notice. Never play it after the surge has begun.
+fn surge_coming(forecast: &[(u64, Vec<u32>)], before: u64, now: u64) -> bool {
+    forecast.iter().any(|&(start, _)| {
+        let warning = start.saturating_sub(120);
+        before < warning && warning <= now && now < start
+    })
+}
+
+/// The seat builds at its own position. An older relay or a simultaneous
+/// build across the map says nothing about this scientist's work.
+fn raised_relay(old: &Frame, new: &Frame, at: Option<Vec2>) -> bool {
+    let mut built = new.structures.iter().filter(|s| {
+        at.is_none_or(|p| p == Vec2::new(s.x, s.y))
+            && !old.structures.iter().any(|prior| prior.id == s.id)
+    });
+    built.next().is_some_and(|s| s.kind == "comm_relay") && built.next().is_none()
+}
+
 /// What the seat's scientist newly met between two of its observations.
 pub fn moments(
     replay: &Replay,
@@ -196,24 +215,22 @@ pub fn moments(
         && me.last_tick.is_some_and(|tick| tick <= new.tick)
         && me.last_tick != was.last_tick
     {
+        let at = me.x.zip(me.y).map(|(x, y)| Vec2::new(x, y));
         let sounds: &[Moment] = match me.last.as_deref() {
-            // The newest structure is the one just finished.
-            Some("build")
-                if (new.structures.iter().max_by_key(|s| s.id))
-                    .is_some_and(|s| s.kind == "comm_relay") =>
-            {
-                &[Moment::Relay]
-            }
+            Some("build") if raised_relay(old, new, at) => &[Moment::Relay],
             Some("build") => &[Moment::Build],
             Some("repair" | "maintain" | "maintenance") => &[Moment::Repair],
-            // Only a control the player used rings out after the rush.
-            Some("interact") => &[Moment::TrailClear, Moment::ControlChime],
+            // The opening may also be in view. Play one rush at the
+            // scientist's control, followed by its confirmation chime.
+            Some("interact") => {
+                out.retain(|(moment, _)| *moment != Moment::TrailClear);
+                &[Moment::TrailClear, Moment::ControlChime]
+            }
             Some("take_raw") => &[Moment::CargoIn],
             Some("store_raw") => &[Moment::CargoOut],
             Some("give_raw") => &[Moment::CargoOut, Moment::CargoCatch],
             _ => return out,
         };
-        let at = me.x.zip(me.y).map(|(x, y)| Vec2::new(x, y));
         out.extend(sounds.iter().map(|&moment| (moment, at)));
     }
     out
@@ -274,11 +291,14 @@ pub(super) fn field(
     mut audio: ResMut<super::AudioState>,
     mut output: NonSendMut<super::Output>,
     mut last: Local<Heard>,
+    mut notices: Option<ResMut<crate::ui::toasts::ToastQueue>>,
 ) {
-    let (Some(frames), Some(own)) = (frames, seat.and_then(|s| s.seat())) else {
+    let (Some(frames), Some(seat)) = (frames, seat) else {
         return;
     };
-    let own = own as usize;
+    let Some(own) = seat.seat().map(|id| id as usize) else {
+        return;
+    };
     let now = stride(time.elapsed_secs_f64());
     let landed = now != std::mem::replace(&mut last.stride, now);
     let (Some(frame), Some(seen)) = (replay.try_frame(playback.tick), frames.at(playback.tick))
@@ -328,10 +348,25 @@ pub(super) fn field(
         && seen.tick - tick <= 120
         && let (Some(old), Some(old_seen)) = (replay.try_frame(tick as f32), frames.at(tick as f32))
     {
+        if surge_coming(&seat.surges, tick, seen.tick)
+            && mix.enabled
+            && mix.effects_on
+            && mix.radio > 0.
+            && let Some(speaker) = speaker.as_deref_mut()
+        {
+            speaker.surge_hiss();
+        }
         let found = moments(&replay, (old, old_seen), (frame, seen), own, &seeds);
         let melt = found.iter().any(|(m, _)| *m == Moment::Melt);
         for (moment, at) in found {
             super::note_moment(moment);
+            // Use the same observed success and seek guards with or without sound.
+            if matches!(moment, Moment::CargoCatch | Moment::Repair)
+                && let Some(queue) = notices.as_deref_mut()
+                && let Some(notice) = crate::ui::toasts::field_receipt(old, frame, own)
+            {
+                queue.push(notice);
+            }
             if moment.class() == Class::Alert {
                 audio.duck.trigger();
             }
@@ -451,6 +486,44 @@ mod tests {
     }
 
     #[test]
+    fn opening_a_visible_trail_plays_one_rush_at_the_control() {
+        let (mut shut, mut open) = (pair(), pair());
+        shut.1.routes_seen.insert(2);
+        shut.1.snowed.insert(2);
+        open.1.routes_seen.insert(2);
+        let me = &mut open.0.agents[0];
+        me.last = Some("interact".into());
+        me.last_tick = Some(10);
+        me.last_result = Some("success".into());
+        me.x = Some(4.);
+        me.y = Some(6.);
+        let sounds = moments(
+            &Replay::default(),
+            (&shut.0, &shut.1),
+            (&open.0, &open.1),
+            0,
+            &super::super::Seeds::default(),
+        );
+        let at = Some(Vec2::new(4., 6.));
+        assert_eq!(
+            sounds,
+            [(Moment::TrailClear, at), (Moment::ControlChime, at)]
+        );
+    }
+
+    #[test]
+    fn the_radio_warns_once_when_the_announced_surge_is_close() {
+        let forecast = [(600, vec![100, 135]), (1050, vec![135])];
+        assert!(!surge_coming(&[], 479, 480));
+        assert!(!surge_coming(&forecast, 460, 479));
+        assert!(surge_coming(&forecast, 479, 480));
+        assert!(!surge_coming(&forecast, 480, 490));
+        assert!(!surge_coming(&forecast, 470, 600));
+        assert!(!surge_coming(&forecast, 600, 590));
+        assert!(surge_coming(&forecast, 922, 945));
+    }
+
+    #[test]
     fn a_surge_stirs_while_it_is_in_view() {
         use crate::overlay_fog::FogState;
         let mut now = pair();
@@ -509,6 +582,34 @@ mod tests {
         assert!(heard(&old, &new).is_empty(), "weather somewhere else");
         new.1.zone = Some(2);
         assert_eq!(heard(&old, &new), [Moment::Storm], "walking into it");
+    }
+
+    #[test]
+    fn a_build_sounds_like_the_new_structure_at_the_builders_feet() {
+        let structure = |id, kind: &str, x| crate::replay::StructureFrame {
+            id,
+            kind: kind.into(),
+            x,
+            y: 0.,
+            hp: 1.,
+            op: true,
+        };
+        let mut old = pair();
+        old.0.structures.push(structure(9, "comm_relay", 4.));
+        let mut new = old.clone();
+        let me = &mut new.0.agents[0];
+        me.x = Some(4.);
+        me.y = Some(0.);
+        me.last = Some("build".into());
+        me.last_result = Some("success".into());
+        me.last_tick = Some(10);
+        assert_eq!(heard(&old, &new), [Moment::Build]);
+        new.0.structures.push(structure(12, "comm_relay", 80.));
+        new.0.structures.push(structure(10, "field_station", 4.));
+        assert_eq!(heard(&old, &new), [Moment::Build]);
+        new.0.structures[1].kind = "field_station".into();
+        new.0.structures[2].kind = "comm_relay".into();
+        assert_eq!(heard(&old, &new), [Moment::Relay]);
     }
 
     #[test]

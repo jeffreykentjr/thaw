@@ -426,6 +426,27 @@ impl Order {
         })
     }
 
+    pub fn construction(&self) -> bool {
+        matches!(
+            self.task,
+            Task::Station(_) | Task::Relay | Task::Maintain(Some(_))
+        )
+    }
+
+    /// A relay ordered here belongs here, even if the trip takes us home
+    /// before we can start. A mission can name a particular site instead.
+    pub fn mark_relay(&mut self, obs: &Observation) {
+        if matches!(self.task, Task::Relay) && self.site.is_none() {
+            self.site = obs
+                .scenario_structure_progress
+                .iter()
+                .flatten()
+                .find(|goal| goal.structure == StructureType::CommRelay && !goal.built)
+                .map(|goal| goal.zone_id)
+                .or_else(|| obs.self_state.as_ref().map(|own| own.current_zone));
+        }
+    }
+
     /// The reserve a supply order feeds.
     pub fn lane(&self) -> Option<&'static str> {
         match self.task {
@@ -952,13 +973,8 @@ impl Order {
                 Some(self.travel(obs, info, own.current_zone, destination)?)
             }
             Task::Relay => {
-                let site = *self.site.get_or_insert_with(|| {
-                    obs.scenario_structure_progress
-                        .iter()
-                        .flatten()
-                        .find(|goal| goal.structure == StructureType::CommRelay && !goal.built)
-                        .map_or(own.current_zone, |goal| goal.zone_id)
-                });
+                self.mark_relay(obs);
+                let site = self.site.unwrap_or(own.current_zone);
                 let relay = offers
                     .can_build
                     .as_ref()
@@ -2187,6 +2203,13 @@ mod tests {
         let obs = &custom.observations()[0];
         let mut relay = Order::new(&json!({"kind":"build_relay"}), custom.tick()).unwrap();
         let action = relay.step(obs, custom.metadata()).unwrap().unwrap();
+        let mut here = obs.clone();
+        here.scenario_structure_progress = None;
+        here.self_state.as_mut().unwrap().current_zone = 135;
+        let mut queued = Order::new(&json!({"kind":"build_relay"}), custom.tick()).unwrap();
+        queued.mark_relay(&here);
+        queued.mark_relay(obs);
+        assert_eq!(queued.site, Some(135));
         let obsidian = obs
             .available_actions
             .can_gather

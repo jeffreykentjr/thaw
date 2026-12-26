@@ -1152,6 +1152,7 @@ mod tests {
             world.spawn((
                 CargoRest {
                     agent: 0,
+                    slot: 0,
                     rest: part,
                 },
                 part,

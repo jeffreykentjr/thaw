@@ -73,9 +73,15 @@ pub fn cue_toast(cue: Cue) -> Option<Toast> {
         }
         // The seat's own notice names the reserve that ran low.
         Cue::ProcessStart | Cue::RepelCharge | Cue::Low => return None,
-        Cue::Process => Toast::new(UiIcon::Process, "Cargo processed", "Ready to deposit", Info),
+        Cue::Process => Toast::new(UiIcon::Process, "Cargo processed", "Check your pack", Info),
         Cue::Gather | Cue::GatherCrystal | Cue::GatherOre | Cue::GatherBiological => {
-            Toast::new(UiIcon::Gather, "Sample gathered", "Stowed in cargo", Info)
+            let title = match cue {
+                Cue::GatherOre => "Ore gathered",
+                Cue::GatherCrystal => "Crystal gathered",
+                Cue::GatherBiological => "Sample gathered",
+                _ => "Load gathered",
+            };
+            Toast::new(UiIcon::Gather, title, "Stowed in cargo", Info)
         }
         Cue::Critical(lane) => {
             let lane = ["thermal", "power", "biofilter"][(lane as usize).min(2)];
@@ -274,6 +280,100 @@ fn shipment(frames: &crate::seat::SeatFrames, tick: u64) -> Option<Toast> {
     ))
 }
 
+/// Read the actual yield or deposit, even when a load spoiled or a teammate
+/// changed a different reserve on the same tick. Older receipts without counts
+/// use the ordinary cue. Never print arbitrary receipt text.
+fn cargo_notice(frames: &crate::seat::SeatFrames, tick: u64, cue: Cue) -> Option<Toast> {
+    let i = frames.0.binary_search_by_key(&tick, |f| f.tick).ok()?;
+    let line = frames.0[i].cargo_receipt.as_deref()?;
+    let (count, good) = match cue {
+        Cue::Process => line.strip_prefix("produced ")?.split_once(" units of ")?,
+        Cue::Deposit(_) => line.strip_prefix("deposited ")?.split_once(' ')?,
+        _ => return None,
+    };
+    let count = count.parse::<u32>().ok()?;
+    let unit = |one, many| if count == 1 { one } else { many };
+    let name = match good {
+        "HeatCell" => unit("heat cell", "heat cells"),
+        "FuelRod" => unit("fuel rod", "fuel rods"),
+        "FilterCompound" => unit("filter", "filters"),
+        "BuildingMaterial" => unit("building material", "building materials"),
+        "glass" => "glass",
+        "ceramic" => "ceramic",
+        "frostglass" => "frostglass",
+        _ => return None,
+    };
+    let (title, icon, tone) = match cue {
+        Cue::Process => ("Cargo processed", UiIcon::Process, Tone::Info),
+        _ => ("Supplies delivered", UiIcon::Deposit, Tone::Good),
+    };
+    Some(Toast::new(icon, title, &format!("{count} {name}"), tone))
+}
+
+/// A fresh result on the selected scientist's own view. The executed
+/// target can differ from the order currently waiting in the queue.
+pub(crate) fn field_receipt(
+    before: &crate::replay::Frame,
+    after: &crate::replay::Frame,
+    own: usize,
+) -> Option<Toast> {
+    let was = before.agents.get(own)?;
+    let me = after.agents.get(own)?;
+    let tick = me.last_tick?;
+    if !was.own_action_observed
+        || !me.own_action_observed
+        || me.last_result.as_deref() != Some("success")
+        || tick <= before.tick
+        || tick > after.tick
+    {
+        return None;
+    }
+    let target = me.target.as_deref()?;
+    match me.last.as_deref()? {
+        "give_raw" => {
+            let id = target.strip_prefix("scientist ")?.parse::<usize>().ok()?;
+            if own == id {
+                return None;
+            }
+            let recipient = super::words::scientist_name(id);
+            let mut body = "Raw cargo".to_string();
+            if was.own_inventory_complete
+                && me.own_inventory_complete
+                && let Some(slot) = crate::fx::beats::removed_stack(&was.carrying, &me.carrying)
+                && let Some((kind, count)) = was.carrying[slot].split_once(" x")
+                && let Ok(n) = count.parse::<u32>()
+                && n > 0
+            {
+                body = format!("{n} {}", super::words::resource(kind));
+            }
+            Some(Toast::new(
+                UiIcon::Give,
+                &format!("Passed to {recipient}"),
+                &body,
+                Tone::Good,
+            ))
+        }
+        "repair" => {
+            let id = target.strip_prefix("structure ")?.parse::<u32>().ok()?;
+            let site = after.structures.iter().find(|s| s.id == id)?;
+            let title = match site.kind.as_str() {
+                "comm_relay" => "Relay repaired",
+                "field_station" => "Field station repaired",
+                _ => "Structure repaired",
+            };
+            let state = if site.op { "online" } else { "still offline" };
+            let body = format!("{:.0}% integrity, {state}", site.hp * 100.);
+            Some(Toast::new(
+                UiIcon::Integrity,
+                title,
+                &body,
+                if site.op { Tone::Good } else { Tone::Warn },
+            ))
+        }
+        _ => None,
+    }
+}
+
 /// Queue a toast for every cue the audio heard this frame. `audio`
 /// emits `Heard` only as playback passes a cue at an ordinary speed (none
 /// on a seek) and, in seat mode, only for what the seat's own views show.
@@ -290,9 +390,14 @@ pub fn feed_from_heard(
     });
     for h in heard.read() {
         let toast = match h.cue {
-            Cue::Deposit(_) => frames
+            Cue::Deposit(_) | Cue::Process => frames
                 .as_ref()
-                .and_then(|f| shipment(f, h.tick))
+                .and_then(|f| match h.cue {
+                    Cue::Deposit(_) => {
+                        shipment(f, h.tick).or_else(|| cargo_notice(f, h.tick, h.cue))
+                    }
+                    _ => cargo_notice(f, h.tick, h.cue),
+                })
                 .or_else(|| cue_toast(h.cue)),
             Cue::Quarantine if treats => Some(Toast::new(
                 UiIcon::Biofilter,
@@ -538,6 +643,73 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_handoff_names_only_the_observed_recipient_and_a_single_missing_stack() {
+        use crate::replay::{AgentFrame, Frame};
+        let mut before = Frame {
+            tick: 8,
+            agents: vec![AgentFrame {
+                own_action_observed: true,
+                own_inventory_complete: true,
+                carrying: vec!["cryo_crystal x2".into(), "geothermal_ore x3".into()],
+                ..default()
+            }],
+            ..default()
+        };
+        let mut after = before.clone();
+        after.tick = 9;
+        let me = &mut after.agents[0];
+        me.last = Some("give_raw".into());
+        me.last_result = Some("success".into());
+        me.last_tick = Some(9);
+        me.target = Some("scientist 1".into());
+        me.carrying.pop();
+        let notice = field_receipt(&before, &after, 0).unwrap();
+        assert_eq!(notice.title, "Passed to Kepler");
+        assert_eq!(notice.body, "3 geothermal ore");
+        after.agents[0].carrying.clear();
+        assert_eq!(field_receipt(&before, &after, 0).unwrap().body, "Raw cargo");
+        assert!(field_receipt(&after, &after, 0).is_none());
+        before.agents[0].own_action_observed = false;
+        assert!(field_receipt(&before, &after, 0).is_none());
+        before.agents[0].own_action_observed = true;
+        after.agents[0].last_result = Some("failed".into());
+        assert!(field_receipt(&before, &after, 0).is_none());
+    }
+
+    #[test]
+    fn a_partial_repair_does_not_promise_a_working_relay() {
+        use crate::replay::{AgentFrame, Frame, StructureFrame};
+        let before = Frame {
+            tick: 11,
+            agents: vec![AgentFrame {
+                own_action_observed: true,
+                ..default()
+            }],
+            ..default()
+        };
+        let mut after = before.clone();
+        after.tick = 12;
+        let me = &mut after.agents[0];
+        me.last = Some("repair".into());
+        me.last_result = Some("success".into());
+        me.last_tick = Some(12);
+        me.target = Some("structure 7".into());
+        after.structures.push(StructureFrame {
+            id: 5,
+            kind: "comm_relay".into(),
+            x: 0.,
+            y: 0.,
+            hp: 0.25,
+            op: false,
+        });
+        assert!(field_receipt(&before, &after, 0).is_none());
+        after.structures[0].id = 7;
+        let notice = field_receipt(&before, &after, 0).unwrap();
+        assert_eq!(notice.body, "25% integrity, still offline");
+        assert_eq!(notice.tone, Tone::Warn);
+    }
+
+    #[test]
     fn a_repeated_toast_counts_on_its_title() {
         assert_eq!(counted_title("Reserve critical", 1), "Reserve critical");
         assert_eq!(counted_title("Reserve critical", 3), "Reserve critical ×3");
@@ -574,6 +746,35 @@ mod tests {
             cue_toast(Cue::Deposit(Some(2))).unwrap().body,
             "Filter reserve rose"
         );
+    }
+
+    #[test]
+    fn only_the_matching_receipt_names_the_goods_and_quantity() {
+        use crate::seat::model::{SeatFrame, SeatFrames};
+        let view = |tick, detail: &str| SeatFrame {
+            tick,
+            cargo_receipt: Some(detail.into()),
+            ..default()
+        };
+        let frames = SeatFrames(vec![
+            view(9, "produced 5 units of BuildingMaterial"),
+            view(12, "produced 1 units of FilterCompound"),
+            view(13, "deposited 3 HeatCell"),
+            view(17, "deposited 3 unknown"),
+        ]);
+        let notice = |tick, cue| cargo_notice(&frames, tick, cue).map(|t| t.body);
+        assert_eq!(
+            notice(9, Cue::Process).as_deref(),
+            Some("5 building materials")
+        );
+        assert_eq!(notice(12, Cue::Process).as_deref(), Some("1 filter"));
+        assert_eq!(
+            notice(13, Cue::Deposit(Some(2))).as_deref(),
+            Some("3 heat cells")
+        );
+        assert_eq!(notice(12, Cue::Deposit(None)), None);
+        assert_eq!(notice(17, Cue::Deposit(None)), None);
+        assert_eq!(notice(11, Cue::Process), None);
     }
 
     #[test]

@@ -175,8 +175,9 @@ pub struct CameraRig {
     actor_speed: Vec2,
     /// Where Z goes from the full map.
     return_mode: CameraMode,
-    /// Where the first-person toggle goes back to (`toggle_ego`).
-    ego_return: CameraMode,
+    /// A free camera can have either projection, depending on where
+    /// the player started dragging.
+    ego_return: (CameraMode, bool),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -211,11 +212,7 @@ impl CameraRig {
             } else {
                 CameraMode::Follow
             },
-            ego_return: if mode == CameraMode::Scene {
-                CameraMode::Scene
-            } else {
-                CameraMode::Follow
-            },
+            ego_return: (CameraMode::Follow, false),
         }
     }
 
@@ -224,13 +221,14 @@ impl CameraRig {
     /// eases afresh from where it stands; the projection is rebuilt by
     /// `fit_iso_camera` or `ego::fit_ego_camera` on the same frame.
     pub fn toggle_ego(&mut self) {
-        let next = if self.mode.is_ego() {
-            self.ego_return
+        if self.mode.is_ego() {
+            // Restoring Full is not another press of Z. Preserve the
+            // scene camera Z should return to after the helmet closes.
+            (self.mode, self.scene_projection) = self.ego_return;
         } else {
-            self.ego_return = self.mode;
-            CameraMode::Ego
-        };
-        self.set_mode(next);
+            self.ego_return = (self.mode, self.scene_projection);
+            self.set_mode(CameraMode::Ego);
+        }
         self.drag = None;
         self.pinch = None;
         self.velocity = Vec2::ZERO;
@@ -1985,6 +1983,29 @@ mod tests {
         assert_eq!(rig.mode, CameraMode::Follow);
         rig.toggle_ego();
         assert_eq!(rig.mode, CameraMode::Ego);
+    }
+
+    #[test]
+    fn helmet_detours_preserve_a_dragged_scene_and_the_full_map_return() {
+        let mut rig = CameraRig::new(CameraMode::Scene, SCENE_ZOOM, false);
+        rig.set_mode(CameraMode::Free);
+        rig.center = Vec2::new(41., -38.);
+        rig.scale = 1.7;
+        let before = rig.area_center();
+        for _ in 0..3 {
+            rig.toggle_ego();
+            assert!(!rig.scene_projection());
+            rig.toggle_ego();
+            assert_eq!(rig.mode, CameraMode::Free);
+            assert!(rig.scene_projection());
+            assert_eq!(rig.area_center(), before);
+        }
+        rig.set_mode(CameraMode::Scene);
+        rig.set_mode(CameraMode::Full);
+        rig.toggle_ego();
+        rig.toggle_ego();
+        assert_eq!(rig.mode, CameraMode::Full);
+        assert_eq!(rig.return_mode, CameraMode::Scene);
     }
 
     /// Switching rebuilds the projection: perspective in first person,

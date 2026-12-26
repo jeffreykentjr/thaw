@@ -39,6 +39,19 @@ impl CryoOutcrop {
         self.zone
     }
 
+    /// The eye's sampler and the rendered face must agree even on the
+    /// first tick after the site melts or drops out of sight.
+    pub(crate) fn drawn(
+        &self,
+        replay: &crate::replay::Replay,
+        fog: &FogView,
+        tick: f32,
+        frames: Option<&SeatFrames>,
+        melting: Option<&super::melt::Melting>,
+    ) -> bool {
+        melting.is_none_or(|m| m.left(self.zone) > 0.) && self.visible(replay, fog, tick, frames)
+    }
+
     pub(super) fn visible(
         &self,
         replay: &crate::replay::Replay,
@@ -278,11 +291,13 @@ pub fn update_sites(
     mut sites: Query<(&CryoOutcrop, &mut Visibility)>,
 ) {
     for (site, mut visibility) in &mut sites {
-        // Seat frames require the resource in the current obs.world payload.
-        let visible = site.visible(&replay, &fog, playback.tick, seat_frames.as_deref());
-        // Nothing is left of a melted site, picked clean or not.
-        let left = melting.as_ref().map_or(1.0, |m| m.left(site.zone));
-        *visibility = if visible && left > 0.0 {
+        *visibility = if site.drawn(
+            &replay,
+            &fog,
+            playback.tick,
+            seat_frames.as_deref(),
+            melting.as_deref(),
+        ) {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -295,6 +310,22 @@ mod tests {
     use super::*;
     use crate::overlay_fog::NodeFog;
     use crate::replay::{Frame, NodeFrame, Replay};
+
+    #[test]
+    fn the_sampler_loses_the_face_on_melt_or_loss_of_sight() {
+        let replay = Replay::default();
+        let fog = FogView::default();
+        let site = CryoOutcrop {
+            node: 7,
+            zone: 4,
+            stocked: true,
+        };
+        assert!(site.drawn(&replay, &fog, 0., None, None));
+        let melting = super::super::melt::Melting([(4, 1.)].into());
+        assert!(!site.drawn(&replay, &fog, 0., None, Some(&melting)));
+        let frames = SeatFrames(Vec::new());
+        assert!(!site.drawn(&replay, &fog, 0., Some(&frames), None));
+    }
 
     #[test]
     fn exhaustion_and_regrowth_cannot_change_a_remembered_face() {
