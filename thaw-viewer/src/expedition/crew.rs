@@ -31,7 +31,9 @@ pub(super) const FIELD_BENCH: u32 = 11;
 pub(super) const OUTSIDE: u32 = 12;
 /// Supply and construction take turns, even when both need the furnace.
 pub(super) const FINISH_TRIP: u32 = 13;
-pub(super) const RULES: u32 = FINISH_TRIP;
+/// An order given while an isolation is being filed starts once it is filed.
+pub(super) const FILE_FIRST: u32 = 14;
+pub(super) const RULES: u32 = FILE_FIRST;
 /// Below this share of its tank a reserve is low, as on the station panel.
 const LOW: f32 = 0.25;
 

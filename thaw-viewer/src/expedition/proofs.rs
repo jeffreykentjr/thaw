@@ -2455,3 +2455,166 @@ fn the_ice_party_has_one_trip_each_then_returns_to_the_three_reserves() {
     ice.turn_id = other.turn;
     assert!(other.accept(&ice).is_err());
 }
+
+/// File an isolation with the player's own scientist at Nansen, then give an
+/// order before the station confirms it.
+fn isolate_then_order(rules: u32) -> (bool, Option<&'static str>) {
+    let mut host = seated("conflicting_reports");
+    host.rules = rules;
+    host.deal_reports(3).unwrap();
+    host.start_shift().unwrap();
+    let mut file = order(&host, "thermal");
+    file.tool = "quarantine".into();
+    file.arguments = serde_json::json!({"target": 2});
+    assert_eq!(host.accept(&file), Ok("queued"));
+    host.advance().unwrap();
+    let heat = order(&host, "thermal");
+    let given = host.accept(&heat).unwrap();
+    assert_eq!(given == "next", rules >= super::crew::FILE_FIRST);
+    for _ in 0..80 {
+        host.advance().unwrap();
+    }
+    let filed = host.record.filings.iter().any(|(id, _)| *id == 2);
+    assert!(host.next[0].is_none());
+    (filed, host.orders[0].as_ref().and_then(|o| o.lane()))
+}
+
+#[test]
+fn an_order_given_while_filing_an_isolation_waits_for_it() {
+    assert_eq!(isolate_then_order(super::crew::RULES), (true, Some("heat")));
+    // A shift saved before this keeps the rule it was played under.
+    assert_eq!(
+        isolate_then_order(super::crew::FINISH_TRIP),
+        (false, Some("heat"))
+    );
+}
+
+#[test]
+fn stopping_calls_off_an_isolation_and_the_order_behind_it() {
+    let mut host = seated("conflicting_reports");
+    host.deal_reports(3).unwrap();
+    host.start_shift().unwrap();
+    let mut file = order(&host, "thermal");
+    file.tool = "quarantine".into();
+    file.arguments = serde_json::json!({"target": 2});
+    host.accept(&file).unwrap();
+    let heat = order(&host, "thermal");
+    assert_eq!(host.accept(&heat), Ok("next"));
+    host.advance().unwrap();
+    host.cancel();
+    for _ in 0..80 {
+        host.advance().unwrap();
+    }
+    assert!(host.record.filings.is_empty());
+    assert!(host.orders[0].is_none() && host.next[0].is_none());
+}
+
+#[test]
+fn an_alarm_gives_the_shift_back_to_a_player_who_ended_it() {
+    let mut host = seated("night_shift");
+    host.start_shift().unwrap();
+    host.fast_forward(false);
+    host.ending = true;
+    // Nobody feeds the station, so a reserve runs low.
+    host.due = 5000.;
+    host.advance_due(false).unwrap();
+    assert!(!host.ending);
+    assert_eq!(host.due, 0.);
+    assert_eq!(host.record.alarm, Some(host.game.tick()));
+    assert!(host.game.outcome().is_none());
+    // Ending it again goes on to the next alarm.
+    let first = host.game.tick();
+    host.ending = true;
+    host.due = 5000.;
+    host.advance_due(false).unwrap();
+    assert!(host.game.tick() > first);
+    // News that is no alarm does not stop it.
+    let mut host = seated("night_shift");
+    host.start_shift().unwrap();
+    host.ending = true;
+    host.choice = Some("Order complete. Choose the next one.");
+    host.due = 5.;
+    host.advance_due(false).unwrap();
+    assert!(host.ending);
+}
+
+#[test]
+fn fast_time_stops_when_an_order_ends_and_before_snow() {
+    let mut host = seated("first_supply");
+    host.start_shift().unwrap();
+    let heat = order(&host, "thermal");
+    host.accept(&heat).unwrap();
+    host.fast_forward(false);
+    while host.orders[0].is_some() {
+        host.due = 50.;
+        assert!(host.fast_forward(true));
+        host.advance_due(true).unwrap();
+        if host.orders[0].is_some() {
+            host.fast_forward(false);
+        }
+    }
+    assert_eq!(
+        host.wait_for_release,
+        Some("Order complete. Choose the next one.")
+    );
+    assert!(!host.fast_forward(true));
+    assert!(!host.fast_forward(false));
+    assert!(host.fast_forward(true));
+
+    let mut host = seated("night_shift");
+    host.start_shift().unwrap();
+    let (_, shut, _) = host.closures[0];
+    let due = shut - super::guide::FORECAST;
+    while host.game.tick() < due {
+        host.fast_forward(false);
+        host.due = 1.;
+        host.advance_due(true).unwrap();
+    }
+    assert_eq!(host.wait_for_release, Some("Snow will shut a trail soon."));
+}
+
+/// The desk starts afresh when a saved shift resumes. It has to show what the
+/// running order was told, or the next change to one choice undoes the other.
+#[test]
+fn a_resumed_order_keeps_its_loads_and_its_way_through_snow() {
+    use crate::seat::{SeatRes, state::SeatState, state::SnowRoute};
+    use bevy::prelude::*;
+    let resume = |id: &str, arguments: serde_json::Value| {
+        let mut app = App::new();
+        let link = super::install(&mut app);
+        let queue = link.queue.clone();
+        app.insert_resource(link);
+        let mut host = seated(id);
+        host.start_shift().unwrap();
+        let mut run = order(&host, "power");
+        run.arguments = arguments;
+        host.accept(&run).unwrap();
+        host.generation = 7;
+        host.link = queue.clone();
+        host.hello();
+        host.publish();
+        let mut seat = SeatState::new(false);
+        for part in queue.drain() {
+            if let LinkEvent::Message(msg) = part {
+                seat.apply(*msg);
+            }
+        }
+        let mut exp = app.world_mut().resource_mut::<super::Expedition>();
+        exp.settings = host.config.clone();
+        exp.snow = host.config.snow();
+        exp.patches = host.config.patches();
+        exp.resumed = host.kept_choices();
+        app.insert_resource(SeatRes(seat));
+        app.world_mut().run_system_cached(super::forecast).unwrap();
+        app.world_mut().run_system_cached(super::forecast).unwrap();
+        let seat = app.world().resource::<SeatRes>();
+        (seat.loads, seat.snow_route)
+    };
+    let run = |lane: &str| serde_json::json!({"kind":"supply_trip", "lane":lane, "repeat":true, "fill":true});
+    // A full pack there strips the bank. The list must not call it one load.
+    assert_eq!(resume("living_colony", run("biofilter")), (None, None));
+    let mut two = run("power");
+    two["loads"] = 2.into();
+    two["snow_route"] = "wait".into();
+    assert_eq!(resume("night_shift", two), (Some(2), Some(SnowRoute::Wait)));
+}

@@ -280,6 +280,16 @@ impl Expedition {
     }
 }
 
+/// The selected scientist is filing an isolation or a treatment.
+fn filing(obs: &SeatObservation) -> bool {
+    input::in_flight(Some(obs))
+        && obs
+            .agent
+            .last_action_outcome
+            .as_ref()
+            .is_some_and(|o| o["action_executed"]["action_type"] == "quarantine")
+}
+
 fn radio(
     seat: &SeatRes,
     exp: &Expedition,
@@ -287,13 +297,7 @@ fn radio(
     ep: &SeatEpisode,
 ) -> Option<String> {
     let pace = exp.settings.pace() as f32;
-    if input::in_flight(Some(obs))
-        && obs
-            .agent
-            .last_action_outcome
-            .as_ref()
-            .is_some_and(|o| o["action_executed"]["action_type"] == "quarantine")
-    {
+    if filing(obs) {
         return Some("Filing the quarantine. Stay at Nansen until the station confirms it.".into());
     }
     if exp.settings.kind() == "conflicting_reports" {
@@ -601,26 +605,45 @@ fn reach(obs: &SeatObservation, ep: &SeatEpisode) -> String {
     "Press O then 4 for a full pack of heat.".into()
 }
 
-/// The reserves that are nearly out, if any are.
+/// The reserves that are out or nearly out, if any are.
 fn low(obs: &SeatObservation) -> Option<String> {
     let base = &obs.base.subsystems;
-    let low: Vec<_> = [
+    let (out, low): (Vec<_>, Vec<_>) = [
         ("Heat", &base.thermal),
         ("Power", &base.power),
         ("Air", &base.biofilter),
     ]
     .into_iter()
     .filter(|(_, r)| r.buffer < 0.25 * r.buffer_max)
-    .map(|(name, _)| name)
-    .collect();
+    .partition(|(_, r)| r.buffer <= 0.);
+    let names = |of: &[(&str, _)]| {
+        let names: Vec<_> = of.iter().map(|(name, _)| *name).collect();
+        names.join(" and ")
+    };
+    match (out.as_slice(), low.as_slice()) {
+        ([], _) => {}
+        ([(one, _)], []) => return Some(format!("{one} is out and the walls are cracking.")),
+        ([(one, _)], _) => {
+            return Some(format!(
+                "{one} is out and the walls are cracking. {} next.",
+                names(&low)
+            ));
+        }
+        _ => {
+            return Some(format!(
+                "{} are out. The walls are going fast.",
+                names(&out)
+            ));
+        }
+    }
     match low.as_slice() {
         [] => None,
-        [one] => Some(format!(
+        [(one, _)] => Some(format!(
             "{one} is low. If it runs dry the walls start to crack."
         )),
         _ => Some(format!(
             "{} are low. Two empty at once and the walls go fast.",
-            low.join(" and ")
+            names(&low)
         )),
     }
 }
@@ -1053,7 +1076,7 @@ fn heat_due(obs: &SeatObservation) -> Option<u32> {
 }
 
 /// How long before the snow the coach starts to warn: a trip and a bit.
-const FORECAST: u64 = 450;
+pub(super) const FORECAST: u64 = 450;
 
 /// The forecast for the trail that snow shuts, then how long it stays shut.
 fn snow(exp: &Expedition, tick: u64) -> Option<String> {
@@ -1151,9 +1174,27 @@ fn filled(obs: &SeatObservation) -> Option<String> {
         .any(|g| g.item.observation_id() == item && done(g));
     // A tank running down still needs the trips.
     let safe = tank.buffer >= 0.5 * tank.buffer_max;
-    (mine && safe && goals.iter().any(|g| !done(g))).then(|| {
-        let name = words::scientist_name(obs.agent.id as usize);
-        format!("All the {goods} owed are in. O gives {name} another job.")
+    if !(mine && safe && goals.iter().any(|g| !done(g))) {
+        return None;
+    }
+    // Name the reserve that needs the next trip, once the station panel warns of it.
+    let worst = [
+        ("Heat", 4, &base.thermal),
+        ("Power", 5, &base.power),
+        ("Air", 6, &base.biofilter),
+    ]
+    .into_iter()
+    .filter(|(_, _, r)| r.buffer < 0.3 * r.buffer_max)
+    .min_by(|(_, _, a), (_, _, b)| (a.buffer / a.buffer_max).total_cmp(&(b.buffer / b.buffer_max)));
+    Some(match worst {
+        Some((reserve, key, r)) => {
+            let state = if r.buffer <= 0. { "out" } else { "low" };
+            format!("All the {goods} owed are in. {reserve} is {state}. Press O then {key}.")
+        }
+        None => {
+            let name = words::scientist_name(obs.agent.id as usize);
+            format!("All the {goods} owed are in. O gives {name} another job.")
+        }
     })
 }
 
@@ -1505,7 +1546,8 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
         return reserve(obs, phase, remaining, exp.settings.pace() as f32);
     }
     if exp.fast {
-        return "Advancing time. Release F to return to your chosen pace.".into();
+        let times = (super::FAST_RATE / exp.settings.pace()).round();
+        return format!("Time is running {times}x faster. Release F to slow down.");
     }
     if kind == "cold_chain" {
         return super::cold_chain::guide(obs, exp.settings.pace() as f32, exp.settings.guided);
@@ -1666,7 +1708,9 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
     if let Some(next) = &exp.next {
         let name = next.trim_end_matches(" until stopped");
         let snow = snow(exp, obs.tick).map_or(String::new(), |line| format!(" {line}"));
-        let after = if active.is_some_and(|o| o.description.starts_with("Build ")) {
+        let after = if filing(obs) {
+            "the isolation is filed"
+        } else if active.is_some_and(|o| o.description.starts_with("Build ")) {
             "construction"
         } else {
             "this trip"
@@ -2161,10 +2205,23 @@ mod tests {
         assert_eq!(reach(&obs, &ep), "Press O then 4 for a full pack of heat.");
         ep.max_ticks = Some(obs.tick + HEAT_TRIP - 1);
         assert_eq!(reach(&obs, &ep), "");
-        obs.base.subsystems.power.buffer = 0.;
+        let max = obs.base.subsystems.power.buffer_max;
+        obs.base.subsystems.power.buffer = 0.2 * max;
         assert_eq!(
             reach(&obs, &ep),
             "Power is low. If it runs dry the walls start to crack."
+        );
+        obs.base.subsystems.power.buffer = 0.;
+        assert_eq!(reach(&obs, &ep), "Power is out and the walls are cracking.");
+        obs.base.subsystems.thermal.buffer = 0.1;
+        assert_eq!(
+            reach(&obs, &ep),
+            "Power is out and the walls are cracking. Heat next."
+        );
+        obs.base.subsystems.thermal.buffer = 0.;
+        assert_eq!(
+            reach(&obs, &ep),
+            "Heat and Power are out. The walls are going fast."
         );
     }
 
@@ -2366,6 +2423,12 @@ mod tests {
             phase: "traveling".into(),
             started_tick: 0,
         }];
+        for r in [
+            &mut obs.base.subsystems.thermal,
+            &mut obs.base.subsystems.biofilter,
+        ] {
+            r.buffer = r.buffer_max;
+        }
         let mut owed = |fuel, heat, tank: f64| {
             obs.scenario_item_progress = serde_json::from_value(serde_json::json!([
                 {"item": "FuelRod", "delivered": fuel, "required": 24},
@@ -2377,13 +2440,23 @@ mod tests {
             filled(&obs)
         };
         assert_eq!(owed(21, 0, 1.), None);
-        assert!(
-            owed(24, 0, 1.)
-                .unwrap()
-                .starts_with("All the fuel rods owed are in.")
-        );
         assert_eq!(owed(24, 0, 0.3), None);
         assert_eq!(owed(24, 16, 1.), None);
+        assert!(owed(24, 0, 1.).unwrap().ends_with("another job."));
+        // The reserve in most trouble gets the next trip.
+        let air = &mut obs.base.subsystems.biofilter;
+        air.buffer = 0.2 * air.buffer_max;
+        assert!(
+            filled(&obs)
+                .unwrap()
+                .ends_with("Air is low. Press O then 6.")
+        );
+        obs.base.subsystems.thermal.buffer = 0.;
+        assert!(
+            filled(&obs)
+                .unwrap()
+                .ends_with("Heat is out. Press O then 4.")
+        );
         obs.orders[0].description = "Supply power".into();
         assert_eq!(filled(&obs), None);
     }

@@ -1467,6 +1467,7 @@ mod tests {
             leave_by: None,
             way_round: None,
             snow_site: None,
+            resumed: None,
             next: None,
             snow: Vec::new(),
             surges: vec![],

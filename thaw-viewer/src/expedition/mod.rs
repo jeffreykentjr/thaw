@@ -76,6 +76,9 @@ pub struct Expedition {
     way_round: Option<u32>,
     /// The site whose trail snow shuts.
     snow_site: Option<String>,
+    /// The session a saved shift resumed in, and what the running order there
+    /// was told about loads and snow, until the orders list shows it.
+    resumed: Option<(String, Option<u32>, crate::seat::state::SnowRoute)>,
     /// The order that starts when the selected scientist's trip is in.
     next: Option<String>,
     pub error: Option<String>,
@@ -102,6 +105,8 @@ impl Expedition {
 
 /// Ticks a second while the crew finishes a shift the player has ended.
 const ENDING_RATE: f64 = 2400.;
+/// Ticks a second while the player holds F.
+const FAST_RATE: f64 = 360.;
 
 /// A call the player made, kept to match the simulator's receipt to it.
 struct Sent {
@@ -142,6 +147,9 @@ struct Host {
     wait_for_release: Option<&'static str>,
     // The last alarm that fast-forward stopped for, or that began without it.
     heeded: Option<u64>,
+    // Something for the player to decide, which fast-forward stops for once.
+    // It is not an alarm, so it does not call off the end of a shift.
+    choice: Option<&'static str>,
     last_seen: bool,
     // The player ended the shift. The crew works on to the final tick.
     ending: bool,
@@ -240,6 +248,7 @@ impl Host {
             playing: false,
             wait_for_release: None,
             heeded: None,
+            choice: None,
             last_seen: false,
             ending: false,
             generation,
@@ -298,7 +307,7 @@ impl Host {
             seq: self.seq + 1,
             protocol: SEAT_PROTOCOL_VERSION,
             seat: self.selected,
-            session_id: format!("local-{}", self.generation),
+            session_id: self.session(),
             controller: Some(SeatController {
                 name: "player".into(),
                 scientists: (0..self.granted as u32).collect(),
@@ -350,6 +359,20 @@ impl Host {
             return Some(self.game.tick());
         }
         self.record.done(&self.episode)
+    }
+
+    /// What the selected scientist's supply order was told to do.
+    fn kept_choices(&self) -> Option<(String, Option<u32>, crate::seat::state::SnowRoute)> {
+        let k = self.selected as usize;
+        let (loads, route) = [&self.next[k], &self.orders[k]]
+            .into_iter()
+            .flatten()
+            .find_map(Order::choices)?;
+        Some((self.session(), loads.map(|n| n as u32), route))
+    }
+
+    fn session(&self) -> String {
+        format!("local-{}", self.generation)
     }
 
     fn publish(&mut self) {
@@ -443,7 +466,11 @@ impl Host {
             };
             // Only a mission with corruption publishes a station log.
             let reveal = self.game.observations()[0].station_log.is_some().then(|| {
-                record::reveal(&self.episode, &self.record, &score.corruption_events, pace)
+                // Everyone's calls are honest in Conflicting reports. The animal
+                // is often gone by the time one arrives.
+                let false_calls = self.config.kind() != "conflicting_reports";
+                let truth = &score.corruption_events;
+                record::reveal(&self.episode, &self.record, truth, false_calls, pace)
             });
             self.send(Server::End(SeatEnd {
                 seq: self.seq + 1,
@@ -625,6 +652,7 @@ impl Host {
                     order.reports_supply(false);
                 }
                 self.heard_stop();
+                let filing = self.rules >= crew::FILE_FIRST && self.filing(k);
                 let turns = self.rules >= crew::IN_TURN;
                 let (obs, info) = (&self.game.observations()[k], self.game.metadata());
                 let out = self.orders[k]
@@ -639,6 +667,15 @@ impl Host {
                         next.set_loads(&order, false);
                     }
                     return Ok("adjusted");
+                }
+                // The station drops a filing whose filer turns to other work.
+                if filing {
+                    order.mark_relay(obs);
+                    if let Some(now) = &mut self.orders[k] {
+                        order.follows(now);
+                    }
+                    self.next[k] = Some(order);
+                    return Ok("next");
                 }
                 if let Some(now) = &mut self.orders[k] {
                     let switch =
@@ -720,6 +757,19 @@ impl Host {
                 Ok("queued")
             }
         }
+    }
+
+    /// This scientist has an isolation or a treatment to file and the station
+    /// has not confirmed it yet.
+    fn filing(&self, k: usize) -> bool {
+        matches!(self.pending[k], Some(Action::Quarantine { .. }))
+            || self.game.observations()[k]
+                .last_action_outcome
+                .as_ref()
+                .is_some_and(|o| {
+                    o.action_executed.action_type == "quarantine"
+                        && matches!(o.result.as_str(), "started" | "pending")
+                })
     }
 
     /// A new command for that scientist answers the notice.
@@ -955,7 +1005,10 @@ impl Host {
             self.wait_for_release = Some(self.record.alarm_reason);
         } else if arriving {
             self.wait_for_release = Some("Last delivery ready.");
+        } else if let Some(news) = self.choice {
+            self.wait_for_release = Some(news);
         }
+        self.choice = None;
         self.heeded = self.record.alarm;
         held && self.wait_for_release.is_none()
     }
@@ -964,6 +1017,13 @@ impl Host {
         while self.due >= 1. && self.game.outcome().is_none() {
             self.advance()?;
             self.due -= 1.;
+            if self.ending && self.record.alarm != self.heeded {
+                // The player may need to step in. They can end it again.
+                self.heeded = self.record.alarm;
+                self.ending = false;
+                self.due = 0.;
+                break;
+            }
             if fast && !self.fast_forward(true) {
                 // Publish the first tick with a response available. Do not
                 // spend the rest of the accelerated frame on the next frame.
@@ -1071,6 +1131,13 @@ impl Host {
                 self.pending[k] = None;
                 continue;
             }
+            if self.rules >= crew::FILE_FIRST
+                && self.orders[k].is_none()
+                && self.next[k].is_some()
+                && !self.filing(k)
+            {
+                self.orders[k] = self.next[k].take();
+            }
             if let Some(action) = self.pending[k].take() {
                 batch.push((k as u32, action));
             } else if let Some(order) = &mut self.orders[k] {
@@ -1125,6 +1192,13 @@ impl Host {
                     self.orders[k] = (self.orders[k].take())
                         .and_then(|mut o| o.next())
                         .or_else(|| self.next[k].take());
+                    if k < self.granted && self.orders[k].is_none() {
+                        self.choice = Some(if result.is_ok() {
+                            "Order complete. Choose the next one."
+                        } else {
+                            "Order stopped. Choose the next one."
+                        });
+                    }
                 }
                 match result {
                     Ok(Some(a)) => batch.push((k as u32, a)),
@@ -1239,6 +1313,14 @@ impl Host {
             };
             self.record.warn(tick, warning);
         }
+        // The guide starts its countdown to the trail shutting here.
+        if (self.closures.iter()).any(|(_, shut, _)| tick + guide::FORECAST == *shut) {
+            self.choice = Some(if self.config.water() {
+                "Water will cover a trail soon."
+            } else {
+                "Snow will shut a trail soon."
+            });
+        }
         self.memory
             .remember(&self.game.observations()[..self.granted]);
         Ok(())
@@ -1287,6 +1369,7 @@ pub fn install(app: &mut App) -> SeatLink {
         leave_by: None,
         way_round: None,
         snow_site: None,
+        resumed: None,
         next: None,
         error: None,
         record: default(),
@@ -1306,7 +1389,7 @@ pub fn install(app: &mut App) -> SeatLink {
 /// The orders list names each run's site and warns when snow would catch it.
 /// The map counts down to the surges and the landing in the briefing.
 fn forecast(
-    expedition: Res<Expedition>,
+    mut expedition: ResMut<Expedition>,
     seat: Option<ResMut<crate::seat::SeatRes>>,
     mut desk: Option<ResMut<crate::seat::controls::SeatDesk>>,
 ) {
@@ -1431,6 +1514,20 @@ fn forecast(
             desk.relabel(&seat);
         }
     }
+    // A saved order keeps its own choices. This comes after the defaults.
+    if seat.latest.is_some()
+        && let Some((session, loads, route)) = &expedition.resumed
+        && (seat.hello.as_ref()).is_some_and(|h| h.session_id == *session)
+    {
+        seat.loads = *loads;
+        if has_snow {
+            seat.snow_route = Some(*route);
+        }
+        expedition.resumed = None;
+        if let Some(desk) = &mut desk {
+            desk.relabel(&seat);
+        }
+    }
 }
 
 /// Light the world for the mission on screen.
@@ -1547,6 +1644,7 @@ fn run(
                     h.publish();
                 }
                 phase.0 = 0.;
+                expedition.resumed = loading.then(|| h.kept_choices()).flatten();
                 expedition.second_reading = h.config.second_reading();
                 expedition.duration = h.episode.max_ticks.unwrap_or_default();
                 expedition.snow = h.config.snow();
@@ -1620,7 +1718,7 @@ fn run(
         let rate = if h.ending {
             ENDING_RATE
         } else if fast {
-            360.
+            FAST_RATE
         } else {
             h.config.pace()
         };

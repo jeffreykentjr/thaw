@@ -637,6 +637,9 @@ pub(super) fn surges_in(config: &str) -> Vec<(u64, Vec<u32>)> {
         .collect()
 }
 
+/// Marks a time set on the mission as release 0.2.0 had it.
+const PRIOR: &str = "/0.2.0";
+
 /// How long before a leviathan lands the crew is warned, in ticks. The longest
 /// walk home takes about 190.
 pub(super) const WARNING: u64 = 450;
@@ -1110,7 +1113,7 @@ impl Campaign {
         let level = self.level().name().to_lowercase();
         let mut key = format!("{}/{team}/{level}", self.mission().id);
         if self.restored.is_some() {
-            key.push_str("/0.2.0");
+            key.push_str(PRIOR);
         }
         key
     }
@@ -1133,10 +1136,17 @@ impl Campaign {
     }
 
     /// This mission has a kept win at another difficulty or with another crew,
-    /// so its bare mark of completion isn't about the settings on show.
+    /// so its bare mark of completion isn't about the settings on show. A win
+    /// here on an earlier version of the mission still counts as completed.
     pub(super) fn won_elsewhere(&self) -> bool {
         let mission = format!("{}/", self.mission().id);
-        self.best().is_none() && self.best.keys().any(|k| k.starts_with(&mission))
+        let here = self.best_key();
+        let here = here.trim_end_matches(PRIOR);
+        self.best().is_none()
+            && self
+                .best
+                .keys()
+                .any(|k| k.starts_with(&mission) && k.trim_end_matches(PRIOR) != here)
     }
 
     pub(super) fn endurance(&self) -> bool {
@@ -1431,5 +1441,27 @@ mod profile_tests {
         assert!(c.best().is_none());
         c.keep_best(950);
         assert_eq!(c.best().unwrap().ticks, 950);
+    }
+
+    #[test]
+    fn a_win_on_an_earlier_version_of_a_mission_still_shows_as_completed() {
+        let mut c = super::Campaign::default();
+        assert!(c.select("night_shift"));
+        c.keep_best(900);
+        assert!(!c.won_elsewhere());
+        for best in c.best.values_mut() {
+            best.fingerprint = "0000000000000000".into();
+        }
+        assert!(c.best().is_none());
+        assert!(!c.won_elsewhere());
+        // So does a resumed 0.2.0 shift, which keeps its own time.
+        let kept = std::mem::take(&mut c.best);
+        for (key, best) in kept {
+            c.best.insert(format!("{key}{}", super::PRIOR), best);
+        }
+        assert!(!c.won_elsewhere());
+        // A win at another difficulty is not a win at this one.
+        c.difficulty = Difficulty::Hard;
+        assert!(c.won_elsewhere());
     }
 }

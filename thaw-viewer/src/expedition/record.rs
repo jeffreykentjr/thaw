@@ -824,10 +824,13 @@ pub(super) fn headline(
 
 /// Who was corrupted and what the player had to go on. Only the finished
 /// shift's score holds this, so it can only be written after the end.
+/// `false_calls` says whether this mission has false reports. Without them, a
+/// sighting that was over when the call arrived is no evidence.
 pub(super) fn reveal(
     episode: &SeatEpisode,
     record: &Record,
     truth: &[CorruptionEvent],
+    false_calls: bool,
     pace: f32,
 ) -> String {
     let clock = |tick: u64| words::mission_clock(tick as f64, pace);
@@ -842,6 +845,7 @@ pub(super) fn reveal(
             .doubts
             .iter()
             .filter(|d| d.about == event.agent_id && d.tick >= event.onset_tick)
+            .filter(|d| false_calls || matches!(d.what, Doubted::Delivery { .. }))
             .collect();
         for doubt in seen.iter().take(3) {
             let at = clock(doubt.tick);
@@ -1353,17 +1357,31 @@ mod tests {
             onset_tick: 300,
             detection_tick: None,
         }];
-        let words = reveal(&episode, &record, &truth, 10.);
+        let words = reveal(&episode, &record, &truth, true, 10.);
         assert_eq!(
             words,
             "Kepler was corrupted from 0:30.\nNothing your crew saw contradicted Kepler."
         );
         record.doubts.push(doubt(1, 450));
         assert!(
-            reveal(&episode, &record, &truth, 10.)
+            reveal(&episode, &record, &truth, true, 10.)
                 .ends_with("At 0:45, Kepler made a delivery and the power reserve did not rise.")
         );
-        assert_eq!(reveal(&episode, &record, &[], 10.), "No one was corrupted.");
+        assert_eq!(
+            reveal(&episode, &record, &[], true, 10.),
+            "No one was corrupted."
+        );
+        // An honest call about an animal that has since left is no evidence.
+        record.doubts = vec![Doubt {
+            about: 1,
+            tick: 500,
+            what: Doubted::Report { zone: 135 },
+        }];
+        assert!(reveal(&episode, &record, &truth, true, 10.).contains("reported a leviathan"));
+        assert!(
+            reveal(&episode, &record, &truth, false, 10.)
+                .ends_with("Nothing your crew saw contradicted Kepler.")
+        );
     }
 
     fn blank() -> SeatEpisode {

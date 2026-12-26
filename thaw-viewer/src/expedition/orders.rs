@@ -192,6 +192,27 @@ impl Order {
         });
     }
 
+    /// Start after the treatment `old` is filing, not in place of it. The
+    /// supply line it broke into goes on after another treatment only.
+    pub fn follows(&mut self, old: &mut Order) {
+        let line = old.next.take();
+        if matches!(self.task, Task::Treat(_)) {
+            self.next = line;
+        }
+    }
+
+    /// Loads a trip and the way through snow, as the player set them. None
+    /// where the order carries no such choice.
+    pub fn choices(&self) -> Option<(Option<usize>, SnowRoute)> {
+        match (&self.task, &self.next) {
+            (Task::Supply { .. }, _) if self.fill => {
+                Some((self.later.unwrap_or(self.most), self.snow_route))
+            }
+            (Task::Treat(_), Some(line)) => line.choices(),
+            _ => None,
+        }
+    }
+
     /// What to go back to once this order has ended.
     pub fn next(&mut self) -> Option<Order> {
         self.next.take().map(|o| *o)
