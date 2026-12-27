@@ -11,6 +11,8 @@ mod guide;
 pub(crate) mod lessons;
 mod menu;
 mod orders;
+#[cfg(test)]
+mod other_channel;
 pub(crate) mod playtest;
 #[cfg(test)]
 mod proofs;
@@ -41,6 +43,8 @@ pub struct Expedition {
     /// A resumed shift can use older fuel orders than the next briefing.
     second_reading: bool,
     pub restart: bool,
+    /// The session in play, or the one the title screen has ready.
+    session: String,
     pub saving: bool,
     pub watching: bool,
     pub loading: bool,
@@ -90,6 +94,43 @@ pub struct Expedition {
 }
 
 impl Expedition {
+    /// Before the first shift is dealt.
+    fn new(settings: Campaign) -> Self {
+        Self {
+            settings,
+            second_reading: false,
+            restart: true,
+            session: String::new(),
+            saving: false,
+            watching: false,
+            loading: false,
+            has_save: false,
+            fast: false,
+            slowed: None,
+            duration: 0,
+            snow: Vec::new(),
+            surges: Vec::new(),
+            landing: None,
+            ice_melt: None,
+            patches: Default::default(),
+            cut_off: Vec::new(),
+            sites: Vec::new(),
+            calls: None,
+            dose: None,
+            sets_out: Vec::new(),
+            walk_left: None,
+            leave_by: None,
+            way_round: None,
+            snow_site: None,
+            resumed: None,
+            next: None,
+            error: None,
+            record: default(),
+            can_end: false,
+            ending: false,
+        }
+    }
+
     /// Approximate walking time, visible only during the call home.
     pub(crate) fn walk_home(&self, who: u32, tick: u64) -> Option<f64> {
         let due = self.landing?;
@@ -137,12 +178,15 @@ struct Host {
     landing: Option<campaign::Landing>,
     pending: Vec<Option<Action>>,
     radios: Vec<radio::CompanionRadio>,
+    lookouts: radio::Lookouts,
     southern: Vec<basin::Party>,
     ears: Vec<ear::Ear>,
     sends: Vec<Sent>,
     // Words typed beside a call, sent with it.
     notes: Vec<Option<Action>>,
     report_shift: Option<u64>,
+    /// This mission's corrupted scientist invents sightings.
+    false_calls: bool,
     playing: bool,
     wait_for_release: Option<&'static str>,
     // The last alarm that fast-forward stopped for, or that began without it.
@@ -209,7 +253,10 @@ impl Host {
         let kind = config.kind();
         let mut memory = view::Memory::new(text)?;
         memory.remember(&game.observations()[..granted]);
-        let mut record = record::Record::default();
+        let mut record = record::Record {
+            passing: kind == "station_receipts",
+            ..Default::default()
+        };
         let landing = (kind == "three_signals")
             .then(|| campaign::landing_in(text))
             .flatten();
@@ -244,7 +291,9 @@ impl Host {
             radios: (0..count)
                 .map(|_| radio::CompanionRadio::new(kind))
                 .collect(),
+            lookouts: Default::default(),
             report_shift: None,
+            false_calls: campaign::false_calls_in(text),
             playing: false,
             wait_for_release: None,
             heeded: None,
@@ -466,11 +515,10 @@ impl Host {
             };
             // Only a mission with corruption publishes a station log.
             let reveal = self.game.observations()[0].station_log.is_some().then(|| {
-                // Everyone's calls are honest in Conflicting reports. The animal
-                // is often gone by the time one arrives.
-                let false_calls = self.config.kind() != "conflicting_reports";
+                // Where everyone's calls are honest, the animal is often gone by
+                // the time one arrives. That is no evidence against the sender.
                 let truth = &score.corruption_events;
-                record::reveal(&self.episode, &self.record, truth, false_calls, pace)
+                record::reveal(&self.episode, &self.record, truth, self.false_calls, pace)
             });
             self.send(Server::End(SeatEnd {
                 seq: self.seq + 1,
@@ -1162,6 +1210,9 @@ impl Host {
                 if self.rules < crew::FIELD_BENCH {
                     order.homebound();
                 }
+                if self.rules < crew::TAKE_TURNS {
+                    order.impatient();
+                }
                 if self.config.water() {
                     order.water();
                 }
@@ -1262,6 +1313,14 @@ impl Host {
                 batch.push((k as u32, report));
             }
         }
+        if self.rules >= crew::TAKE_TURNS && self.config.kind() == "station_receipts" {
+            let sending = |k: u32| {
+                (batch.iter())
+                    .any(|(id, action)| *id == k && matches!(action, Action::SendMessage { .. }))
+            };
+            let call = self.lookouts.report(self.game.observations(), sending);
+            batch.extend(call);
+        }
         let had_relay = self.record.relay;
         self.game.step(batch)?;
         self.answer_sends();
@@ -1339,42 +1398,31 @@ fn unlocked(obs: &Observation) -> &[String] {
     obs.research_unlocked.as_deref().unwrap_or_default()
 }
 
+/// Where the sites are on every mission map, for the overview's test.
+#[cfg(test)]
+pub(crate) fn mission_sites() -> Vec<(&'static str, Vec<Vec2>)> {
+    let story = campaign::CHAPTERS.iter();
+    story
+        .chain(campaign::CHALLENGES.iter().copied().flatten())
+        .map(|mission| {
+            let mut config = Campaign::default();
+            assert!(config.select(mission.id));
+            let host = Host::new(config, 1, LinkQueue::default()).unwrap();
+            let zones = host.episode.zones.iter();
+            let at = zones.map(|z| Vec2::new(z.position.x as f32, z.position.y as f32));
+            (mission.id, at.collect())
+        })
+        .collect()
+}
+
 pub fn install(app: &mut App) -> SeatLink {
     let mut link = SeatLink::new("Nansen", LinkQueue::default());
     link.conn = crate::live::Conn::Open;
     link.status = "Local expedition".into();
     let settings = Campaign::load();
     app.insert_resource(Expedition {
-        settings,
-        second_reading: false,
-        restart: true,
-        saving: false,
-        watching: false,
-        loading: false,
         has_save: save::exists(),
-        fast: false,
-        slowed: None,
-        duration: 0,
-        snow: Vec::new(),
-        surges: Vec::new(),
-        landing: None,
-        ice_melt: None,
-        patches: Default::default(),
-        cut_off: Vec::new(),
-        sites: Vec::new(),
-        calls: None,
-        dose: None,
-        sets_out: Vec::new(),
-        walk_left: None,
-        leave_by: None,
-        way_round: None,
-        snow_site: None,
-        resumed: None,
-        next: None,
-        error: None,
-        record: default(),
-        can_end: false,
-        ending: false,
+        ..Expedition::new(settings)
     })
     .insert_resource(Screen::Title)
     .init_resource::<LocalTickFraction>()
@@ -1668,6 +1716,7 @@ fn run(
                 expedition.record = h.record.clone();
                 expedition.can_end = false;
                 expedition.ending = false;
+                expedition.session = h.session();
                 *host = Some(h);
                 expedition.error = None;
             }
@@ -1809,38 +1858,11 @@ fn run(
             }
             expedition.has_save = save::exists();
         }
-        if h.game.outcome().is_some() && h.config.endurance() {
-            expedition.settings.keep_best(h.game.tick());
-            if let Err(e) = expedition.settings.save() {
-                expedition.error = Some(e.to_string());
-            }
-        }
-        if h.game.outcome().is_some_and(|o| o.outcome == "win") {
-            expedition.settings.complete();
-            if let Some(done) = h.winning_time() {
-                if h.config.restored.is_some() {
-                    let mut prior = expedition.settings.clone();
-                    prior.restored = h.config.restored;
-                    prior.keep_best(done);
-                    expedition.settings.best = prior.best;
-                } else {
-                    expedition.settings.keep_best(done);
-                }
-            }
-            expedition.settings.record_win(&h.record);
-            if h.config.kind() == "conflicting_reports"
-                && let Some(score) = h.game.outcome()
-                && let Some(&(id, _)) = h.record.filings.iter().find(|&&(id, at)| {
-                    !score
-                        .corruption_events
-                        .iter()
-                        .any(|e| e.agent_id == id && e.onset_tick <= at)
-                })
-            {
-                expedition.settings.clear_filing(id);
-            }
+        if keep_result(&mut expedition.settings, h) {
             let id = expedition.settings.mission().id;
-            if expedition.settings.scene(id).is_some() {
+            if h.game.outcome().is_some_and(|o| o.outcome == "win")
+                && expedition.settings.scene(id).is_some()
+            {
                 cinema.show_win(id);
             }
             if let Err(e) = expedition.settings.save() {
@@ -1848,6 +1870,36 @@ fn run(
             }
         }
     }
+}
+
+/// Add a finished shift to the profile. True when there is something to save.
+fn keep_result(settings: &mut Campaign, h: &Host) -> bool {
+    let Some(score) = h.game.outcome() else {
+        return false;
+    };
+    let endurance = h.config.endurance();
+    if endurance {
+        settings.keep_time(&h.config, h.game.tick());
+    }
+    if score.outcome != "win" {
+        return endurance;
+    }
+    settings.complete();
+    if let Some(done) = h.winning_time() {
+        settings.keep_time(&h.config, done);
+    }
+    settings.record_win(&h.record);
+    if h.config.kind() == "conflicting_reports"
+        && let Some(&(id, _)) = h.record.filings.iter().find(|&&(id, at)| {
+            !score
+                .corruption_events
+                .iter()
+                .any(|e| e.agent_id == id && e.onset_tick <= at)
+        })
+    {
+        settings.clear_filing(id);
+    }
+    true
 }
 
 /// Packaged-build diagnostic. It runs without a display or a player profile.

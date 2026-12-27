@@ -55,13 +55,19 @@ pub(super) fn relief(p: Vec2, map: &MapData, route: f32) -> f32 {
     let y = p.y;
     let channel = fade(23., 139., route) * fade(60., 164., site);
     let dip = (x * 0.017 - y * 0.008).sin();
-    let across = x * 0.022 + y * 0.014 + dip * 0.74;
-    let folds = across.sin().abs();
-    let fluting = (x * 0.105 + y * 0.063 + (y * 0.043).sin()).sin().abs();
-    let serration = (x * 0.054 - y * 0.092).sin() * (y * 0.03 + x * 0.037).sin();
+    // Broad swells that bend and die out along their length. A steady wave
+    // over a map this wide reads as corrugation from the overview, and its
+    // stacked slopes shed the snow in brown stripes.
+    let across = x * 0.0165 + y * 0.0105 + dip * 0.5 + 0.6 * (y * 0.0083 - x * 0.0049).sin();
+    let folds = across.sin();
+    let mass =
+        0.71 + 0.29 * (x * 0.0091 - y * 0.0117 + 1.4 * (y * 0.0063 + x * 0.0038).sin()).sin();
+    let bend = 1.3 * (x * 0.013 - y * 0.019).sin() + 0.9 * (y * 0.023 + x * 0.007 + 1.1).sin();
+    let fluting = mass * (0.5 + 0.5 * (x * 0.058 + y * 0.034 + 2. * bend).sin());
+    let serration = (x * 0.031 - y * 0.047 + bend).sin() * (y * 0.019 + x * 0.023).sin();
     let highlands = 1. - fade(25., 410., y);
     let ice = (0.48 + 0.52 * highlands)
-        * (9. + 27. * folds * folds + 8. * dip + 3. * fluting + 4. * serration);
+        * (9. + 24. * folds * folds * mass + 6. * dip + 1.6 * fluting + 2.2 * serration);
     let saddle = fade(65., 154., site) * (1. - fade(154., 225., site));
     let shoulders = 3. * fade(10., 32., route) * fade(31., 64., site) * (0.7 + 0.3 * fluting);
     let wave = 4. * (0.012 * x + 0.009 * y).sin() + 2. * (0.024 * y).sin();
@@ -722,6 +728,30 @@ mod tests {
         map.zones[0].x -= 1.;
         map.zones.pop();
         assert!(!matches(&map));
+    }
+
+    /// From the overview the open ground is snow: slopes steep enough to
+    /// shed it (`SplatRules::snow_hold`) stay rare.
+    #[test]
+    fn open_relief_stays_gentle_enough_to_hold_snow() {
+        let map = geography();
+        let slope = |p: Vec2| {
+            // Far from every trail, where the ridges stand at full height.
+            let at = |q| relief(q, &map, 1000.);
+            Vec2::new(
+                at(p + Vec2::X * 2.) - at(p - Vec2::X * 2.),
+                at(p + Vec2::Y * 2.) - at(p - Vec2::Y * 2.),
+            )
+            .length()
+                / 4.
+        };
+        let points: Vec<_> = (-60..90)
+            .flat_map(|x| (-56..88).map(move |y| Vec2::new(x as f32, y as f32) * 10.))
+            .filter(|&p| shore(p) > 1.3)
+            .collect();
+        // A normal of 0.75 up is a slope of 0.88.
+        let bare = points.iter().filter(|&&p| slope(p) > 0.88).count();
+        assert!(bare * 100 < points.len(), "{bare} of {}", points.len());
     }
 
     #[test]

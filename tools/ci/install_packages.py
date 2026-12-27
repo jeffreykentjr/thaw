@@ -26,9 +26,11 @@ import subprocess
 import sys
 from typing import Sequence
 
-NETWORK_OPTIONS = ['-o', 'Acquire::Retries=2',
-                   '-o', 'Acquire::http::Timeout=30',
-                   '-o', 'Acquire::https::Timeout=30']
+# A new machine may be installing its own updates; wait for it to finish.
+APT_OPTIONS = ['-o', 'DPkg::Lock::Timeout=300',
+               '-o', 'Acquire::Retries=2',
+               '-o', 'Acquire::http::Timeout=30',
+               '-o', 'Acquire::https::Timeout=30']
 HOSTED = r'(azure\.archive\.ubuntu\.com|([a-z0-9-]+\.)?ec2\.archive\.ubuntu\.com)'
 MIRROR_FILES = ('/etc/apt/apt-mirrors.txt', '/etc/apt/apt-mirrors-security.txt')
 
@@ -57,7 +59,7 @@ def use_official_archive() -> None:
 
 def apt(limit: str, *args: str) -> int:
     return status(subprocess.run(['sudo', 'timeout', '--kill-after=15s', limit, 'apt-get',
-                                  *NETWORK_OPTIONS, *args]).returncode)
+                                  *APT_OPTIONS, *args]).returncode)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

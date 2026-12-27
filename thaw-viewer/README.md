@@ -112,8 +112,9 @@ where available. Each case has its own record.
 
 * **The broken causeway** closes both direct routes during a flood. Use the
   bridge and the spur to get home. Kepler can handle power in Crew mode.
-* **The other channel** changes who is reporting. Press J for station
-  evidence. Decide whether a warning warrants quarantine.
+* **The other channel** has everyone calling in leviathans that are often
+  gone by the time you hear. Press J to check who delivered what. A load that
+  lowers a gauge is reason to isolate someone. A late call isn't.
 * **The long watch** tracks how long you last as the seasons change. Store
   supplies ahead of each lean season to improve your personal best.
 * **Blight** wipes out the crystal at Glass Basin. Find a new source at

@@ -19,6 +19,8 @@ const NO_SOURCE: &str = "No reachable source in sight. Explore a nearby zone fir
 /// A repeating order gives a refused action this long before it tries again,
 /// and stops after this many refusals in a row.
 const RETRY_TICKS: u64 = 30;
+/// How the simulator refuses a load when every processing line is in use.
+const BUSY: &str = "all processing slots occupied";
 /// Ready to set out along a trail that has shut.
 pub(super) const WAITING: &str = "waiting for an open route";
 /// Stopped partway along a trail that has shut.
@@ -85,6 +87,8 @@ pub struct Order {
     brittle: bool,
     /// Older saves: a new order leaves with the last one's cargo.
     hasty: bool,
+    /// Before crew rules 15 an order gave up on a busy bench.
+    impatient: bool,
     /// Older saves: never look for a way around the snow.
     direct: bool,
     /// It's water that shuts the trail, not snow.
@@ -150,6 +154,7 @@ impl Order {
             homebound: false,
             water: false,
             hasty: false,
+            impatient: false,
             forecast: None,
             snowed: false,
             tidying: false,
@@ -364,6 +369,9 @@ impl Order {
 
     pub fn hasty(&mut self) {
         self.hasty = true;
+    }
+    pub fn impatient(&mut self) {
+        self.impatient = true;
     }
 
     /// The expedition briefing names the distant harvests. Only an actual
@@ -614,8 +622,9 @@ impl Order {
             self.packed = true;
             return None;
         }
-        // Whoever works the bench took the slot first. It comes free again.
-        if name == "process" && !self.hands.is_empty() {
+        // Someone else took the slot first. It comes free again.
+        let taken = !self.impatient && reason == BUSY;
+        if name == "process" && (taken || !self.hands.is_empty()) {
             self.phase = "waiting for a station";
             self.retry_at = tick + RETRY_TICKS;
             return None;
@@ -2506,6 +2515,24 @@ mod tests {
                 assert_eq!(result.unwrap_err(), "The trail is blocked");
             }
         }
+    }
+
+    /// Two lines serve four people, so a full pack often finds both taken.
+    #[test]
+    fn a_busy_bench_never_ends_a_supply_order() {
+        let game = LocalGame::new(FIRST, None).unwrap();
+        let own = game.observations()[0].self_state.clone().unwrap();
+        for mut order in [line("thermal"), supply("thermal")] {
+            for tick in 1..=u64::from(MAX_REFUSALS) * 3 {
+                assert!(order.refused("process", tick, &own, BUSY.into()).is_none());
+                assert_eq!(order.status(0).phase, "waiting for a station");
+            }
+        }
+        let mut old = line("thermal");
+        old.impatient();
+        let stopped = (1..=MAX_REFUSALS)
+            .find_map(|tick| old.refused("process", tick.into(), &own, BUSY.into()));
+        assert_eq!(stopped.as_deref(), Some(BUSY));
     }
 
     #[test]

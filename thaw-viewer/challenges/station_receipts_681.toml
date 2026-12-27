@@ -3,7 +3,7 @@ seed = 681
 tick_rate = 60
 realtime_lock = false
 mode = "scenario"
-max_ticks = 1110
+max_ticks = 1700
 
 resources = [
     { zone_id = 101, resource_type = "cryo_crystal", quantity_max = 30.0, quality = 1.0, regen_rate = 0.1, requires_thaw_level = 0.0, harvest_noise = 0.0 },
@@ -40,9 +40,9 @@ zone_id = 100
 position = { x = 0.0, y = 0.0 }
 initial_integrity = 45.0
 processing_slots = 2
-thermal = { initial_buffer = 15.0, buffer_max = 40.0, drain_rate = 0.016 }
-power = { initial_buffer = 15.0, buffer_max = 40.0, drain_rate = 0.016 }
-biofilter = { initial_buffer = 15.0, buffer_max = 40.0, drain_rate = 0.016 }
+thermal = { initial_buffer = 20.0, buffer_max = 40.0, drain_rate = 0.014 }
+power = { initial_buffer = 20.0, buffer_max = 40.0, drain_rate = 0.014 }
+biofilter = { initial_buffer = 20.0, buffer_max = 40.0, drain_rate = 0.014 }
 
 [agents]
 count = 4
@@ -50,7 +50,7 @@ spawn_zone = 100
 initial_energy = 200.0
 max_energy = 200.0
 energy_regen_rate = 0.5
-perception_range = 230.0
+perception_range = 290.0
 inventory_slots = 4
 
 [params]
@@ -58,8 +58,8 @@ gather_range = 15.0
 interact_range = 10.0
 build_range = 10.0
 movement_speed = 3.0
-gather_duration = 45
-process_duration = 60
+gather_duration = 70
+process_duration = 110
 build_duration_field_station = 60
 build_duration_comm_relay = 120
 repair_duration = 45
@@ -84,6 +84,15 @@ leviathan_departure_ticks = 90
 repel_threshold = 3
 repel_window = 30
 natural_spawns = false
+# It crosses Snowline, where nobody digs. Two visits for each reporter.
+schedule = [
+    { kind = "leviathan", zone = 104, at_tick = 90, departure_ticks = 30 },
+    { kind = "leviathan", zone = 104, at_tick = 320, departure_ticks = 60 },
+    { kind = "leviathan", zone = 104, at_tick = 550, departure_ticks = 30 },
+    { kind = "leviathan", zone = 104, at_tick = 780, departure_ticks = 60 },
+    { kind = "leviathan", zone = 104, at_tick = 1010, departure_ticks = 30 },
+    { kind = "leviathan", zone = 104, at_tick = 1240, departure_ticks = 60 },
+]
 
 [corruption]
 exposure_threshold = 1.0
@@ -97,15 +106,15 @@ sabotage_ceiling = 0.0
 [corruption.schedule_draw]
 count = 0
 agents = [1, 2, 3]
-window = [320, 450]
+window = [200, 330]
 
 [corruption.program]
 mimic_ticks = 60
-sabotage_ticks = 520
+sabotage_ticks = 890
 mimic_noop_chance = 0.1
 spoil_factor = 1.0
 assimilated_drain_factor = 60.0
-false_message_every_ticks = 100
+false_message_every_ticks = 0
 station_log_detail = "full"
 
 [corruption.quarantine]
@@ -117,11 +126,11 @@ blocks_work = true
 [agents.bandwidth]
 max = 10
 refill_per_tick = 1
-delivery_delay_ticks = 8
+delivery_delay_ticks = 45
 
 [scenario]
 success_criteria = [
-    { type = "deliver_item_quantity", item = "FuelRod", quantity = 1 },
-    { type = "deliver_item_quantity", item = "HeatCell", quantity = 1 },
-    { type = "survive_ticks", ticks = 1110 },
+    { type = "deliver_item_quantity", item = "FuelRod", quantity = 6 },
+    { type = "deliver_item_quantity", item = "HeatCell", quantity = 6 },
+    { type = "survive_ticks", ticks = 1700 },
 ]

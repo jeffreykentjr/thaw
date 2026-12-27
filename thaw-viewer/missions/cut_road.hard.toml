@@ -1,8 +1,9 @@
-# On Hard the dry spell is too short for a round trip.
+# On Hard the water comes sooner and the dry spell is too short for a round trip.
+# The second load has to leave Moss Hollow on time, and filters run down fastest.
 [[disasters]]
 id = 0
-trigger = { type = "at_tick", tick = 850 }
-effect = { type = "flood", routes = [4], zones = [], temporary = true, duration_ticks = 500 }
+trigger = { type = "at_tick", tick = 790 }
+effect = { type = "flood", routes = [4], zones = [], temporary = true, duration_ticks = 560 }
 
 [[disasters]]
 id = 1
@@ -10,7 +11,9 @@ trigger = { type = "at_tick", tick = 1450 }
 effect = { type = "flood", routes = [4], zones = [], temporary = true, duration_ticks = 1350 }
 
 [outpost]
-biofilter = { drain_rate = 0.0125 }
+thermal = { drain_rate = 0.0135 }
+power = { drain_rate = 0.0135 }
+biofilter = { drain_rate = 0.0165 }
 
 [scenario]
 success_criteria = [

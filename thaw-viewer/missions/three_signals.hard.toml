@@ -1,13 +1,20 @@
 # Hard: the settings that differ from Standard. It takes all four, so nobody can
-# be left out at the far end.
+# be left out at the far end. The roof starts at half strength and heat falls
+# fastest, so the player's own trips have to be full ones between the calls.
+[outpost]
+initial_integrity = 50.0
+thermal = { drain_rate = 0.0205 }
+power = { drain_rate = 0.0155 }
+biofilter = { drain_rate = 0.0155 }
+
 [fauna]
 repel_threshold = 4
-schedule = [{ kind = "leviathan", zone = 100, at_tick = 1475, departure_ticks = 1200 }]
+schedule = [{ kind = "leviathan", zone = 100, at_tick = 1425, departure_ticks = 1200 }]
 
 [scenario]
 success_criteria = [
     { type = "repel_leviathan", max_ticks = 120 },
-    { type = "deliver_item_quantity", item = "FuelRod", quantity = 20 },
+    { type = "deliver_item_quantity", item = "FuelRod", quantity = 24 },
     { type = "deliver_item_quantity", item = "FilterCompound", quantity = 24 },
     { type = "survive_ticks", ticks = 2700 },
 ]

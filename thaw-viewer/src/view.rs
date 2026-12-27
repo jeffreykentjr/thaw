@@ -242,6 +242,96 @@ fn opening_ring_clears_the_log_and_lesson_in_a_short_window() {
     assert_eq!(opening_clearance(Vec2::ZERO, window), Vec2::ZERO);
 }
 
+/// How far the overview moved to clear the panels, and the session, window
+/// and fit that was worked out for.
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+type Clearance = (Option<(u64, Vec2, Vec3)>, Vec2);
+
+/// How far to shift the overview, in pixels (y up), so no site or its name
+/// lies under a panel. `sites` are offsets from the window's center (y up).
+/// The panels are taken at a full size that holds for the whole shift, so the
+/// map stays still when a message makes one taller.
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+fn clear_of_panels(sites: &[Vec2], window: Vec2) -> Vec2 {
+    let panels = crate::seat::hud::overview_panels(window);
+    let screen = Rect::from_corners(Vec2::ZERO, window).inflate(-8.);
+    let area = |r: Rect| r.width().max(0.) * r.height().max(0.);
+    let covered = |shift: Vec2| -> f32 {
+        sites
+            .iter()
+            .map(|site| {
+                let at = window / 2. + (*site + shift) * Vec2::new(1., -1.);
+                // The ring, and the name to its lower right.
+                let mark = Rect::from_corners(at - 35., at + Vec2::new(115., 50.));
+                let hidden: f32 = panels.iter().map(|p| area(p.intersect(mark))).sum();
+                hidden + area(mark) - area(screen.intersect(mark))
+            })
+            .sum()
+    };
+    let mut best = (covered(Vec2::ZERO), 0., Vec2::ZERO);
+    if best.0 == 0. {
+        return Vec2::ZERO;
+    }
+    const STEP: f32 = 6.;
+    let reach = (window * Vec2::new(0.15, 0.12) / STEP).as_ivec2();
+    for x in -reach.x..=reach.x {
+        for y in -reach.y..=reach.y {
+            let shift = Vec2::new(x as f32, y as f32) * STEP;
+            // Sideways first: people and hints stand above the top site.
+            let far = (shift * Vec2::new(1., 2.)).length();
+            let hidden = covered(shift);
+            if hidden < best.0 || hidden == best.0 && far < best.1 {
+                best = (hidden, far, shift);
+            }
+        }
+    }
+    best.2
+}
+
+#[cfg(all(test, feature = "expedition", not(target_arch = "wasm32")))]
+#[test]
+fn the_overview_keeps_every_site_clear_of_the_panels() {
+    let mut moved = 0;
+    for (mission, zones) in crate::expedition::mission_sites() {
+        for window in [
+            Vec2::new(1280., 720.),
+            Vec2::new(1366., 768.),
+            Vec2::new(1600., 900.),
+            Vec2::new(1920., 1080.),
+        ] {
+            let bounds = |points: &[Vec2]| {
+                let min = points.iter().copied().reduce(Vec2::min).unwrap();
+                (min, points.iter().copied().reduce(Vec2::max).unwrap())
+            };
+            let flat = |p: Vec2| camera::iso_delta(p, camera::iso_squash());
+            let (min, max) = bounds(&zones);
+            let corners = [min, max, Vec2::new(min.x, max.y), Vec2::new(max.x, min.y)];
+            let (low, high) = bounds(&corners.map(flat));
+            let guide = (window.y * 0.075).min(80.);
+            let margin = 2. * ISO_MAP_MARGIN;
+            let room = Vec2::new(
+                window.x - PANEL_WIDTH - margin,
+                window.y - TIMELINE_HEIGHT - LEGEND_HEIGHT - margin - guide,
+            );
+            let scale = ((high - low) / room).max_element();
+            let middle = flat((min + max) / 2.) + Vec2::Y * guide / 2. * scale;
+            let sites: Vec<_> = zones.iter().map(|z| (flat(*z) - middle) / scale).collect();
+            let covered = |shift: Vec2| {
+                let panels = crate::seat::hud::overview_panels(window);
+                sites.iter().any(|s| {
+                    let at = window / 2. + (*s + shift) * Vec2::new(1., -1.);
+                    let name = Rect::from_corners(at - 30., at + Vec2::new(110., 45.));
+                    panels.iter().any(|p| !p.intersect(name).is_empty())
+                })
+            };
+            let shift = clear_of_panels(&sites, window);
+            assert!(!covered(shift), "{mission} at {window}: moved {shift}");
+            moved += usize::from(covered(Vec2::ZERO));
+        }
+    }
+    assert!(moved > 0, "some mission needs the shift");
+}
+
 #[allow(clippy::too_many_arguments)]
 fn fit_camera(
     #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))] briefing: (
@@ -262,6 +352,9 @@ fn fit_camera(
     seat: Option<Res<crate::seat::link::SeatLink>>,
     agents: Query<(&crate::art::iso_world::IsoAgent, &GlobalTransform)>,
     iso: Query<(&Camera, &GlobalTransform), With<camera::IsoCamera>>,
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))] mut clearance: Local<
+        Clearance,
+    >,
 ) {
     let (mut projection, mut transform) = camera.into_inner();
     let w = window.width().max(1.0);
@@ -335,7 +428,26 @@ fn fit_camera(
     } else {
         offset_px
     };
-    let centre = (bounds.min + bounds.max) / 2.0 - rig.unproject_delta(offset_px * scale);
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    let map_px = if at_title || briefing.0.is_none() {
+        offset_px
+    } else {
+        let key = (replay.timeline(), Vec2::new(w, h), offset_px.extend(scale));
+        if clearance.0 != Some(key) {
+            let middle = (bounds.min + bounds.max) / 2.;
+            let sites: Vec<_> = replay
+                .map
+                .zones
+                .iter()
+                .map(|z| rig.project_delta(Vec2::new(z.x, z.y) - middle) / scale + offset_px)
+                .collect();
+            *clearance = (Some(key), clear_of_panels(&sites, key.1));
+        }
+        offset_px + clearance.1
+    };
+    #[cfg(not(all(feature = "expedition", not(target_arch = "wasm32"))))]
+    let map_px = offset_px;
+    let centre = (bounds.min + bounds.max) / 2.0 - rig.unproject_delta(map_px * scale);
     // The launcher reopens the last map. On a long route the map midpoint
     // can be several hills away from Nansen. Keep the station above the
     // mission title until the player starts the shift.

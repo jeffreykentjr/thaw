@@ -1,4 +1,11 @@
-# Even the filters must be split between the outpost and the transport.
+# Even the filters must be split between the outpost and the transport, and the
+# hold wants more fuel.
+[outpost]
+thermal = { drain_rate = 0.0173 }
+power = { drain_rate = 0.0173 }
+biofilter = { drain_rate = 0.0173 }
+
 [extraction]
-required_heat_cells = 16
-required_filter_compound = 8
+required_heat_cells = 20
+required_fuel_rods = 20
+required_filter_compound = 12

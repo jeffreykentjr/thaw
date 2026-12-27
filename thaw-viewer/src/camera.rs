@@ -407,6 +407,11 @@ fn project_delta_with(world: Vec2, squash: f32) -> Vec2 {
     if !crate::palette::isometric() {
         return world;
     }
+    iso_delta(world, squash)
+}
+
+/// A world offset as the isometric camera draws it, y up.
+pub fn iso_delta(world: Vec2, squash: f32) -> Vec2 {
     let (sin, cos) = ISO_ANGLE.sin_cos();
     Vec2::new(
         cos * world.x + sin * world.y,

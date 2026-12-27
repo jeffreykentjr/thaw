@@ -1,0 +1,18 @@
+# Calm: the settings that differ from Standard. The reserves last longer, and
+# there is more time between signals and to drive it off.
+[outpost]
+thermal = { initial_buffer = 26.0, buffer_max = 40.0, drain_rate = 0.0135 }
+power = { initial_buffer = 26.0, buffer_max = 40.0, drain_rate = 0.0135 }
+biofilter = { initial_buffer = 26.0, buffer_max = 40.0, drain_rate = 0.0135 }
+
+[fauna]
+repel_window = 90
+schedule = [{ kind = "leviathan", zone = 100, at_tick = 1425, departure_ticks = 1200 }]
+
+[scenario]
+success_criteria = [
+    { type = "repel_leviathan", max_ticks = 150 },
+    { type = "deliver_item_quantity", item = "FuelRod", quantity = 16 },
+    { type = "deliver_item_quantity", item = "FilterCompound", quantity = 16 },
+    { type = "survive_ticks", ticks = 2700 },
+]

@@ -236,6 +236,18 @@ pub(super) fn seeds_in(config: &str) -> std::collections::BTreeMap<u32, f64> {
         .collect()
 }
 
+/// Whether a corrupted scientist invents sightings under this config.
+pub(super) fn false_calls_in(config: &str) -> bool {
+    let config: toml::Table = config.parse().unwrap_or_default();
+    (config.get("corruption"))
+        .and_then(|c| {
+            c.get("program")?
+                .get("false_message_every_ticks")?
+                .as_integer()
+        })
+        .is_some_and(|every| every > 0)
+}
+
 fn patches_in(config: &str) -> std::collections::BTreeMap<u32, Patch> {
     let config: toml::Table = config.parse().unwrap_or_default();
     let sites = config.get("resources").and_then(toml::Value::as_array);
@@ -410,19 +422,19 @@ pub const CHALLENGES: &[&[Chapter]] = &[
             "../../challenges/",
             "station_receipts_654",
             "The other channel",
-            "Deliver heat and power and keep Nansen running. Compare alerts with sightings before you quarantine anyone. A wrong call costs a worker."
+            "Deliver heat and power and keep Nansen running. Calls about animals arrive late, whoever sends them. Check deliveries against the gauges before you isolate anyone. A wrong call costs a worker."
         ),
         tuned!(
             "../../challenges/",
             "station_receipts_693",
             "The other channel",
-            "Deliver heat and power and keep Nansen running. Compare alerts with sightings before you quarantine anyone. A wrong call costs a worker."
+            "Deliver heat and power and keep Nansen running. Calls about animals arrive late, whoever sends them. Check deliveries against the gauges before you isolate anyone. A wrong call costs a worker."
         ),
         tuned!(
             "../../challenges/",
             "station_receipts_681",
             "The other channel",
-            "Deliver heat and power and keep Nansen running. Compare alerts with sightings before you quarantine anyone. A wrong call costs a worker."
+            "Deliver heat and power and keep Nansen running. Calls about animals arrive late, whoever sends them. Check deliveries against the gauges before you isolate anyone. A wrong call costs a worker."
         ),
     ],
     &[tuned!(
@@ -637,7 +649,8 @@ pub(super) fn surges_in(config: &str) -> Vec<(u64, Vec<u32>)> {
         .collect()
 }
 
-/// Marks a time set on the mission as release 0.2.0 had it.
+/// Marks a time set on an earlier release's version of the mission. The name
+/// is saved in profiles, so it stays from the first one.
 const PRIOR: &str = "/0.2.0";
 
 /// How long before a leviathan lands the crew is warned, in ticks. The longest
@@ -959,6 +972,13 @@ impl Campaign {
             .flatten()
     }
 
+    /// The hull's percentage at the start, where the station begins damaged.
+    pub(super) fn weak_hull(&self) -> Option<f64> {
+        let config: toml::Table = self.mission().text(self.level()).ok()?.parse().ok()?;
+        let hull = config.get("outpost")?.get("initial_integrity")?;
+        hull.as_float().filter(|h| *h < 100.)
+    }
+
     pub(super) fn dig_cost(&self) -> Option<(u32, f32, f32)> {
         dig_cost(&self.mission().text(self.level()).unwrap_or_default())
     }
@@ -1031,7 +1051,8 @@ impl Campaign {
             return prior;
         }
         match self.challenge {
-            Some(i) => &CHALLENGES[i][self.case],
+            // The case chosen in one challenge is kept while browsing the others.
+            Some(i) => &CHALLENGES[i][self.case % CHALLENGES[i].len()],
             None => &CHAPTERS[self.chapter],
         }
     }
@@ -1056,9 +1077,6 @@ impl Campaign {
     }
     pub fn board(&mut self, challenge: Option<usize>) {
         self.challenge = challenge;
-        if challenge.is_some() {
-            self.case %= self.case_count();
-        }
     }
     pub fn position(&self) -> (usize, usize) {
         match self.challenge {
@@ -1171,6 +1189,15 @@ impl Campaign {
             pace: Some(self.pace()),
         };
         self.best.insert(self.best_key(), best);
+    }
+
+    /// Keep a finished shift's time. One resumed from an earlier release
+    /// played that release's settings, so its time stays apart from today's.
+    pub(super) fn keep_time(&mut self, shift: &Campaign, ticks: u64) {
+        let mut played = self.clone();
+        played.restored = shift.restored;
+        played.keep_best(ticks);
+        self.best = played.best;
     }
 
     pub fn complete(&mut self) {

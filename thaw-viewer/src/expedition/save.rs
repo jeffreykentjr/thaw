@@ -198,38 +198,70 @@ fn encode(host: &Host) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-fn previous_mission(id: &str, level: Difficulty) -> Option<&'static campaign::Chapter> {
-    use campaign::{CHAPTERS, Chapter};
+/// Every edition of a mission that an earlier release shipped and this one
+/// changed. Add a row when a shipped mission file changes and never edit one:
+/// saved shifts replay on the text they were played on. A mission may have
+/// several. The files directly under `previous` are from 0.2.0.
+fn editions() -> &'static [campaign::Chapter] {
+    use campaign::{CHALLENGES, CHAPTERS, Chapter};
     use std::sync::LazyLock;
 
-    // Only the files that changed since 0.2.0. The fingerprint must match
-    // the entire chapter, including its difficulty and shift schedules.
-    static NIGHT: LazyLock<Chapter> = LazyLock::new(|| Chapter {
-        config: include_str!("previous/night_shift.toml"),
-        calm: Some(include_str!("previous/night_shift.calm.toml")),
-        hard: Some(include_str!("previous/night_shift.hard.toml")),
-        ..*CHAPTERS.iter().find(|c| c.id == "night_shift").unwrap()
-    });
-    static BASIN: LazyLock<Chapter> = LazyLock::new(|| Chapter {
-        config: include_str!("previous/basin_breathes.toml"),
-        calm: Some(include_str!("previous/basin_breathes.calm.toml")),
-        hard: Some(include_str!("previous/basin_breathes.hard.toml")),
-        ..*CHAPTERS.iter().find(|c| c.id == "basin_breathes").unwrap()
-    });
-    static REPORTS: LazyLock<Chapter> = LazyLock::new(|| Chapter {
-        config: include_str!("previous/conflicting_reports.toml"),
-        calm: Some(include_str!("previous/conflicting_reports.calm.toml")),
-        ..*CHAPTERS
+    fn now(id: &str) -> Chapter {
+        *CHAPTERS
             .iter()
-            .find(|c| c.id == "conflicting_reports")
+            .chain(CHALLENGES.iter().copied().flatten())
+            .find(|c| c.id == id)
             .unwrap()
-    });
-    match (id, level) {
-        ("night_shift", _) => Some(&NIGHT),
-        ("basin_breathes", _) => Some(&BASIN),
-        ("conflicting_reports", _) => Some(&REPORTS),
-        _ => None,
     }
+    macro_rules! edition {
+        ($folder:literal, $id:literal) => {
+            Chapter {
+                config: include_str!(concat!($folder, $id, ".toml")),
+                calm: Some(include_str!(concat!($folder, $id, ".calm.toml"))),
+                hard: Some(include_str!(concat!($folder, $id, ".hard.toml"))),
+                ..now($id)
+            }
+        };
+    }
+    static EDITIONS: LazyLock<Vec<Chapter>> = LazyLock::new(|| {
+        vec![
+            edition!("previous/", "night_shift"),
+            edition!("previous/", "basin_breathes"),
+            // Its Hard file is the same today.
+            Chapter {
+                config: include_str!("previous/conflicting_reports.toml"),
+                calm: Some(include_str!("previous/conflicting_reports.calm.toml")),
+                ..now("conflicting_reports")
+            },
+            // The same in 0.2.0 and 0.3.0.
+            edition!("previous/", "station_receipts_654"),
+            edition!("previous/", "station_receipts_693"),
+            edition!("previous/", "station_receipts_681"),
+            edition!("previous/0.3.0/", "cut_road"),
+            edition!("previous/0.3.0/", "three_signals"),
+            edition!("previous/0.3.0/", "send_home"),
+            edition!("previous/0.3.0/", "long_watch_412"),
+        ]
+    });
+    &EDITIONS
+}
+
+#[cfg(test)]
+pub(super) fn previous(id: &str) -> Option<&'static campaign::Chapter> {
+    editions().iter().rfind(|c| c.id == id)
+}
+
+/// The edition a shift was saved on. The fingerprint covers the whole chapter,
+/// including its difficulty and shift schedules.
+fn edition<'a>(
+    editions: &'a [campaign::Chapter],
+    id: &str,
+    level: Difficulty,
+    saved: &str,
+) -> Option<&'a campaign::Chapter> {
+    editions
+        .iter()
+        .find(|c| c.id == id && c.fingerprint(level) == saved)
 }
 
 fn restore(
@@ -278,11 +310,8 @@ fn restore(
     });
     let saved = saved.ok_or(CHANGED)?;
     if saved != config.mission().fingerprint(config.level()) {
-        let prior = previous_mission(&shift.mission, config.level()).ok_or(CHANGED)?;
-        if saved != prior.fingerprint(config.level()) {
-            return Err(CHANGED.into());
-        }
-        config.restored = Some(prior);
+        let prior = edition(editions(), &shift.mission, config.level(), saved);
+        config.restored = Some(prior.ok_or(CHANGED)?);
     }
     // Keep all replay traffic, including selection changes, off the live link.
     let mut host = Host::new(config, generation, LinkQueue::default())?;
@@ -555,17 +584,20 @@ mod tests {
 
     #[test]
     fn saved_shifts_keep_their_original_targets_and_treatment_rules() {
-        for (id, level) in [
-            ("night_shift", Difficulty::Hard),
-            ("night_shift", Difficulty::Calm),
-            ("night_shift", Difficulty::Standard),
-            ("basin_breathes", Difficulty::Hard),
-            ("basin_breathes", Difficulty::Calm),
-            ("basin_breathes", Difficulty::Standard),
-            ("conflicting_reports", Difficulty::Standard),
-            ("conflicting_reports", Difficulty::Calm),
-            ("conflicting_reports", Difficulty::Hard),
-        ] {
+        // An edition can share a difficulty with the current mission, which
+        // then needs no lookup.
+        let same = [
+            ("cut_road", Difficulty::Standard),
+            ("three_signals", Difficulty::Standard),
+            ("three_signals", Difficulty::Calm),
+        ];
+        let mut checked = Vec::new();
+        for (id, level) in editions()
+            .iter()
+            .flat_map(|c| Difficulty::ALL.map(|level| (c.id, level)))
+            .filter(|row| !same.contains(row))
+        {
+            checked.push(id);
             let mut config = Campaign {
                 difficulty: level,
                 ..Campaign::default()
@@ -573,9 +605,11 @@ mod tests {
             assert!(config.select(id));
             let current = config.mission().fingerprint(level);
             assert_eq!(config.second_reading(), id == "conflicting_reports");
-            config.restored = previous_mission(id, level);
+            config.restored = editions()
+                .iter()
+                .find(|c| c.id == id && c.fingerprint(level) != current);
             let expected = config.mission().fingerprint(level);
-            assert_ne!(current, expected);
+            assert_ne!(current, expected, "{id} {level:?}");
             let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
             if id == "conflicting_reports" {
                 host.deal_reports(5).unwrap();
@@ -599,6 +633,267 @@ mod tests {
             let mut profile = host.config;
             assert!(profile.select(id));
             assert_eq!(profile.mission().fingerprint(level), current);
+        }
+        assert_eq!(checked.len(), editions().len() * 3 - same.len());
+    }
+
+    /// The long watch changed after 0.3.0. A watch resumed from before then
+    /// keeps its own best and leaves today's alone.
+    #[test]
+    fn a_resumed_older_watch_leaves_the_current_best_alone() {
+        let mut config = Campaign {
+            difficulty: Difficulty::Hard,
+            ..Campaign::default()
+        };
+        assert!(config.select("long_watch_412"));
+        config.restored = editions().iter().find(|c| c.id == "long_watch_412");
+        let mut old = Host::new(config, 1, LinkQueue::default()).unwrap();
+        old.start_shift().unwrap();
+        old.advance().unwrap();
+        let profile = Campaign::default();
+        let mut old = restore(encode(&old).unwrap(), &profile, 2, LinkQueue::default()).unwrap();
+        let mut settings = Campaign {
+            restored: None,
+            ..old.config.clone()
+        };
+        assert!(!crate::expedition::keep_result(&mut settings, &old));
+        while old.game.outcome().is_none() {
+            old.advance().unwrap();
+        }
+        assert!(crate::expedition::keep_result(&mut settings, &old));
+        assert!(settings.best().is_none());
+
+        settings.keep_best(1);
+        assert!(crate::expedition::keep_result(&mut settings, &old));
+        assert_eq!(settings.best().unwrap().ticks, 1);
+        settings.restored = old.config.restored;
+        assert_eq!(settings.best().unwrap().ticks, old.game.tick());
+
+        // A watch on today's settings still counts.
+        settings.restored = None;
+        let mut new = Host::new(settings.clone(), 3, LinkQueue::default()).unwrap();
+        new.start_shift().unwrap();
+        while new.game.outcome().is_none() {
+            new.advance().unwrap();
+        }
+        assert!(crate::expedition::keep_result(&mut settings, &new));
+        assert_eq!(settings.best().unwrap().ticks, new.game.tick());
+    }
+
+    /// Calm, Standard and Hard, from the files tagged game-0.2.0 and game-0.3.0.
+    const RELEASED: &[(&str, &str, &str, &str)] = &[
+        (
+            "blight_527",
+            "5f9c4f5c7c384a70",
+            "b19a967c18bb2c8b",
+            "8fc7e98ee64484b2",
+        ),
+        (
+            "flood_recovery_714",
+            "008bfc323168c823",
+            "655e3139501c8c38",
+            "09e93b549a5c5e95",
+        ),
+        (
+            "flood_recovery_733",
+            "8b97baa22db833d5",
+            "d1c94496f368737a",
+            "40614b934c8c514b",
+        ),
+        (
+            "long_watch_412",
+            "d61718ac1c6024ab",
+            "c57c5d719f0a3bca",
+            "15227fb82c5d0ef3",
+        ),
+        (
+            "station_receipts_654",
+            "1e3a9086d748c061",
+            "7ddecf84e4c20fa0",
+            "51af71854c7963d3",
+        ),
+        (
+            "station_receipts_681",
+            "4878a131cf54c2be",
+            "88c7c41e9ce45a3b",
+            "e212fe65f1afe2d2",
+        ),
+        (
+            "station_receipts_693",
+            "c4eb9d6896d65121",
+            "5ce1d4c47d90f520",
+            "1ea7d50f96340c53",
+        ),
+        (
+            "basin_breathes",
+            "bdcfe8d9f1f89076",
+            "8c5ad48a1e8fe3f2",
+            "d3f36d9785c2f444",
+        ),
+        (
+            "changing_habitat",
+            "8e7ca7568ee43156",
+            "8c8440d87ace2229",
+            "96f205a5b618fe70",
+        ),
+        (
+            "conflicting_reports",
+            "524e5cbf03bf8465",
+            "c57b9e0edaf2b1ad",
+            "715883fd6491be0b",
+        ),
+        (
+            "cut_road",
+            "025be758c949f74a",
+            "de2a340c46e620c9",
+            "7fa57a794ebf5ced",
+        ),
+        (
+            "far_shore",
+            "242ac8a6541773c6",
+            "48e062ad848b8c67",
+            "e91f8eacdafb6d55",
+        ),
+        (
+            "field_emergency",
+            "b084166dd0ce5ddd",
+            "701653a5ca1c7f32",
+            "e2a91694511569a6",
+        ),
+        (
+            "first_supply",
+            "0b6e6ab637d9585c",
+            "d9093abfc5785b3d",
+            "966195f250d82921",
+        ),
+        (
+            "living_colony",
+            "3bb13e1636c25e42",
+            "7d9a442a2d75ca0e",
+            "b26ab53a726b61b2",
+        ),
+        (
+            "night_shift",
+            "aad694fab28bbfd3",
+            "6709631fe7b0379d",
+            "0fa1f3479be800a5",
+        ),
+        (
+            "one_more_reading",
+            "09794015c5540d8c",
+            "ac931de6af159e9d",
+            "54900cbca9e1cf8a",
+        ),
+        (
+            "reconnect_expedition",
+            "4ea6505bb757f0bd",
+            "8f2cb43c3ca92415",
+            "fece8fc755a905ad",
+        ),
+        (
+            "research_fieldwork",
+            "5a713d1622d0d68a",
+            "ede064d6d3f706b3",
+            "df18fff86f9e8f31",
+        ),
+        (
+            "send_home",
+            "83d341c289e5fa40",
+            "c932f6ee2d7bb6d0",
+            "7f7adbf02ade8dcb",
+        ),
+        (
+            "three_signals",
+            "29196d2c3e034b76",
+            "d5e31266bcf3b670",
+            "c52e42a27dcb0f6a",
+        ),
+        (
+            "aftershock_919",
+            "79b6397f82c2cf24",
+            "eeb010ed76b322b2",
+            "8c1db9dc945a2f42",
+        ),
+        (
+            "cold_chain_806",
+            "c0a7fe0a5df652e5",
+            "5c5177da7b74ad43",
+            "7bc1678d6fdb8256",
+        ),
+        (
+            "seed_reserve_913",
+            "a13f8d18e21f3666",
+            "7899652b8589be42",
+            "fd57f305230730fc",
+        ),
+        (
+            "basin_breathes",
+            "68dee91a5f5d2d01",
+            "2dec2c665a00f0f7",
+            "69bd57e475e3d727",
+        ),
+        (
+            "conflicting_reports",
+            "b9aacaac6632ec8c",
+            "0930b25837b9976d",
+            "3394acb2ec8599cb",
+        ),
+        (
+            "night_shift",
+            "eb1bd0e9a9307e4c",
+            "b0d9bdb5266fc15e",
+            "71e211d4829c6a2f",
+        ),
+    ];
+
+    /// Fingerprints from the two releases, so an edited copy can't go unseen.
+    #[test]
+    fn shifts_saved_in_0_2_0_and_0_3_0_still_find_their_mission() {
+        for (id, calm, standard, hard) in RELEASED {
+            for (level, saved) in Difficulty::ALL.into_iter().zip([calm, standard, hard]) {
+                let now = campaign::CHAPTERS
+                    .iter()
+                    .chain(campaign::CHALLENGES.iter().copied().flatten())
+                    .any(|c| c.id == *id && c.fingerprint(level) == *saved);
+                assert!(
+                    now || edition(editions(), id, level, saved).is_some(),
+                    "{id} {level:?} {saved}"
+                );
+            }
+        }
+        assert!(edition(editions(), "cut_road", Difficulty::Hard, "0000000000000000").is_none());
+    }
+
+    #[test]
+    fn a_mission_can_have_several_earlier_editions() {
+        let id = "night_shift";
+        let level = Difficulty::Standard;
+        let first = *editions().iter().find(|c| c.id == id).unwrap();
+        let second = campaign::Chapter {
+            config: "seed = 2",
+            ..first
+        };
+        let kept = [first, second];
+        for chapter in &kept {
+            let saved = chapter.fingerprint(level);
+            let found = edition(&kept, id, level, &saved).unwrap();
+            assert_eq!(found.config, chapter.config);
+        }
+        assert!(edition(&kept, "cut_road", level, &second.fingerprint(level)).is_none());
+    }
+
+    /// The season clock reads the calendar in the current file, so an older
+    /// watch needs the same one.
+    #[test]
+    fn earlier_watches_keep_the_same_calendar() {
+        let calendar = |c: &campaign::Chapter| {
+            let config: toml::Table = c.config.parse().unwrap();
+            config["world_seasons"].clone()
+        };
+        let mut now = Campaign::default();
+        assert!(now.select("long_watch_412"));
+        for old in editions().iter().filter(|c| c.id == "long_watch_412") {
+            assert_eq!(calendar(old), calendar(now.mission()));
         }
     }
 
@@ -730,6 +1025,68 @@ mod tests {
         same_state(&host, &resumed);
         assert_eq!(resumed.config.seed(), Some("733"));
         assert!(resumed.config.guided);
+    }
+
+    /// A shift of The other channel saved in 0.2.0 or 0.3.0 keeps its false
+    /// calls, and nobody else starts to call in. A new one resumes with the
+    /// same turn to call.
+    #[test]
+    fn the_other_channel_resumes_with_the_calls_it_was_played_with() {
+        use crate::expedition::crew::{FILE_FIRST, RULES};
+        for id in [
+            "station_receipts_654",
+            "station_receipts_693",
+            "station_receipts_681",
+        ] {
+            for (rules, prior) in [(FILE_FIRST, previous(id)), (RULES, None)] {
+                let mut config = Campaign {
+                    difficulty: Difficulty::Standard,
+                    ..Campaign::default()
+                };
+                assert!(config.select(id));
+                config.restored = prior;
+                let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
+                host.rules = rules;
+                command(&mut host, "start_game", json!({}));
+                let order = json!({"kind":"supply_trip","lane":"thermal"});
+                command(&mut host, "standing_order", order);
+                let mut callers = std::collections::BTreeSet::new();
+                let mut hear = |host: &Host| {
+                    callers.extend(
+                        (host.game.observations()[0].messages.iter())
+                            .filter(|m| m.payload.to_string().contains("eviathan"))
+                            .map(|m| m.sender),
+                    )
+                };
+                // The second visit's call is on the air at the save.
+                for _ in 0..330 {
+                    host.advance().unwrap();
+                    hear(&host);
+                }
+                let mut next = restore(
+                    encode(&host).unwrap(),
+                    &Campaign::default(),
+                    2,
+                    LinkQueue::default(),
+                )
+                .unwrap();
+                assert_eq!(next.rules, rules);
+                same_state(&host, &next);
+                for _ in 0..400 {
+                    host.advance().unwrap();
+                    next.advance().unwrap();
+                    hear(&next);
+                }
+                same_state(&host, &next);
+                let honest = prior.is_none();
+                let corrupted = id != "station_receipts_681";
+                assert_eq!(
+                    callers.len(),
+                    if honest { 3 } else { usize::from(corrupted) },
+                    "{id} {rules}"
+                );
+            }
+        }
     }
 
     #[test]

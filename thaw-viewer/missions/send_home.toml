@@ -3,7 +3,7 @@ seed = 1412
 tick_rate = 60
 realtime_lock = false
 mode = "extraction"
-max_ticks = 2600
+max_ticks = 2570
 resources = [
     { zone_id = 107, resource_type = "geothermal_ore", quantity_max = 40.0, quality = 1.0, regen_rate = 0.1, requires_thaw_level = 0.0, harvest_noise = 0.0 },
     { zone_id = 121, resource_type = "cryo_crystal", quantity_max = 40.0, quality = 1.0, regen_rate = 0.1, requires_thaw_level = 0.0, harvest_noise = 0.0 },
@@ -46,9 +46,9 @@ zone_id = 100
 position = { x = 0.0, y = 0.0 }
 initial_integrity = 35.0
 processing_slots = 4
-thermal = { initial_buffer = 26.0, buffer_max = 40.0, drain_rate = 0.018 }
-power = { initial_buffer = 26.0, buffer_max = 40.0, drain_rate = 0.018 }
-biofilter = { initial_buffer = 26.0, buffer_max = 40.0, drain_rate = 0.018 }
+thermal = { initial_buffer = 26.0, buffer_max = 40.0, drain_rate = 0.017 }
+power = { initial_buffer = 26.0, buffer_max = 40.0, drain_rate = 0.017 }
+biofilter = { initial_buffer = 26.0, buffer_max = 40.0, drain_rate = 0.017 }
 
 [agents]
 count = 4
@@ -110,7 +110,7 @@ duration_ticks = 105
 blocks_work = true
 
 [extraction]
-extraction_tick = 2600
+extraction_tick = 2570
 required_heat_cells = 20
 required_fuel_rods = 18
 required_filter_compound = 0

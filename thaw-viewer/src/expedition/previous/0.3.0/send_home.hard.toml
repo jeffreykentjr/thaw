@@ -1,0 +1,4 @@
+# Even the filters must be split between the outpost and the transport.
+[extraction]
+required_heat_cells = 16
+required_filter_compound = 8

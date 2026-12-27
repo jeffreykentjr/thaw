@@ -812,6 +812,12 @@ fn objective(c: &super::Campaign) -> String {
         if due.signals == 4 {
             told = told.replace("three signals", "all four of you signaling");
         }
+        if let Some(share) = c.weak_hull() {
+            told = told.replace(
+                "The roof won’t last long",
+                &format!("The roof is already down to {share:.0}% and won’t last long"),
+            );
+        }
     }
     if let Some((.., share)) = c.dig_cost() {
         let share = format!("fills about {:.0}% of the exposure gauge", share * 100.);
@@ -1046,8 +1052,7 @@ fn update(
                 let clock = if exp.error.is_some() {
                     String::new()
                 } else {
-                    let secs = (exp.duration as f64 / c.pace()).ceil() as u64;
-                    format!("   ·   {}:{:02}", secs / 60, secs % 60)
+                    shift_terms(c, exp.duration)
                 };
                 format!("{board} {} of {count}{team}{clock}{status}", index + 1)
             }
@@ -1092,6 +1097,17 @@ fn update(
             text.0 = value;
         }
     }
+}
+
+/// How long the shift lasts and how hard it is, for the title's mission line.
+fn shift_terms(c: &super::Campaign, ticks: u64) -> String {
+    let secs = (ticks as f64 / c.pace()).ceil() as u64;
+    format!(
+        "   ·   {}:{:02}   ·   {}",
+        secs / 60,
+        secs % 60,
+        c.level().name()
+    )
 }
 
 fn has_log(c: &super::Campaign) -> bool {
@@ -1230,7 +1246,9 @@ fn choose(
         Select::Previous => c.browse(false),
         Select::Next => c.browse(true),
         Select::Board => c.board(c.challenge.is_none().then_some(0)),
-        Select::Case if c.case_count() > 1 => c.case = (c.case + 1) % c.case_count(),
+        Select::Case if c.case_count() > 1 => {
+            c.case = (c.case % c.case_count() + 1) % c.case_count()
+        }
         Select::Case => return,
         Select::Guide => c.guided = !c.guided,
         Select::Replay => {
@@ -1318,14 +1336,27 @@ fn loading_screen(mut commands: Commands, mut images: ResMut<Assets<Image>>, kit
         });
 }
 
+/// Cover the last shift from the moment another is asked for, before its
+/// scene arrives.
 fn show_cover(
+    exp: Res<Expedition>,
+    screen: Res<Screen>,
+    seat: Res<SeatRes>,
     mut view: Query<&mut Visibility, With<Cover>>,
     waiting: Query<&Visibility, (With<crate::seat::hud::WaitingCard>, Without<Cover>)>,
 ) {
-    if let Ok(&visibility) = waiting.single() {
-        for mut cover in &mut view {
-            cover.set_if_neq(visibility);
-        }
+    let shown = seat.hello.as_ref().map(|h| h.session_id.as_str());
+    let changing = *screen == Screen::Play
+        && (exp.restart || exp.loading || shown != Some(exp.session.as_str()));
+    let wanted = if changing {
+        Visibility::Inherited
+    } else if let Ok(&visibility) = waiting.single() {
+        visibility
+    } else {
+        return;
+    };
+    for mut cover in &mut view {
+        cover.set_if_neq(wanted);
     }
 }
 
@@ -1351,6 +1382,18 @@ impl Plugin for Menu {
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
             );
     }
+}
+
+#[cfg(test)]
+pub(super) fn press_menu_key(w: &mut World) {
+    w.run_system_cached(choose).unwrap();
+}
+
+#[cfg(test)]
+pub(super) fn press_save(w: &mut World) {
+    let id = w.spawn((Select::Save, UiInteraction::Pressed)).id();
+    press_menu_key(w);
+    w.despawn(id);
 }
 
 #[cfg(test)]
@@ -1444,47 +1487,24 @@ mod tests {
         assert!(press(KeyCode::KeyB).is_none());
     }
 
+    fn expedition() -> Expedition {
+        Expedition {
+            restart: false,
+            duration: 2400,
+            ..Expedition::new(default())
+        }
+    }
+
     #[test]
     fn setup_and_report_open_only_outside_live_play() {
         let mut app = App::new();
-        app.insert_resource(Expedition {
-            settings: default(),
-            second_reading: false,
-            restart: false,
-            saving: false,
-            watching: false,
-            loading: false,
-            has_save: false,
-            fast: false,
-            slowed: None,
-            duration: 2400,
-            cut_off: Vec::new(),
-            sites: Vec::new(),
-            calls: None,
-            dose: None,
-            sets_out: Vec::new(),
-            walk_left: None,
-            leave_by: None,
-            way_round: None,
-            snow_site: None,
-            resumed: None,
-            next: None,
-            snow: Vec::new(),
-            surges: vec![],
-            landing: None,
-            ice_melt: None,
-            patches: Default::default(),
-            error: None,
-            record: default(),
-            can_end: false,
-            ending: false,
-        })
-        .insert_resource(Screen::Title)
-        .insert_resource(SeatRes(crate::seat::state::SeatState::new(false)))
-        .init_resource::<Details>()
-        .init_resource::<ButtonInput<KeyCode>>()
-        .init_resource::<super::super::Cinema>()
-        .add_systems(Update, (choose, reveal_details).chain());
+        app.insert_resource(expedition())
+            .insert_resource(Screen::Title)
+            .insert_resource(SeatRes(crate::seat::state::SeatState::new(false)))
+            .init_resource::<Details>()
+            .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<super::super::Cinema>()
+            .add_systems(Update, (choose, reveal_details).chain());
         let panel = app.world_mut().spawn((Expanded, Node::default())).id();
         let press = |app: &mut App, key| {
             app.world_mut()
@@ -1534,6 +1554,49 @@ mod tests {
     }
 
     #[test]
+    fn the_title_line_gives_the_time_and_the_difficulty() {
+        let mut c = super::super::Campaign::default();
+        for difficulty in super::super::campaign::Difficulty::ALL {
+            c.difficulty = difficulty;
+            let line = shift_terms(&c, (90. * c.pace()) as u64);
+            assert_eq!(line, format!("   ·   1:30   ·   {}", difficulty.name()));
+        }
+    }
+
+    #[test]
+    fn the_loading_picture_covers_the_last_shift_as_soon_as_another_starts() {
+        let mut seat = crate::seat::state::SeatState::new(false);
+        for message in crate::seat::fixtures::session() {
+            seat.apply(message);
+        }
+        seat.hello.as_mut().unwrap().session_id = "local-1".into();
+        let mut world = World::new();
+        let mut exp = expedition();
+        exp.session = "local-1".into();
+        world.insert_resource(exp);
+        world.insert_resource(SeatRes(seat));
+        world.insert_resource(Screen::Play);
+        world.spawn((crate::seat::hud::WaitingCard, Visibility::Hidden));
+        let cover = world.spawn((Cover, Visibility::Hidden)).id();
+        let covered = |world: &mut World| {
+            world.run_system_cached(show_cover).unwrap();
+            *world.get::<Visibility>(cover).unwrap() != Visibility::Hidden
+        };
+        assert!(!covered(&mut world), "a running shift is in view");
+        // Browsing prepares the next shift behind the title.
+        world.resource_mut::<Expedition>().session = "local-2".into();
+        *world.resource_mut::<Screen>() = Screen::Title;
+        assert!(!covered(&mut world));
+        *world.resource_mut::<Screen>() = Screen::Play;
+        assert!(covered(&mut world), "the last shift is still in view");
+        let mut seat = world.resource_mut::<SeatRes>();
+        seat.hello.as_mut().unwrap().session_id = "local-2".into();
+        assert!(!covered(&mut world));
+        world.resource_mut::<Expedition>().restart = true;
+        assert!(covered(&mut world), "a retry has not begun yet");
+    }
+
+    #[test]
     fn the_field_log_unlocks_after_a_story_mission() {
         let mut c = super::super::Campaign::default();
         assert!(!has_log(&c));
@@ -1578,6 +1641,11 @@ mod tests {
         assert!(choose_mission(&mut c, channel));
         assert_eq!(c.mission().id, "station_receipts_693");
         assert!(!choose_mission(&mut c, channel));
+        // Browsing past challenges with fewer cases keeps the choice.
+        for forward in [true, true, false, false] {
+            c.browse(forward);
+        }
+        assert_eq!(c.mission().id, "station_receipts_693");
         c.challenge = None;
         assert_eq!(c.mission().id, "cut_road");
         assert!(!choose_mission(
@@ -1593,8 +1661,8 @@ mod tests {
         for (level, times, quota) in [
             (
                 Difficulty::Calm,
-                ["2:04", "1:39", "0:40"],
-                "17 filters and 8 heat cells",
+                ["2:04", "1:44", "0:40"],
+                "16 filters and 6 heat cells",
             ),
             (
                 Difficulty::Standard,
@@ -1603,7 +1671,7 @@ mod tests {
             ),
             (
                 Difficulty::Hard,
-                ["1:02", "0:45", "0:42"],
+                ["1:04", "0:45", "0:42"],
                 "12 filters and 12 heat cells",
             ),
         ] {
@@ -1647,7 +1715,7 @@ mod tests {
             (Difficulty::Standard, "0:45", "takes three signals close"),
             (
                 Difficulty::Hard,
-                "0:41",
+                "0:43",
                 "takes all four of you signaling close",
             ),
         ] {
@@ -1660,6 +1728,8 @@ mod tests {
             let lands = format!("will settle on Nansen with {due} left.");
             assert!(said.contains(&lands), "{difficulty:?}: {said}");
             assert!(said.contains(takes), "{difficulty:?}: {said}");
+            let weak = said.contains("The roof is already down to 50% and won’t last long");
+            assert_eq!(weak, difficulty == Difficulty::Hard, "{said}");
         }
         // On the others it comes unannounced.
         let mut c = Campaign::default();

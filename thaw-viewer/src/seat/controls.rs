@@ -1063,6 +1063,16 @@ pub fn click_intent(hit: &MapHit, right: bool) -> Option<Intent> {
     })
 }
 
+/// The intent of a click on open ground, or on one's own scientist with the
+/// right button: neither says where to go.
+fn map_intent(hit: Option<&MapHit>, right: bool, mode: &Mode) -> Option<Intent> {
+    match (hit, mode) {
+        (None, Mode::Target) => Some(Intent::Missed),
+        (Some(MapHit::Scientist), Mode::Target) if right => Some(Intent::Missed),
+        (hit, _) => click_intent(hit?, right),
+    }
+}
+
 /// A press remembers whether it began in a ping draft, so cancellation
 /// cannot turn its eventual release into a move command.
 #[derive(Default)]
@@ -1282,7 +1292,7 @@ fn map_pointer(
             }
             Some(ping_point_intent(window, &rig, b))
         } else {
-            under.as_ref().and_then(|h| click_intent(h, right))
+            map_intent(under.as_ref(), right, &desk.mode)
         };
         let Some(intent) = intent else {
             continue;
@@ -1326,9 +1336,7 @@ fn map_pointer(
         let intent = if ping_draft {
             Some(ping_point_intent(window, &rig, touch.position()))
         } else {
-            hit_at(touch.position())
-                .as_ref()
-                .and_then(|h| click_intent(h, false))
+            map_intent(hit_at(touch.position()).as_ref(), false, &desk.mode)
         };
         let Some(intent) = intent else {
             continue;
@@ -4178,6 +4186,23 @@ mod tests {
             Some(Intent::CancelQueued(Some(1)))
         );
         assert_eq!(click_intent(&MapHit::Mark(1), false), None);
+    }
+
+    #[test]
+    fn a_click_while_choosing_a_destination_never_gathers() {
+        let own = MapHit::Scientist;
+        for right in [false, true] {
+            assert_eq!(map_intent(None, right, &Mode::Target), Some(Intent::Missed));
+            assert_eq!(map_intent(None, right, &Mode::Idle), None);
+        }
+        assert_eq!(
+            map_intent(Some(&own), true, &Mode::Target),
+            Some(Intent::Missed)
+        );
+        assert_eq!(
+            map_intent(Some(&own), true, &Mode::Idle),
+            Some(Intent::Open(ActionKind::Gather))
+        );
     }
 
     #[test]

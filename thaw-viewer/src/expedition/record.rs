@@ -91,6 +91,9 @@ pub(super) struct Record {
     /// The last tick on which something serious began.
     pub alarm: Option<u64>,
     pub alarm_reason: &'static str,
+    /// Leviathans only pass over on this mission. The first is news, and the
+    /// rest don't break into fast time.
+    pub passing: bool,
     pub since: Since,
 }
 
@@ -410,8 +413,10 @@ impl Record {
         let tick = granted[0].tick;
         for o in granted {
             for f in &o.visible_fauna {
+                let known = self.passing && !self.since.sighted.is_empty();
                 if matches!(f.fauna_type.as_str(), "leviathan" | "stalker")
                     && self.since.sighted.insert(f.fauna_id)
+                    && !known
                 {
                     self.warn(
                         tick,
@@ -903,38 +908,33 @@ const HIGH_ROAD: &str = "Start for Split vent early. When the causeway floods, u
 
 /// What brought the station down, and the one thing to try next time. Losing
 /// the station settles the shift, whatever was still on the list.
-fn fall(
-    record: &Record,
-    kind: &str,
-    corrupted: bool,
-    (ticks, pace): (u64, f32),
-) -> Option<(String, &'static str)> {
+fn fall(record: &Record, kind: &str, corrupted: bool, pace: f32) -> Option<(String, &'static str)> {
     let mut empty: Vec<_> = (0..3).filter_map(|i| Some((record.empty[i]?, i))).collect();
     empty.sort();
     let (tick, first) = *empty.first()?;
     let name = gauge(LANES[first]);
-    // As the clock on the station panel read then, which counts down.
-    let clock = |tick: u64| words::mission_clock(ticks.saturating_sub(tick) as f64, pace);
+    // Every time in the report counts up from the start of the shift.
+    let clock = |tick: u64| words::mission_clock(tick as f64, pace);
     let at = clock(tick);
     if kind == "conflicting_reports" {
         return Some((
-            format!("{name} ran out with {at} left."),
+            format!("{name} ran out at {at}."),
             "Compare deliveries with the gauges. Isolate only after a reserve falls, or ask for raw loads and work the bench yourself.",
         ));
     }
     if record.drained && corrupted {
         return Some((
-            format!("A corrupted scientist drained Nansen. {name} ran out first, with {at} left."),
-            "Check a warning against what your crew can see. If it's false, press B at Nansen and quarantine the sender.",
+            format!("A corrupted scientist drained Nansen. {name} ran out first, at {at}."),
+            "Check each delivery against the gauges. If a load lowers a reserve, press B at Nansen and quarantine whoever brought it.",
         ));
     }
     let cause = match empty.get(1) {
         Some((then, second)) => format!(
-            "{name} ran out with {at} left and {} with {}. Nansen could not run without them.",
+            "{name} ran out at {at} and {} at {}. Nansen could not run without them.",
             gauge(LANES[*second]).to_lowercase(),
             clock(*then)
         ),
-        None => format!("{name} ran out with {at} left. Nansen could not run without it."),
+        None => format!("{name} ran out at {at}. Nansen could not run without it."),
     };
     if let (1, "one_more_reading", Some(hit)) = (first, kind, record.struck) {
         return Some((
@@ -949,7 +949,7 @@ fn fall(
     if let ("basin_breathes", Some((who, when))) = (kind, record.turned) {
         return Some((
             format!(
-                "{cause} {} was affected with {} left.",
+                "{cause} {} was affected at {}.",
                 words::scientist_name(who as usize),
                 clock(when)
             ),
@@ -1190,16 +1190,9 @@ pub(super) fn summary(
             .map(|(_, row)| row)
             .collect::<Vec<_>>()
             .join("\n"),
-        lost.then(|| {
-            fall(
-                record,
-                kind,
-                corrupted,
-                (episode.max_ticks.unwrap_or_default(), pace),
-            )
-        })
-        .flatten()
-        .or(missed),
+        lost.then(|| fall(record, kind, corrupted, pace))
+            .flatten()
+            .or(missed),
     )
 }
 
@@ -1258,23 +1251,21 @@ mod tests {
             empty: [Some(600), None, Some(900)],
             ..Default::default()
         };
-        let (cause, tip) = fall(&record, "station_receipts", false, (2400, 10.)).unwrap();
+        let (cause, tip) = fall(&record, "station_receipts", false, 10.).unwrap();
         assert_eq!(
             cause,
-            "Heat ran out with 3:00 left and filter with 2:30. Nansen could not run without them."
+            "Heat ran out at 1:00 and filter at 1:30. Nansen could not run without them."
         );
         assert!(tip.contains("O then 1"));
         // A fast drain is told as one only when someone was corrupted.
         record.drained = true;
-        let told = |corrupted| fall(&record, "station_receipts", corrupted, (2400, 10.)).unwrap();
+        let told = |corrupted| fall(&record, "station_receipts", corrupted, 10.).unwrap();
         assert!(!told(false).0.contains("corrupted"));
-        assert!(told(true).0.contains("Heat ran out first, with 3:00 left."));
-        assert!(told(true).1.contains("quarantine"));
+        assert!(told(true).0.contains("Heat ran out first, at 1:00."));
+        let tip = told(true).1;
+        assert!(tip.contains("delivery") && tip.contains("quarantine whoever brought it"));
         // With every reserve up, the goals explain the result.
-        assert_eq!(
-            fall(&Record::default(), "first_supply", false, (2400, 10.)),
-            None
-        );
+        assert_eq!(fall(&Record::default(), "first_supply", false, 10.), None);
     }
 
     #[test]
@@ -1289,10 +1280,7 @@ mod tests {
             empty: [None, None, Some(1500)],
             ..Default::default()
         };
-        assert_eq!(
-            fall(&record, "cut_road", false, (2700, 30.)).unwrap().1,
-            tip
-        );
+        assert_eq!(fall(&record, "cut_road", false, 30.).unwrap().1, tip);
     }
 
     #[test]
@@ -1301,13 +1289,13 @@ mod tests {
             empty: [None, None, Some(2100)],
             ..Default::default()
         };
-        let told = |r: &Record| fall(r, "basin_breathes", false, (2700, 30.)).unwrap();
+        let told = |r: &Record| fall(r, "basin_breathes", false, 30.).unwrap();
         assert!(told(&record).1.contains("before a surge starts"));
         record.turned = Some((2, 1500));
         let (cause, tip) = told(&record);
         assert_eq!(
             cause,
-            "Filter ran out with 0:20 left. Nansen could not run without it. Margulis was affected with 0:40 left."
+            "Filter ran out at 1:10. Nansen could not run without it. Margulis was affected at 0:50."
         );
         assert!(tip.contains("choose Treat"));
     }

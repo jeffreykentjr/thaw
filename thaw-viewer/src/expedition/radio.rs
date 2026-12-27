@@ -353,6 +353,71 @@ impl CompanionRadio {
     }
 }
 
+/// Wegener, Kepler and Margulis take turns to report the leviathans the crew
+/// can see. Whose turn it is follows the count of visits and nothing else, so
+/// neither the sender nor the time of a call says anything about them.
+#[derive(Default)]
+pub struct Lookouts {
+    seen: HashSet<u32>,
+    /// The visit waiting for its call, by animal.
+    due: Option<u32>,
+}
+
+impl Lookouts {
+    const REPORTERS: [u32; 3] = [3, 1, 2];
+
+    /// Call once a tick with everyone's observations. The call goes out beside
+    /// whatever its sender is doing. `sending` says who already has a
+    /// transmission of their own to make this tick.
+    pub fn report(
+        &mut self,
+        crew: &[Observation],
+        sending: impl Fn(u32) -> bool,
+    ) -> Option<(u32, Action)> {
+        let overhead = |o: &Observation, id: Option<u32>| {
+            (o.visible_fauna.iter())
+                .find(|f| f.fauna_type == "leviathan" && id.is_none_or(|id| f.fauna_id == id))
+                .map(|f| (f.fauna_id, f.current_zone))
+        };
+        for (id, _) in crew.iter().filter_map(|o| overhead(o, None)) {
+            if self.seen.insert(id) {
+                self.due = Some(id);
+            }
+        }
+        let due = self.due?;
+        let turn = self.seen.len() - 1;
+        // Someone out of sight or out of range passes the turn on.
+        let (sender, zone) = (0..Self::REPORTERS.len()).find_map(|n| {
+            let id = Self::REPORTERS[(turn + n) % Self::REPORTERS.len()];
+            let obs = crew.get(id as usize)?;
+            let offer = obs.available_actions.can_send_message.as_ref()?;
+            let (_, zone) = overhead(obs, Some(due))?;
+            (!offer.agents_in_comm_range.is_empty()).then_some((id, zone))
+        })?;
+        let payload = MessagePayload::FaunaAlert {
+            zone_id: zone,
+            fauna_type: thaw_protocol::FaunaKind::Leviathan,
+        };
+        let obs = &crew[sender as usize];
+        let offer = obs.available_actions.can_send_message.as_ref()?;
+        if sending(sender) || payload.bandwidth_cost() > offer.bandwidth_remaining {
+            return None;
+        }
+        self.due = None;
+        Some((
+            sender,
+            Action::SendMessage {
+                message: Message {
+                    sender,
+                    tick: obs.tick,
+                    payload,
+                },
+                target: MessageTarget::Broadcast,
+            },
+        ))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

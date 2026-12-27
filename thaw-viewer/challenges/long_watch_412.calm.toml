@@ -1,6 +1,4 @@
 [outpost]
-power = { initial_buffer = 30.0 }
+thermal = { initial_buffer = 32.0, drain_rate = 0.0115 }
+power = { initial_buffer = 30.0, drain_rate = 0.020 }
 biofilter = { initial_buffer = 26.0 }
-
-[params]
-process_duration = 80

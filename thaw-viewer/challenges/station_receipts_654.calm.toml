@@ -1,24 +1,35 @@
-max_ticks = 890
+max_ticks = 1600
 
 [outpost]
-initial_integrity = 55.0
-thermal = { initial_buffer = 12.0 }
-power = { initial_buffer = 12.0 }
-biofilter = { initial_buffer = 12.0 }
+initial_integrity = 60.0
+thermal = { initial_buffer = 24.0, drain_rate = 0.012 }
+power = { initial_buffer = 24.0, drain_rate = 0.012 }
+biofilter = { initial_buffer = 24.0, drain_rate = 0.012 }
 
 [corruption.schedule_draw]
-window = [85, 135]
+window = [150, 200]
 
 [corruption.program]
-sabotage_ticks = 300
+sabotage_ticks = 1080
+assimilated_drain_factor = 200.0
 
 [scenario]
 success_criteria = [
-    { type = "deliver_item_quantity", item = "FuelRod", quantity = 1 },
-    { type = "deliver_item_quantity", item = "HeatCell", quantity = 1 },
-    { type = "survive_ticks", ticks = 890 },
+    { type = "deliver_item_quantity", item = "FuelRod", quantity = 3 },
+    { type = "deliver_item_quantity", item = "HeatCell", quantity = 3 },
+    { type = "survive_ticks", ticks = 1600 },
 ]
 
 [params]
-movement_speed = 3.0
-process_duration = 60
+process_duration = 95
+gather_duration = 110
+
+[fauna]
+schedule = [
+    { kind = "leviathan", zone = 104, at_tick = 60, departure_ticks = 30 },
+    { kind = "leviathan", zone = 104, at_tick = 290, departure_ticks = 60 },
+    { kind = "leviathan", zone = 104, at_tick = 520, departure_ticks = 30 },
+    { kind = "leviathan", zone = 104, at_tick = 750, departure_ticks = 60 },
+    { kind = "leviathan", zone = 104, at_tick = 980, departure_ticks = 30 },
+    { kind = "leviathan", zone = 104, at_tick = 1210, departure_ticks = 60 },
+]

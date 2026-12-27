@@ -213,6 +213,15 @@ fn every_authored_case_starts_on_the_selected_board() {
     }
 }
 
+/// The first of the crew whose delivery failed to raise its reserve, from the
+/// player's own log.
+fn spoiler(host: &Host) -> Option<u32> {
+    use super::record::Doubted;
+    (host.record.doubts.iter())
+        .find(|d| matches!(d.what, Doubted::Delivery { .. }))
+        .map(|d| d.about)
+}
+
 fn trial(id: &str, crew: bool, intervene: bool) {
     let mut config = Campaign {
         companions: crew,
@@ -314,7 +323,7 @@ fn trial(id: &str, crew: bool, intervene: bool) {
             }
         } else if kind == "station_receipts" {
             // Supply all three tanks. Keep Fourier at Nansen to check
-            // incoming reports while the others are on the trails.
+            // incoming deliveries while the others are on the trails.
             if let Some(&(who, lane)) = assignments.peek() {
                 if obs.agent.id != who {
                     Some(select(who))
@@ -326,10 +335,10 @@ fn trial(id: &str, crew: bool, intervene: bool) {
                 Some(select(0))
             } else if !filed
                 && intervene
-                && let Some(report) = super::guide::conflict(obs)
+                && let Some(who) = spoiler(&desk.host)
             {
                 filed = true;
-                Some(Gesture::Quarantine(report.sender))
+                Some(Gesture::Quarantine(who))
             } else if filed && !input::in_flight(Some(obs)) && obs.orders.is_empty() {
                 // Once the report is filed, cover any missing shipment.
                 obs.scenario_item_progress
@@ -389,7 +398,7 @@ fn both_flood_routes_allow_crew_and_commander_to_recover() {
 
 #[test]
 #[ignore = "offline full mission playthrough"]
-fn compare_the_claim_to_direct_observation_or_lose_the_station() {
+fn check_deliveries_against_the_gauges_or_lose_the_station() {
     trial("station_receipts_681", false, false);
     for id in ["station_receipts_654", "station_receipts_693"] {
         trial(id, false, true);
@@ -401,45 +410,6 @@ fn compare_the_claim_to_direct_observation_or_lose_the_station() {
 #[ignore = "offline full mission playthrough"]
 fn guided_first_trip_uses_all_five_manual_steps() {
     trial("first_supply", true, true);
-}
-
-#[test]
-fn lack_of_sight_does_not_contradict_a_radio_alert() {
-    use thaw_protocol::{FaunaKind, MessagePayload, SeatRadioMessage};
-    let mut config = Campaign::default();
-    assert!(config.select("station_receipts_654"));
-    let mut host = Host::new(config, 1, LinkQueue::default()).unwrap();
-    host.hello();
-    host.publish();
-    let mut obs = host
-        .link
-        .drain()
-        .into_iter()
-        .find_map(|part| {
-            if let LinkEvent::Message(msg) = part
-                && let Server::View(v) = *msg
-            {
-                Some(v.obs)
-            } else {
-                None
-            }
-        })
-        .unwrap();
-    let zone = obs.world[0].zone_id.unwrap();
-    obs.radio.push(SeatRadioMessage {
-        sender: 1,
-        tick: obs.tick,
-        received_tick: obs.tick,
-        payload: serde_json::json!(MessagePayload::FaunaAlert {
-            zone_id: zone,
-            fauna_type: FaunaKind::Leviathan
-        }),
-    });
-    assert!(super::guide::conflict(&obs).is_some());
-    obs.world[0].has_leviathan = Some(true);
-    assert!(super::guide::conflict(&obs).is_none());
-    obs.world.clear();
-    assert!(super::guide::conflict(&obs).is_none());
 }
 
 #[test]

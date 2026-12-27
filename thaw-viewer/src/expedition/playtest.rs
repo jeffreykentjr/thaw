@@ -10,7 +10,7 @@
 //! reference player, sitting down at this desk with the same trips already
 //! under way, would give a command (`Mind::plan` with `Style::REFERENCE`).
 //! That needs a scientist who is free, and one of: a leviathan to answer, a
-//! report that contradicts what the crew can see, a repair or a field control
+//! delivery that lowered a reserve, a repair or a field control
 //! on offer, cargo to move along, a mission goal nobody is working on, or a
 //! reserve that will fall below the low warning before the shift ends even
 //! with the trips under way. Topping up a safe reserve doesn't count. A dead
@@ -1076,7 +1076,7 @@ impl Mind {
     fn learn(&mut self, seen: &Seen) {
         let obs = seen.obs;
         let now = Lane::ALL.map(|l| seen.tank(l).0);
-        if seen.kind == "conflicting_reports" {
+        if matches!(seen.kind, "conflicting_reports" | "station_receipts") {
             self.warning = self.warning.or_else(|| guide::warning(obs));
         }
         if let Some(before) = self.tank {
@@ -1950,6 +1950,23 @@ impl Mind {
         (guide::missing(obs, "FuelRod") || extra).then(|| supply("power"))
     }
 
+    /// Who to isolate on The other channel. A delivery that lowered a reserve
+    /// is the evidence, from the player's own log and gauges. The first-warning
+    /// player takes the first call as proof.
+    fn suspect(&self, seen: &Seen, style: &Style) -> Option<u32> {
+        if seen.kind != "station_receipts" {
+            return None;
+        }
+        let filed = |id: &u32| seen.record.filings.iter().any(|(who, _)| who == id);
+        if style.name == "first-warning" {
+            return self.warning.filter(|id| !filed(id));
+        }
+        (seen.record.doubts.iter())
+            .filter(|d| matches!(d.what, super::record::Doubted::Delivery { .. }))
+            .map(|d| d.about)
+            .find(|id| !filed(id))
+    }
+
     fn plan(&self, seen: &Seen, style: &Style) -> Option<Step> {
         let obs = seen.obs;
         let me = obs.agent.id;
@@ -2029,15 +2046,11 @@ impl Mind {
             }
         }
         if style.skip != Some(Idea::Quarantine)
-            && let Some(alert) = guide::conflict(obs)
-            && !seen
-                .record
-                .filings
-                .iter()
-                .any(|(id, tick)| *id == alert.sender && *tick >= alert.sent)
+            && !(obs.controlled_scientists.iter()).any(|c| c.action == "quarantine")
+            && let Some(suspect) = self.suspect(seen, style)
         {
             let filing = |k: u32| {
-                k != alert.sender
+                k != suspect
                     && seen.zone_of(k) == Some(seen.home())
                     && (k != me
                         || obs
@@ -2045,10 +2058,14 @@ impl Mind {
                             .can_quarantine
                             .as_ref()
                             .and_then(|q| q["targets"].as_array())
-                            .is_some_and(|t| t.iter().any(|v| v == alert.sender)))
+                            .is_some_and(|t| t.iter().any(|v| v == suspect)))
             };
-            if let Some(&k) = free.iter().find(|k| filing(**k)) {
-                return act(k, Some(Gesture::Quarantine(alert.sender)), job_of(k));
+            // Anyone at the station will do. The order they were on can wait.
+            let here = (obs.controlled_scientists.iter().map(|c| c.scientist))
+                .filter(|k| filing(*k))
+                .min_by_key(|k| (!free.contains(k), *k != me));
+            if let Some(k) = here {
+                return act(k, Some(Gesture::Quarantine(suspect)), job_of(k));
             }
         }
         // Nobody stays in the green once it has begun to turn them, or stands
@@ -4201,6 +4218,72 @@ mod tests {
         }
     }
 
+    /// Late in the campaign Hard still takes an expert. A competent player
+    /// loses some of these shifts, and the same player is safe on Standard.
+    #[test]
+    #[ignore = "full mission playthroughs"]
+    fn hard_stays_hard_late_in_the_campaign() {
+        const SHIFTS: u64 = 10;
+        for id in ["cut_road", "three_signals", "send_home"] {
+            let wins = |player: &str, level: Difficulty| {
+                let seeds = 1..=SHIFTS;
+                seeds
+                    .filter(|&seed| {
+                        let mut c = case(id, player, None);
+                        (c.config.difficulty, c.seed) = (level, seed);
+                        run(&c).unwrap()["outcome"] == "win"
+                    })
+                    .count() as u64
+            };
+            assert_eq!(wins("expert", Difficulty::Hard), SHIFTS, "{id}");
+            assert_eq!(wins("competent", Difficulty::Standard), SHIFTS, "{id}");
+            let hard = wins("competent", Difficulty::Hard);
+            assert!((1..SHIFTS).contains(&hard), "{id}: {hard} of {SHIFTS}");
+        }
+    }
+
+    /// Hauling ore all season leaves Kepler short of power, so choosing what to
+    /// stock keeps Nansen going much longer.
+    #[test]
+    #[ignore = "full mission playthroughs"]
+    fn one_repeating_order_does_not_hold_the_long_watch() {
+        let watch = |player: &str, level: Difficulty| {
+            let mut total = 0;
+            for seed in 1..=4 {
+                let mut c = case("long_watch_412", player, None);
+                (c.config.difficulty, c.seed) = (level, seed);
+                total += run(&c).unwrap()["end_tick"].as_u64().unwrap();
+            }
+            total
+        };
+        for level in Difficulty::ALL {
+            let line = watch("line-heat", level);
+            let expert = watch("expert", level);
+            assert!(expert * 10 > line * 13, "{level:?}: {expert} and {line}");
+            let competent = watch("competent", level);
+            assert!(competent > line && competent < expert, "{level:?}");
+        }
+    }
+
+    /// Quick digging and slow bench work: a first-time player usually gets the
+    /// Calm order in, and nobody does who carries and processes alone.
+    #[test]
+    #[ignore = "full mission playthroughs"]
+    fn calm_on_the_cut_road_forgives_slow_hands_but_not_working_alone() {
+        let wins = |player: &str| {
+            let seeds = 70_001..=70_030;
+            seeds
+                .filter(|&seed| {
+                    let mut c = case("cut_road", player, None);
+                    (c.config.difficulty, c.seed) = (Difficulty::Calm, seed);
+                    run(&c).unwrap()["outcome"] == "win"
+                })
+                .count()
+        };
+        assert!(wins("novice") > 15);
+        assert_eq!(wins("skip-idea"), 0);
+    }
+
     /// Each branch wins on its own terms. Never choosing loses, and so does a
     /// trail nobody opens.
     #[test]
@@ -4413,3 +4496,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod through;

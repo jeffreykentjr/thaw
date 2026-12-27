@@ -239,6 +239,51 @@ fn edge_for(width: f32) -> f32 {
     }
 }
 
+/// Where the corner panels and the command bar can reach during a shift, in
+/// window pixels (y down). The crew panel is given room for a long message,
+/// its reply and a warning.
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+pub(crate) fn overview_panels(window: Vec2) -> [Rect; 4] {
+    let scale = crate::ui::widgets::ui_scale_for(window.y);
+    let size = window / scale;
+    let compact = compact_for(size);
+    let e = edge_for(size.x);
+    let bar = super::controls::FIELD_BAR_WIDTH;
+    let crew = if compact {
+        COMMS_WIDTH_COMPACT
+    } else {
+        RADIO_WIDTH
+    };
+    let floor = size.y - over_keys(over_bar(size, compact), true, e, 0.);
+    let (who, station) = if compact {
+        (278., 278.)
+    } else {
+        (WHO_WIDTH, RESERVES_WIDTH)
+    };
+    [
+        Rect::new(0., 0., e + who, e + 150.),
+        Rect::new(size.x - e - station, 0., size.x, e + 310.),
+        Rect::new(0., floor - 250., e + crew, size.y),
+        Rect::new(
+            (size.x - bar) / 2.,
+            size.y - e - 60.,
+            (size.x + bar) / 2.,
+            size.y,
+        ),
+    ]
+    .map(|r| Rect::from_corners(r.min * scale, r.max * scale))
+}
+
+/// The local game's crew panel, outside the compact layout.
+const RADIO_WIDTH: f32 = 356.0;
+
+/// A tall, narrow window can fit the full radio but leave too little
+/// space beside it for the centered command bar.
+fn over_bar(size: Vec2, compact: bool) -> bool {
+    let bar = super::controls::FIELD_BAR_WIDTH;
+    compact || size.x < bar + 2.0 * (edge_for(size.x) + RADIO_WIDTH + space::MD)
+}
+
 pub(crate) fn sidebar_covers(cursor: Vec2, window: &Window, computed: &ComputedNode) -> bool {
     // Sizes in window pixels: physical over the window's scale factor.
     let s = 1.0 / window.scale_factor().max(0.1);
@@ -623,12 +668,7 @@ fn layout_hud(
     }
     let e = edge_for(size.x);
     let top = if compact { e } else { space::EDGE_TOP };
-    // A tall, narrow window can fit the full radio but leave too little
-    // space beside it for the centered command bar.
-    let radio_width = 356.0;
-    let stack_over_keys = compact
-        || (local
-            && size.x < super::controls::FIELD_BAR_WIDTH + 2.0 * (e + radio_width + space::MD));
+    let stack_over_keys = compact || (local && over_bar(size, compact));
     for (slot, mut node) in &mut slots {
         match slot {
             Slot::Who => {
@@ -680,7 +720,7 @@ fn layout_hud(
                 node.left = Val::Px(e);
                 node.bottom = Val::Px(over_keys(stack_over_keys, keys, e, key_height));
                 node.width = Val::Px(if local && !compact {
-                    radio_width
+                    RADIO_WIDTH
                 } else if compact {
                     COMMS_WIDTH_COMPACT
                 } else {

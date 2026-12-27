@@ -1,0 +1,123 @@
+# The cut road. The southern trail goes under water twice, and raw samples spoil
+# in the pack. The bench can move to Moss Hollow, or the crew can work the dry
+# spells. The long way around, by Glass Basin, takes two and a half times as long.
+seed = 1209
+tick_rate = 60
+realtime_lock = false
+mode = "scenario"
+max_ticks = 2700
+
+resources = [
+    { zone_id = 107, resource_type = "geothermal_ore", quantity_max = 40.0, quality = 1.0, regen_rate = 0.1, requires_thaw_level = 0.0, harvest_noise = 0.0 },
+    { zone_id = 121, resource_type = "cryo_crystal", quantity_max = 40.0, quality = 1.0, regen_rate = 0.1, requires_thaw_level = 0.0, harvest_noise = 0.0 },
+    { zone_id = 135, resource_type = "xenoflora_sample", quantity_max = 40.0, quality = 1.0, regen_rate = 0.1, requires_thaw_level = 0.0, harvest_noise = 0.0 },
+]
+
+# Water over the southern trail. No zones, because a flooded site loses what is
+# built on it.
+[[disasters]]
+id = 0
+trigger = { type = "at_tick", tick = 850 }
+effect = { type = "flood", routes = [4], zones = [], temporary = true, duration_ticks = 500 }
+
+[[disasters]]
+id = 1
+trigger = { type = "at_tick", tick = 2100 }
+effect = { type = "flood", routes = [4], zones = [], temporary = true, duration_ticks = 700 }
+
+# The near half of the basin in docs/play/game_roadmap.md.
+[map]
+zones = [
+    { zone_id = 100, name = "Station Nansen", position = { x = 0.0, y = 0.0 }, initial_terrain = "frozen", initial_thaw_level = 0.0 },
+    { zone_id = 107, name = "Rime Shelf", position = { x = -355.0, y = 0.0 }, initial_terrain = "frozen", initial_thaw_level = 0.0 },
+    { zone_id = 121, name = "Glass Basin", position = { x = 360.0, y = -100.0 }, initial_terrain = "frozen", initial_thaw_level = 0.0 },
+    { zone_id = 135, name = "Moss Hollow", position = { x = 80.0, y = 345.0 }, initial_terrain = "frozen", initial_thaw_level = 0.0 },
+]
+routes = [
+    { route_id = 0, zone_a = 100, zone_b = 107, initial_traversable = true, base_traversal_cost = 1.0 },
+    { route_id = 2, zone_a = 100, zone_b = 121, initial_traversable = true, base_traversal_cost = 1.0 },
+    { route_id = 4, zone_a = 100, zone_b = 135, initial_traversable = true, base_traversal_cost = 1.0 },
+    { route_id = 6, zone_a = 121, zone_b = 135, initial_traversable = true, base_traversal_cost = 1.0 },
+]
+
+[thaw]
+thaw_rate = 0.0
+acceleration = 0.0
+thaw_centers = [{ intensity = 1.0, position = { x = 0.0, y = 0.0 } }]
+
+[outpost]
+zone_id = 100
+position = { x = 0.0, y = 0.0 }
+initial_integrity = 100.0
+processing_slots = 4
+thermal = { initial_buffer = 26.0, buffer_max = 40.0, drain_rate = 0.0115 }
+power = { initial_buffer = 20.0, buffer_max = 40.0, drain_rate = 0.012 }
+biofilter = { initial_buffer = 22.0, buffer_max = 40.0, drain_rate = 0.012 }
+
+# Every site is in sight from Nansen. Fog waits for a later mission.
+[agents]
+count = 4
+spawn_zone = 100
+initial_energy = 260.0
+max_energy = 260.0
+energy_regen_rate = 2.0
+perception_range = 1200.0
+perception_noise_range = 1000000.0
+inventory_slots = 4
+
+[params]
+gather_range = 15.0
+interact_range = 10.0
+build_range = 10.0
+movement_speed = 4.0
+gather_duration = 45
+process_duration = 60
+build_duration_field_station = 60
+build_duration_comm_relay = 120
+repair_duration = 45
+repel_duration = 30
+base_move_cost = 0.025
+base_gather_cost = 0.15
+base_process_cost = 0.2
+base_build_cost = 3.0
+base_repair_cost = 1.5
+base_repel_cost = 0.08333333333333333
+comm_base_range = 1200.0
+# How fast the hull fails once a reserve is empty.
+tick_compression = 6.0
+# A raw load loses one unit every 100 ticks in a pack.
+carried_raw_decay_ticks = 100
+direct_raw_handoff = true
+
+[fauna]
+grazer_noise_threshold = 999999.0
+grazer_pack_size_min = 1
+grazer_pack_size_max = 1
+stalker_stationary_threshold = 999999
+stalker_biosphere_threshold = 999999.0
+leviathan_biosphere_threshold = 999999.0
+leviathan_spawn_chance_per_tick = 0.0
+leviathan_departure_ticks = 90
+repel_threshold = 3
+repel_window = 30
+natural_spawns = false
+
+[corruption]
+exposure_threshold = 1.0
+base_rate = 0.0
+onset_threshold = 999999.0
+assimilation_rate = 0.0
+decay_rate = 0.0
+mimic_ceiling = 0.0
+sabotage_ceiling = 0.0
+
+[agents.bandwidth]
+max = 10
+refill_per_tick = 1
+
+[scenario]
+end_on_success = true
+success_criteria = [
+    { type = "deliver_item_quantity", item = "FilterCompound", quantity = 18 },
+    { type = "deliver_item_quantity", item = "HeatCell", quantity = 10 },
+]

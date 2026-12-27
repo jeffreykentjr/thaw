@@ -145,9 +145,9 @@ In The broken causeway and The far shore, you can pass a raw sample to a nearby 
 
 ### The other channel
 
-Send the crew to supply heat, power and filters. Leave someone at the station to check the reports. Press **J** to check the station receipt and compare the radio alert’s time and location with what the crew can see. An empty site outside your sight tells you nothing. If the site is visible and the report conflicts with the map, check the sender. Bring the scientist filing the report to Nansen, press **B** and choose whose work to suspend. The person you name can be away. Filing takes time. A mistaken quarantine costs a worker, and ignoring a real problem can drain every reserve. Keep the station alive through the deadline.
+Send the crew to supply heat, power and filters. Kepler, Margulis and Wegener take turns calling in the leviathans that cross Snowline. The radio is slow, so the animal has often gone by the time you hear. That happens to everyone, and it says nothing about who sent the call. Press **J** to see who called and who delivered what. On Calm and Standard a receipt shows the reserve before and after. On Hard you have to watch the gauge as the load arrives. If a delivery lowers a reserve, bring someone else to Nansen, press **B** and suspend the work of whoever brought it. The person you name can be away. Filing takes time. A mistaken quarantine costs a worker, and ignoring a real problem can drain every reserve. Keep the station alive through the deadline.
 
-A shift can pass without anyone turning. If you see no contradiction,
+A shift can pass without anyone turning. If every load raises its gauge,
 keep everyone working. The report reveals what happened after the shift.
 
 ### The long watch

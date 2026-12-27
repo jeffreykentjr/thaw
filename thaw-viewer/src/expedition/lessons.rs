@@ -623,11 +623,8 @@ static LESSONS: &[Lesson] = &[
         zone: nowhere,
         // A crew that listens also reports animals. Those reports only go stale.
         when: |c| {
-            c.obs.is_some_and(|o| match c.kind {
-                "conflicting_reports" => super::guide::warning(o).is_some(),
-                "station_receipts" => super::guide::conflict(o).is_some(),
-                _ => false,
-            })
+            matches!(c.kind, "conflicting_reports" | "station_receipts")
+                && c.obs.is_some_and(|o| super::guide::warning(o).is_some())
         },
         done: |c, _| c.evidence_open,
         past: never,
@@ -1631,6 +1628,10 @@ mod tests {
         assert!(!prompts("field_emergency"));
         assert!(!prompts("three_signals"));
         assert!(prompts("conflicting_reports"));
+        assert!(prompts("station_receipts"));
+        // A true call is as good a reason to look at the deliveries.
+        w.obs.world[0].has_leviathan = Some(true);
+        let prompts = |kind| (lesson(LessonId::Evidence).when)(&Ctx { kind, ..w.ctx() });
         assert!(prompts("station_receipts"));
     }
 

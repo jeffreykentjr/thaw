@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-18.
+Last updated: 2026-12-27.
 
 Thaw is a research benchmark first. The simulator, the Python harness, the
 viewer and the episode library are usable today, and the desktop game is
@@ -18,8 +18,9 @@ released.
   (`episodes/README.md`).
 - The native and browser viewer, the human seat, and the offline desktop
   expedition (`thaw-viewer/README.md`).
-- The desktop game 0.1.0 is released for Linux and macOS through GitHub
-  Releases and Homebrew (`docs/release/desktop.md`).
+- The desktop game is released for Linux and macOS through GitHub Releases,
+  Homebrew and itch.io, with an experimental Windows build
+  (`docs/release/desktop.md`).
 
 ## Priorities
 
@@ -36,7 +37,7 @@ released.
 
 - A full human Training episode by a new player has not been completed.
 - The viewer's comparison mode and sidecar are native only.
-- Windows is not supported yet.
+- The Windows build has not been confirmed by a player.
 - Older paid runs used simulator binaries from before later fixes; each run's
   README records the build it used.
 

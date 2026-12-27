@@ -152,6 +152,7 @@ def test_success_preserves_packages_and_requires_complete_indexes(runner, packag
     assert len(calls) == 2
     assert "APT::Update::Error-Mode=any" in calls[0]
     for call in calls:
+        assert "DPkg::Lock::Timeout=300" in call
         assert "Acquire::Retries=2" in call
         assert "Acquire::http::Timeout=30" in call
         assert "Acquire::https::Timeout=30" in call

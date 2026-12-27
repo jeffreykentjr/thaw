@@ -538,7 +538,10 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
     w[5u] += (w[GRAVEL] * 0.5 + w[VENT]) * moss_patch;
     w[GRAVEL] *= 1.0 - moss_patch * 0.5;
     w[VENT] *= 1.0 - moss_patch;
-    let tread = 1.0 - smoothstep(2.8, 4.5, route_d);
+    // From far out a trail narrows to a pixel or two of tan on bright snow.
+    // A wide map can draw it broader there.
+    let broad = terrain.look.drift.w * (1.0 - persp) * smoothstep(1.0, 2.0, fw);
+    let tread = 1.0 - smoothstep(2.8 + broad, 4.5 + broad, route_d);
     let shoulder = smoothstep(3.3, 5.2, route_d) * (1.0 - smoothstep(7.5, 11.5, route_d));
     paint(&w, GRAVEL, tread * terrain.look.route.x);
     paint(&w, GRAVEL, shoulder * terrain.look.route.y * (0.4 + macro_b.x));
@@ -874,6 +877,10 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
         let wrapped = saturate((n_dot_l + wrap) / (1.0 + wrap)) - saturate(n_dot_l);
         out.color += vec4<f32>(base * sun * wrapped * mix(0.1, 1.0, shadow) / PI * snow, 0.0);
     }
+    // Snow in the sun can keep its own cool white under a warm key.
+    out.color = vec4<f32>(mix(out.color.rgb,
+        dot(out.color.rgb, luma) * vec3<f32>(0.9, 1.0, 1.08),
+        snow * sunlit * terrain.look.drift.z), out.color.a);
     // Snow out of direct light takes the shadow token's hue and saturation
     // at its own luminance (lifted a little); rock and ground keep theirs.
     let token = terrain.look.snow_shadow.rgb;

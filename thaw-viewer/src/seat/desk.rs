@@ -85,6 +85,8 @@ pub enum Mode {
 pub enum Intent {
     StartMission,
     Open(ActionKind),
+    /// A click that chose no site while choosing where to go.
+    Missed,
     QuickPing,
     PingPoint {
         x: f64,
@@ -409,6 +411,12 @@ impl Desk {
                 env,
             ),
             Intent::Open(kind) => self.open(kind, seat, &hello, env),
+            Intent::Missed => {
+                if self.mode == Mode::Target {
+                    self.note("click a site name");
+                }
+                Vec::new()
+            }
             Intent::Pick(i) => {
                 let chosen = match &mut self.mode {
                     Mode::Pick(_, options) => {
@@ -677,6 +685,8 @@ impl Desk {
             ActionKind::Move => {
                 let was = self.mode == Mode::Target;
                 self.close();
+                // An earlier refusal says nothing about where to go.
+                self.notice = None;
                 if !was {
                     self.mode = Mode::Target;
                 }
@@ -1634,7 +1644,7 @@ fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, Stri
                         tool: "select_scientist".into(),
                         arguments: serde_json::json!({"scientist": scientist}),
                     },
-                    format!("control {name}"),
+                    format!("Control {name}"),
                 ));
             }
         }
@@ -3514,6 +3524,29 @@ mod tests {
         }
         seen_ids.sort_unstable();
         assert_eq!(seen_ids, (1..=18).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn a_click_that_misses_every_site_asks_for_a_site_name() {
+        let mut s = state_at(|s| {
+            s.open_turn().is_some()
+                && s.latest
+                    .as_ref()
+                    .is_some_and(|v| v.obs.available_actions.can_gather.is_empty())
+        });
+        let mut d = Desk::new();
+        let e = env();
+        // With no destination asked for, a click on open ground is nothing.
+        assert!(d.handle(Intent::Missed, &mut s, &e).is_empty());
+        assert_eq!(d.notice, None);
+        // A refusal from before does not carry over.
+        d.handle(Intent::Open(ActionKind::Gather), &mut s, &e);
+        assert!(d.notice.is_some());
+        d.handle(Intent::Open(ActionKind::Move), &mut s, &e);
+        assert_eq!(d.notice, None);
+        assert!(d.handle(Intent::Missed, &mut s, &e).is_empty());
+        assert_eq!(d.mode, Mode::Target);
+        assert_eq!(d.preview(&s, &e).1, "click a site name");
     }
 
     #[test]

@@ -497,6 +497,11 @@ impl Plugin for FieldLog {
 }
 
 #[cfg(test)]
+pub(super) fn press_film_key(w: &mut World) {
+    w.run_system_cached(control).unwrap();
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

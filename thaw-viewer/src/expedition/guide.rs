@@ -6,11 +6,13 @@ pub(super) struct Alert {
     pub sender: u32,
     pub zone: u32,
     pub sent: u64,
+    heard: u64,
     seen: Option<bool>,
 }
 
-fn latest_alert(obs: &SeatObservation) -> Option<Alert> {
-    obs.radio.iter().rev().find_map(|message| {
+/// Every sighting that has come in, the newest first.
+fn alerts(obs: &SeatObservation) -> impl Iterator<Item = Alert> + '_ {
+    obs.radio.iter().rev().filter_map(|message| {
         let MessagePayload::FaunaAlert {
             zone_id,
             fauna_type: FaunaKind::Leviathan,
@@ -27,12 +29,17 @@ fn latest_alert(obs: &SeatObservation) -> Option<Alert> {
             sender: message.sender,
             zone: zone_id,
             sent: message.tick,
+            heard: message.received_tick,
             seen,
         })
     })
 }
 
-/// In Conflicting reports the only companion messages are sightings.
+fn latest_alert(obs: &SeatObservation) -> Option<Alert> {
+    alerts(obs).next()
+}
+
+/// Where sightings come in late, the only crew messages are sightings.
 /// A garbled transmission is just as much reason to open the log.
 pub(super) fn warning(obs: &SeatObservation) -> Option<u32> {
     obs.radio.iter().find_map(|m| {
@@ -43,10 +50,6 @@ pub(super) fn warning(obs: &SeatObservation) -> Option<u32> {
         )
         .then_some(m.sender)
     })
-}
-
-pub(super) fn conflict(obs: &SeatObservation) -> Option<Alert> {
-    latest_alert(obs).filter(|a| a.seen == Some(false))
 }
 
 use super::Expedition;
@@ -171,6 +174,29 @@ fn sighting(alert: &Alert, ep: &SeatEpisode) -> String {
     format!("{name} reported a leviathan at {}.", site(ep, alert.zone))
 }
 
+/// The last call from each of the crew, in the order they came in, then
+/// whether anything is over the newest one's site now.
+fn calls(obs: &SeatObservation, ep: &SeatEpisode, at: impl Fn(u64) -> String) -> Vec<String> {
+    let mut last: Vec<Alert> = Vec::new();
+    for alert in alerts(obs) {
+        if last.iter().all(|a| a.sender != alert.sender) {
+            last.push(alert);
+        }
+    }
+    let now = last.first().map(|a| {
+        let place = site(ep, a.zone);
+        match a.seen {
+            Some(true) => format!("Leviathan in sight at {place} now."),
+            Some(false) => format!("None in sight at {place} now. Calls arrive late."),
+            None => format!("{place} is outside the crew’s sight."),
+        }
+    });
+    (last.iter().rev())
+        .map(|a| format!("{}    {}", at(a.sent), sighting(a, ep)))
+        .chain(now)
+        .collect()
+}
+
 impl Expedition {
     /// Use only the current seat and delivered radio. A missing observation
     /// and a clear reading have different meanings on a fogged map.
@@ -218,15 +244,21 @@ impl Expedition {
                 if let (Some(before), Some(after)) = (r.buffer_before, r.buffer_after) {
                     lines.push(format!(
                         "{} reserve     {before:.1} to {after:.1}",
-                        crate::seat::state::resource_words(&r.subsystem)
+                        match r.subsystem.as_str() {
+                            "thermal" => "Heat",
+                            "biofilter" => "Filter",
+                            _ => "Power",
+                        }
                     ));
-                } else if self.settings.kind() == "conflicting_reports" {
+                } else {
                     lines.push("Watch the gauge when a load arrives.".into());
                 }
             } else {
                 lines.push("No deliveries recorded yet.".into());
             }
-            if let Some(alert) = latest_alert(obs) {
+            if self.settings.kind() == "station_receipts" {
+                lines.extend(calls(obs, ep, at));
+            } else if let Some(alert) = latest_alert(obs) {
                 let place = site(ep, alert.zone);
                 let finding = match alert.seen {
                     Some(false) => format!("No leviathan in sight at {place}."),
@@ -290,13 +322,15 @@ fn filing(obs: &SeatObservation) -> bool {
             .is_some_and(|o| o["action_executed"]["action_type"] == "quarantine")
 }
 
-fn radio(
+/// How long a call or a delivery stays on the guide line, in ticks.
+const CALL_SHOWS: u64 = 90;
+
+pub(super) fn radio(
     seat: &SeatRes,
     exp: &Expedition,
     obs: &SeatObservation,
     ep: &SeatEpisode,
 ) -> Option<String> {
-    let pace = exp.settings.pace() as f32;
     if filing(obs) {
         return Some("Filing the quarantine. Stay at Nansen until the station confirms it.".into());
     }
@@ -358,45 +392,31 @@ fn radio(
             "Help Margulis fill the filter order with O. Check each delivery with J.".into(),
         );
     }
-    if let Some(c) = conflict(obs) {
-        let name = seat.name(c.sender);
-        let sent = words::mission_clock(c.sent as f64, pace);
-        if exp
-            .record
-            .filings
-            .iter()
-            .any(|&(id, tick)| id == c.sender && tick >= c.sent)
-        {
-            return Some(format!(
-                "{name} was isolated after the {sent} alert. Watch the reserves. Hold F to advance."
-            ));
-        }
-        let action = if obs.agent.zone == Some(ep.outpost.zone_id) {
-            "J checks evidence. B opens quarantine."
+    let isolated = (obs.quarantined_until.iter().flatten())
+        .find(|q| q.until_tick.is_some_and(|until| until > obs.tick));
+    if let Some(q) = isolated {
+        return Some(format!(
+            "{} is isolated and can't work. Cover their runs, and keep checking deliveries with J.",
+            seat.name(q.agent_id)
+        ));
+    }
+    // A new call or a new delivery comes before the standing advice.
+    let fresh = |tick: u64| obs.tick < tick + CALL_SHOWS;
+    if let Some(call) = latest_alert(obs).filter(|c| fresh(c.heard)) {
+        let call = sighting(&call, ep);
+        return Some(format!(
+            "{call} Calls arrive late. Check deliveries with J."
+        ));
+    }
+    let delivered = (obs.station_log.iter().flatten()).any(|g| fresh(g.tick));
+    (delivered || !missing(obs, "FuelRod")).then(|| {
+        let file = if obs.agent.zone == Some(ep.outpost.zone_id) {
+            "press B to isolate whoever brought it"
         } else {
-            "Use Tab to reach someone at Nansen."
+            "go to Nansen and isolate whoever brought it"
         };
-        return Some(format!(
-            "{sent}   {name} reported a leviathan at {}. None in sight there now. {action}",
-            site(ep, c.zone)
-        ));
-    }
-    if !missing(obs, "FuelRod") {
-        let note = obs
-            .station_log
-            .iter()
-            .flatten()
-            .last()
-            .map(|g| {
-                let at = words::mission_clock(g.tick as f64, pace);
-                format!("{at}   {} delivered fuel. ", seat.name(g.agent_id))
-            })
-            .unwrap_or_default();
-        return Some(format!(
-            "{note}Check reports with J. Keep Nansen running to 0:00."
-        ));
-    }
-    None
+        format!("Check each delivery with J. If a load lowers a gauge, {file}.")
+    })
 }
 
 /// Where a leviathan is in sight.
@@ -1359,9 +1379,19 @@ fn held_up(
     }
     let reason = match reason.trim_end_matches('.') {
         "conversion changed" => "The furnace switched recipes. Check the pack before restarting",
+        "all processing slots occupied" => "Both processing lines were busy",
         reason => reason,
     };
-    Some(format!("{name}'s order stopped. {reason}."))
+    let mut letters = reason.chars();
+    let first: String = letters
+        .next()
+        .into_iter()
+        .flat_map(char::to_uppercase)
+        .collect();
+    Some(format!(
+        "{name}'s order stopped. {first}{}.",
+        letters.as_str()
+    ))
 }
 
 /// New stock on the second bank is useful even during dormancy. Only
@@ -2114,6 +2144,7 @@ mod tests {
             sender: 3,
             zone: ep.zones[0].zone_id,
             sent: 1860,
+            heard: 1905,
             seen: None,
         };
         assert_eq!(evidence_time(warning.sent, 30.), "1:02 elapsed");

@@ -33,7 +33,10 @@ pub(super) const OUTSIDE: u32 = 12;
 pub(super) const FINISH_TRIP: u32 = 13;
 /// An order given while an isolation is being filed starts once it is filed.
 pub(super) const FILE_FIRST: u32 = 14;
-pub(super) const RULES: u32 = FILE_FIRST;
+/// On The other channel the crew take turns reporting the leviathans they see.
+/// Everywhere, a supply order waits for a busy bench instead of giving up.
+pub(super) const TAKE_TURNS: u32 = 15;
+pub(super) const RULES: u32 = TAKE_TURNS;
 /// Below this share of its tank a reserve is low, as on the station panel.
 const LOW: f32 = 0.25;
 

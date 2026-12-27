@@ -1,0 +1,11 @@
+# The longer shift on the clock leaves time to plan the first trip.
+max_ticks = 2510
+
+[outpost]
+thermal = { initial_buffer = 27.0, drain_rate = 0.016 }
+biofilter = { drain_rate = 0.016 }
+
+[extraction]
+extraction_tick = 2510
+required_heat_cells = 16
+required_fuel_rods = 16
