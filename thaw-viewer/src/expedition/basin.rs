@@ -58,6 +58,16 @@ pub(super) fn cut_off(
         .find(|&loads| obs.tick + round_trip + u64::from(work) * loads as u64 > *shut)
 }
 
+/// The supply runs that can't come home as they are: one whose trail nobody
+/// has opened, then a filter run that snow would catch.
+pub(super) fn shut_runs(open: [bool; 2], snow: Option<usize>) -> Vec<(&'static str, usize)> {
+    let [glass, moss] = open.map(|open| (!open).then_some(0));
+    [("power", glass), ("biofilter", moss.or(snow))]
+        .into_iter()
+        .filter_map(|(lane, loads)| Some((lane, loads?)))
+        .collect()
+}
+
 pub fn remember(open: &mut [bool; 2], o: &Observation) {
     for (i, (route, switch)) in [(GLASS_TRAIL, 41), (MOSS_TRAIL, 42)]
         .into_iter()

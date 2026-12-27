@@ -158,6 +158,9 @@ fn pair() -> Node {
     }
 }
 
+/// How wide the pause menu is.
+pub const MENU_WIDTH: f32 = 615.;
+
 fn instrument(
     parent: &mut ChildSpawnerCommands,
     kit: &UiKit,
@@ -174,7 +177,7 @@ fn instrument(
                 position_type: PositionType::Absolute,
                 left: Val::ZERO,
                 height: Val::Percent(100.),
-                width: Val::Px(615.),
+                width: Val::Px(MENU_WIDTH),
                 max_width: Val::Percent(100.),
                 ..default()
             },
@@ -547,12 +550,15 @@ fn summary(seat: &SeatRes, campaign: &super::Campaign, expanded: bool) -> String
             .collect::<Vec<_>>()
             .join("    ");
         let tanks = &view.obs.base.subsystems;
+        let full = |r: &thaw_protocol::seat::SeatSubsystem| {
+            100. * r.buffer / r.buffer_max.max(f64::EPSILON)
+        };
         lines.push(format!("Hold    {totals}"));
         lines.push(format!(
-            "Reserves    Heat {:.1}    Power {:.1}    Filters {:.1}    Integrity {:.0}%",
-            tanks.thermal.buffer,
-            tanks.power.buffer,
-            tanks.biofilter.buffer,
+            "Reserves    Heat {:.0}%    Power {:.0}%    Filter {:.0}%    Integrity {:.0}%",
+            full(&tanks.thermal),
+            full(&tanks.power),
+            full(&tanks.biofilter),
             view.obs.base.integrity
         ));
         if end.outcome != "win" {
@@ -705,6 +711,7 @@ fn hint(mut commands: Commands, kit: UiKit) {
             },
             BackgroundColor(Color::srgba(0.025, 0.075, 0.11, 0.93)),
             GlobalZIndex(25),
+            crate::intent::KeepClear,
             Hint,
         ))
         .with_children(|p| {
@@ -770,6 +777,15 @@ fn objective(c: &super::Campaign) -> String {
             clock(drained - first)
         );
     }
+    // What the mission file asks for of an item.
+    let owed = |item: &str| {
+        let config: toml::Table = c.mission().text(c.level()).ok()?.parse().ok()?;
+        let goals = config["scenario"]["success_criteria"].as_array()?;
+        let goal = goals
+            .iter()
+            .find(|g| g.get("item").and_then(toml::Value::as_str) == Some(item))?;
+        goal.get("quantity")?.as_integer()
+    };
     if c.kind() == "cut_road"
         && let [(_, first, drained), (_, second, _)] = c.closures()[..]
     {
@@ -777,19 +793,8 @@ fn objective(c: &super::Campaign) -> String {
             let left = crate::ui::words::time_left(tick as f64, c.length(), c.pace() as f32);
             left.unwrap_or_default().replace(" left", "")
         };
-        if let Ok(text) = c.mission().text(c.level())
-            && let Ok(config) = text.parse::<toml::Table>()
-            && let Some(goals) = config["scenario"]["success_criteria"].as_array()
-        {
-            let owed = |item: &str| {
-                goals
-                    .iter()
-                    .find(|g| g["item"].as_str() == Some(item))
-                    .and_then(|g| g["quantity"].as_integer())
-            };
-            if let (Some(filters), Some(heat)) = (owed("FilterCompound"), owed("HeatCell")) {
-                told = told.replace("Nansen is short of filters, and the samples for them spoil in the pack.", &format!("Deliver {filters} filters and {heat} heat cells. The samples spoil in your pack."));
-            }
+        if let (Some(filters), Some(heat)) = (owed("FilterCompound"), owed("HeatCell")) {
+            told = told.replace("Nansen is short of filters, and the samples for them spoil in the pack.", &format!("Deliver {filters} filters and {heat} heat cells. The samples spoil in your pack."));
         }
         told = told.replace(
             "expects water across it twice this shift, and nobody can cross while it’s up.",
@@ -808,6 +813,14 @@ fn objective(c: &super::Campaign) -> String {
             crate::ui::words::time_left(due.tick as f64, c.length(), c.pace() as f32)
         {
             told = told.replace(SETTLE, &format!("{SETTLE} with {left}"));
+        }
+        let quick = crate::ui::words::span(due.by - due.tick, c.pace() as f32);
+        told = told.replace("Move it at once", &format!("You have {quick} to move it"));
+        if let (Some(fuel), Some(filters)) = (owed("FuelRod"), owed("FilterCompound")) {
+            told = told.replace(
+                "Deliver fuel rods and filters",
+                &format!("Deliver {fuel} fuel rods and {filters} filters"),
+            );
         }
         if due.signals == 4 {
             told = told.replace("three signals", "all four of you signaling");
@@ -1710,13 +1723,27 @@ mod tests {
     #[test]
     fn the_briefing_says_when_the_leviathan_lands_and_how_many_it_takes() {
         use crate::expedition::{Campaign, campaign::Difficulty};
-        for (difficulty, due, takes) in [
-            (Difficulty::Calm, "1:25", "takes three signals close"),
-            (Difficulty::Standard, "0:45", "takes three signals close"),
+        for (difficulty, due, takes, owed, quick) in [
+            (
+                Difficulty::Calm,
+                "1:25",
+                "takes three signals close",
+                16,
+                "10 s",
+            ),
+            (
+                Difficulty::Standard,
+                "0:45",
+                "takes three signals close",
+                16,
+                "4 s",
+            ),
             (
                 Difficulty::Hard,
                 "0:43",
                 "takes all four of you signaling close",
+                24,
+                "4 s",
             ),
         ] {
             let mut c = Campaign {
@@ -1728,6 +1755,13 @@ mod tests {
             let lands = format!("will settle on Nansen with {due} left.");
             assert!(said.contains(&lands), "{difficulty:?}: {said}");
             assert!(said.contains(takes), "{difficulty:?}: {said}");
+            let deliver = format!("Deliver {owed} fuel rods and {owed} filters.");
+            assert!(said.contains(&deliver), "{difficulty:?}: {said}");
+            let move_it = format!("You have {quick} to move it.");
+            assert!(said.contains(&move_it), "{difficulty:?}: {said}");
+            // Hard is the longest: six lines on the title at 1280x720, which
+            // fit. Look at the title again before raising this.
+            assert!(said.chars().count() <= 460, "{}", said.chars().count());
             let weak = said.contains("The roof is already down to 50% and won’t last long");
             assert_eq!(weak, difficulty == Difficulty::Hard, "{said}");
         }

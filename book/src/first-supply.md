@@ -12,7 +12,7 @@ The first time you play, Wegener talks you through it on the radio, one step at 
 
 The trip, for reference: walk to **Rime Shelf** (**M**, **107**, **Enter**), gather geothermal ore with **G**, return to **Station Nansen** (**100**), process it into a heat cell with **P** and deliver it with **D**. **V** switches between the helmet view and the map.
 
-One load of ore makes four heat cells. Nansen wants eight heat cells and eight filter compounds from you, so that is two trips for each. Kepler’s six fuel rods arrive on their own.
+One load of ore makes four heat cells. Nansen wants eight heat cells and eight filters from you, so that is two trips for each. Kepler’s six fuel rods arrive on their own.
 
 You don’t have to walk every step. Press **O** and choose **3** for a whole filter trip to **Moss Hollow**, or **1** for heat. Fourier will walk, gather, return, process and deliver. Issuing another work command replaces this order.
 

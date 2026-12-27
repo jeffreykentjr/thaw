@@ -1605,7 +1605,7 @@ fn short_choice<'a>(choice: &super::desk::Choice, label: &'a str) -> &'a str {
             Some("supply_trip") => match arguments["lane"].as_str() {
                 Some("thermal") => "Heat cell run",
                 Some("power") => "Fuel rod run",
-                Some("biofilter") => "Filter compound run",
+                Some("biofilter") => "Filter run",
                 _ => label,
             },
             Some("process") => "Process all raw cargo",
@@ -1637,7 +1637,11 @@ fn field_prompt(desk: &Desk, head: String, detail: String, flashing: bool) -> (S
         _ => &head,
     };
     let note = if desk.notice.is_none() && desk.mode == Mode::Compose {
-        "Tab selects a field. Arrows change it. Esc closes.".to_owned()
+        if desk.composer.as_ref().is_some_and(|c| c.arrows()) {
+            "Tab selects a field. Arrows change it. Esc closes.".to_owned()
+        } else {
+            "Tab selects a field. Esc closes.".to_owned()
+        }
     } else if desk.notice.is_none() && matches!(desk.mode, Mode::Pick(..)) {
         "Click or press a number. Shift queues an action. Esc closes.".to_owned()
     } else {
@@ -1818,6 +1822,26 @@ fn field_hover(
     }
 }
 
+/// The most urgent key on offer. The guide sends the crew past the ore in
+/// The far shore, so a possible gather lights nothing there.
+fn suggest(next: Option<Chip>, far_shore: bool, on: impl Fn(Chip) -> bool) -> Option<Chip> {
+    let gather = Chip::Kind(ActionKind::Gather);
+    [
+        Some(Chip::Kind(ActionKind::Repel)),
+        next,
+        Some(Chip::Start),
+        Some(Chip::Kind(ActionKind::Deposit)),
+        Some(Chip::Kind(ActionKind::Process)),
+        Some(gather),
+        Some(Chip::Orders),
+        Some(Chip::Kind(ActionKind::Move)),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|chip| on(*chip))
+    .filter(|chip| !far_shore || *chip != gather || next == Some(gather))
+}
+
 /// Only the most urgent available action gets the warm key. Cursor and
 /// keyboard selection take precedence once a command is being edited.
 #[allow(clippy::type_complexity)]
@@ -1864,24 +1888,16 @@ fn field_feedback(
             || v.obs.orders.iter().any(|o| o.scientist == v.obs.agent.id)
             || super::treatment::treats(&v.obs) && super::treatment::away(&v.obs, v.obs.agent.id)
     });
-    let suggested = [
-        Some(Chip::Kind(ActionKind::Repel)),
-        next,
-        Some(Chip::Start),
-        Some(Chip::Kind(ActionKind::Deposit)),
-        Some(Chip::Kind(ActionKind::Process)),
-        Some(Chip::Kind(ActionKind::Gather)),
-        Some(Chip::Orders),
-        Some(Chip::Kind(ActionKind::Move)),
-    ]
-    .into_iter()
-    .flatten()
-    .find(|candidate| {
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    let far_shore = expedition.is_some_and(|e| e.settings.kind() == "far_shore");
+    #[cfg(not(all(feature = "expedition", not(target_arch = "wasm32"))))]
+    let far_shore = false;
+    let suggested = suggest(next, far_shore, |candidate| {
         !active
             && !lesson_elsewhere
             && buttons
                 .iter()
-                .any(|(chip, b, ..)| chip == Some(candidate) && !b.disabled)
+                .any(|(chip, b, ..)| chip == Some(&candidate) && !b.disabled)
     });
     let hovered = buttons.iter().any(|(_, b, i, ..)| {
         !b.disabled && matches!(*i, UiInteraction::Hovered | UiInteraction::Pressed)
@@ -2950,7 +2966,9 @@ fn draw_controls(
     };
     let composing = desk.mode == Mode::Compose && desk.composer.is_some();
     let log = if desk.log_open {
-        desk.log_rows(seat.hello.as_ref())
+        // The desktop game's clock counts down, so a time of day means little.
+        let now = local.as_ref().and(seat.latest.as_ref()).map(|v| v.obs.tick);
+        desk.log_rows(seat.hello.as_ref(), now)
     } else {
         Vec::new()
     };
@@ -3131,7 +3149,7 @@ fn draw_controls(
                     let v = c.value(f, &hello.episode);
                     if f.typed() && Some(f) == focused {
                         format!("{v}|")
-                    } else if !f.typed() && Some(f) == focused {
+                    } else if Some(f) == focused && c.arrows() {
                         format!("< {v} >")
                     } else {
                         v
@@ -3531,6 +3549,62 @@ mod tests {
     }
 
     #[test]
+    fn the_far_shore_never_lights_gather_on_its_own() {
+        let kind = |k| Chip::Kind(k);
+        let at_the_pump = |c| {
+            [
+                kind(ActionKind::Gather),
+                Chip::Orders,
+                kind(ActionKind::Move),
+            ]
+            .contains(&c)
+        };
+        let gather = Some(kind(ActionKind::Gather));
+        assert_eq!(suggest(None, false, at_the_pump), gather);
+        assert_eq!(suggest(None, true, at_the_pump), None);
+        assert_eq!(suggest(gather, true, at_the_pump), gather);
+        assert_eq!(
+            suggest(None, true, |c| c == Chip::Orders),
+            Some(Chip::Orders)
+        );
+    }
+
+    #[test]
+    fn the_radio_form_names_the_arrows_only_where_they_change_something() {
+        let mut hello = super::super::fixtures::session()
+            .into_iter()
+            .find_map(|m| match m {
+                thaw_protocol::seat::SeatServerMessage::Hello(h) => Some(h),
+                _ => None,
+            })
+            .unwrap();
+        let mut note = |kinds: serde_json::Value| {
+            let send = hello.tools.iter_mut().find(|t| t.name == "send_message");
+            send.unwrap().parameters["properties"]["kind"]["enum"] = kinds;
+            let mut desk = Desk::new();
+            desk.mode = Mode::Compose;
+            desk.composer = composer::Composer::open(&composer::Context {
+                hello: &hello,
+                obs: None,
+                speed: None,
+                route_open: &|_| true,
+            });
+            let told = |desk: &Desk| field_prompt(desk, String::new(), String::new(), false).1;
+            let on_kind = told(&desk);
+            desk.composer.as_mut().unwrap().field = 1;
+            (on_kind, told(&desk))
+        };
+        let (with, without) = (
+            "Tab selects a field. Arrows change it. Esc closes.",
+            "Tab selects a field. Esc closes.",
+        );
+        let one = note(serde_json::json!(["note"]));
+        assert_eq!((one.0.as_str(), one.1.as_str()), (without, with));
+        let two = note(serde_json::json!(["note", "claim"]));
+        assert_eq!(two.0, with);
+    }
+
+    #[test]
     fn local_actions_name_matching_loads_and_fit_the_quarantine_filing() {
         use super::super::desk::Choice;
         for slot in 0..2 {
@@ -3553,7 +3627,7 @@ mod tests {
         for (lane, caption) in [
             ("thermal", "Heat cell run"),
             ("power", "Fuel rod run"),
-            ("biofilter", "Filter compound run"),
+            ("biofilter", "Filter run"),
             ("new", "Other supplies"),
         ] {
             let choice = super::super::desk::Choice::Do(Gesture::Controller {

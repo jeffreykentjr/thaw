@@ -455,6 +455,18 @@ impl Composer {
         f[self.field.min(f.len() - 1)]
     }
 
+    /// Whether the arrows change the field in focus.
+    pub fn arrows(&self) -> bool {
+        match self.focused() {
+            Field::Kind => self.kinds.len() > 1,
+            Field::To => self.recipients.len() > 1,
+            Field::Subject => self.subjects.len() > 1,
+            Field::Zone => self.zones.len() > 1,
+            Field::Note => false,
+            _ => true,
+        }
+    }
+
     /// Handle one key. Returns true when the draft changed.
     pub fn key(&mut self, key: Key, ctx: &Context) -> bool {
         let n = self.fields().len();

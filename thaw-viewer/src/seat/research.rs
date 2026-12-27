@@ -460,13 +460,19 @@ fn gestures(
     }
 }
 
-/// Follow the session's graph, and note which controls ask for a node.
-fn learn(seat: Res<SeatRes>, mut board: ResMut<Board>) {
+/// Follow the session's graph, and note which controls ask for a node. The
+/// desktop game shows it only where the player has a branch to choose.
+fn learn(
+    seat: Res<SeatRes>,
+    local: Option<Res<super::hud::LocalPanels>>,
+    mut board: ResMut<Board>,
+) {
     let Some(hello) = &seat.hello else { return };
     if board.session != hello.session_id {
         *board = Board {
             session: hello.session_id.clone(),
-            tree: Tree::read(hello.episode.tech_tree.as_ref()),
+            tree: Tree::read(hello.episode.tech_tree.as_ref())
+                .filter(|tree| local.is_none() || tree.has_choice()),
             ..default()
         };
     }
@@ -745,10 +751,7 @@ mod tests {
         let obs = &mut seat.latest.as_mut().unwrap().obs;
         obs.research_chosen = vec!["biofilter_focus".into()];
         let shown = rows(&board, &seat);
-        assert_eq!(
-            shown[1].needs,
-            "Chosen. Deliver a filter compound to Nansen"
-        );
+        assert_eq!(shown[1].needs, "Chosen. Deliver a filter to Nansen");
         assert!(shown[1].choose.is_none());
         assert!(
             shown[0].choose.is_some(),
@@ -768,6 +771,41 @@ mod tests {
         assert_eq!(shown[1].gives, "Filter drain -50%");
         assert_eq!(shown[0].needs, "Closed");
         assert!(shown.iter().all(|r| r.choose.is_none()));
+    }
+
+    #[test]
+    fn the_desktop_game_offers_research_only_where_there_is_a_choice() {
+        let offered = |choice: bool, local: bool| {
+            let (mut seat, _) = seat();
+            let graph = fixtures::SERVER.iter().find(|(n, _)| *n == "server_hello");
+            let mut graph: Value = serde_json::from_str(graph.unwrap().1).unwrap();
+            let hello = seat.hello.as_mut().unwrap();
+            if !choice {
+                let nodes = graph["episode"]["tech_tree"]["nodes"].as_array_mut();
+                for node in nodes.unwrap() {
+                    node.as_object_mut().unwrap().remove("choice_group");
+                }
+            }
+            hello.episode.tech_tree = Some(graph["episode"]["tech_tree"].take());
+            let mut app = App::new();
+            app.insert_resource(SeatRes(seat))
+                .init_resource::<Board>()
+                .add_systems(Update, learn);
+            if local {
+                app.insert_resource(crate::seat::hud::LocalPanels);
+            }
+            app.update();
+            let desk = SeatDesk::default();
+            allowed(
+                app.world().resource(),
+                app.world().resource::<SeatRes>(),
+                &desk,
+                None,
+            )
+        };
+        assert!(offered(true, true));
+        assert!(!offered(false, true));
+        assert!(offered(false, false), "the browser seat shows every graph");
     }
 
     #[test]

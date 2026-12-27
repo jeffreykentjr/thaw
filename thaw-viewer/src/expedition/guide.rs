@@ -58,8 +58,9 @@ use crate::{
         SeatRes,
         desk::{Desk, Mode},
         input::{self, ActionKind},
+        state::SnowRoute,
     },
-    ui::words,
+    ui::{tokens::LOW_FRACTION, words},
 };
 use thaw_protocol::SeatEpisode;
 
@@ -631,10 +632,10 @@ fn low(obs: &SeatObservation) -> Option<String> {
     let (out, low): (Vec<_>, Vec<_>) = [
         ("Heat", &base.thermal),
         ("Power", &base.power),
-        ("Air", &base.biofilter),
+        ("Filter", &base.biofilter),
     ]
     .into_iter()
-    .filter(|(_, r)| r.buffer < 0.25 * r.buffer_max)
+    .filter(|(_, r)| r.buffer <= f64::from(LOW_FRACTION) * r.buffer_max)
     .partition(|(_, r)| r.buffer <= 0.);
     let names = |of: &[(&str, _)]| {
         let names: Vec<_> = of.iter().map(|(name, _)| *name).collect();
@@ -1201,7 +1202,7 @@ fn filled(obs: &SeatObservation) -> Option<String> {
     let worst = [
         ("Heat", 4, &base.thermal),
         ("Power", 5, &base.power),
-        ("Air", 6, &base.biofilter),
+        ("Filter", 6, &base.biofilter),
     ]
     .into_iter()
     .filter(|(_, _, r)| r.buffer < 0.3 * r.buffer_max)
@@ -1305,6 +1306,32 @@ fn halted(obs: &SeatObservation) -> bool {
     !moving && open
 }
 
+/// What the player's own orders are doing that the map doesn't show: one that
+/// follows this one, waits, or has stopped.
+fn order_news(exp: &Expedition, obs: &SeatObservation) -> Option<String> {
+    let snow = snow(exp, obs.tick);
+    if let Some(next) = &exp.next {
+        let active = obs.orders.iter().find(|o| o.scientist == obs.agent.id);
+        let name = next.trim_end_matches(" until stopped");
+        let snow = snow.map_or(String::new(), |line| format!(" {line}"));
+        let after = if filing(obs) {
+            "the isolation is filed"
+        } else if active.is_some_and(|o| o.description.starts_with("Build ")) {
+            "construction"
+        } else {
+            "this trip"
+        };
+        let job = name.to_lowercase();
+        return Some(format!(
+            "After {after}, {job}. Press I to cancel both orders.{snow}"
+        ));
+    }
+    let left = exp
+        .walk_left
+        .map(|ticks| words::span(ticks, exp.settings.pace() as f32));
+    held_up(obs, &exp.record, snow, left)
+}
+
 /// The selected scientist's order is waiting, or someone's has stopped.
 fn held_up(
     obs: &SeatObservation,
@@ -1314,7 +1341,8 @@ fn held_up(
 ) -> Option<String> {
     let own = obs.orders.iter().find(|o| o.scientist == obs.agent.id);
     if let Some(order) = own.filter(|o| o.phase == super::orders::NEXT) {
-        let name = order.description.trim_end_matches(" until stopped");
+        let name = words::order(&order.description);
+        let name = name.trim_end_matches(" until stopped");
         // The countdown to the snow matters more than why.
         let why = snow.unwrap_or("No one can turn back on a trail.".into());
         return Some(match left {
@@ -1338,7 +1366,8 @@ fn held_up(
         .iter()
         .find(|o| o.scientist == obs.agent.id && o.phase.starts_with("waiting"));
     if let Some(order) = waiting {
-        let name = order.description.trim_end_matches(" until stopped");
+        let name = words::order(&order.description);
+        let name = name.trim_end_matches(" until stopped");
         // The countdown matters more than a full reserve or a closed trail.
         if let Some(line) = snow {
             return Some(if order.phase == super::orders::SNOW {
@@ -1351,6 +1380,9 @@ fn held_up(
             && let Some(line) = filled(obs)
         {
             return Some(line);
+        }
+        if order.phase == "waiting for a station" {
+            return Some(format!("{name} is waiting for a free processing line."));
         }
         return Some(format!("{name} is {}.", order.phase));
     }
@@ -1396,7 +1428,7 @@ fn held_up(
 
 /// New stock on the second bank is useful even during dormancy. Only
 /// announce it while the player can see a harvestable sample there.
-fn watch(obs: &SeatObservation, pace: f32) -> String {
+fn watch(obs: &SeatObservation, pace: f32, news: Option<String>) -> String {
     let (phase, remaining) =
         super::campaign::season("long_watch", obs.tick).expect("watch seasons");
     let (season, advice) = match phase {
@@ -1416,8 +1448,17 @@ fn watch(obs: &SeatObservation, pace: f32) -> String {
             && n.resource_type.as_deref() == Some("XenofloraSample")
     });
     let clock = words::mission_clock(remaining as f64, pace);
+    if let Some(news) = news {
+        return format!("{season} for {clock}. {news}");
+    }
     let air = &obs.base.subsystems.biofilter;
-    if seeded && air.buffer < 0.25 * air.buffer_max {
+    let stocked = air.buffer > 0.8 * air.buffer_max;
+    let advice = if phase == "peak_growth" && stocked {
+        "No new crystal. Filters are well stocked, so bring heat."
+    } else {
+        advice
+    };
+    if seeded && air.buffer <= f64::from(LOW_FRACTION) * air.buffer_max {
         return format!("{season} for {clock}. Filters are low. Meltwater Basin has samples.");
     }
     if let Some(warning) = low(obs) {
@@ -1439,6 +1480,7 @@ fn blight(
     at: u64,
     last: Option<u64>,
     pace: f32,
+    news: Option<String>,
 ) -> Option<String> {
     let elapsed = obs.tick.checked_sub(at)?;
     if (elapsed as f32) < 6. * pace {
@@ -1458,6 +1500,9 @@ fn blight(
         return None;
     }
     let left = words::mission_clock((window - elapsed) as f64, pace);
+    if let Some(news) = news {
+        return Some(format!("Recovery window closes in {left}. {news}"));
+    }
     if let Some(warning) = low(obs) {
         return Some(format!("Recovery window closes in {left}. {warning}"));
     }
@@ -1481,7 +1526,13 @@ fn blight(
 
 /// The calendar is public. Only a current sighting can add a stock estimate
 /// or confirm that the grazers have arrived.
-fn reserve(obs: &SeatObservation, phase: &str, remaining: u64, pace: f32) -> String {
+fn reserve(
+    obs: &SeatObservation,
+    phase: &str,
+    remaining: u64,
+    pace: f32,
+    news: Option<String>,
+) -> String {
     use super::basin::MOSS;
     let clock = words::mission_clock(remaining as f64, pace);
     let season = match phase {
@@ -1529,6 +1580,7 @@ fn reserve(obs: &SeatObservation, phase: &str, remaining: u64, pace: f32) -> Str
     } else {
         "Check the air at Moss Hollow before shift end."
     };
+    let advice = news.as_deref().unwrap_or(advice);
     format!("{season}{samples}. {advice}")
 }
 
@@ -1573,7 +1625,13 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
     if kind == "seed_reserve"
         && let Some((phase, remaining)) = super::campaign::season(kind, obs.tick)
     {
-        return reserve(obs, phase, remaining, exp.settings.pace() as f32);
+        return reserve(
+            obs,
+            phase,
+            remaining,
+            exp.settings.pace() as f32,
+            order_news(exp, obs),
+        );
     }
     if exp.fast {
         let times = (super::FAST_RATE / exp.settings.pace()).round();
@@ -1583,7 +1641,7 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
         return super::cold_chain::guide(obs, exp.settings.pace() as f32, exp.settings.guided);
     }
     if kind == "long_watch" {
-        return watch(obs, exp.settings.pace() as f32);
+        return watch(obs, exp.settings.pace() as f32, order_news(exp, obs));
     }
     if kind == "blight"
         && let Some(at) = exp.record.blight
@@ -1593,6 +1651,7 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
             at,
             exp.record.post_blight_delivery,
             exp.settings.pace() as f32,
+            order_news(exp, obs),
         )
     {
         return line;
@@ -1611,13 +1670,12 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
         {
             "Curie: You’ve had a heavy dose. Choose treatment in Orders before going out again."
                 .into()
+        } else if !exp.record.dispatched && !seat.ice_melted && desk.orders_open {
+            "Set Deliver to first. Then send this person for ice, or on a supply run.".into()
         } else if !exp.record.dispatched && !seat.ice_melted {
             "O opens Orders. Set Deliver to for everyone, then send all four to the ice or take two full packs yourself.".into()
-        } else if let Some(next) = &exp.next {
-            let job = next
-                .trim_end_matches(" until stopped")
-                .replacen('S', "s", 1);
-            format!("After this trip, {job}. Press I to cancel both orders.")
+        } else if let Some(line) = order_news(exp, obs) {
+            line
         } else if let Some(warning) = low(obs) {
             let next = if full {
                 "Hold full. Feed Nansen now."
@@ -1715,15 +1773,25 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
         && let Some((shut, _)) = exp.snow.iter().find(|(shut, _)| obs.tick < *shut)
     {
         let left = words::mission_clock((shut - obs.tick) as f64, exp.settings.pace() as f32);
-        return format!(
-            "{} the {} trail in {left}. {} may have to wait out there until it opens. Order something else to avoid that.",
+        let (covers, site) = (
             if exp.settings.water() {
                 "Water covers"
             } else {
                 "Snow shuts"
             },
             exp.snow_site.as_deref().unwrap_or("supply"),
-            supply_name(lane)
+        );
+        if seat.snow_route != Some(SnowRoute::Wait)
+            && let Some((_, by)) = exp.rounds.iter().find(|(l, _)| l == lane)
+        {
+            let by = self::site(ep, *by);
+            return format!(
+                "{covers} the {site} trail in {left}. The next trip comes home by {by}."
+            );
+        }
+        return format!(
+            "{covers} the {site} trail in {left}. {} may have to wait out there until it opens. Order something else to avoid that.",
+            words::order(supply_name(lane))
         );
     }
     // Until it is gone, a leviathan matters more than what an order waits for.
@@ -1732,24 +1800,8 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
     {
         return line;
     }
-    let left = exp
-        .walk_left
-        .map(|ticks| words::span(ticks, exp.settings.pace() as f32));
-    if let Some(next) = &exp.next {
-        let name = next.trim_end_matches(" until stopped");
-        let snow = snow(exp, obs.tick).map_or(String::new(), |line| format!(" {line}"));
-        let after = if filing(obs) {
-            "the isolation is filed"
-        } else if active.is_some_and(|o| o.description.starts_with("Build ")) {
-            "construction"
-        } else {
-            "this trip"
-        };
-        let job = name.to_lowercase();
-        return format!("After {after}, {job}. Press I to cancel both orders.{snow}");
-    }
     // An order that is held up is news, so it shows with the guide off too.
-    if let Some(line) = held_up(obs, &exp.record, snow(exp, obs.tick), left) {
+    if let Some(line) = order_news(exp, obs) {
         return line;
     }
     if matches!(mode, Mode::Idle)
@@ -1810,14 +1862,12 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
     {
         return line;
     }
-    if active.is_none() && !busy && cargo(obs, "BuildingMaterial") && matches!(mode, Mode::Idle) {
-        return if let Some((_, site)) = &seat.field_site {
-            format!(
-                "Building material stays in your pack. Open Orders to finish the field station at {site}."
-            )
-        } else {
-            "Building material stays in your pack for construction or repairs.".into()
-        };
+    let spare =
+        active.is_none() && !busy && cargo(obs, "BuildingMaterial") && matches!(mode, Mode::Idle);
+    if spare && let Some((_, site)) = &seat.field_site {
+        return format!(
+            "Building material stays in your pack. Open Orders to finish the field station at {site}."
+        );
     }
     let run = next_run(obs, &exp.settings);
     match mode {
@@ -1977,7 +2027,10 @@ pub(super) fn coach(seat: &SeatRes, exp: &Expedition, desk: &Desk) -> String {
         return branches(ep, obs, exp, seat);
     }
     let Some((item, lane, key)) = run else {
+        let spare = spare
+            .then(|| "Building material stays in your pack for construction or repairs.".into());
         return patches(obs, exp, ep)
+            .or(spare)
             .unwrap_or_else(|| waiting(obs, exp.settings.kind(), exp.record.repelled));
     };
     if kind == "first_supply" && !begun(obs, "HeatCell") && exp.settings.crew() {
@@ -2045,6 +2098,106 @@ mod tests {
                 _ => None,
             })
             .unwrap()
+    }
+
+    fn playing(id: &str) -> (SeatRes, Expedition) {
+        let mut seat = crate::seat::state::SeatState::new(false);
+        for message in crate::seat::fixtures::capture() {
+            seat.apply(message);
+        }
+        seat.end = None;
+        seat.clock = Some(thaw_protocol::SeatClock {
+            seq: 1,
+            tick: 100,
+            state: "running".into(),
+            pace_tps: 15.,
+        });
+        let obs = &mut seat.latest.as_mut().unwrap().obs;
+        obs.orders.clear();
+        obs.base.subsystems.biofilter.buffer = obs.base.subsystems.biofilter.buffer_max;
+        let mut exp = Expedition::sample();
+        assert!(exp.settings.select(id), "{id}");
+        (SeatRes(seat), exp)
+    }
+
+    #[test]
+    fn missions_with_their_own_line_still_say_what_your_order_does() {
+        for id in [
+            "long_watch_412",
+            "seed_reserve_913",
+            "send_home",
+            "night_shift",
+        ] {
+            let (mut seat, mut exp) = playing(id);
+            exp.record.dispatched = true;
+            let desk = Desk::default();
+            let quiet = coach(&seat, &exp, &desk);
+            assert!(!quiet.contains("Press I to cancel"), "{id}: {quiet}");
+            exp.next = Some("Supply power until stopped".into());
+            let line = coach(&seat, &exp, &desk);
+            let next = "After this trip, supply power. Press I to cancel both orders.";
+            assert!(line.contains(next), "{id}: {line}");
+            exp.next = None;
+            let me = seat.latest.as_ref().unwrap().obs.agent.id;
+            exp.record.stopped = Some((me, "no supplies in reach".into()));
+            let line = coach(&seat, &exp, &desk);
+            assert!(line.contains("order stopped. No supplies"), "{id}: {line}");
+            exp.record.stopped = None;
+            let obs = &mut seat.latest.as_mut().unwrap().obs;
+            obs.orders = vec![thaw_protocol::SeatOrder {
+                scientist: me,
+                description: "Supply filtration until stopped".into(),
+                phase: "waiting for a station".into(),
+                started_tick: 1,
+            }];
+            let line = coach(&seat, &exp, &desk);
+            let wait = "Supply filters is waiting for a free processing line.";
+            assert!(line.contains(wait), "{id}: {line}");
+        }
+    }
+
+    #[test]
+    fn the_watch_only_asks_for_filters_there_is_room_for() {
+        let mut obs = first_view();
+        obs.tick = (1..5000)
+            .find(|t| super::super::campaign::season("long_watch", *t).unwrap().0 == "peak_growth")
+            .unwrap();
+        let tanks = &mut obs.base.subsystems;
+        for tank in [&mut tanks.thermal, &mut tanks.power, &mut tanks.biofilter] {
+            tank.buffer = 0.5 * tank.buffer_max;
+        }
+        assert!(watch(&obs, 30., None).contains("Fill the filter tanks now."));
+        let tank = &mut obs.base.subsystems.biofilter;
+        tank.buffer = 0.84 * tank.buffer_max;
+        assert!(watch(&obs, 30., None).contains("bring heat"));
+        // The panel turns amber at the same level.
+        let tank = &mut obs.base.subsystems.power;
+        tank.buffer = 0.27 * tank.buffer_max;
+        assert!(watch(&obs, 30., None).contains("Power is low."));
+    }
+
+    #[test]
+    fn leftover_building_material_does_not_hide_the_next_step() {
+        let (mut seat, exp) = playing("far_shore");
+        let desk = Desk::default();
+        let home = seat.hello.as_ref().unwrap().episode.outpost.zone_id;
+        let agent = &mut seat.latest.as_mut().unwrap().obs.agent;
+        (agent.zone, agent.location, agent.last_action_outcome) = (Some(home), None, None);
+        let before = coach(&seat, &exp, &desk);
+        let obs = &mut seat.latest.as_mut().unwrap().obs;
+        obs.agent.inventory[0].item = Some("BuildingMaterial".into());
+        obs.agent.inventory[0].quantity = 2.;
+        assert!(
+            !before.is_empty() && !before.starts_with("Walking"),
+            "{before}"
+        );
+        assert_eq!(coach(&seat, &exp, &desk), before);
+        seat.field_site = Some((135, "Moss Hollow".into()));
+        let line = coach(&seat, &exp, &desk);
+        assert!(
+            line.contains("finish the field station at Moss Hollow"),
+            "{line} / {before}"
+        );
     }
 
     #[test]
@@ -2291,7 +2444,7 @@ mod tests {
             known_at_tick: 1041,
             source: "observed".into(),
         }];
-        let read = |obs: &SeatObservation| reserve(obs, "frost", 300, 30.);
+        let read = |obs: &SeatObservation| reserve(obs, "frost", 300, 30., None);
         assert_eq!(
             read(&obs),
             "Growth stopped. Check the patch at Moss Hollow."
@@ -2430,13 +2583,13 @@ mod tests {
             known_at_tick: obs.tick,
             source: "observed".into(),
         }];
-        let line = watch(&obs, 30.);
+        let line = watch(&obs, 30., None);
         assert!(line.contains("Dormancy") && line.contains("Meltwater Basin"));
         obs.tick += 1;
-        assert!(!watch(&obs, 30.).contains("Meltwater Basin"));
+        assert!(!watch(&obs, 30., None).contains("Meltwater Basin"));
         obs.known_nodes[0].known_at_tick = obs.tick;
         obs.known_nodes[0].quantity = 0.;
-        assert!(!watch(&obs, 30.).contains("Meltwater Basin"));
+        assert!(!watch(&obs, 30., None).contains("Meltwater Basin"));
     }
 
     #[test]
@@ -2480,7 +2633,7 @@ mod tests {
         assert!(
             filled(&obs)
                 .unwrap()
-                .ends_with("Air is low. Press O then 6.")
+                .ends_with("Filter is low. Press O then 6.")
         );
         obs.base.subsystems.thermal.buffer = 0.;
         assert!(

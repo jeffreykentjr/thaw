@@ -187,9 +187,15 @@ pub fn lane(lane: &str) -> &'static str {
     match lane {
         "thermal" => "Thermal",
         "power" => "Power",
-        "biofilter" => "Biofilter",
+        "biofilter" => "Filter",
         _ => "Reserve",
     }
+}
+
+/// A standing order as the player reads it. The order keeps the name saves and
+/// the crew's rules know.
+pub fn order(description: &str) -> String {
+    description.replacen("Supply filtration", "Supply filters", 1)
 }
 
 /// A reserve as the station panel names it. `lane` names the machinery.
@@ -219,6 +225,33 @@ pub fn verb(tool: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_filter_supply_has_one_name_everywhere() {
+        use crate::seat::state::resource_words;
+        assert_eq!(resource_words("FilterCompound"), "filter");
+        assert_eq!(resource_words("filter_compound"), "filter");
+        assert_eq!(resource_words("biofilter"), "filter");
+        assert_eq!(resource_words("FuelRod"), "fuel rod");
+        assert_eq!(
+            (lane("biofilter"), reserve("biofilter")),
+            ("Filter", "Filter")
+        );
+        for (kept, shown) in [
+            ("Supply filtration", "Supply filters"),
+            (
+                "Supply filtration until stopped",
+                "Supply filters until stopped",
+            ),
+            (
+                "Supply filtration, 2 loads a trip",
+                "Supply filters, 2 loads a trip",
+            ),
+            ("Supply heat", "Supply heat"),
+        ] {
+            assert_eq!(order(kept), shown);
+        }
+    }
 
     #[test]
     fn the_clock_reads_minutes_and_seconds() {

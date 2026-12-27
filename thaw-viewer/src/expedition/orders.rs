@@ -89,6 +89,9 @@ pub struct Order {
     hasty: bool,
     /// Before crew rules 15 an order gave up on a busy bench.
     impatient: bool,
+    /// It followed another order, so it has set out already as far as the
+    /// player can tell.
+    followed: bool,
     /// Older saves: never look for a way around the snow.
     direct: bool,
     /// It's water that shuts the trail, not snow.
@@ -155,6 +158,7 @@ impl Order {
             water: false,
             hasty: false,
             impatient: false,
+            followed: false,
             forecast: None,
             snowed: false,
             tidying: false,
@@ -372,6 +376,12 @@ impl Order {
     }
     pub fn impatient(&mut self) {
         self.impatient = true;
+    }
+
+    /// It starts now that the order before it is done.
+    pub fn following(mut self) -> Self {
+        self.followed = true;
+        self
     }
 
     /// The expedition briefing names the distant harvests. Only an actual
@@ -592,7 +602,7 @@ impl Order {
         // A supply line outlasts a flooded trail or a picked-over site. An
         // order that never got going still says so at once.
         if self.repeat
-            && self.phase != "assigned"
+            && (self.phase != "assigned" || self.followed)
             && let Err(reason) = &result
         {
             self.phase = match reason.as_str() {
@@ -1680,7 +1690,20 @@ pub(super) fn cut_off(
     closures: &[(u32, u64, u64)],
 ) -> Vec<(&'static str, usize)> {
     let runs = snowed_runs(obs, info, closures);
-    runs.into_iter().map(|(lane, n, _)| (lane, n)).collect()
+    runs.into_iter().map(|(lane, n, ..)| (lane, n)).collect()
+}
+
+/// The runs in `cut_off` that come home another way sooner than the trail
+/// opens again, with the first stop on it.
+pub(super) fn rounds(
+    obs: &Observation,
+    info: &EpisodeInfo,
+    closures: &[(u32, u64, u64)],
+) -> Vec<(&'static str, u32)> {
+    let runs = snowed_runs(obs, info, closures);
+    runs.into_iter()
+        .filter_map(|(lane, _, _, round)| Some((lane, round?)))
+        .collect()
 }
 
 /// The reserves whose next repeating trip can set out before the snow. One that
@@ -1692,17 +1715,17 @@ pub(super) fn sets_out(
 ) -> Vec<&'static str> {
     let home = walk_left(obs, info).unwrap_or(0) as i64;
     let runs = snowed_runs(obs, info, closures);
-    let in_time = runs.into_iter().filter(|(_, _, spare)| *spare >= home);
+    let in_time = runs.into_iter().filter(|(_, _, spare, _)| *spare >= home);
     in_time.map(|(lane, ..)| lane).collect()
 }
 
 /// `cut_off`, with how many ticks someone at Nansen can wait and still walk
-/// out before the trail shuts.
+/// out before the trail shuts, and the way round it.
 fn snowed_runs(
     obs: &Observation,
     info: &EpisodeInfo,
     closures: &[(u32, u64, u64)],
-) -> Vec<(&'static str, usize, i64)> {
+) -> Vec<(&'static str, usize, i64, Option<u32>)> {
     let lanes = [
         ("thermal", "GeothermalOre"),
         ("power", "CryoCrystal"),
@@ -1724,7 +1747,7 @@ fn snowed_runs(
         let Some((walk, hop)) = sites().filter_map(|z| path(obs, info, home, z)).min() else {
             // A trail nobody has opened yet is shut as well.
             let gated = info.routes.iter().any(|r| r.interaction_gate);
-            return ((shut_now || gated) && sites().next().is_some()).then_some((0, 0));
+            return ((shut_now || gated) && sites().next().is_some()).then_some((0, 0, None));
         };
         let ends = [(home, hop), (hop, home)];
         let trail = info
@@ -1732,19 +1755,24 @@ fn snowed_runs(
             .iter()
             .find(|r| ends.contains(&(r.zone_a, r.zone_b)))?
             .route_id;
-        let shut = closures
+        let (shut, open) = closures
             .iter()
             .filter(|&&(route, shut, _)| route == trail && obs.tick < shut)
-            .map(|&(_, shut, _)| shut)
+            .map(|&(_, shut, open)| (shut, open))
             .min()?;
         let fewest = (1..=slots).find(|n| {
             obs.tick + 2 * walk + *n as u64 * u64::from(info.params.gather_duration) > shut
         })?;
-        Some((fewest, shut as i64 - (obs.tick + walk) as i64))
+        // As `around` decides it, from the far end of the trail.
+        let round = path(obs, info, hop, home).and_then(|(whole, _)| {
+            let (other, by) = path_without(obs, info, hop, home, Some(trail))?;
+            (other < whole + (open - shut)).then_some(by)
+        });
+        Some((fewest, shut as i64 - (obs.tick + walk) as i64, round))
     };
     lanes
         .into_iter()
-        .filter_map(|(lane, raw)| caught(raw).map(|(n, spare)| (lane, n, spare)))
+        .filter_map(|(lane, raw)| caught(raw).map(|(n, spare, round)| (lane, n, spare, round)))
         .collect()
 }
 
@@ -2514,6 +2542,27 @@ mod tests {
             } else {
                 assert_eq!(result.unwrap_err(), "The trail is blocked");
             }
+        }
+    }
+
+    #[test]
+    fn a_line_given_to_follow_another_waits_for_stock() {
+        let game = LocalGame::new(FIRST, None).unwrap();
+        let mut obs = game.observations()[0].clone();
+        obs.visible_resources.clear();
+        let start = |order: Order, rules| super::super::follow(&mut Some(order), rules).unwrap();
+        let mut order = start(line("power"), super::super::crew::RULES);
+        assert!(order.step(&obs, game.metadata()).unwrap().is_none());
+        assert_eq!(order.status(0).phase, "waiting for supplies");
+        // One given to an idle scientist says at once that there is nothing,
+        // a single trip has nothing to wait with, and so did older saves.
+        for mut order in [
+            line("power"),
+            start(supply("power"), super::super::crew::RULES),
+            start(line("power"), super::super::crew::TAKE_TURNS),
+        ] {
+            let result = order.step(&obs, game.metadata());
+            assert_eq!(result.unwrap_err(), NO_SOURCE);
         }
     }
 

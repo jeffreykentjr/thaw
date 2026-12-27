@@ -31,7 +31,7 @@ use crate::ui::screens::Screen;
 use bevy::prelude::*;
 use campaign::Campaign;
 use cinema::Cinema;
-pub use menu::{briefing, debrief_buttons, pause_buttons};
+pub use menu::{MENU_WIDTH, briefing, debrief_buttons, pause_buttons};
 use orders::Order;
 use serde_json::json;
 use thaw_protocol::{SeatServerMessage as Server, *};
@@ -72,6 +72,8 @@ pub struct Expedition {
     dose: Option<(&'static str, f32)>,
     /// Those a repeating order would still set out on.
     sets_out: Vec<&'static str>,
+    /// The first stop on the way home those take instead, as `orders::rounds`.
+    rounds: Vec<(&'static str, u32)>,
     /// Ticks until the selected scientist reaches the end of this trail.
     walk_left: Option<u64>,
     /// Ticks left to leave this site and beat the snow, as `orders::leave_by`.
@@ -118,6 +120,7 @@ impl Expedition {
             calls: None,
             dose: None,
             sets_out: Vec::new(),
+            rounds: Vec::new(),
             walk_left: None,
             leave_by: None,
             way_round: None,
@@ -129,6 +132,12 @@ impl Expedition {
             can_end: false,
             ending: false,
         }
+    }
+
+    /// A game for the tests of other modules.
+    #[cfg(test)]
+    pub(crate) fn sample() -> Self {
+        Self::new(Campaign::default())
     }
 
     /// Approximate walking time, visible only during the call home.
@@ -1184,7 +1193,7 @@ impl Host {
                 && self.next[k].is_some()
                 && !self.filing(k)
             {
-                self.orders[k] = self.next[k].take();
+                self.orders[k] = follow(&mut self.next[k], self.rules);
             }
             if let Some(action) = self.pending[k].take() {
                 batch.push((k as u32, action));
@@ -1242,7 +1251,7 @@ impl Host {
                     // order the player gave for afterward.
                     self.orders[k] = (self.orders[k].take())
                         .and_then(|mut o| o.next())
-                        .or_else(|| self.next[k].take());
+                        .or_else(|| follow(&mut self.next[k], self.rules));
                     if k < self.granted && self.orders[k].is_none() {
                         self.choice = Some(if result.is_ok() {
                             "Order complete. Choose the next one."
@@ -1392,6 +1401,16 @@ pub(crate) fn can_switch_scientists(obs: &thaw_protocol::SeatObservation) -> boo
     obs.controlled_scientists
         .iter()
         .any(|s| s.scientist != obs.agent.id)
+}
+
+/// Take the order given for after the one that just ended.
+fn follow(next: &mut Option<Order>, rules: u32) -> Option<Order> {
+    let order = next.take()?;
+    Some(if rules >= crew::WAIT_NEXT {
+        order.following()
+    } else {
+        order
+    })
 }
 
 fn unlocked(obs: &Observation) -> &[String] {
@@ -1800,10 +1819,8 @@ fn run(
         let obs = &h.game.observations()[h.selected as usize];
         let far = h.config.kind() == "far_shore";
         let cut_off = if far {
-            basin::cut_off(obs, h.game.metadata(), &h.closures)
-                .map(|loads| ("biofilter", loads))
-                .into_iter()
-                .collect()
+            let snow = basin::cut_off(obs, h.game.metadata(), &h.closures);
+            basin::shut_runs(h.record.crossings, snow)
         } else {
             orders::cut_off(obs, h.game.metadata(), &h.closures)
         };
@@ -1831,6 +1848,10 @@ fn run(
         if expedition.sets_out != sets_out {
             expedition.sets_out = sets_out;
         }
+        let rounds = orders::rounds(obs, h.game.metadata(), &h.closures);
+        if expedition.rounds != rounds {
+            expedition.rounds = rounds;
+        }
         let leave_by = orders::leave_by(obs, h.game.metadata(), &h.closures);
         let way_round = leave_by.and_then(|_| orders::way_round(obs, h.game.metadata()));
         if expedition.way_round != way_round {
@@ -1840,7 +1861,7 @@ fn run(
             expedition.leave_by = leave_by;
         }
         let next = h.next[h.selected as usize].as_ref();
-        let next = next.map(|order| order.status(h.selected).description);
+        let next = next.map(|order| crate::ui::words::order(&order.status(h.selected).description));
         if expedition.next != next {
             expedition.next = next;
         }

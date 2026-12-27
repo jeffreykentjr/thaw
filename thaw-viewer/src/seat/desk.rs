@@ -1099,18 +1099,23 @@ impl Desk {
     }
 
     /// The call log as rows with their mission time when known:
-    /// "0:49   Queued: Move to Zone 3".
-    pub fn log_rows(&self, hello: Option<&thaw_protocol::seat::SeatHello>) -> Vec<String> {
+    /// "0:49   Queued: Move to Zone 3". Given the tick it is now, they say
+    /// how long ago instead: "38 s ago   Sent: Supply heat".
+    pub fn log_rows(
+        &self,
+        hello: Option<&thaw_protocol::seat::SeatHello>,
+        now: Option<u64>,
+    ) -> Vec<String> {
+        use crate::ui::words;
+        let pace = hello.map_or(words::DEFAULT_TICK_RATE, |h| h.arm.pace_tps as f32);
         self.sent
             .iter()
             .rev()
             .zip(self.log_lines(hello))
-            .map(|(s, line)| match s.tick {
-                Some(t) => format!(
-                    "{}   {line}",
-                    crate::ui::words::mission_clock(t as f64, crate::ui::words::DEFAULT_TICK_RATE)
-                ),
-                None => line,
+            .map(|(s, line)| match (s.tick, now) {
+                (Some(t), Some(now)) => format!("{}   {line}", words::ago(now, t, pace)),
+                (Some(t), None) => format!("{}   {line}", words::mission_clock(t as f64, pace)),
+                (None, _) => line,
             })
             .collect()
     }
@@ -1713,7 +1718,10 @@ fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, Stri
                 {
                     let trip = match site(lane) {
                         Some(name) => format!("{} run to {name}", GOODS[i]),
-                        None => format!("Supply {lane}: gather, return, process and deliver"),
+                        None => format!(
+                            "Supply {}: gather, return, process and deliver",
+                            ["heat", "power", "filters", "moon ice"][i]
+                        ),
                     };
                     let count = if pack { seat.loads.unwrap_or(slots) } else { 1 };
                     let once = if filters {
@@ -2726,9 +2734,9 @@ mod tests {
         let Mode::Pick(None, options) = &d.mode else {
             panic!("orders picker missing")
         };
-        assert!(options[0].1.starts_with("Supply thermal:"));
+        assert!(options[0].1.starts_with("Supply heat:"));
         assert!(options[1].1.starts_with("Supply power:"));
-        assert!(options[2].1.starts_with("Supply biofilter:"));
+        assert!(options[2].1.starts_with("Supply filters:"));
         assert!(options.iter().all(|(c, _)| matches!(c, Choice::Do(Gesture::Controller { tool, .. }) if tool == "standing_order" || tool == "cancel_order")));
         // Switching menus does not close both or send work.
         assert!(d.handle(Intent::Here, &mut s, &env()).is_empty());
@@ -4215,6 +4223,26 @@ mod tests {
                 "Sent: Move to Zone 2".to_string()
             ]
         );
+        let hello = s.hello.as_mut().unwrap();
+        hello.arm.pace_tps = 15.0;
+        d.sent[0].tick = Some(150);
+        d.sent[1].tick = Some(600);
+        assert_eq!(
+            d.log_rows(s.hello.as_ref(), None),
+            [
+                "0:40   Queued: Move to Zone 3",
+                "0:10   Sent: Move to Zone 2"
+            ]
+        );
+        assert_eq!(
+            d.log_rows(s.hello.as_ref(), Some(615)),
+            [
+                "just now   Queued: Move to Zone 3",
+                "31 s ago   Sent: Move to Zone 2"
+            ]
+        );
+        s.hello.as_mut().unwrap().arm.pace_tps = 0.0;
+        assert!(d.log_rows(s.hello.as_ref(), None)[0].starts_with("0:10 "));
         assert!(!d.log_open);
         d.handle(Intent::ToggleLog, &mut s, &click());
         assert!(d.log_open);

@@ -1752,7 +1752,7 @@ fn order_words(state: &SeatState, scientist: u32) -> Option<String> {
         "done" => "finished",
         _ => "working",
     };
-    Some(format!("{}: {phase}", order.description))
+    Some(format!("{}: {phase}", words::order(&order.description)))
 }
 
 /// The command details describe only this seat's turn and its own visible
@@ -2284,7 +2284,7 @@ fn priority_words(
     let lanes = [
         ("Thermal", &obs.base.subsystems.thermal),
         ("Power", &obs.base.subsystems.power),
-        ("Biofilter", &obs.base.subsystems.biofilter),
+        ("Filter", &obs.base.subsystems.biofilter),
     ];
     let lowest = lanes.into_iter().min_by(|a, b| {
         let ratio = |s: &thaw_protocol::seat::SeatSubsystem| {
@@ -2429,6 +2429,7 @@ fn cargo_count(carried: &[String], slots: usize) -> String {
     let (mut raw, mut ready, mut material) = (0u64, 0u64, 0u64);
     let mut first = None;
     let mut mixed = false;
+    let mut goods = Vec::new();
     for item in carried {
         let Some((name, quantity)) = item.rsplit_once(" x") else {
             return fill;
@@ -2441,13 +2442,17 @@ fn cargo_count(carried: &[String], slots: usize) -> String {
             "geothermal_ore" | "cryo_crystal" | "xenoflora_sample" | "obsidian" | "moon_ice"
             | "silica" => raw += u64::from(n),
             "building_material" | "glass" | "ceramic" => material += u64::from(n),
-            "heat_cell" | "fuel_rod" | "filter_compound" | "frostglass" => ready += u64::from(n),
+            "heat_cell" | "fuel_rod" | "filter_compound" | "frostglass" => {
+                ready += u64::from(n);
+                if !goods.contains(&name) {
+                    goods.push(name);
+                }
+            }
             _ => return fill,
         }
     }
-    if !mixed && let Some(first) = first {
-        let n = raw + ready + material;
-        let name = match first {
+    let name = |good: &str, n: u64| -> String {
+        let name = match good {
             "geothermal_ore" => "ore",
             "cryo_crystal" => "crystal",
             "xenoflora_sample" if n == 1 => "sample",
@@ -2460,23 +2465,30 @@ fn cargo_count(carried: &[String], slots: usize) -> String {
             "building_material" => "material",
             good => good,
         };
-        return format!("{fill}  {n} {name}");
+        format!("{n} {name}")
+    };
+    let Some(first) = first else { return fill };
+    if !mixed {
+        return format!("{fill}  {}", name(first, raw + ready + material));
     }
-    let part = if material == 1 { "part" } else { "parts" };
+    // What can be delivered comes first.
+    let mut words = Vec::new();
+    match goods[..] {
+        [] => {}
+        [good] => words.push(name(good, ready)),
+        _ => words.push(format!("{ready} ready")),
+    }
     if material > 0 && ready > 0 && raw > 0 {
-        return format!("{fill} {material} {part} + mixed");
+        return format!("{fill} {} + more", words[0]);
     }
-    let mut words = fill;
     if raw > 0 {
-        words.push_str(&format!("  {raw} raw"));
-    }
-    if ready > 0 {
-        words.push_str(&format!(" {ready} ready"));
+        words.push(format!("{raw} raw"));
     }
     if material > 0 {
-        words.push_str(&format!(" {material} {part}"));
+        let part = if material == 1 { "part" } else { "parts" };
+        words.push(format!("{material} {part}"));
     }
-    words
+    format!("{fill}  {}", words.join(" "))
 }
 
 fn seat_inventory_slots(seat: &SeatState, shared_default: u32) -> usize {
@@ -4189,7 +4201,19 @@ mod tests {
         );
         assert_eq!(
             pack(&["geothermal_ore x5", "heat_cell x4"]),
-            "2/4  5 raw 4 ready"
+            "2/4  4 heat 5 raw"
+        );
+        assert_eq!(
+            pack(&["heat_cell x4", "fuel_rod x2", "building_material x1"]),
+            "3/4  6 ready 1 part"
+        );
+        assert_eq!(
+            pack(&[
+                "building_material x2",
+                "xenoflora_sample x5",
+                "filter_compound x2"
+            ]),
+            "3/4 2 filters + more"
         );
     }
 

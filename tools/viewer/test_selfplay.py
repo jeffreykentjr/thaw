@@ -125,9 +125,9 @@ def test_colony_ui_harvest_receipt_and_cargo_precede_camera_acquisition(
 def test_colony_actual_partial_harvest_cannot_claim_complete_supply():
     raw, processed, deposited, final = colony_partial_prefix()
     assert raw['agent']['inventory'][0]['quantity'] == 2
-    assert colony_supply_action(raw, 100) == ('process', 'Filter compound')
+    assert colony_supply_action(raw, 100) == ('process', 'Filter')
     assert processed['agent']['inventory'][1]['quantity'] == 1
-    assert colony_supply_action(processed, 100) == ('deposit', 'Filter compound')
+    assert colony_supply_action(processed, 100) == ('deposit', 'Filter')
     for obs in [deposited, final]:
         assert obs['scenario_item_progress'][1] == {
             'item': 'FilterCompound', 'delivered': 1, 'required': 2}
@@ -165,14 +165,14 @@ def test_colony_additional_offered_batch_uses_actual_completion():
             {'target_type': 'outpost', 'depositable_inventory_slots': [1]}]
     def pick(menu, label, tool):
         calls.append((tool, label))
-        assert menu == 'Actions' and label == ('deposit', 'Filter compound')
+        assert menu == 'Actions' and label == ('deposit', 'Filter')
         obs['agent']['inventory'][1].update(item=None, quantity=0)
         obs['scenario_item_progress'][1]['delivered'] += 1
     def idle():
         calls.append(('idle',))
     finish_colony_supplies(Live(), 100, move, gather, process, pick, idle)
     assert calls == [('move', 114), ('gather', 'XenofloraSample'), ('move', 100),
-                     ('process', 'Filter compound'), ('deposit', ('deposit', 'Filter compound')),
+                     ('process', 'Filter'), ('deposit', ('deposit', 'Filter')),
                      ('idle',)]
     assert colony_supply_action(obs, 100) is None
 
@@ -219,7 +219,7 @@ def test_colony_nonprogressing_legal_choices_are_bounded():
         calls.append(item)
     with pytest.raises(RuntimeError, match='within 16 visible actions'):
         finish_colony_supplies(Live(), 100, None, None, process, None, None)
-    assert calls == ['Filter compound'] * 16
+    assert calls == ['Filter'] * 16
 
 
 def biofilter_receipt(tick=10):
@@ -765,8 +765,8 @@ def test_supply_schedule_executes_production_native_selection_for_both_nonadjace
 
     def pick(menu, label, tool):
         orders.append({'scientist': capture.latest('hello')['seat'],
-                       'lane': {'Supply power:': 'power', 'Supply biofilter:': 'biofilter'}[label]})
-        if label == 'Supply biofilter:':
+                       'lane': {'Supply power:': 'power', 'Supply filters:': 'biofilter'}[label]})
+        if label == 'Supply filters:':
             receipt = biofilter_receipt()
             observed_orders.rows.append(receipt)
             return receipt
@@ -822,7 +822,7 @@ def test_both_supply_orders_run_before_reconnect_and_survive_other_crew_selectio
 
     def pick(menu, label, tool):
         assert menu == 'Orders' and tool == 'standing_order'
-        lane = {'Supply power:': 'power', 'Supply biofilter:': 'biofilter'}[label]
+        lane = {'Supply power:': 'power', 'Supply filters:': 'biofilter'}[label]
         orders.append({'scientist': selected, 'lane': lane})
         if lane == 'biofilter':
             receipt = biofilter_receipt()
@@ -854,7 +854,7 @@ def test_rejected_supply_order_stays_primary_and_does_not_reconnect(rejected_lan
     reconnects = []
 
     def pick(menu, label, tool):
-        if label == {'power': 'Supply power:', 'biofilter': 'Supply biofilter:'}[rejected_lane]:
+        if label == {'power': 'Supply power:', 'biofilter': 'Supply filters:'}[rejected_lane]:
             raise original
 
     with pytest.raises(RuntimeError) as raised:

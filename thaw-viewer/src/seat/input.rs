@@ -127,8 +127,60 @@ impl Call {
                 )
             }
             "send_message" => "Send a message".into(),
+            "standing_order" => self.order_words(),
+            "cancel_order" => "Stop current work".into(),
+            "select_scientist" => match self.arguments["scientist"].as_u64() {
+                Some(who) => format!(
+                    "Switch to {}",
+                    crate::ui::words::scientist_name(who as usize)
+                ),
+                None => "Switch scientist".into(),
+            },
+            "start_game" => "Start the mission".into(),
+            super::research::TOOL => "Choose research".into(),
             other => crate::ui::words::verb(other).to_string(),
         }
+    }
+
+    /// A standing order, named as the scientist's card names it.
+    fn order_words(&self) -> String {
+        let a = &self.arguments;
+        let words = match a["kind"].as_str().unwrap_or_default() {
+            "supply_trip" => {
+                let lane = match a["lane"].as_str().unwrap_or_default() {
+                    "thermal" => "heat",
+                    "biofilter" => "filters",
+                    "ice" => "moon ice",
+                    other => other,
+                };
+                let until = if a["repeat"] == true {
+                    " until stopped"
+                } else {
+                    ""
+                };
+                return format!("Supply {lane}{until}");
+            }
+            "gather" => "Gather samples",
+            "process" => "Process cargo",
+            "deposit" => "Deliver cargo",
+            "build_relay" => "Build relay",
+            "build_station" => "Build field station",
+            "work_bench" => "Work the bench",
+            "open_trail" => "Open the trail",
+            "maintain" => match a["subsystem"].as_str() {
+                Some(system) => return format!("Maintain {system}"),
+                None => "Watch the station",
+            },
+            "treat" => match a["target"].as_u64() {
+                Some(who) => {
+                    let name = crate::ui::words::scientist_name(who as usize);
+                    return format!("Treat {name}");
+                }
+                None => "Treat a scientist",
+            },
+            _ => "Give an order",
+        };
+        words.into()
     }
 }
 
@@ -1359,6 +1411,33 @@ mod tests {
             }
         }
         (hello.unwrap(), views)
+    }
+
+    #[test]
+    fn orders_have_names_in_the_sent_log() {
+        let said = |tool, arguments| Call::new(tool, arguments).words(None);
+        for (order, words) in [
+            (
+                json!({"kind":"supply_trip","lane":"thermal"}),
+                "Supply heat",
+            ),
+            (json!({"kind":"supply_trip","lane":"power"}), "Supply power"),
+            (
+                json!({"kind":"supply_trip","lane":"biofilter","repeat":true}),
+                "Supply filters until stopped",
+            ),
+            (json!({"kind":"build_relay"}), "Build relay"),
+            (json!({"kind":"open_trail","control":4}), "Open the trail"),
+            (json!({"kind":"treat","target":1}), "Treat Kepler"),
+            (json!({"kind":"maintain"}), "Watch the station"),
+        ] {
+            assert_eq!(said("standing_order", order), words);
+        }
+        assert_eq!(said("cancel_order", json!({})), "Stop current work");
+        assert_eq!(
+            said("select_scientist", json!({"scientist":1})),
+            "Switch to Kepler"
+        );
     }
 
     /// The exact call of every gesture, as the model's tool schema shapes

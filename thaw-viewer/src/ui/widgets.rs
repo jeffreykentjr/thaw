@@ -1161,12 +1161,18 @@ pub fn run_tooltip(
         Option<&ChildOf>,
         Option<&TooltipAnchor>,
     )>,
+    desk: Option<Res<crate::seat::controls::SeatDesk>>,
     mut card: Query<(&mut Node, &mut Visibility), With<TooltipCard>>,
     mut texts: Query<(&TooltipText, &mut Text)>,
     mut hover: Local<Option<(Entity, f32)>>,
 ) {
+    // The keys belong to the radio form while it is open, and a tooltip from
+    // the pointer left behind would cover it.
+    let writing = desk.is_some_and(|d| d.mode == crate::seat::desk::Mode::Compose);
     let hovered = sources.iter().find(|(_, i, tip, _, _)| {
-        !tip.title.is_empty() && matches!(i, UiInteraction::Hovered | UiInteraction::Pressed)
+        !writing
+            && !tip.title.is_empty()
+            && matches!(i, UiInteraction::Hovered | UiInteraction::Pressed)
     });
     let Ok((mut node, mut vis)) = card.single_mut() else {
         return;
@@ -1306,6 +1312,36 @@ mod tests {
             },
         );
         assert_eq!(key.u.fill, resting.fill);
+    }
+
+    #[test]
+    fn no_tooltip_covers_the_radio_form() {
+        use crate::seat::controls::SeatDesk;
+        let mut app = App::new();
+        app.init_resource::<Time<Real>>()
+            .init_resource::<Time>()
+            .init_resource::<UiScale>()
+            .init_resource::<SeatDesk>()
+            .add_systems(Update, run_tooltip);
+        app.world_mut().spawn((Window::default(), PrimaryWindow));
+        app.world_mut().spawn((
+            UiInteraction::Hovered,
+            Tooltip::new("Biologist", "Reports through the radio."),
+            ComputedNode::default(),
+            UiGlobalTransform::default(),
+        ));
+        let card = (TooltipCard, Node::default(), Visibility::Hidden);
+        let card = app.world_mut().spawn(card).id();
+        app.update();
+        app.world_mut()
+            .resource_mut::<Time<Real>>()
+            .advance_by(std::time::Duration::from_secs(1));
+        app.update();
+        let shown = |app: &App| *app.world().get::<Visibility>(card).unwrap();
+        assert_eq!(shown(&app), Visibility::Inherited);
+        app.world_mut().resource_mut::<SeatDesk>().mode = crate::seat::desk::Mode::Compose;
+        app.update();
+        assert_eq!(shown(&app), Visibility::Hidden);
     }
 
     #[test]

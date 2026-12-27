@@ -39,13 +39,13 @@ scripts/play.py --config nansen_first_supply --seed 42 --arm paused
 You control Fourier by default; `--seat 1`, `2`, or `3` selects another
 scientist. As Fourier, gather geothermal ore, process it into HeatCells, and
 deposit them at the station. The default scripted Kepler and Wegener service
-power, while Margulis services filtration. Watch the goal panel for their
+power, while Margulis supplies filters. Watch the goal panel for their
 deliveries. In paused play, taking time to choose a command does not consume
 mission time. Actions and explicit waits advance the simulation.
 
 Gather (G), process (P), and deposit (D) cover all three mission goals. Use W
 to let an action finish; keep supplying heat while your teammates deliver
-power and filtration. The three delivery goals are shared, so you can also
+power and filters. The three delivery goals are shared, so you can also
 gather, process, and deliver another supply yourself if its goal is unfinished.
 This example uses existing rules and is not a research benchmark.
 

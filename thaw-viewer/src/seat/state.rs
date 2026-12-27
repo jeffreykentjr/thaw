@@ -886,9 +886,13 @@ impl SeatState {
     }
 }
 
-/// A resource name as words: "GeothermalOre" -> "geothermal ore".
+/// A resource name as words: "GeothermalOre" -> "geothermal ore". The filter
+/// supply and its reserve share the name the station panel uses.
 pub fn resource_words(name: &str) -> String {
-    crate::adapter::snake_case(name).replace('_', " ")
+    match crate::adapter::snake_case(name).as_str() {
+        "filter_compound" | "biofilter" => "filter".into(),
+        other => other.replace('_', " "),
+    }
 }
 
 fn zone_text(v: &Value) -> Option<String> {

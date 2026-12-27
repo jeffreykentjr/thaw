@@ -613,7 +613,8 @@ impl Record {
             };
             match done.action_executed.action_type.as_str() {
                 "gather" => *loaded = true,
-                "deposit" if std::mem::take(loaded) => self.trips += 1,
+                // Handing the load to the bench ends a trip as well.
+                "deposit" | "give_raw" if std::mem::take(loaded) => self.trips += 1,
                 _ => {}
             }
         }

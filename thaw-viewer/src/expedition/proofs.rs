@@ -921,6 +921,50 @@ fn order(host: &Host, lane: &str) -> thaw_protocol::SeatCommand {
     }
 }
 
+#[test]
+fn the_forecast_knows_which_trips_come_home_another_way() {
+    let mut host = seated("cut_road");
+    host.start_shift().unwrap();
+    let mut seen = Vec::new();
+    while host.game.outcome().is_none() && host.game.tick() < host.closures[0].1 {
+        let (obs, info) = (&host.game.observations()[0], host.game.metadata());
+        let cut = super::orders::cut_off(obs, info, &host.closures);
+        for (lane, by) in super::orders::rounds(obs, info, &host.closures) {
+            assert!(cut.iter().any(|(l, _)| *l == lane));
+            if !seen.contains(&(lane, by)) {
+                seen.push((lane, by));
+            }
+        }
+        host.advance().unwrap();
+    }
+    assert_eq!(seen, [("biofilter", 121)]);
+}
+
+#[test]
+fn an_unopened_trail_is_marked_shut_in_orders() {
+    use super::basin::shut_runs;
+    let host = seated("far_shore");
+    let now = shut_runs(host.record.crossings, None);
+    assert_eq!(now, [("power", 0), ("biofilter", 0)]);
+    assert_eq!(shut_runs([true, false], None), [("biofilter", 0)]);
+    assert_eq!(shut_runs([true, true], Some(3)), [("biofilter", 3)]);
+    assert!(shut_runs([true, true], None).is_empty());
+}
+
+#[test]
+fn handing_a_load_to_the_bench_counts_as_a_supply_trip() {
+    let mut host = seated("cut_road");
+    host.start_shift().unwrap();
+    let mut give = order(&host, "biofilter");
+    give.arguments =
+        serde_json::json!({"kind":"supply_trip","lane":"biofilter","fill":true,"hand":[2]});
+    host.accept(&give).unwrap();
+    while host.orders[0].is_some() && host.game.outcome().is_none() {
+        host.advance().unwrap();
+    }
+    assert_eq!(host.record.trips, 1);
+}
+
 /// Esc is a plain pause: the clock stops and a command sent meanwhile is
 /// dropped, not kept for later.
 #[test]

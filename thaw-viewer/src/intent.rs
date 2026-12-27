@@ -273,9 +273,11 @@ const TAG_CHAR: f32 = 9.4;
 const TAG_PAD: f32 = 14.0;
 const TAG_ROW: f32 = 26.0;
 const TAG_BAR: f32 = 7.0;
+/// Tags on the map closer than this join into a list.
+const TAG_GAP: f32 = 2.0;
 /// The fill behind an intent tag and a message caption: the HUD's panel
-/// fill, lighter.
-const PLATE: Color = Color::srgba(10.0 / 255.0, 18.0 / 255.0, 28.0 / 255.0, 0.62);
+/// fill, dark enough for a suit color to read over lit snow.
+const PLATE: Color = Color::srgba(10.0 / 255.0, 18.0 / 255.0, 28.0 / 255.0, 0.88);
 
 /// The share of an arc drawn `age` ticks after its send: it grows from the
 /// sender over `GROW_SECONDS`, then stays whole.
@@ -564,6 +566,7 @@ pub fn tag_named(ego: bool, seat: Option<usize>, k: usize) -> bool {
 }
 
 /// Labels and panels that suit tags and speech captions must leave clear.
+#[allow(clippy::type_complexity)]
 #[derive(bevy::ecs::system::SystemParam)]
 struct MapLabels<'w, 's> {
     station: Option<Res<'w, crate::fx::station::StationAnchors>>,
@@ -588,9 +591,14 @@ struct MapLabels<'w, 's> {
             &'static bevy::ui::UiGlobalTransform,
             &'static InheritedVisibility,
         ),
-        With<crate::seat::controls::Blocks>,
+        Or<(With<crate::seat::controls::Blocks>, With<KeepClear>)>,
     >,
 }
+
+/// A box over the map that tags keep off, like the guide line. It lets clicks
+/// through and hides no site names, unlike `Blocks`.
+#[derive(Component)]
+pub(crate) struct KeepClear;
 
 impl MapLabels<'_, '_> {
     fn helmet_obstacles(&self, camera: &Camera, eye: &GlobalTransform, ui: f32) -> Vec<Rect> {
@@ -688,6 +696,108 @@ fn helmet_label(start: Rect, taken: &[Rect]) -> Rect {
     }
 }
 
+/// Where one tag goes on the map, and whether it is a row of a list.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Spot {
+    rect: Rect,
+    listed: bool,
+}
+
+/// Places for the map's tags. A tag alone stands over its suit. Tags that
+/// would cover each other make one list over the group instead: a row each,
+/// all the same width, in crew order from the top. `taken` holds the map's
+/// labels and `panels` the HUD's. `floor` is the bottom of the window
+/// and `suit` how tall a suit stands on screen.
+fn map_tags(
+    wants: &[(usize, Rect)],
+    taken: &[Rect],
+    panels: &[Rect],
+    floor: f32,
+    suit: f32,
+) -> Vec<Spot> {
+    // Join whatever touches until no two groups do. A list is wider and
+    // taller than its rows, so it can reach a tag they did not.
+    let mut groups: Vec<Vec<usize>> = (0..wants.len()).map(|i| vec![i]).collect();
+    let list = |group: &[usize]| {
+        let Some((first, rest)) = group.split_first().filter(|(_, rest)| !rest.is_empty()) else {
+            return wants[group[0]].1;
+        };
+        let around = rest
+            .iter()
+            .fold(wants[*first].1, |r, i| r.union(wants[*i].1));
+        let width = group
+            .iter()
+            .map(|i| wants[*i].1.width())
+            .fold(0.0, f32::max);
+        let height = group.iter().map(|i| wants[*i].1.height()).sum::<f32>();
+        // Over the middle of the group, clear of the nearest helmet to it.
+        let bottom = group
+            .iter()
+            .map(|i| wants[*i].1.max.y)
+            .fold(f32::MAX, f32::min);
+        let middle = around.center().x;
+        Rect::new(
+            middle - width / 2.0,
+            bottom - height,
+            middle + width / 2.0,
+            bottom,
+        )
+    };
+    'join: loop {
+        for a in 0..groups.len() {
+            for b in a + 1..groups.len() {
+                let near = list(&groups[a]).inflate(TAG_GAP);
+                if !near.intersect(list(&groups[b])).is_empty() {
+                    let more = groups.remove(b);
+                    groups[a].extend(more);
+                    continue 'join;
+                }
+            }
+        }
+        break;
+    }
+    let mut placed = [taken, panels].concat();
+    let mut spots = vec![
+        Spot {
+            rect: Rect::default(),
+            listed: false,
+        };
+        wants.len()
+    ];
+    for group in &mut groups {
+        group.sort_by_key(|i| wants[*i].0);
+        let start = list(group);
+        // The first clear place over the helmets or under the feet, whichever
+        // is nearer most of the people.
+        let above = clear_above(start, &placed);
+        let helmets = group.iter().map(|i| wants[*i].1.max.y);
+        let middle = helmets.clone().sum::<f32>() / group.len() as f32;
+        let feet = helmets.fold(0.0, f32::max) + suit;
+        let down = Vec2::Y * (feet - start.min.y);
+        let below = clear_below(
+            Rect::from_corners(start.min + down, start.max + down),
+            &placed,
+        );
+        let nearer = middle - above.max.y <= below.min.y - (middle + suit);
+        let rect = if above.min.y >= 0.0 && (nearer || below.max.y > floor) {
+            above
+        } else {
+            below
+        };
+        placed.push(rect);
+        let mut top = rect.min.y;
+        for i in group.iter() {
+            let bottom = top + wants[*i].1.height();
+            spots[*i] = Spot {
+                rect: Rect::new(rect.min.x, top, rect.max.x, bottom),
+                listed: group.len() > 1,
+            };
+            top = bottom;
+        }
+    }
+    spots
+}
+
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn place_tags(
     map_labels: MapLabels,
@@ -704,7 +814,10 @@ fn place_tags(
     // be last frame's here, before propagation.
     suits: Query<(&IsoAgent, &Transform, &Visibility), (Without<IsoCamera>, Without<Node>)>,
     mut tags: Query<(&IntentTag, &mut Node, &mut Visibility)>,
-    mut chips: Query<(&IntentChip, &mut BackgroundColor)>,
+    mut chips: Query<
+        (&IntentChip, &mut BackgroundColor, &mut Node),
+        (Without<IntentTag>, Without<IntentTrack>, Without<IntentBar>),
+    >,
     mut names: Query<(&IntentName, &mut Text, &mut TextColor)>,
     mut verbs: Query<(&IntentVerb, &mut TextSpan, &mut TextColor), Without<IntentName>>,
     mut tracks: Query<(&IntentTrack, &mut Node), Without<IntentTag>>,
@@ -722,6 +835,7 @@ fn place_tags(
     let own = crate::ego::ego_scientist(&replay, focus.map_or(Focus::Team, |f| *f));
     let seat_k = seat.as_deref().and_then(|s| s.seat()).map(|k| k as usize);
     let mut wanted: Vec<Wanted> = Vec::new();
+    let mut suit_height = 0.0f32;
     if let (true, Some((cam, at)), Some(frame)) = (on, world_camera(&camera), frame) {
         for (suit, t, seen) in &suits {
             let k = suit.index();
@@ -744,6 +858,9 @@ fn place_tags(
             let Some(p) = on_screen(cam, &at, top) else {
                 continue;
             };
+            if let Some(feet) = on_screen(cam, &at, t.translation) {
+                suit_height = suit_height.max(feet.y - p.y);
+            }
             let alpha = if ego {
                 1.0 - ((distance - TAG_FADE) / (TAG_FAR - TAG_FADE)).clamp(0.0, 1.0)
             } else {
@@ -775,36 +892,54 @@ fn place_tags(
     }
     // In node units (logical pixels over the UI scale). Chip sizes are
     // estimated from the text, so the stacking is a function of the text.
-    let mut placed = if ego {
-        world_camera(&camera)
-            .map(|(cam, at)| map_labels.helmet_obstacles(cam, &at, ui))
-            .unwrap_or_default()
-    } else {
-        map_labels.boxes(ui)
-    };
-    let panels = if ego { Vec::new() } else { map_labels.panels() };
-    for w in &wanted {
+    let start = |w: &Wanted| {
         let chars = (w.name.chars().count() + w.phrase.chars().count()) as f32;
         let size = Vec2::new(
             chars * TAG_CHAR + TAG_PAD,
             TAG_ROW + if w.progress.is_some() { TAG_BAR } else { 0.0 },
         );
-        let p = w.at / ui;
-        // A tag that would cover a nearer one or a map label moves above it,
-        // or below when a panel of the HUD is in the way up there.
-        let start = Rect::from_center_size(p - Vec2::Y * size.y * 0.5, size);
-        let above = if ego {
-            helmet_label(start, &placed)
-        } else {
-            clear_above(start, &placed)
+        Rect::from_center_size(w.at / ui - Vec2::Y * size.y * 0.5, size)
+    };
+    let spots: Vec<Spot> = if ego {
+        // A tag that would cover a nearer one moves above it.
+        let mut placed = world_camera(&camera)
+            .map(|(cam, at)| map_labels.helmet_obstacles(cam, &at, ui))
+            .unwrap_or_default();
+        wanted
+            .iter()
+            .map(|w| {
+                let rect = helmet_label(start(w), &placed);
+                placed.push(rect);
+                Spot {
+                    rect,
+                    listed: false,
+                }
+            })
+            .collect()
+    } else {
+        let taken = map_labels.boxes(ui);
+        let panels = map_labels.panels();
+        let floor = map_labels
+            .window
+            .iter()
+            .next()
+            .map_or(f32::MAX, |w| w.height() / ui);
+        let place = |wanted: &[Wanted]| {
+            let wants: Vec<_> = wanted.iter().map(|w| (w.k, start(w))).collect();
+            map_tags(&wants, &taken, &panels, floor, suit_height / ui)
         };
-        let rect = if panels.iter().any(|r| !r.intersect(above).is_empty()) {
-            let taken: Vec<Rect> = placed.iter().chain(&panels).copied().collect();
-            clear_below(start, &taken)
-        } else {
-            above
-        };
-        placed.push(rect);
+        // Over its own suit a task needs no name. In a list it does.
+        let first = place(&wanted);
+        let mut renamed = false;
+        for (w, spot) in wanted.iter_mut().zip(&first) {
+            if spot.listed && w.name.is_empty() {
+                w.name = format!("{}  ", words::scientist_name(w.k).to_uppercase());
+                renamed = true;
+            }
+        }
+        if renamed { place(&wanted) } else { first }
+    };
+    for (w, Spot { rect, listed }) in wanted.iter().zip(spots) {
         let bottom = Vec2::new(rect.center().x, rect.max.y);
         for (tag, mut node, mut vis) in &mut tags {
             if tag.0 == w.k {
@@ -813,8 +948,13 @@ fn place_tags(
                 *vis = Visibility::Inherited;
             }
         }
-        for (chip, mut fill) in &mut chips {
+        for (chip, mut fill, mut node) in &mut chips {
             if chip.0 == w.k {
+                (node.min_width, node.align_items) = if listed {
+                    (Val::Px(rect.width()), AlignItems::FlexStart)
+                } else {
+                    (Val::Auto, AlignItems::Center)
+                };
                 fill.0 = PLATE.with_alpha(PLATE.alpha() * w.alpha);
             }
         }
@@ -1412,6 +1552,96 @@ mod tests {
         assert!(caption(182., 50.).min.y > top.max.y);
         assert_eq!(caption(412., -10.).min.y, 0.0);
         assert_eq!(caption(412., 380.).center(), Vec2::new(412., 380.));
+    }
+
+    #[test]
+    fn a_crowd_at_the_station_reads_as_one_list() {
+        let tag = |x: f32, y: f32, w: f32| Rect::new(x - w / 2.0, y - TAG_ROW, x + w / 2.0, y);
+        // Three over each other at the dome, out of crew order, and one apart.
+        let wants = [
+            (3, tag(500.0, 310.0, 190.0)),
+            (1, tag(520.0, 300.0, 70.0)),
+            (2, tag(610.0, 320.0, 90.0)),
+            (0, tag(900.0, 300.0, 80.0)),
+        ];
+        let sign = Rect::new(400.0, 210.0, 700.0, 236.0);
+        let spots = map_tags(&wants, &[sign], &[], 720.0, 34.0);
+        assert_eq!((spots[3].rect, spots[3].listed), (wants[3].1, false));
+        // One left edge and one width, top to bottom in crew order.
+        let rows = [1, 2, 0].map(|i| spots[i]);
+        assert!(rows.iter().all(|r| r.listed && r.rect.width() == 190.0));
+        for pair in rows.windows(2) {
+            assert_eq!(pair[0].rect.min.x, pair[1].rect.min.x);
+            assert_eq!(pair[0].rect.max.y, pair[1].rect.min.y);
+        }
+        for row in rows {
+            assert!(row.rect.intersect(sign).is_empty());
+        }
+        // The list needs 78 px over the helmets and has 64, and going above the
+        // sign would leave its people behind. It moves under them as a whole.
+        assert_eq!(rows[0].rect.min.y, 320.0 + 34.0);
+        // A row that only reaches a neighbor once it is in a list joins it.
+        let wants = [
+            (1, tag(100.0, 300.0, 60.0)),
+            (2, tag(130.0, 300.0, 60.0)),
+            (3, tag(110.0, 260.0, 60.0)),
+        ];
+        assert!(
+            map_tags(&wants, &[], &[], 720.0, 34.0)
+                .iter()
+                .all(|s| s.listed)
+        );
+    }
+
+    #[test]
+    fn a_tag_goes_above_or_below_its_people_whichever_is_nearer() {
+        let want = [(1, Rect::new(450.0, 334.0, 550.0, 360.0))];
+        let place = |taken: &[Rect], panels: &[Rect], floor| {
+            map_tags(&want, taken, panels, floor, 34.0)[0].rect
+        };
+        let label = |top: f32, bottom: f32| Rect::new(480.0, top, 600.0, bottom);
+        let feet = 360.0 + 34.0;
+        assert_eq!(place(&[], &[], 720.0), want[0].1);
+        // A tall stack overhead would push the tag up to the next site.
+        let tall = label(250.0, 350.0);
+        assert_eq!(place(&[tall], &[], 720.0).min.y, feet);
+        // A low label costs less to clear than one that is under the feet.
+        let low = [label(340.0, 350.0), label(390.0, 440.0)];
+        assert_eq!(place(&low, &[], 720.0).max.y, 338.0);
+        // Neither the guide line at the top nor the window's edge will do.
+        let guide = Rect::new(400.0, 0.0, 700.0, 350.0);
+        assert_eq!(place(&[], &[guide], 720.0).min.y, feet);
+        assert!(place(&[tall], &[], 400.0).max.y < tall.min.y);
+        // One of the crew has walked ahead. The list stays with the rest.
+        let wants = [203.0, 222.0, 224.0, 226.0]
+            .map(|y| Rect::new(450.0, y - 26.0, 550.0, y))
+            .into_iter()
+            .enumerate()
+            .collect::<Vec<_>>();
+        let taken = [label(185.0, 195.0), label(240.0, 269.0)];
+        let spots = map_tags(&wants, &taken, &[], 720.0, 20.0);
+        assert_eq!(spots[0].rect.min.y, 271.0);
+    }
+
+    #[test]
+    fn tags_keep_off_the_guide_line() {
+        use bevy::ecs::system::RunSystemOnce;
+        let mut world = World::new();
+        let node = || {
+            (
+                ComputedNode {
+                    size: Vec2::new(400.0, 40.0),
+                    inverse_scale_factor: 1.0,
+                    ..default()
+                },
+                bevy::ui::UiGlobalTransform::default(),
+                InheritedVisibility::VISIBLE,
+            )
+        };
+        world.spawn((node(), KeepClear));
+        world.spawn(node());
+        let found = world.run_system_once(|labels: MapLabels| labels.panels().len());
+        assert_eq!(found.unwrap(), 1);
     }
 
     #[test]

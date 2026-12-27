@@ -118,7 +118,7 @@ pub fn cue_toast(cue: Cue) -> Option<Toast> {
         Cue::Plague => Toast::new(
             UiIcon::Biofilter,
             "Blight",
-            "The biofilter is under strain",
+            "The filters are under strain",
             Warn,
         ),
         Cue::Grazer => Toast::new(

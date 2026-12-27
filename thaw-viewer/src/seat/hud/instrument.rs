@@ -605,7 +605,7 @@ fn objectives(
 /// up, and stays quiet while it runs.
 fn own_order(obs: &SeatObservation) -> Option<String> {
     let order = obs.orders.iter().find(|o| o.scientist == obs.agent.id)?;
-    Some(order.description.clone())
+    Some(words::order(&order.description))
 }
 
 /// The report as a column of names, a column of values and the prose below.

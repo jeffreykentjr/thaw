@@ -11,6 +11,7 @@ use super::SeatRes;
 use super::controls::{ActionBar, Blocks, SeatDesk, UiProbe};
 use super::desk::Mode;
 use super::state::{SeatState, resource_words};
+use crate::ui::screens::Screen;
 use crate::ui::tokens::{color, space};
 use crate::ui::{Face, UiKit};
 
@@ -20,7 +21,16 @@ impl Plugin for SeatEvidencePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Drawer>()
             .add_systems(Startup, spawn)
-            .add_systems(PreUpdate, gestures.after(super::controls::read_keys))
+            .add_systems(
+                PreUpdate,
+                (
+                    // The pause menu clears every key it sees.
+                    paused_gestures
+                        .after(bevy::input::InputSystems)
+                        .before(crate::ui::screens::screen_keys),
+                    gestures.after(super::controls::read_keys),
+                ),
+            )
             .add_systems(Update, draw)
             .add_systems(
                 PostUpdate,
@@ -56,6 +66,12 @@ enum EvidenceButton {
 #[derive(Component)]
 struct EvidenceButtonText(EvidenceButton);
 
+/// How far the desktop game's pause menu reaches from the left edge.
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+const PAUSE_MENU: f32 = crate::expedition::MENU_WIDTH;
+#[cfg(not(all(feature = "expedition", not(target_arch = "wasm32"))))]
+const PAUSE_MENU: f32 = 0.0;
+
 /// Treatment is nothing to investigate: the gauges show who is in it.
 pub(super) fn offered(seat: &SeatState) -> bool {
     seat.latest.as_ref().is_some_and(|v| {
@@ -64,12 +80,12 @@ pub(super) fn offered(seat: &SeatState) -> bool {
     })
 }
 
-fn allowed(seat: &SeatState, desk: &SeatDesk, screen: Option<&crate::ui::screens::Screen>) -> bool {
-    offered(seat)
-        && seat.end.is_none()
-        && desk.mode == Mode::Idle
-        && !desk.log_open
-        && screen.is_none_or(|s| *s == crate::ui::screens::Screen::Play)
+fn readable(seat: &SeatState, desk: &SeatDesk) -> bool {
+    offered(seat) && seat.end.is_none() && desk.mode == Mode::Idle && !desk.log_open
+}
+
+fn playing(screen: Option<&Screen>) -> bool {
+    screen.is_none_or(|s| *s == Screen::Play)
 }
 
 fn receipt_count(seat: &SeatState) -> usize {
@@ -107,24 +123,69 @@ fn press(drawer: &mut Drawer, button: EvidenceButton, count: usize) {
     }
 }
 
+type Pressed<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static EvidenceButton,
+        &'static UiInteraction,
+        &'static InheritedVisibility,
+    ),
+    Changed<UiInteraction>,
+>;
+
+/// The desktop game, where there is one.
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+type Game<'w> = Option<Res<'w, crate::expedition::Expedition>>;
+#[cfg(not(all(feature = "expedition", not(target_arch = "wasm32"))))]
+type Game<'w> = Option<Res<'w, NoGame>>;
+#[cfg(not(all(feature = "expedition", not(target_arch = "wasm32"))))]
+#[derive(Resource)]
+struct NoGame;
+
 // This local input path has no SeatLink, command dispatch or mutable SeatRes.
 fn gestures(
     seat: Res<SeatRes>,
     desk: Res<SeatDesk>,
-    screen: Option<Res<crate::ui::screens::Screen>>,
+    screen: Option<Res<Screen>>,
     keys: Res<ButtonInput<KeyCode>>,
-    mut drawer: ResMut<Drawer>,
-    buttons: Query<(&EvidenceButton, &UiInteraction, &InheritedVisibility), Changed<UiInteraction>>,
+    drawer: ResMut<Drawer>,
+    buttons: Pressed,
 ) {
-    if !allowed(&seat, &desk, screen.as_deref()) {
-        return;
+    if playing(screen.as_deref()) && readable(&seat, &desk) {
+        turn_pages(&seat, &keys, drawer, &buttons);
     }
+}
+
+/// The desktop game stops while it is paused, so the drawer can still be read.
+/// Like the rest of this file it reaches no command. Orders and isolation wait
+/// for the shift to resume (`controls::read_keys`).
+fn paused_gestures(
+    game: Game,
+    seat: Res<SeatRes>,
+    desk: Res<SeatDesk>,
+    screen: Option<Res<Screen>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    drawer: ResMut<Drawer>,
+    buttons: Pressed,
+) {
+    if game.is_some() && screen.is_some_and(|s| *s == Screen::Paused) && readable(&seat, &desk) {
+        turn_pages(&seat, &keys, drawer, &buttons);
+    }
+}
+
+fn turn_pages(
+    seat: &SeatState,
+    keys: &ButtonInput<KeyCode>,
+    mut drawer: ResMut<Drawer>,
+    buttons: &Pressed,
+) {
     if keys.just_pressed(KeyCode::KeyJ) {
-        press(&mut drawer, EvidenceButton::Toggle, receipt_count(&seat));
+        press(&mut drawer, EvidenceButton::Toggle, receipt_count(seat));
     }
-    for (button, interaction, visible) in &buttons {
+    for (button, interaction, visible) in buttons {
         if *interaction == UiInteraction::Pressed && visible.get() {
-            press(&mut drawer, *button, receipt_count(&seat));
+            press(&mut drawer, *button, receipt_count(seat));
         }
     }
 }
@@ -260,15 +321,13 @@ fn body(seat: &SeatState, selected: Option<usize>, confinement: bool) -> String 
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn draw(
     seat: Res<SeatRes>,
-    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))] expedition: Option<
-        Res<crate::expedition::Expedition>,
-    >,
+    game: Game,
     desk: Res<SeatDesk>,
-    screen: Option<Res<crate::ui::screens::Screen>>,
+    screen: Option<Res<Screen>>,
     mut drawer: ResMut<Drawer>,
     window: Single<&Window, With<PrimaryWindow>>,
     scale: Res<UiScale>,
-    mut roots: Query<(&mut Node, &mut Visibility), With<EvidenceRoot>>,
+    mut roots: Query<(&mut Node, &mut Visibility, &mut GlobalZIndex), With<EvidenceRoot>>,
     mut cards: Query<&mut Node, (With<EvidenceCard>, Without<EvidenceRoot>)>,
     mut texts: Query<
         (&mut Text, Option<&EvidenceButtonText>),
@@ -288,11 +347,16 @@ fn draw(
             ..default()
         };
     }
-    let show = allowed(&seat, &desk, screen.as_deref());
-    if !show {
+    let width = window.width() / scale.0.max(0.1);
+    let paused = game.is_some() && screen.as_deref() == Some(&Screen::Paused);
+    // Beside the pause menu, over the dimmed map.
+    let left = if paused { PAUSE_MENU } else { 0.0 };
+    let show =
+        readable(&seat, &desk) && (playing(screen.as_deref()) || paused && width - left >= 312.0);
+    // The menus of the desktop game leave it as it was.
+    if !show && (game.is_none() || !readable(&seat, &desk)) {
         drawer.open = false;
     }
-    let width = window.width() / scale.0.max(0.1);
     let height = window.height() / scale.0.max(0.1);
     let compact = super::hud::compact_for(Vec2::new(width, height));
     // Stay between the corner HUD panels. In a short pane this leaves the
@@ -301,7 +365,8 @@ fn draw(
         (width - 2.0 * 294.0).clamp(280.0, 440.0)
     } else {
         440.0
-    };
+    }
+    .min(width - left - 2.0 * space::MD);
     let deck_height = deck
         .iter()
         .next()
@@ -317,7 +382,10 @@ fn draw(
         .unwrap_or(170.0)
         .max(170.0);
     let room = height - deck_height - 2.0 * space::MD - top;
-    for (mut node, mut visible) in &mut roots {
+    for (mut node, mut visible, mut layer) in &mut roots {
+        node.left = Val::Px((left + width) / 2.0);
+        // The pause menu's own layer is 50.
+        layer.set_if_neq(GlobalZIndex(if paused { 51 } else { 20 }));
         node.width = Val::Px(card_width);
         node.top = Val::Px(top);
         node.max_height = Val::Px(room.max(30.0));
@@ -345,7 +413,7 @@ fn draw(
         };
     }
     #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
-    let local = expedition
+    let local = game
         .as_deref()
         .and_then(|game| game.evidence(&seat, drawer.receipt, drawer.confinement));
     #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
@@ -661,6 +729,144 @@ mod tests {
             Display::None
         );
         assert!(app.world().resource::<SeatRes>().outgoing.is_empty());
+    }
+
+    /// Before the keyboard is read there is no key to see, and the pause menu
+    /// then clears it: J did nothing in a paused game. Asking for that order
+    /// has to be refused.
+    #[test]
+    fn a_paused_game_reads_the_keyboard_first() {
+        use bevy::input::InputSystems;
+        let mut app = app(seat());
+        app.configure_sets(PreUpdate, InputSystems.after(paused_gestures));
+        app.world_mut()
+            .schedule_scope(PreUpdate, |world, schedule| {
+                assert!(schedule.initialize(world).is_err());
+            });
+    }
+
+    /// The desktop game stops while paused. The drawer stays open there, turns
+    /// its pages and opens and closes, and no key files an isolation or gives
+    /// any other order until the shift resumes.
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    #[test]
+    fn a_paused_game_can_be_read_and_takes_no_orders() {
+        use super::super::SeatWorldRes;
+        use super::super::controls::{SeatSpeed, read_keys};
+        use crate::ui::screens::{ResumePlaying, screen_keys};
+        use bevy::input::keyboard::{
+            Key, KeyboardFocusLost, KeyboardInput, NativeKey, keyboard_input_system,
+        };
+        use bevy::input::{ButtonState, InputSystems};
+        let mut state = seat();
+        let log = state.latest.as_mut().unwrap().obs.station_log.as_mut();
+        let log = log.unwrap();
+        let mut second = log[0].clone();
+        (second.tick, second.quantity) = (90, 4);
+        log.push(second);
+        let mut app = app(state);
+        app.insert_resource(crate::expedition::Expedition::sample())
+            .insert_resource(Screen::Play)
+            .init_resource::<ResumePlaying>()
+            .init_resource::<ButtonInput<MouseButton>>()
+            .init_resource::<SeatWorldRes>()
+            .init_resource::<SeatSpeed>()
+            .insert_resource(super::super::SeatLink::new("Nansen", default()))
+            .add_message::<KeyboardInput>()
+            .add_systems(
+                PreUpdate,
+                (
+                    keyboard_input_system.in_set(InputSystems),
+                    (screen_keys, read_keys).chain().after(InputSystems),
+                ),
+            );
+        app.add_message::<KeyboardFocusLost>()
+            .init_resource::<ButtonInput<Key>>();
+        app.update();
+        // Through the keyboard, so the order of the frame's systems counts.
+        let press = |app: &mut App, key_code: KeyCode| {
+            for state in [ButtonState::Pressed, ButtonState::Released] {
+                app.world_mut().write_message(KeyboardInput {
+                    key_code,
+                    logical_key: Key::Unidentified(NativeKey::Unidentified),
+                    state,
+                    text: None,
+                    repeat: false,
+                    window: Entity::PLACEHOLDER,
+                });
+                app.update();
+            }
+        };
+        let shown = |app: &mut App| {
+            let mut roots = app
+                .world_mut()
+                .query_filtered::<(&Node, &GlobalZIndex), With<EvidenceRoot>>();
+            let (node, layer) = roots.single(app.world()).unwrap();
+            (node.display == Display::Flex, layer.0)
+        };
+        let words = |app: &mut App| {
+            let mut texts = app
+                .world_mut()
+                .query_filtered::<&Text, With<EvidenceBody>>();
+            texts.single(app.world()).unwrap().0.clone()
+        };
+        press(&mut app, KeyCode::KeyJ);
+        assert_eq!(shown(&mut app), (true, 20));
+        press(&mut app, KeyCode::Escape);
+        assert_eq!(*app.world().resource::<Screen>(), Screen::Paused);
+        assert!(app.world().resource::<Drawer>().open);
+        assert_eq!(shown(&mut app), (true, 51));
+        assert!(words(&mut app).contains("Kepler delivered 4"));
+        let older = app
+            .world_mut()
+            .query::<(Entity, &EvidenceButton)>()
+            .iter(app.world())
+            .find(|(_, b)| **b == EvidenceButton::Previous)
+            .unwrap()
+            .0;
+        app.world_mut()
+            .entity_mut(older)
+            .insert((UiInteraction::Pressed, InheritedVisibility::VISIBLE));
+        app.update();
+        assert!(words(&mut app).contains("Kepler delivered 3"));
+        // Every key but the one that resumes, among them the isolation menu's.
+        for key in [
+            KeyCode::KeyB,
+            KeyCode::KeyO,
+            KeyCode::KeyM,
+            KeyCode::KeyG,
+            KeyCode::KeyP,
+            KeyCode::KeyD,
+            KeyCode::KeyC,
+            KeyCode::KeyI,
+            KeyCode::Tab,
+            KeyCode::Digit1,
+            KeyCode::Enter,
+        ] {
+            press(&mut app, key);
+            let world = app.world();
+            assert_eq!(world.resource::<SeatDesk>().mode, Mode::Idle, "{key:?}");
+            let seat = world.resource::<SeatRes>();
+            assert!(seat.pending.is_empty() && seat.outgoing.is_empty());
+            assert!(world.resource::<Drawer>().open, "{key:?}");
+        }
+        press(&mut app, KeyCode::KeyJ);
+        assert!(!app.world().resource::<Drawer>().open);
+        press(&mut app, KeyCode::KeyJ);
+        assert!(app.world().resource::<Drawer>().open);
+        // The menus behind the pause cover it, and closing them brings it back.
+        app.insert_resource(Screen::Settings);
+        app.update();
+        assert!(!shown(&mut app).0);
+        app.insert_resource(Screen::Paused);
+        app.update();
+        assert!(shown(&mut app).0);
+        press(&mut app, KeyCode::Escape);
+        assert_eq!(*app.world().resource::<Screen>(), Screen::Play);
+        assert!(app.world().resource::<Drawer>().open);
+        // The same key works once the shift runs again.
+        press(&mut app, KeyCode::KeyB);
+        assert_ne!(app.world().resource::<SeatDesk>().mode, Mode::Idle);
     }
 
     #[test]

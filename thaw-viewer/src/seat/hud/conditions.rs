@@ -652,16 +652,6 @@ fn map_labels(
                 let Some((a, b, far)) = ends else {
                     continue;
                 };
-                // The site name and crystal forecast run to the right of
-                // the trail. Let the speed warning extend to the left.
-                let slow = view.obs.visible_routes.iter().any(|r| {
-                    r.route_id == Some(id) && r.movement_speed_multiplier.is_some_and(|s| s < 1.)
-                });
-                let anchor = if slow {
-                    Anchor::CENTER_RIGHT
-                } else {
-                    Anchor::CENTER
-                };
                 // Clear of the station's own name and the people around it.
                 let along = if far == ep.outpost.zone_id {
                     0.36
@@ -678,7 +668,9 @@ fn map_labels(
                     ))
                     .with_child((
                         map_label(&fonts, place, words, ink),
-                        anchor,
+                        // Site names and forecasts run to the right of the
+                        // trail, so its own label extends to the left.
+                        Anchor::CENTER_RIGHT,
                         Transform::default(),
                     ));
             }
@@ -940,6 +932,45 @@ mod tests {
         assert_eq!(label, "Radio out of range");
         obs.available_actions.can_send_message = None;
         assert!(reach(&ep, &obs).is_none());
+    }
+
+    #[test]
+    fn a_shut_trails_label_stays_left_of_the_trail() {
+        let mut seat = crate::seat::state::SeatState::new(false);
+        for message in fixtures::session() {
+            seat.apply(message);
+            if seat.latest.is_some() {
+                break;
+            }
+        }
+        let ep = &mut seat.hello.as_mut().unwrap().episode;
+        let (route, far) = (ep.routes[0].route_id, ep.routes[0].zone_b);
+        let zone = ep.zones.iter_mut().find(|z| z.zone_id == far).unwrap();
+        zone.name = Some("Glass Basin".into());
+        let shut = json!({"route_id": route, "traversable": false});
+        let control = json!({
+            "interaction_id": 41, "name": "Open Glass Basin", "description": "",
+            "zone_id": far, "available": true
+        });
+        let obs = &mut seat.latest.as_mut().unwrap().obs;
+        obs.visible_routes = vec![serde_json::from_value(shut).unwrap()];
+        obs.available_actions.can_interact = vec![serde_json::from_value(control).unwrap()];
+        let (replay, _) = crate::seat::model::replay_from_hello(seat.hello.as_ref().unwrap());
+        let mut app = App::new();
+        app.insert_resource(SeatRes(seat))
+            .insert_resource(ReplayRes(replay))
+            .init_resource::<Air>()
+            .init_resource::<Ground>()
+            .init_resource::<crate::seat::controls::SeatDesk>()
+            .init_resource::<Assets<Font>>()
+            .init_resource::<crate::ui::UiFonts>()
+            .add_systems(Update, map_labels);
+        app.update();
+        let mut labels = app.world_mut().query::<(&Place, &Anchor)>();
+        let trail = labels
+            .iter(app.world())
+            .find(|(place, _)| **place == Place::Trail(route));
+        assert_eq!(trail.unwrap().1, &Anchor::CENTER_RIGHT);
     }
 
     #[test]

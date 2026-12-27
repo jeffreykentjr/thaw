@@ -2021,7 +2021,7 @@ def order_supply_crew(select, pick, reconnect, capture, checks):
     checks.append('crew selection and visible power supply order')
     select(2, 'Margulis')
     before = {'offset': len(capture.refresh()), 'obs': capture.obs(), 'hello': capture.latest('hello')}
-    biofilter = pick('Orders', 'Supply biofilter:', 'standing_order')
+    biofilter = pick('Orders', 'Supply filters:', 'standing_order')
     select(1, 'Kepler')
     reconnect()
     select(3, 'Wegener')
@@ -2083,7 +2083,7 @@ def colony_supply_action(obs, home):
         raise RuntimeError('Missing public colony supply goals')
     agent = obs['agent']
     offers = obs['available_actions']
-    for item, label, raw in [('FilterCompound', 'Filter compound', 'XenofloraSample'),
+    for item, label, raw in [('FilterCompound', 'Filter', 'XenofloraSample'),
                              ('HeatCell', 'Heat cell', 'GeothermalOre')]:
         goal = goals[item]
         if goal['delivered'] >= goal['required']:
@@ -2702,10 +2702,10 @@ def run(args):
         capture.wait(lambda: cargo(raw), f'gathered {raw}')
         idle()
     def process(item, *, after_queued=None):
-        source = {'Heat cell': 'geothermal ore', 'Fuel rod': 'cryo crystal', 'Filter compound': 'xenoflora sample'}.get(item)
+        source = {'Heat cell': 'geothermal ore', 'Fuel rod': 'cryo crystal', 'Filter': 'xenoflora sample'}.get(item)
         pick('Actions', ('process', source) if source else f'into {item}', 'process')
         def completed():
-            capture.wait(lambda: cargo({'Heat cell': 'HeatCell', 'Fuel rod': 'FuelRod', 'Filter compound': 'FilterCompound'}.get(item, item)), f'processed {item}')
+            capture.wait(lambda: cargo({'Heat cell': 'HeatCell', 'Fuel rod': 'FuelRod', 'Filter': 'FilterCompound'}.get(item, item)), f'processed {item}')
             idle()
         if after_queued is not None:
             return after_queued(completed)
@@ -2950,10 +2950,10 @@ def run(args):
             view(False)
             move(home)
             process('Fuel rod')
-            process('Filter compound')
+            process('Filter')
             pick('Actions', ('deposit', 'Fuel rod'), 'deposit')
             idle()
-            pick('Actions', ('deposit', 'Filter compound'), 'deposit')
+            pick('Actions', ('deposit', 'Filter'), 'deposit')
             idle()
             capture.wait(lambda: all(g['delivered'] >= g['required'] for g in capture.obs()['scenario_item_progress']), 'research expedition supplies')
             driver.screenshot(out / 'delivered-iso.png')

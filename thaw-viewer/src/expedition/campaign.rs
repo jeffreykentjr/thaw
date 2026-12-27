@@ -378,7 +378,7 @@ pub const CHAPTERS: &[Chapter] = &[
     tuned!(
         "three_signals",
         "Three signals",
-        "A leviathan is coming up the valley and will settle on Nansen. It takes three signals close together to move it, and nobody has the strength to give two. The roof won’t last long underneath it. Kepler hauls power from Outer Ridge and Margulis hauls filters from Meltwater Basin, a long way out at either end. Heat is yours."
+        "Deliver fuel rods and filters. A leviathan will settle on Nansen. Move it at once. It takes three signals close together, and nobody has the strength to give two. The roof won’t last long underneath it. Kepler hauls power from Outer Ridge and Margulis hauls filters from Meltwater Basin, a long way out at either end. Heat is yours."
     ),
     tuned!(
         "conflicting_reports",

@@ -36,7 +36,10 @@ pub(super) const FILE_FIRST: u32 = 14;
 /// On The other channel the crew take turns reporting the leviathans they see.
 /// Everywhere, a supply order waits for a busy bench instead of giving up.
 pub(super) const TAKE_TURNS: u32 = 15;
-pub(super) const RULES: u32 = TAKE_TURNS;
+/// A repeating order given to follow another waits when its site is picked
+/// over, as a running one does, instead of ending as it starts.
+pub(super) const WAIT_NEXT: u32 = 16;
+pub(super) const RULES: u32 = WAIT_NEXT;
 /// Below this share of its tank a reserve is low, as on the station panel.
 const LOW: f32 = 0.25;
 
