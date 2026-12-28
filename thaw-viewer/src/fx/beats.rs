@@ -91,6 +91,8 @@ pub struct Beat {
     observed_from_frame: bool,
     /// A crewmate's signal the player's view showed landing.
     crew_signal: bool,
+    /// The action finished and succeeded.
+    landed: bool,
     /// The owner of an observed gather's public support, never a spectator.
     observer: Option<usize>,
     /// When the action resolved.
@@ -742,6 +744,7 @@ impl DerivedTable for BeatTable {
                     frame_tick: frame.tick,
                     observed_from_frame: a.own_action_observed || a.signal_observed,
                     crew_signal: a.signal_observed,
+                    landed: a.last_result.as_deref() == Some("success"),
                     observer: own_gather.then_some(k),
                     event_tick: at,
                     start: at as f32,
@@ -817,6 +820,7 @@ impl DerivedTable for BeatTable {
                         frame_tick: frame.tick,
                         observed_from_frame: a.own_action_observed || a.signal_observed,
                         crew_signal: a.signal_observed,
+                        landed: a.last_result.as_deref() == Some("success"),
                         observer: observed.observer,
                         event_tick: at,
                         start,
@@ -1015,6 +1019,7 @@ pub(crate) fn gather_surface(
         frame_tick: tick as u64,
         observed_from_frame: false,
         crew_signal: false,
+        landed: false,
         observer: None,
         event_tick: tick as u64,
         start: tick,
@@ -1317,7 +1322,8 @@ fn impact_point(
 }
 
 /// The animal a signal was sent at, now or where it was last seen. A leviathan
-/// can leave as a signal lands or while one is still on its way to it.
+/// can leave as a signal lands or while one is still on its way to it. A signal
+/// that had not left the hand by then has nothing to hit.
 fn signal_target<'a>(
     replay: &'a crate::replay::Replay,
     beat: &Beat,
@@ -1340,7 +1346,8 @@ fn signal_target<'a>(
     let sent = frames.partition_point(|f| f.tick < beat.frame_tick);
     let now = frames.partition_point(|f| f.tick <= frame.tick);
     let before = sent.checked_sub(1).and_then(|i| frames.get(i));
-    let driven_off = before.zip(frames.get(sent)).and_then(|(before, after)| {
+    let ended = before.zip(frames.get(sent)).filter(|_| beat.landed);
+    let driven_off = ended.and_then(|(before, after)| {
         before.fauna.iter().find(|f| {
             f.zone == beat.zone
                 && !fog.fauna_hidden(f.id)
@@ -1356,8 +1363,10 @@ fn signal_target<'a>(
         .id;
     let seen = |frame: &'a Frame| frame.fauna.iter().find(|f| f.id == id);
     seen(frame).or_else(|| {
-        let flight = frames.get(sent.saturating_sub(1)..now)?;
-        flight.iter().rev().find_map(seen)
+        let last = frames[..now].iter().rposition(|f| seen(f).is_some())?;
+        let left = frames.get(last + 1)?.tick as f32;
+        let in_flight = beat.start + IMPACT * beat.length <= left;
+        (driven_off.is_some() || in_flight).then(|| seen(&frames[last]))?
     })
 }
 
@@ -1977,6 +1986,7 @@ mod tests {
         };
         let mut sent = frame(100, Some(100), "repel");
         sent.agents[0].zone = Some(3);
+        sent.agents[0].signal_observed = true;
         sent.fauna = vec![animal(7, "leviathan", 40.0), animal(8, "grazer", -90.0)];
         let mut moved = sent.clone();
         moved.tick = 104;
@@ -1994,6 +2004,46 @@ mod tests {
             let now = replay.try_frame(tick).unwrap();
             let target = signal_target(&replay, beat, now, &FogView::default(), Vec2::ZERO);
             assert_eq!(target.map(|f| (f.id, f.x)), Some((7, x)), "tick {tick}");
+        }
+    }
+
+    #[test]
+    fn a_signal_not_yet_sent_when_the_leviathan_leaves_hits_nothing() {
+        let leviathan = crate::replay::FaunaFrame {
+            id: 7,
+            kind: "leviathan".into(),
+            zone: Some(3),
+            ..default()
+        };
+        // The player starts again, and the crew drives it off meanwhile.
+        for began in [104, 108] {
+            let mut replay = crate::replay::Replay::default();
+            replay.register::<BeatTable>();
+            for tick in [100, 104, 108] {
+                let mut f = frame(tick, (tick >= began).then_some(began), "repel");
+                f.agents[0].zone = Some(3);
+                f.agents[0].last_result = Some("pending".into());
+                if tick < 108 {
+                    f.fauna = vec![leviathan.clone()];
+                } else {
+                    f.events = vec![crate::replay::EventFrame {
+                        text: String::new(),
+                        kind: Some("leviathan_repelled".into()),
+                        effect: None,
+                        tick: Some(108),
+                        zones: vec![3],
+                        fauna: None,
+                    }];
+                }
+                replay.push_frame(f);
+            }
+            let beat = &replay.table::<BeatTable>().unwrap().all(0)[0];
+            let target = |tick| {
+                let now = replay.try_frame(tick).unwrap();
+                signal_target(&replay, beat, now, &FogView::default(), Vec2::ZERO)
+            };
+            assert!(began == 108 || target(105.0).is_some());
+            assert!(target(109.0).is_none(), "began at {began}");
         }
     }
 
