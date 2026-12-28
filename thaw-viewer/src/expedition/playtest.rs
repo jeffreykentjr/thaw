@@ -35,6 +35,7 @@ use crate::seat::{
 };
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::Write;
 use thaw_protocol::{
     SeatEpisode, SeatObservation, SeatScenarioGoal as Goal, SeatTeamEntry, SeatZoneView,
 };
@@ -3402,6 +3403,8 @@ struct Case<'a> {
     seed: u64,
     /// Orders someone gave in a real shift, played in place of the player's.
     script: Option<&'a [(u64, u8)]>,
+    /// Save what the seat was sent here, for `--seat-capture`.
+    record: Option<std::path::PathBuf>,
 }
 
 /// A run that leaves its course: no commands from `from`, then perhaps one
@@ -3540,8 +3543,27 @@ fn play(case: &Case, turn: Option<Turn>) -> Result<Value, String> {
     let mut script = case.script.unwrap_or_default().iter().peekable();
     // The lowest any reserve gets once the run leaves its course.
     let mut rest = f64::MAX;
+    let mut tape = match case.record.as_ref().filter(|_| turn.is_none()) {
+        Some(path) => Some(std::io::BufWriter::new(
+            std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?,
+        )),
+        None => None,
+    };
+    let mut torn = None;
     let end = loop {
-        if desk.sync(|_| {}).is_err() {
+        let sent = desk.sync(|msg| {
+            if let Some(tape) = tape.as_mut()
+                && let Err(e) = serde_json::to_writer(&mut *tape, msg)
+                    .map_err(std::io::Error::from)
+                    .and_then(|()| writeln!(tape))
+            {
+                torn = Some(e);
+            }
+        });
+        if let Some(e) = torn.take() {
+            return Err(format!("The recording stopped: {e}"));
+        }
+        if sent.is_err() {
             meter.refused += 1;
             // The commitment stands. Fall back to direct commands.
             let me = desk.host.selected;
@@ -3695,6 +3717,9 @@ fn play(case: &Case, turn: Option<Turn>) -> Result<Value, String> {
         }
         desk.host.advance()?;
     };
+    if let Some(mut tape) = tape {
+        tape.flush().map_err(|e| e.to_string())?;
+    }
     let seat = desk.seat;
     let obs = &seat.latest.as_ref().ok_or("No view")?.obs;
     let s = &obs.base.subsystems;
@@ -3876,6 +3901,8 @@ thaw-viewer --playtest-expedition [options]
                     50:5,1180:4: the tick, then the key on the orders list
   --choices TICKS   find when the player had something to decide: when looking
                     away for this long would have cost them. Slow.
+  --record DIR      save each run as a seat recording in DIR, to watch or film
+                    with --seat-capture
   --out PATH        write the JSON here. Required: the simulator narrates to
                     standard output";
 
@@ -3887,6 +3914,7 @@ pub fn main(args: impl Iterator<Item = String>) -> Result<(), String> {
     let (mut crews, mut levels) = (vec![true, false], vec![Difficulty::Standard]);
     let (mut path, mut seeds, mut idea, mut out) = (None, vec![1], None, None);
     let (mut script, mut away) = (None::<Vec<(u64, u8)>>, None);
+    let mut tapes = None::<std::path::PathBuf>;
     while let Some(flag) = args.next() {
         if matches!(flag.as_str(), "-h" | "--help") {
             println!("{USAGE}");
@@ -3942,6 +3970,7 @@ pub fn main(args: impl Iterator<Item = String>) -> Result<(), String> {
                 );
             }
             "--choices" => away = Some(value.parse::<u64>().map_err(|_| bad())?),
+            "--record" => tapes = Some(value.clone().into()),
             "--out" => out = Some(value.clone()),
             _ => return Err(format!("Unknown option {flag}\n\n{USAGE}")),
         }
@@ -3956,6 +3985,9 @@ pub fn main(args: impl Iterator<Item = String>) -> Result<(), String> {
             .chain(campaign::CHALLENGES.iter().copied().flatten())
             .map(|c| c.id.to_string())
             .collect();
+    }
+    if let Some(dir) = &tapes {
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
     let text = path
         .as_ref()
@@ -3999,6 +4031,11 @@ pub fn main(args: impl Iterator<Item = String>) -> Result<(), String> {
                         idea: idea.unwrap_or_else(|| idea_of(base.kind())),
                         seed,
                         script: script.as_deref(),
+                        record: tapes.as_ref().map(|dir| {
+                            let mode = if companions { "crew" } else { "commander" };
+                            let level = difficulty.name().to_lowercase();
+                            dir.join(format!("{id}-{mode}-{level}-{player}-{seed}.jsonl"))
+                        }),
                     };
                     let named = |e| format!("{id}, {player}: {e}");
                     let mut row = run(&case).map_err(named)?;
@@ -4032,6 +4069,7 @@ mod tests {
             player,
             seed: 7,
             script: None,
+            record: None,
         }
     }
 
@@ -4052,6 +4090,25 @@ mod tests {
         assert_ne!(r["outcome"], "win");
         // Heat is Fourier's lane and nobody ever starts it.
         assert!(r["worth_doing_ticks"].as_u64().unwrap() > 490, "{r}");
+    }
+
+    #[test]
+    fn a_recorded_run_plays_the_same_and_reads_back_to_its_end() {
+        let text = short();
+        let mut c = case("first_supply", "expert", Some(&text));
+        let plain = run(&c).unwrap();
+        let path = std::env::temp_dir().join(format!("thaw-tape-{}.jsonl", std::process::id()));
+        c.record = Some(path.clone());
+        assert_eq!(run(&c).unwrap(), plain);
+        let tape = std::fs::read_to_string(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        let mut seat = SeatState::new(true);
+        for line in tape.lines() {
+            seat.apply(serde_json::from_str(line).unwrap());
+        }
+        assert!(seat.hello.is_some());
+        assert_eq!(seat.latest.unwrap().obs.tick, 500);
+        assert_eq!(json!(seat.end.unwrap().outcome), plain["outcome"]);
     }
 
     #[test]

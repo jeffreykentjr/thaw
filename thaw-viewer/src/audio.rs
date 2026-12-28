@@ -312,8 +312,14 @@ impl Plugin for AudioPlugin {
             .add_plugins(music::MusicPlugin)
             .add_systems(PostUpdate, field_sounds)
             .add_systems(Update, music::conduct.after(ui_sounds));
+        // THAW_AUDIO_MUSIC=0 leaves the score out, for a film with its own.
+        #[cfg(not(target_arch = "wasm32"))]
+        let music_on = std::env::var("THAW_AUDIO_MUSIC").map_or(true, |v| v != "0");
+        #[cfg(target_arch = "wasm32")]
+        let music_on = true;
         app.insert_resource(AudioMix {
             enabled,
+            music_on,
             ..default()
         })
         .insert_resource(AudioState {
@@ -350,6 +356,22 @@ impl Plugin for AudioPlugin {
                 .chain(),
         );
     }
+}
+
+/// A clip at `fps` is about to be captured; a recording follows its frames.
+#[cfg(not(target_arch = "wasm32"))]
+#[cfg_attr(not(feature = "expedition"), allow(unused_variables))]
+pub fn follow_clip(fps: u32) {
+    #[cfg(feature = "expedition")]
+    device::follow_clip(fps);
+}
+
+/// The clip now has `drawn` frames.
+#[cfg(not(target_arch = "wasm32"))]
+#[cfg_attr(not(feature = "expedition"), allow(unused_variables))]
+pub fn clip_frame(drawn: u32) {
+    #[cfg(feature = "expedition")]
+    device::clip_frame(drawn);
 }
 
 fn setup() {

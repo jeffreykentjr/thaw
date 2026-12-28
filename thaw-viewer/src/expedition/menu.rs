@@ -546,7 +546,7 @@ fn summary(seat: &SeatRes, campaign: &super::Campaign, expanded: bool) -> String
         let cargo = crate::seat::hud::hold_counts(&view.obs);
         let totals = cargo
             .iter()
-            .map(|(name, stored, need)| format!("{name} {stored}/{need}"))
+            .map(|(name, stored, need)| format!("{name} {}/{need}", stored.min(need)))
             .collect::<Vec<_>>()
             .join("    ");
         let tanks = &view.obs.base.subsystems;

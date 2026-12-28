@@ -1,8 +1,8 @@
 # Desktop game releases
 
 The playable desktop game is the viewer built with the `expedition` feature.
-One executable holds the simulator, the art, the sounds, fourteen story missions
-and seven challenges, so nothing else is installed and no network connection is
+One executable holds the simulator, the art, the sounds and
+every mission, so nothing else is installed and no network connection is
 needed. Releases cover Linux on x86_64 and arm64 and macOS on Apple silicon,
 plus an experimental Windows build for x86_64 that has not yet been confirmed
 on real hardware. Intel Macs are not supported.

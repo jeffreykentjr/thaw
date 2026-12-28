@@ -109,23 +109,30 @@ fn pilot(commands: &mut Commands, kit: &UiKit) {
                     p.spawn((kit.text("", Face::Body, 17.0, MUTED), SeatText::Place));
                     p.spawn(Node {
                         margin: UiRect::top(Val::Px(4.0)),
-                        ..hbox(6.0)
+                        flex_wrap: FlexWrap::Wrap,
+                        row_gap: Val::Px(4.0),
+                        ..hbox(22.0)
                     })
                     .with_children(|r| {
-                        r.spawn(kit.icon(UiIcon::Energy, 19.0, PAPER));
-                        r.spawn((
-                            kit.text("", Face::Strong, 18.0, PAPER),
-                            SeatText::EnergyValue,
-                        ));
-                        r.spawn(Node {
-                            width: Val::Px(10.0),
-                            ..default()
-                        });
-                        r.spawn(kit.icon(UiIcon::Cargo, 19.0, PAPER));
-                        r.spawn((
-                            kit.text("", Face::Strong, 18.0, PAPER),
-                            SeatText::CargoCount,
-                        ));
+                        // Each value stays on one line with its icon. A long
+                        // load moves below the energy instead of breaking.
+                        for (icon, value) in [
+                            (UiIcon::Energy, SeatText::EnergyValue),
+                            (UiIcon::Cargo, SeatText::CargoCount),
+                        ] {
+                            r.spawn(Node {
+                                flex_shrink: 0.0,
+                                ..hbox(6.0)
+                            })
+                            .with_children(|r| {
+                                r.spawn(kit.icon(icon, 19.0, PAPER));
+                                r.spawn((
+                                    kit.text("", Face::Strong, 18.0, PAPER),
+                                    TextLayout::default().with_linebreak(LineBreak::NoWrap),
+                                    value,
+                                ));
+                            });
+                        }
                     });
                 });
             });
@@ -488,16 +495,14 @@ fn objectives(
             }
             let next = match goal {
                 SeatScenarioGoal::DeliverItemQuantity { item } => {
-                    let item_name = scenario_item_words(item);
                     match obs
                         .scenario_item_progress
                         .iter()
                         .flatten()
                         .find(|g| g.item == *item)
                     {
-                        Some(g) if g.delivered >= g.required => format!("Delivered {item_name}"),
-                        Some(g) => format!("Deliver {item_name}   {}/{}", g.delivered, g.required),
-                        None => format!("Deliver {item_name}"),
+                        Some(g) => delivery_words(g),
+                        None => format!("Deliver {}", scenario_item_words(item)),
                     }
                 }
                 SeatScenarioGoal::CleanZonePollution { zone_id, max_level } => {

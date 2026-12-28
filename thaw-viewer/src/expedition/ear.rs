@@ -706,6 +706,63 @@ mod tests {
     }
 
     #[test]
+    fn the_player_sees_every_signal_that_drives_the_leviathan_off() {
+        use crate::seat::model::{frames_from_view, grow_nodes, replay_from_hello};
+        use thaw_protocol::SeatServerMessage as Server;
+        let mut host = count_shift(30);
+        run(&mut host, 400, |_| {});
+        for k in ["1", "2", "3"] {
+            call_one(&mut host, k, "rally");
+        }
+        run(&mut host, 300, |_| {});
+        host.link.drain();
+        host.hello();
+        call_one(&mut host, "all", "count");
+        let mut seen = None;
+        let (mut landed, mut named) = (Vec::new(), Vec::new());
+        for _ in 0..60 {
+            host.advance().unwrap();
+            host.publish();
+            for part in host.link.drain() {
+                let super::super::LinkEvent::Message(m) = part else {
+                    continue;
+                };
+                match *m {
+                    Server::Hello(hello) => {
+                        let (replay, world) = replay_from_hello(&hello);
+                        seen = Some((hello, replay, world));
+                    }
+                    Server::View(view) => {
+                        let (hello, replay, world) = seen.as_mut().unwrap();
+                        grow_nodes(replay, &view.obs);
+                        let (frame, _) =
+                            frames_from_view(replay, world, hello, view.tick, &view.obs);
+                        for (k, agent) in frame.agents.iter().enumerate() {
+                            let own = k == hello.seat as usize
+                                && agent.last.as_deref() == Some("repel")
+                                && agent.last_result.as_deref() == Some("success");
+                            if (agent.signal_observed || own) && !landed.contains(&k) {
+                                landed.push(k);
+                            }
+                        }
+                        for event in &frame.events {
+                            if event.kind.as_deref() == Some("leviathan_repelled") {
+                                named = event.fauna.as_ref().unwrap().contributors.clone();
+                            }
+                        }
+                        replay.push_frame(frame);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let named: Vec<usize> = named.into_iter().map(|k| k as usize).collect();
+        assert!(named.len() >= 3, "{named:?}");
+        landed.sort_unstable();
+        assert_eq!(landed, named);
+    }
+
+    #[test]
     fn the_players_own_signal_goes_with_the_count() {
         let mut host = count_shift(30);
         run(&mut host, 60, |_| {});

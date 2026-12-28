@@ -2,7 +2,7 @@
 
 An orbiter found a patch of ice that stayed warm through an eclipse. Nansen’s crew came to learn what lay beneath it. The thaw is spreading, and the station now depends on the living samples the crew came to study.
 
-In the [human-playable game](install.md#download-the-game), start with **First supply**. Press **B** for the crew’s note and shift settings. The left and right arrows browse the fourteen story chapters. **X** opens the [challenges](#try-a-challenge). You can start anywhere.
+In the [human-playable game](install.md#download-the-game), start with **First supply**. Press **B** for the crew’s note and shift settings. The left and right arrows browse the story chapters. **X** opens the [challenges](#try-a-challenge). You can start anywhere.
 
 Win a chapter to add a scene to the **Field log**. Press **Enter** to advance the conversation or **Esc** to leave. On the result screen, **W** plays back the shift you just finished. Hold **F** to speed up or press **Esc** to pause. You can watch it again until you leave the results screen. Watching keeps your save and best time intact.
 
@@ -218,7 +218,7 @@ the shift even if both shipments are complete.
 
 ## Using the Python launcher
 
-The [Python launcher](install.md#python-seat-launcher) supports the first seven story chapters. Use the same mission name in both commands. The far shore and the challenges run in the native game only.
+The [Python launcher](install.md#python-seat-launcher) supports some of the story chapters; `--help` lists them. Use the same mission name in both commands. The other chapters and the challenges run in the native game only.
 
 ```sh
 .venv/bin/python tools/worlds/verify.py --mission first_supply

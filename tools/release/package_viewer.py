@@ -48,6 +48,7 @@ from typing import Iterable, Sequence
 ROOT = Path(__file__).resolve().parents[2]
 VIEWER = ROOT / "thaw-viewer"
 ASSETS = VIEWER / "assets"
+CREDITS = Path(__file__).resolve().parent / "player_credits.txt"
 ICON = ASSETS / "ui" / "portrait_surveyor.png"
 DEFAULT_OUT = VIEWER / "target" / "desktop"
 BUNDLE_ID = "dev.jeffreykent.thaw"
@@ -98,7 +99,7 @@ The full how-to-play guide is in the Thaw book:
 https://jeffreykent.dev/docs/thaw/first-supply.html
 
 The game runs locally. No service, account or network connection is needed.
-It includes generated illustrations and synthetic voice performances.
+Music and sound credits are in the Credits folder.
 Source code, the paper and the research benchmark:
 https://github.com/jeffreykentjr/thaw
 """
@@ -229,11 +230,14 @@ def player_readme(target: Target) -> str:
 
 
 def copy_notices(stage: Path, license_file: Path) -> None:
-    """The code license plus the asset and font licenses the game embeds."""
+    """The code license, the credits asset licenses ask for, and the font licenses.
+
+    assets/LICENSES.md stays in the repository as the full record of sources.
+    """
     shutil.copyfile(license_file, stage / "LICENSE.txt")
     credits = stage / "Credits"
     credits.mkdir()
-    shutil.copyfile(ASSETS / "LICENSES.md", credits / "Assets.txt")
+    shutil.copyfile(CREDITS, credits / "Assets.txt")
     for font_license in sorted((ASSETS / "fonts").glob("*/*.txt")):
         shutil.copyfile(font_license, credits / f"{font_license.parent.name}.txt")
 

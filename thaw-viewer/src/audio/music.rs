@@ -53,11 +53,13 @@ macro_rules! score {
 include!("score.rs");
 
 /// Who recorded the effects, by what their licenses ask.
-const RECORDINGS_BY: &str = "Andrew5DMII, Angel_Perez_Grandi, Czarcazas, jerry.berumen, klankbeeld";
+const RECORDINGS_BY_4: &str = "Ice Breaking by Angel_Perez_Grandi (freesound.org/s/49190), dropping a backpack with variations by jerry.berumen (freesound.org/s/771046), solid steel hammering LOOP 130903_00 (freesound.org/s/207758) and indutrial hydraulic pump LOOP 160531_0886 (freesound.org/s/346815) by klankbeeld";
+const RECORDINGS_BY_3: &str = "Frozen Lake Ice and Water Sounds Shotgun Ice Cracking by Andrew5DMII (freesound.org/s/146419), Construction Hammer by Czarcazas (freesound.org/s/330796)";
 const RECORDINGS_FREE: &str = "alexmol, blaukreuz, CapsLok, Crinkem, darthbaul, DBlover, Diramus, guitar_paul1, guyburns, iccleste, idomusics, Kodack, kyles, Mendenhall02, Mihacappy, mshahen, NOAA PMEL Acoustics Program, Nox_Sound, PasekaM, Ryding, sevenbsb, SignatureSoundsOrg, VaderNinja, Zabuhailo, National Park Service, Kenney, artisticdude";
 
 /// The credits screen: a heading and its lines, for the music and then for
-/// everything else that sounds.
+/// everything else that sounds. Homebrew and AppImage players never see the
+/// download's Credits folder, so this holds all the licenses ask for.
 pub fn credits() -> Vec<(String, String)> {
     let mut authors: Vec<(&str, Vec<&str>)> = vec![];
     for piece in SCORE {
@@ -80,12 +82,20 @@ pub fn credits() -> Vec<(String, String)> {
         })
         .collect();
     out.push((
-        "Recordings from freesound.org, edited, CC BY 3.0 and 4.0".into(),
-        RECORDINGS_BY.into(),
+        "Recordings, edited, CC BY 4.0".into(),
+        RECORDINGS_BY_4.into(),
+    ));
+    out.push((
+        "Recordings, edited, CC BY 3.0".into(),
+        RECORDINGS_BY_3.into(),
     ));
     out.push((
         "Recordings, public domain and CC0".into(),
         RECORDINGS_FREE.into(),
+    ));
+    out.push((
+        "Licenses".into(),
+        "creativecommons.org/licenses/by/4.0, creativecommons.org/licenses/by/3.0".into(),
     ));
     out
 }
@@ -413,6 +423,38 @@ mod tests {
             }
         }
         out
+    }
+
+    #[test]
+    fn the_credits_screen_holds_what_the_licenses_ask_for() {
+        let shown: String = (credits().iter())
+            .map(|(heading, body)| format!("{heading}\n{body}\n"))
+            .collect();
+        for piece in SCORE {
+            assert!(shown.contains(piece.title), "{}", piece.title);
+            assert!(shown.contains(piece.author), "{}", piece.author);
+        }
+        let book = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../tools/viewer/world_sounds.json"
+        );
+        let book: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(book).unwrap()).unwrap();
+        let mut owed = 0;
+        for (id, source) in book["sources"].as_object().unwrap() {
+            let field = |name: &str| source[name].as_str().unwrap();
+            let Some(version) = field("license").strip_prefix("CC BY ") else {
+                continue;
+            };
+            owed += 1;
+            let page = format!("freesound.org/s/{}", id.strip_prefix("fs").unwrap());
+            let license = format!("creativecommons.org/licenses/by/{version}");
+            let title = field("title").trim_end_matches(".wav");
+            for want in [title, field("author"), &page, &license] {
+                assert!(shown.contains(want), "{id} needs {want}");
+            }
+        }
+        assert_eq!(owed, 6);
     }
 
     #[test]

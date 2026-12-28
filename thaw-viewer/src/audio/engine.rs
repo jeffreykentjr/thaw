@@ -205,6 +205,11 @@ fn linux_output() -> Option<kira::backend::cpal::CpalBackendSettings> {
 
 impl Engine {
     pub(super) fn open() -> Result<Self, String> {
+        // A recording needs no device, so do not look for one.
+        #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+        if super::device::record_path().is_some() {
+            return Self::new(Default::default());
+        }
         #[cfg(target_os = "linux")]
         if let Some(settings) = linux_output() {
             match Self::new(settings) {

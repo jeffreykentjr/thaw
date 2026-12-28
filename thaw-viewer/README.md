@@ -50,7 +50,7 @@ For a specific task, jump to [compare two views](#comparison-c),
 On a Mac, install with `brew install --cask jeffreykentjr/thaw/thaw`. Otherwise
 download the game for your system from the GitHub release and open **Thaw**
 ([install notes](../docs/release/desktop.md)). The desktop game includes the simulator,
-art, sounds, fourteen story missions and seven challenges. Play without a service, model API or account.
+art, sounds and every mission. Play without a service, model API or account.
 On Ubuntu with X11 the game needs `libxkbcommon-x11-0` at runtime. To build
 from source, [fetch the art](#start-here) and use the repository's Rust toolchain. On Ubuntu install
 `pkg-config libudev-dev libwayland-dev libasound2-dev` first. Run from the
@@ -419,6 +419,7 @@ cargo run --release                                    # bundled sample replay
 cargo run --release -- --replay /tmp/replay.json
 cargo run --release -- --at-tick 1800 --screenshot shot.png      # capture and exit
 cargo run --release -- --at-tick 1800 --screenshot shot1080.png --screenshot-size 1920x1080
+cargo run --release -- --at-tick 1800 --screenshot big.png --screenshot-size 1920x1080 --screenshot-scale 1.5  # larger interface, same pixels
 cargo run --release -- --classic                       # the analysis look (no art)
 cargo run --release -- --live ws://127.0.0.1:9111 --screenshot live.png --wait-frames 240
 ```
@@ -955,7 +956,8 @@ still sends nothing); `--seat-keys "STEPS"` plays one step a frame: key
 letters, `enter`, `esc`, `tab`, `left`, `right`, `bksp`, digits,
 `zone=N`, `route=N` (a click), `rclick=N` (a right click on zone N),
 `here` (a click on the scientist), `hover=N`, `text=WORDS` (underscores
-for spaces), and `shift+` before any of them. `tools/viewer/seat_input_shots.py BIN OUTDIR`
+for spaces), `tick=N` (hold the rest until tick N),
+`calls=N` (list the radio calls to zone N on the message key), and `shift+` before any of them. `tools/viewer/seat_input_shots.py BIN OUTDIR`
 takes `docs/reboot/art_shots/seat_input_*` that way.
 
 The end-to-end test `tools/viewer/test_seat_input_e2e.py` runs the

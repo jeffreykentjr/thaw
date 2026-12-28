@@ -197,6 +197,7 @@ fn agent_frame(a: &SpectatorAgent) -> AgentFrame {
         last_result: Some(a.last_result.clone()),
         last_tick: Some(a.last_result_tick),
         own_action_observed: false,
+        signal_observed: false,
         own_work_pending: false,
         own_inventory_complete: false,
         own_gather_support: None,

@@ -808,6 +808,9 @@ pub fn frames_from_view(
         power_ok: Some(power.operational && power.buffer > 0.0),
         messages: Vec::new(),
     };
+    let earlier = replay.frames.partition_point(|f| f.tick < tick);
+    let window = replay.episode.repel_window.unwrap_or(u64::MAX);
+    land_crew_signals(&mut frame, &replay.frames[..earlier], window, seat as usize);
     let seat_frame = SeatFrame {
         tick,
         cargo_receipt: obs.agent.last_action_outcome.as_ref().and_then(|r| {
@@ -1077,6 +1080,101 @@ pub fn subsystems(obs: &SeatObservation) -> BTreeMap<String, SubsystemInfo> {
     ])
 }
 
+/// A view shows that a crewmate is signaling but not that the signal landed.
+/// The leviathan's count says how many just landed: mark that many crewmates,
+/// longest signaling first, and nobody when the view can't tell which it was. The event that
+/// drives it off names everyone who took part: mark those not yet marked.
+fn land_crew_signals(frame: &mut Frame, earlier: &[Frame], window: u64, seat: usize) {
+    let Some(before) = earlier.last() else {
+        return;
+    };
+    let signaling = |a: &AgentFrame| a.action.starts_with("repel");
+    let mut landings = Vec::new();
+    for leviathan in before.fauna.iter().filter(|f| f.kind == "leviathan") {
+        let mut crew: Vec<usize> = (0..frame.agents.len())
+            .filter(|&k| {
+                k != seat
+                    && frame.agents[k].zone == leviathan.zone
+                    && before
+                        .agents
+                        .get(k)
+                        .is_some_and(|a| a.zone == leviathan.zone && signaling(a))
+            })
+            .collect();
+        let driven_off = frame
+            .events
+            .iter()
+            .find(|e| crate::art::beasts::repel_matches(e, leviathan, before.tick, frame.tick));
+        let mut at = frame.tick;
+        if let Some(event) = driven_off {
+            at = event.tick.unwrap_or(at);
+            let names = event.fauna.as_ref().map_or(&[][..], |f| &f.contributors);
+            let marked = |k: usize| {
+                earlier
+                    .iter()
+                    .rev()
+                    .take_while(|f| at - f.tick < window)
+                    .any(|f| f.agents.get(k).is_some_and(|a| a.signal_observed))
+            };
+            crew.retain(|&k| names.contains(&(k as u32)) && !marked(k));
+        } else {
+            let now = frame.fauna.iter().find(|f| f.id == leviathan.id);
+            let Some(count) = now.and_then(|f| f.repel_points) else {
+                continue;
+            };
+            // The oldest signal stops counting when its window runs out.
+            let expired = leviathan
+                .repel_left
+                .is_some_and(|left| u64::from(left) <= at - before.tick);
+            let had = leviathan.repel_points.unwrap_or(0);
+            let own = frame.agents.get(seat).is_some_and(|a| {
+                a.zone == leviathan.zone
+                    && a.last.as_deref() == Some("repel")
+                    && a.last_result.as_deref() == Some("success")
+                    && a.last_tick.is_some_and(|t| t > before.tick && t <= at)
+            });
+            let landed = count
+                .saturating_sub(had.saturating_sub(expired.into()))
+                .saturating_sub(own.into()) as usize;
+            // Signals take equally long, so they land in the order they
+            // began. Of two that began together, the one now over landed.
+            let order = |&k: &usize| {
+                let began = earlier
+                    .iter()
+                    .rev()
+                    .map_while(|f| {
+                        f.agents
+                            .get(k)
+                            .filter(|a| signaling(a))
+                            .map(|a| (f.tick, a))
+                    })
+                    .scan(false, |done, (tick, a)| {
+                        let again = std::mem::replace(done, a.signal_observed);
+                        (!again).then_some(tick)
+                    })
+                    .last();
+                (began, signaling(&frame.agents[k]))
+            };
+            crew.sort_by_cached_key(order);
+            if landed > 0
+                && let (Some(a), Some(b)) = (crew.get(landed - 1), crew.get(landed))
+                && order(a) == order(b)
+            {
+                continue;
+            }
+            crew.truncate(landed);
+        }
+        landings.extend(crew.into_iter().map(|k| (k, at)));
+    }
+    for (k, at) in landings {
+        let agent = &mut frame.agents[k];
+        agent.last = Some("repel".into());
+        agent.last_result = Some("success".into());
+        agent.last_tick = Some(at);
+        agent.signal_observed = true;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1259,6 +1357,175 @@ mod tests {
                 .cloned()
                 .collect()
         }
+    }
+
+    /// Three scientists at one leviathan; the player is the first.
+    fn signal_frames(points: u32) -> (Frame, Frame) {
+        let agent = |action: &str| AgentFrame {
+            zone: Some(3),
+            action: action.into(),
+            ..default()
+        };
+        let frame = |tick, action, repel_points| Frame {
+            tick,
+            agents: vec![agent("noop"), agent(action), agent(action)],
+            fauna: vec![FaunaFrame {
+                id: 7,
+                kind: "leviathan".into(),
+                zone: Some(3),
+                repel_points: Some(repel_points),
+                ..default()
+            }],
+            ..default()
+        };
+        (frame(100, "repel", 0), frame(101, "noop", points))
+    }
+
+    fn landed(frame: &Frame) -> Vec<usize> {
+        (0..frame.agents.len())
+            .filter(|&k| frame.agents[k].signal_observed)
+            .collect()
+    }
+
+    fn own_signal_lands(frame: &mut Frame) {
+        let me = &mut frame.agents[0];
+        me.last = Some("repel".into());
+        me.last_result = Some("success".into());
+        me.last_tick = Some(frame.tick);
+    }
+
+    #[test]
+    fn crew_signals_land_together_when_the_leviathan_is_driven_off() {
+        let (before, mut after) = signal_frames(0);
+        after.fauna.clear();
+        after.events = vec![EventFrame {
+            text: "leviathan_repelled".into(),
+            kind: Some("leviathan_repelled".into()),
+            effect: None,
+            tick: Some(101),
+            zones: vec![3],
+            fauna: Some(crate::replay::EventFauna {
+                fauna_id: Some(7),
+                agent: None,
+                energy_lost: None,
+                contributors: vec![0, 1, 2],
+            }),
+        }];
+        own_signal_lands(&mut after);
+        let named = after.clone();
+        land_crew_signals(&mut after, &[before.clone()], 120, 0);
+        assert_eq!(landed(&after), [1, 2]);
+        assert_eq!(after.agents[2].last_tick, Some(101));
+        // Only the scientists the event names took part.
+        let mut two = named;
+        two.events[0].fauna.as_mut().unwrap().contributors = vec![0, 2];
+        land_crew_signals(&mut two, &[before.clone()], 120, 0);
+        assert_eq!(landed(&two), [2]);
+    }
+
+    #[test]
+    fn signals_land_in_the_order_they_began() {
+        let frame = |tick, one: &str, two: &str, points| {
+            let (_, mut f) = signal_frames(points);
+            f.tick = tick;
+            f.agents[1].action = one.into();
+            f.agents[2].action = two.into();
+            f
+        };
+        // Both keep signaling, so neither is seen to stop.
+        let mut frames = vec![
+            frame(100, "repel", "move", 0),
+            frame(108, "repel", "repel", 0),
+        ];
+        for (tick, points, who) in [(130, 1, 1), (138, 2, 2)] {
+            let mut next = frame(tick, "repel", "repel", points);
+            land_crew_signals(&mut next, &frames, 120, 0);
+            assert_eq!(landed(&next), [who], "tick {tick}");
+            frames.push(next);
+        }
+    }
+
+    #[test]
+    fn driving_it_off_marks_everyone_who_took_part_once() {
+        // One of two signals landed a tick early. The view couldn't tell
+        // whose, so neither was drawn, and both are when it leaves.
+        let (first, mut second) = signal_frames(1);
+        for agent in &mut second.agents[1..] {
+            agent.action = "repel".into();
+        }
+        let mut last = second.clone();
+        last.tick = 102;
+        last.fauna.clear();
+        last.events = vec![EventFrame {
+            text: "leviathan_repelled".into(),
+            kind: Some("leviathan_repelled".into()),
+            effect: None,
+            tick: Some(102),
+            zones: vec![3],
+            fauna: Some(crate::replay::EventFauna {
+                fauna_id: Some(7),
+                agent: None,
+                energy_lost: None,
+                contributors: vec![1, 2],
+            }),
+        }];
+        land_crew_signals(&mut second, &[first.clone()], 120, 0);
+        assert!(landed(&second).is_empty());
+        let mut both = last.clone();
+        land_crew_signals(&mut both, &[first.clone(), second.clone()], 120, 0);
+        assert_eq!(landed(&both), [1, 2]);
+        // One already drawn is not drawn again.
+        second.agents[1].signal_observed = true;
+        land_crew_signals(&mut last, &[first, second], 120, 0);
+        assert_eq!(landed(&last), [2]);
+    }
+
+    #[test]
+    fn a_crewmate_lands_a_signal_alone() {
+        let (before, mut after) = signal_frames(1);
+        after.agents[2].action = "repel".into();
+        land_crew_signals(&mut after, &[before.clone()], 120, 0);
+        assert_eq!(landed(&after), [1]);
+    }
+
+    #[test]
+    fn a_signal_the_leviathan_did_not_count_is_not_drawn() {
+        // Both stopped and nothing landed.
+        let (before, mut after) = signal_frames(0);
+        land_crew_signals(&mut after, &[before.clone()], 120, 0);
+        assert!(landed(&after).is_empty());
+        // The one that landed is the player's.
+        let (before, mut after) = signal_frames(1);
+        own_signal_lands(&mut after);
+        land_crew_signals(&mut after, &[before.clone()], 120, 0);
+        assert!(landed(&after).is_empty());
+        // One landed, but the view can't tell whose.
+        let (before, mut after) = signal_frames(1);
+        land_crew_signals(&mut after, &[before.clone()], 120, 0);
+        assert!(landed(&after).is_empty());
+    }
+
+    #[test]
+    fn a_crewmate_out_of_view_draws_no_signal() {
+        let (before, mut after) = signal_frames(2);
+        after.agents[1].zone = None;
+        land_crew_signals(&mut after, &[before.clone()], 120, 0);
+        assert_eq!(landed(&after), [2]);
+        let (mut before, mut after) = signal_frames(1);
+        before.agents[2].action = "noop".into();
+        before.agents[1].zone = None;
+        land_crew_signals(&mut after, &[before.clone()], 120, 0);
+        assert!(landed(&after).is_empty());
+    }
+
+    #[test]
+    fn a_new_signal_counts_when_an_old_one_runs_out() {
+        let (mut before, mut after) = signal_frames(1);
+        before.fauna[0].repel_points = Some(1);
+        before.fauna[0].repel_left = Some(1);
+        after.agents[2].action = "repel".into();
+        land_crew_signals(&mut after, &[before.clone()], 120, 0);
+        assert_eq!(landed(&after), [1]);
     }
 
     #[test]

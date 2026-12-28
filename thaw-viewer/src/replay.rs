@@ -503,6 +503,9 @@ pub struct AgentFrame {
     /// Finite gestures cannot appear before that view first observed the action.
     #[serde(skip)]
     pub own_action_observed: bool,
+    /// A crewmate's signal that the player's view shows landing on a leviathan.
+    #[serde(skip)]
+    pub signal_observed: bool,
     /// The human seat currently observes its own long work in progress.
     /// Derived from filtered seat views, including offline seat captures.
     /// Spectator result events keep their existing presentation schedule.

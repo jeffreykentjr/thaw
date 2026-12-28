@@ -603,7 +603,10 @@ pub fn composer_intent(code: KeyCode, shift: bool, text: Option<&str>) -> Vec<In
 /// scientist), "hover=N" (a zone under the cursor), or "text=WORDS"
 /// (underscores for spaces). `run_script` also takes "more" (the extra
 /// actions), "hoverkey=NAME" (a command key held hovered, such as
-/// "hoverkey=move") and "view" (the view key: first person and back).
+/// "hoverkey=move"), "view" (the view key: first person and back) and
+/// "tick=N" (hold the steps after it until the seat reaches tick N) and
+/// "calls=N" (list the calls to zone N on the message key, as the game does
+/// on a mission that has them; a recording does not say so).
 pub fn script_step(step: &str) -> (Vec<Intent>, bool, Option<u32>) {
     use composer::Key;
     let (shift, step) = match step.strip_prefix("shift+") {
@@ -662,6 +665,8 @@ pub fn script_step(step: &str) -> (Vec<Intent>, bool, Option<u32>) {
                 'x' => KeyCode::KeyX,
                 'h' => KeyCode::KeyH,
                 'a' => KeyCode::KeyA,
+                'b' => KeyCode::KeyB,
+                'o' => KeyCode::KeyO,
                 'i' => KeyCode::KeyI,
                 d if d.is_ascii_digit() => return (vec![Intent::Digit(d)], shift, None),
                 _ => return (Vec::new(), shift, None),
@@ -792,6 +797,11 @@ pub(crate) fn read_keys(
     }
 }
 
+/// The tick a "tick=N" step waits for.
+fn held_until(step: &str) -> Option<u64> {
+    step.strip_prefix("tick=").and_then(|t| t.parse().ok())
+}
+
 #[allow(clippy::too_many_arguments)]
 fn run_script(
     mut script: ResMut<SeatScript>,
@@ -805,7 +815,12 @@ fn run_script(
     mut hover_key: ResMut<HoverKey>,
     mut rig: ResMut<CameraRig>,
 ) {
-    if seat.latest.is_none() {
+    let Some(latest) = seat.latest.as_ref() else {
+        return;
+    };
+    if let Some(due) = script.0.front().and_then(|s| held_until(s))
+        && latest.obs.tick < due
+    {
         return;
     }
     let Some(step) = script.0.pop_front() else {
@@ -817,6 +832,10 @@ fn run_script(
     }
     if step.eq_ignore_ascii_case("view") {
         rig.toggle_ego();
+        return;
+    }
+    if let Some(zone) = step.strip_prefix("calls=") {
+        seat.calls = zone.parse().ok();
         return;
     }
     if let Some(name) = step.strip_prefix("hoverkey=") {
@@ -4237,6 +4256,9 @@ mod tests {
         );
         assert_eq!(script_step("enter").0, vec![Intent::Confirm]);
         assert_eq!(script_step("4").0, vec![Intent::Digit('4')]);
+        assert_eq!(script_step("o").0, vec![Intent::Orders]);
+        assert_eq!(held_until("tick=1800"), Some(1800));
+        assert_eq!(held_until("m"), None);
     }
 
     #[test]

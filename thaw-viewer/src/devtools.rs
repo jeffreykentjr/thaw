@@ -14,6 +14,8 @@
 //!   tick at an ordinary speed on a fixed clock of F frames a second and
 //!   write every frame as raw RGBA, in order, to OUT (a file or a FIFO that
 //!   ffmpeg reads). The motion is the same on every run and on any machine.
+//!   With THAW_AUDIO=1 and THAW_AUDIO_RECORD=OUT.wav the sound is recorded in
+//!   the clip's own time, frame for frame.
 //! - `--live-shot OUT.png`: write OUT once the view settles, again after
 //!   every hot reload (dev-assets builds), and whenever OUT is deleted, so
 //!   an agent sees an edited GLB, texture or shader, or a component changed
@@ -226,6 +228,7 @@ pub struct ClipPlugin(pub Clip);
 impl Plugin for ClipPlugin {
     fn build(&self, app: &mut App) {
         let clip = &self.0;
+        crate::audio::follow_clip(clip.fps);
         let (sender, receiver) = mpsc::channel::<(u32, Vec<u8>)>();
         let path = clip.path.clone();
         let total = clip.frames;
@@ -283,6 +286,7 @@ impl Plugin for ClipPlugin {
                 cancel_incomplete_clip_request,
                 log_clip_frame,
                 log_motion_frame,
+                sound_clip_frame,
                 finish_clip,
             )
                 .chain()
@@ -293,11 +297,9 @@ impl Plugin for ClipPlugin {
 }
 
 /// The offscreen image the cameras draw into (`capture::render_offscreen`).
-fn offscreen_target(targets: &Query<&RenderTarget>) -> Option<Handle<Image>> {
-    targets.iter().find_map(|target| match target {
-        RenderTarget::Image(image) => Some(image.handle.clone()),
-        _ => None,
-    })
+fn offscreen_target(targets: &Query<&RenderTarget>) -> Option<RenderTarget> {
+    let image = |target: &&RenderTarget| matches!(target, RenderTarget::Image(_));
+    targets.iter().find(image).cloned()
 }
 
 fn record_clip(
@@ -353,7 +355,7 @@ fn record_clip(
     state.requested += 1;
     state.retrying = false;
     commands
-        .spawn((Screenshot::image(target), PendingClipCapture(index)))
+        .spawn((Screenshot(target), PendingClipCapture(index)))
         .observe(move |shot: On<ScreenshotCaptured>| {
             let image = &shot.image;
             let bytes = image.data.clone().unwrap_or_default();
@@ -681,6 +683,14 @@ fn view_model_entry(
             "target": v3(site),
         })
     })
+}
+
+/// Give the frame its sound (`THAW_AUDIO_RECORD`) once it is sure to stay.
+fn sound_clip_frame(state: Res<ClipState>, mut sounded: Local<u32>) {
+    if *sounded < state.requested {
+        *sounded = state.requested;
+        crate::audio::clip_frame(*sounded);
+    }
 }
 
 fn finish_clip(mut state: ResMut<ClipState>, clip: Res<Clip>, mut exit: MessageWriter<AppExit>) {
@@ -1068,7 +1078,7 @@ fn live_shot(
     let writing = live.writing.clone();
     let path = live.path.clone();
     commands
-        .spawn(Screenshot::image(target))
+        .spawn(Screenshot(target))
         .observe(move |shot: On<ScreenshotCaptured>| {
             // Write beside the target and rename, so a reader never sees a
             // half-written file.

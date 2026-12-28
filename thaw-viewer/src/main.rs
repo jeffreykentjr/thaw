@@ -134,6 +134,8 @@ struct Args {
     ui_gallery: Option<String>,
     /// Native screenshot window size, as width by height.
     screenshot_size: Option<(u32, u32)>,
+    /// Display scale of a capture: 1.5 draws the interface half as large again.
+    screenshot_scale: f32,
     /// Native-only directory containing replacement mesh/ and materials/ assets.
     asset_override: Option<String>,
     presentation_pack: Option<String>,
@@ -227,7 +229,7 @@ const USAGE: &str = "thaw-viewer [--mute] [--replay PATH | --frames REC.thawrec 
                      [--focus K] [--markers world,fauna,scientists,messages,decisions,readouts] \
                      [--jump N] [--compare B.thawrec [--compare-curve coverage|ore|cryo|flora|thermal|power|biofilter]] \
                      [--screenshot OUT.png [--wait-frames N] [--screenshot-size WxH]] [--ui-gallery DIR] \
-                     [--clip OUT.rgba [--clip-seconds S] [--clip-fps F] [--clip-speed TICKS]] [--live-shot OUT.png] [--world-only] [--no-idle-rings] [--sun-azimuth DEG] [--fill-azimuth DEG] [--asset-override DIR] [--presentation-pack JSON] [--fx-shake S] [--frame-stats SECONDS [--frame-stats-speed TICKS] [--frame-stats-window]] [--classic] \
+                     [--clip OUT.rgba [--clip-seconds S] [--clip-fps F] [--clip-speed TICKS]] [--screenshot-scale F] [--live-shot OUT.png] [--world-only] [--no-idle-rings] [--sun-azimuth DEG] [--fill-azimuth DEG] [--asset-override DIR] [--presentation-pack JSON] [--fx-shake S] [--frame-stats SECONDS [--frame-stats-speed TICKS] [--frame-stats-window]] [--classic] \
                      [--camera full|follow|scene|ego] [--zoom Z] [--follow K] [--ego-at FX,FY,DEG[,LIFT[,PITCH]]] [--ego-void-probe] \
                      | --seat ws://HOST:PORT/seat/ID [--token T] [--watch] \
                      | --seat-capture FILE [--at-tick N] [--at-seq N] [--seat-play [--seat-keys STEPS]] [--fauna-close ID]";
@@ -237,6 +239,7 @@ fn parse_args() -> Args {
     let mut args = Args {
         wait_frames: 30,
         clip_seconds: 15.0,
+        screenshot_scale: 1.0,
         clip_fps: 30,
         ..default()
     };
@@ -277,6 +280,16 @@ fn parse_args() -> Args {
             }
             "--ui-gallery" => args.ui_gallery = it.next(),
             "--clip" => args.clip = it.next(),
+            "--screenshot-scale" => {
+                args.screenshot_scale = it
+                    .next()
+                    .and_then(|v| v.parse().ok())
+                    .filter(|v| (0.5..=4.0).contains(v))
+                    .unwrap_or_else(|| {
+                        eprintln!("--screenshot-scale needs a number from 0.5 to 4");
+                        std::process::exit(2);
+                    })
+            }
             "--clip-seconds" => {
                 args.clip_seconds = it.next().and_then(|v| v.parse().ok()).unwrap_or(15.0)
             }
@@ -1024,7 +1037,7 @@ fn main() {
     let mut app = App::new();
     #[cfg(not(target_arch = "wasm32"))]
     if args.screenshot.is_some() || args.clip.is_some() || args.frame_stats.is_some() {
-        app.insert_resource(capture::Resolution(screenshot_size))
+        app.insert_resource(capture::Resolution(screenshot_size, args.screenshot_scale))
             .add_systems(First, capture::keep_resolution);
     }
     // Named sources must exist before AssetPlugin builds the AssetServer.
@@ -2519,7 +2532,7 @@ mod capture {
         pub path: String,
         pub wait_frames: u32,
         pub taken: bool,
-        pub target: Option<Handle<Image>>,
+        pub target: Option<RenderTarget>,
     }
 
     pub fn install(app: &mut App, capture: Capture) {
@@ -2533,17 +2546,20 @@ mod capture {
 
     /// Fixed captures use the requested logical size even when a desktop
     /// clamps the visible window to leave space for its title bar or dock.
+    /// The second value is the display scale they are drawn at.
     #[derive(Resource)]
-    pub struct Resolution(pub (u32, u32));
+    pub struct Resolution(pub (u32, u32), pub f32);
 
     pub fn keep_resolution(
         resolution: Res<Resolution>,
         mut window: Single<&mut Window, With<PrimaryWindow>>,
     ) {
-        window.resolution.set_scale_factor_override(Some(1.0));
         window
             .resolution
-            .set(resolution.0.0 as f32, resolution.0.1 as f32);
+            .set_scale_factor_override(Some(resolution.1));
+        window
+            .resolution
+            .set_physical_resolution(resolution.0.0, resolution.0.1);
     }
 
     /// A fixed screenshot must not react to keys or pointer activity from
@@ -2572,6 +2588,7 @@ mod capture {
             Or<(With<Camera2d>, With<Camera3d>)>,
         >,
     ) {
+        let scale_factor = resolution.as_ref().map_or(1.0, |r| r.1);
         let (width, height) = resolution.map_or_else(
             || {
                 (
@@ -2586,21 +2603,20 @@ mod capture {
         image.texture_descriptor.usage |= TextureUsages::COPY_SRC;
         image.asset_usage = RenderAssetUsages::RENDER_WORLD;
         let handle = images.add(image);
+        let target = RenderTarget::Image(ImageRenderTarget {
+            handle,
+            scale_factor,
+        });
         for (camera, is_2d, is_3d) in &cameras {
             if is_2d || (is_3d && crate::palette::isometric()) {
-                commands
-                    .entity(camera)
-                    .insert(RenderTarget::Image(ImageRenderTarget {
-                        handle: handle.clone(),
-                        scale_factor: 1.0,
-                    }));
+                commands.entity(camera).insert(target.clone());
                 if is_2d {
                     commands.entity(camera).insert(IsDefaultUiCamera);
                 }
             }
         }
         if let Some(mut capture) = capture {
-            capture.target = Some(handle);
+            capture.target = Some(target);
         }
     }
 
@@ -2652,7 +2668,7 @@ mod capture {
             println!("{}", rects.lines());
         }
         let shot = match &capture.target {
-            Some(handle) => Screenshot::image(handle.clone()),
+            Some(target) => Screenshot(target.clone()),
             None => Screenshot::primary_window(),
         };
         commands
@@ -2696,7 +2712,7 @@ mod capture {
         #[test]
         fn fixed_capture_keeps_requested_size_despite_desktop_clamping() {
             let mut app = App::new();
-            app.insert_resource(Resolution((1920, 1080)))
+            app.insert_resource(Resolution((1920, 1080), 1.0))
                 .add_systems(Update, keep_resolution);
             let window = app
                 .world_mut()
@@ -2713,6 +2729,21 @@ mod capture {
                 assert_eq!(window.resolution.width(), 1920.0);
                 assert_eq!(window.resolution.height(), 1080.0);
             }
+        }
+
+        #[test]
+        fn a_scaled_capture_keeps_its_pixels_and_enlarges_the_interface() {
+            let mut app = App::new();
+            app.insert_resource(Resolution((1080, 1920), 1.5))
+                .add_systems(Update, keep_resolution);
+            let window = app
+                .world_mut()
+                .spawn((Window::default(), PrimaryWindow))
+                .id();
+            app.update();
+            let window = app.world().get::<Window>(window).unwrap();
+            assert_eq!(window.physical_size(), UVec2::new(1080, 1920));
+            assert_eq!(window.width(), 720.0);
         }
 
         #[test]

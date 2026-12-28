@@ -2056,6 +2056,19 @@ pub(crate) fn hold_counts(obs: &SeatObservation) -> Vec<(String, u64, u64)> {
     counts
 }
 
+/// Goods past the goal keep arriving; the goal itself is done.
+fn delivery_words(progress: &thaw_protocol::wire::ScenarioItemProgress) -> String {
+    let item = scenario_item_words(&progress.item);
+    if progress.delivered >= progress.required {
+        format!("Delivered {item}")
+    } else {
+        format!(
+            "Deliver {item}  {}/{}",
+            progress.delivered, progress.required
+        )
+    }
+}
+
 /// The public team counters for configured delivery and structure goals.
 /// This deliberately uses only the current seat's filtered observation.
 fn scenario_progress_words(
@@ -2067,18 +2080,11 @@ fn scenario_progress_words(
         lines.extend(
             hold_counts(obs)
                 .into_iter()
-                .map(|(name, have, need)| format!("Hold: {name}  {have}/{need}")),
+                .map(|(name, have, need)| format!("Hold: {name}  {}/{need}", have.min(need))),
         );
     } else if episode.scenario_goal_groups.is_empty() {
         if let Some(items) = &obs.scenario_item_progress {
-            lines.extend(items.iter().map(|progress| {
-                format!(
-                    "Deliver {}  {}/{}",
-                    scenario_item_words(&progress.item),
-                    progress.delivered,
-                    progress.required,
-                )
-            }));
+            lines.extend(items.iter().map(delivery_words));
         }
         if let Some(structures) = &obs.scenario_structure_progress {
             lines.extend(
@@ -2100,14 +2106,7 @@ fn scenario_progress_words(
                         .as_ref()?
                         .iter()
                         .find(|progress| progress.item == *item)
-                        .map(|progress| {
-                            format!(
-                                "Deliver {}  {}/{}",
-                                scenario_item_words(&progress.item),
-                                progress.delivered,
-                                progress.required,
-                            )
-                        }),
+                        .map(delivery_words),
                     SeatScenarioGoal::BuildStructure { structure, zone_id } => obs
                         .scenario_structure_progress
                         .as_ref()?
@@ -4256,6 +4255,55 @@ mod tests {
         assert_eq!(
             scenario_progress_words(obs, episode).as_deref(),
             Some("Hold: Heat  8/20\nHold: Fuel  4/18\nHold: Frostglass  12/24")
+        );
+    }
+
+    #[test]
+    fn goals_met_never_count_past_what_was_asked() {
+        let (mut seat, _, _) = session_state(None);
+        let mut episode = seat.hello.as_ref().unwrap().episode.clone();
+        episode.scenario_goal_groups = Vec::new();
+        let fuel = thaw_protocol::types::ItemType::FuelRod;
+        let obs = &mut seat.latest.as_mut().unwrap().obs;
+        let progress = |delivered| {
+            Some(vec![thaw_protocol::wire::ScenarioItemProgress {
+                item: fuel.clone(),
+                delivered,
+                required: 6,
+            }])
+        };
+        let grouped = {
+            let mut e = episode.clone();
+            e.scenario_goal_groups = vec![thaw_protocol::seat::SeatScenarioGoalGroup {
+                any_of: false,
+                goals: vec![thaw_protocol::seat::SeatScenarioGoal::DeliverItemQuantity {
+                    item: fuel.clone(),
+                }],
+            }];
+            e
+        };
+        for (delivered, line) in [
+            (5, "Deliver fuel rod  5/6"),
+            (6, "Delivered fuel rod"),
+            (21, "Delivered fuel rod"),
+        ] {
+            obs.scenario_item_progress = progress(delivered);
+            for episode in [&episode, &grouped] {
+                let words = scenario_progress_words(obs, episode).unwrap();
+                assert!(words.ends_with(line), "{delivered}: {words}");
+            }
+        }
+
+        obs.scenario_item_progress = None;
+        obs.extraction = Some(thaw_protocol::seat::SeatExtraction {
+            heat_cells: Some(serde_json::json!({"stored": 23, "required": 20})),
+            fuel_rods: None,
+            filter_compound: None,
+            ticks_until_extraction: Some(300),
+        });
+        assert_eq!(
+            scenario_progress_words(obs, &episode).as_deref(),
+            Some("Hold: Heat  20/20")
         );
     }
 

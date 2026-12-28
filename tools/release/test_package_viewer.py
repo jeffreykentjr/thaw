@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import plistlib
 import stat
 import subprocess
@@ -21,6 +22,34 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import package_viewer as pv  # noqa: E402
+
+class Credits(unittest.TestCase):
+    """The credits players get hold what the licenses ask for and nothing else."""
+
+    def setUp(self) -> None:
+        self.text = pv.CREDITS.read_text(encoding="utf-8")
+
+    def test_every_attribution_license_is_credited(self) -> None:
+        owed: list[str] = []
+        for row in (pv.ASSETS / "LICENSES.md").read_text(encoding="utf-8").splitlines():
+            if row.startswith("| `music/"):
+                source, author = (cell.strip() for cell in row.split(" | ")[1:3])
+                title, page = source.rsplit(", ", 1)
+                owed += [title.strip('"'), page, author]
+        book = json.loads((pv.ROOT / "tools/viewer/world_sounds.json").read_text(encoding="utf-8"))
+        for source in book["sources"].values():
+            if "BY" in source["license"]:
+                version = source["license"].removeprefix("CC BY ")
+                owed += [source["title"], source["author"], source["page"],
+                         f"https://creativecommons.org/licenses/by/{version}/"]
+        self.assertGreater(len(owed), 70)
+        self.assertEqual([word for word in owed if word not in self.text], [])
+
+    def test_players_are_not_told_how_the_assets_were_made(self) -> None:
+        for os_name in ("linux", "macos", "windows"):
+            shipped = self.text + pv.player_readme(pv.parse_target(os_name, "x86_64" if os_name != "macos" else "arm64"))
+            self.assertNotRegex(shipped, r"(?i)elevenlabs|openai|synthetic|\bgenerated\b|\bAI\b")
+
 
 class Names(unittest.TestCase):
     def test_version_accepts_tags_and_plain_versions(self) -> None:
