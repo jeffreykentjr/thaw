@@ -33,6 +33,12 @@ pub(super) const SPEED_SPAN: f32 = 0.1;
 /// clip covers its stride naturally near 13.5.
 pub(super) const START_SPEED: f32 = 2.0;
 pub(super) const STOP_SPEED: f32 = 8.0;
+/// The legs also stop once the slowing body would halt within this many
+/// seconds, however fast it still is.
+pub(super) const STOP_LEAD: f32 = 0.15;
+/// How fast the kneel's descent plays: a gather takes about 0.75 seconds, so
+/// at its own 0.8 the scientist would never get down to work.
+const KNEEL_SPEED: f32 = 1.6;
 /// How far back the blend looks for the state's start, in seconds. Longer
 /// states only loop, so they need no start.
 pub(super) const LOOKBACK: f32 = 5.0;
@@ -148,6 +154,19 @@ impl Clip {
             Clip::PickUp => 0.833,
             _ => 0.0,
         }
+    }
+
+    /// How fast a one-shot clip plays as it leads into its state.
+    fn lead_speed(self) -> f32 {
+        match self {
+            Clip::KneelDown => KNEEL_SPEED,
+            _ => 1.0,
+        }
+    }
+
+    /// Seconds a one-shot clip takes to lead into its state.
+    fn lead_seconds(self) -> f32 {
+        self.seconds() / self.lead_speed()
     }
 }
 
@@ -292,11 +311,11 @@ fn own(state: ClipState, elapsed: f32) -> Vec<Layer> {
     let mut layers = Vec::with_capacity(2);
     let lead = state
         .enter()
-        .map(|(clip, reverse)| (clip, reverse, clip.seconds()));
+        .map(|(clip, reverse)| (clip, reverse, clip.lead_seconds()));
     if let Some((clip, reverse, length)) = lead
         && elapsed < length + ENTER_BLEND
     {
-        let t = elapsed.clamp(0.0, length);
+        let t = elapsed.clamp(0.0, length) * clip.lead_speed();
         let w = if elapsed < length {
             1.0
         } else {
@@ -432,8 +451,8 @@ fn own_after(previous: ClipState, lasted: f32, current: ClipState, elapsed: f32)
     let speed = if current.is_gait() { 2.0 } else { 1.0 };
     let length = exit.seconds();
     let start = match previous.enter() {
-        Some((lead, false)) if lasted < lead.seconds() => {
-            (1.0 - lasted / lead.seconds()).clamp(0.0, 1.0) * length
+        Some((lead, false)) if lasted < lead.lead_seconds() => {
+            (1.0 - lasted / lead.lead_seconds()).clamp(0.0, 1.0) * length
         }
         _ => 0.0,
     };
@@ -661,7 +680,10 @@ mod tests {
     #[test]
     fn held_end_poses_do_not_wrap_to_the_standing_frame() {
         let length = Clip::KneelDown.seconds();
-        let layers = own(ClipState::Kneel, length + ENTER_BLEND * 0.25);
+        let layers = own(
+            ClipState::Kneel,
+            Clip::KneelDown.lead_seconds() + ENTER_BLEND * 0.25,
+        );
         let down = layers.iter().find(|l| l.clip == Clip::KneelDown).unwrap();
         assert!(down.weight > 0.5);
         for phase in [down.phase, Phase::FromEnd(0.0)] {
@@ -682,9 +704,9 @@ mod tests {
         assert!(weight(&early, Clip::Walk) > 0.0);
         assert!(weight(&early, Clip::KneelDown) > 0.0);
         // Mid-descent the descent plays alone, at its own clock.
-        let mid = at(&frames, 60.0 + 0.4 * RATE);
+        let mid = at(&frames, 60.0 + 0.25 * RATE);
         assert_eq!(weight(&mid, Clip::KneelDown), 1.0);
-        assert_eq!(mid[0].phase, Phase::At(0.4));
+        assert_eq!(mid[0].phase, Phase::At(0.25 * KNEEL_SPEED));
         // Then the held work loop.
         let work = at(&frames, 60.0 + 2.0 * RATE);
         assert_eq!(weight(&work, Clip::KneelWork), 1.0);
@@ -715,8 +737,8 @@ mod tests {
         let Phase::At(t) = rise.phase else {
             panic!("the rise plays forward");
         };
-        // 0.3 s of the 0.8 s descent leaves the rise five eighths to go.
-        let start = (1.0 - 0.3 / 0.8) * 0.7;
+        // 0.3 s of the 0.5 s descent leaves the rise two fifths in.
+        let start = (1.0 - 0.3 / 0.5) * 0.7;
         assert!((t - (start + 0.05)).abs() < 0.02, "{t}");
     }
 

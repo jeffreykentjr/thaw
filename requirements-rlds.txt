@@ -4,4 +4,6 @@ tensorflow-datasets==4.9.9
 datasets==4.8.5
 importlib_resources==7.1.0
 protobuf==6.33.5
+# TensorFlow 2.21 does not import with NumPy 2.6.
+numpy<2.6
 pillow

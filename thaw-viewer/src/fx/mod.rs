@@ -247,6 +247,7 @@ pub(crate) fn add_pose_fixture_systems(app: &mut App) {
                 bones::rest_cargo,
                 bones::pose_bones,
                 bones::reach_arms,
+                bones::load_cargo,
                 physics::cargo_sway,
             )
                 .chain()
@@ -373,6 +374,7 @@ impl Plugin for FxPlugin {
                 bones::rest_cargo,
                 bones::pose_bones,
                 bones::reach_arms,
+                bones::load_cargo,
                 physics::cargo_sway,
             )
                 .chain()

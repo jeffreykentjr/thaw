@@ -483,6 +483,71 @@ pub fn shown_cargo(replay: &Replay, agent: usize, tick: f32) -> Option<&[String]
     Some(&replay.try_frame(tick)?.agents.get(agent)?.carrying)
 }
 
+/// Seconds a new piece of cargo takes to grow into its place on the pack.
+const LOAD_SECONDS: f32 = 0.25;
+/// The longest a gather waits its turn in the beat queue and reaches, seconds.
+const LOAD_WAIT: f32 = 1.0;
+
+/// The size of each slot's piece on the pack, 0 (just taken) to 1. A gathered piece is taken when the hand is on the node, or
+/// when the scientist walks off before that; any other as it is first seen.
+/// Reads no frame after `tick`.
+pub fn loaded(replay: &Replay, agent: usize, tick: f32) -> [f32; 4] {
+    let mut out = [1.0; 4];
+    let (Some(shown), false) = (shown_cargo(replay, agent, tick), replay.frames.is_empty()) else {
+        return out;
+    };
+    fn item(entry: &str) -> &str {
+        entry.rsplit_once(" x").map_or(entry, |(item, _)| item)
+    }
+    let rate = crate::fx::tick_rate(&replay.episode);
+    let oldest = tick - (LOAD_SECONDS + LOAD_WAIT) * rate;
+    let frames = &replay.frames[..=replay.sample(tick).a];
+    for (slot, out) in out.iter_mut().enumerate().take(shown.len()) {
+        let name = item(&shown[slot]);
+        let nth = shown[..=slot].iter().filter(|e| item(e) == name).count();
+        let has = |frame: &Frame| {
+            frame
+                .agents
+                .get(agent)
+                .is_some_and(|a| a.carrying.iter().filter(|e| item(e) == name).count() >= nth)
+        };
+        // The first frame of the latest run that carries it.
+        let run = frames
+            .iter()
+            .rev()
+            .take_while(|f| has(f))
+            .take_while(|f| f.tick as f32 >= oldest);
+        let count = run.count();
+        if count == 0 || count == frames.len() {
+            continue;
+        }
+        let first = frames.len() - count;
+        let seen = frames[first].tick;
+        if has(&frames[first - 1]) {
+            continue;
+        }
+        let mut taken = replay
+            .table::<BeatTable>()
+            .and_then(|table| table.gather_impact(agent, seen))
+            .map_or(seen as f32, |impact| impact.max(seen as f32));
+        // A gather cut short by a walk never puts the hand on the node.
+        if let Some(left) = frames[first..]
+            .iter()
+            .take_while(|f| (f.tick as f32) < taken)
+            .find(|f| {
+                f.agents
+                    .get(agent)
+                    .is_some_and(|a| crate::art::actors::verb(&a.action) == "move")
+            })
+        {
+            taken = left.tick as f32;
+        }
+        let grown = ((tick - taken) / (LOAD_SECONDS * rate)).clamp(0.0, 1.0);
+        *out = grown * grown * (3.0 - 2.0 * grown);
+    }
+    out
+}
+
 /// How far the carried cargo has moved from the chest to the reaching
 /// hand at deposit progress `u`, 0 to 1: all the way by the impact, where
 /// it is handed over and leaves the suit.
@@ -748,6 +813,8 @@ mod tests {
                 assert_eq!(a, b, "reach at {t}");
                 let [a, b] = both.map(|r| shown_cargo(r, 0, t).map(<[String]>::to_vec));
                 assert_eq!(a, b, "cargo at {t}");
+                let [a, b] = both.map(|r| loaded(r, 0, t));
+                assert_eq!(a, b, "load at {t}");
                 let [a, b] = both
                     .map(|r| eye_pose(r, None, crate::ego::FogHistory::Off, None, 0, t, t / 60.0));
                 assert_eq!(a, b, "eye at {t}");
@@ -756,6 +823,69 @@ mod tests {
         // The fixture reaches its work: the gather beat plays after 172.
         let table = r.table::<BeatTable>().unwrap();
         assert!(table.active(0, 180.0).is_some());
+    }
+
+    /// A shift that gathers ore at tick 100, and walks off at `leaves`.
+    fn gathered(leaves: u64) -> Replay {
+        let mut r = Replay::default();
+        r.episode.tick_rate = Some(60.0);
+        r.episode.agent_count = 1;
+        r.register::<BeatTable>();
+        for tick in 0..=260u64 {
+            let mut f = at(tick, 0.0, 0.0);
+            let a = &mut f.agents[0];
+            a.zone = Some(0);
+            a.action = if tick >= leaves { "move" } else { "gather" }.into();
+            a.carrying = vec!["cryo_crystal x2".into()];
+            if tick >= 100 {
+                a.last = Some("gather".into());
+                a.last_result = Some("success".into());
+                a.last_tick = Some(100);
+                a.carrying.push("geothermal_ore x1".into());
+            }
+            if tick >= 220 {
+                a.carrying[1] = "geothermal_ore x2".into();
+            }
+            if tick >= 240 {
+                a.carrying.remove(0);
+            }
+            r.push_frame(f);
+        }
+        r
+    }
+
+    #[test]
+    fn a_gathered_piece_grows_on_the_pack_once_the_hand_has_it() {
+        for (leaves, taken) in [(u64::MAX, 100.0 + IMPACT * 0.95 * 60.0), (108, 108.0)] {
+            let r = gathered(leaves);
+            assert_eq!(loaded(&r, 0, 99.0), [1.0; 4]);
+            assert_eq!(
+                loaded(&r, 0, 100.0),
+                [1.0, 0.0, 1.0, 1.0],
+                "not on the pack yet"
+            );
+            assert_eq!(
+                loaded(&r, 0, taken)[1],
+                0.0,
+                "the hand has only now closed on it"
+            );
+            let mut last = 0.0;
+            for i in 0..=400 {
+                let p = loaded(&r, 0, 100.0 + i as f32 * 0.25);
+                assert_eq!(p[0], 1.0, "what it already carried stays put");
+                assert!(
+                    (0.0..0.05).contains(&(p[1] - last)),
+                    "from {last} to {}",
+                    p[1]
+                );
+                last = p[1];
+            }
+            assert_eq!(last, 1.0);
+            // More of the same, or a piece handed over, brings nothing new.
+            for tick in [220.0, 221.0, 240.0, 241.0] {
+                assert_eq!(loaded(&r, 0, tick), [1.0; 4], "at {tick}");
+            }
+        }
     }
 
     #[test]

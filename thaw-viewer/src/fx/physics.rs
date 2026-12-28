@@ -53,21 +53,21 @@ pub const RUBBLE_LIFE: f32 = RELEASE_SPREAD + REST + SINK;
 const DUST_LIFE: f32 = 1.1;
 
 /// One rubble chunk at a moment: where its center is, how it is turned,
-/// its size, its seed, and where it first hit the ground and how many
-/// seconds ago.
+/// its size, its seed, where it broke out of the ground and where it first
+/// hit it again, each with how many seconds ago.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ChunkPose {
     pub at: Vec3,
     pub turn: Quat,
     pub size: Vec3,
     pub seed: u32,
+    pub out: (Vec3, f32),
     pub hit: Option<(Vec3, f32)>,
 }
 
 /// The fixed state of a chunk: everything `chunk_pose` draws from `seed`.
 struct ChunkStart {
     origin: Vec2,
-    height: f32,
     velocity: Vec3,
     axis: Vec3,
     spin: f32,
@@ -79,15 +79,19 @@ fn chunk_start(seed: u32, center: Vec2) -> ChunkStart {
     let h = |k: u32| hash3(seed, k, 0x51ed);
     let angle = h(1) * std::f32::consts::TAU;
     let out = Vec2::from_angle(angle);
-    // Within about two scientists of the zone's middle, thrown a little
-    // outward; a chunk is 0.1 to 0.25 of a scientist across.
+    // Within about two scientists of the zone's middle, thrown up out of the
+    // ground to at most a scientist's height and a little outward; a chunk is
+    // 0.1 to 0.25 of a scientist across.
     let r = 8.0 + 36.0 * h(2).sqrt();
     let speed = 2.0 + 7.0 * h(3);
     let size = 1.8 + 2.8 * h(4);
     ChunkStart {
         origin: center + out * r,
-        height: 12.0 + 24.0 * h(5),
-        velocity: Vec3::new(out.x * speed, 2.0 + 10.0 * h(6), out.y * speed),
+        velocity: Vec3::new(
+            out.x * speed,
+            (2.0 * GRAVITY * (6.0 + 10.0 * h(5))).sqrt(),
+            out.y * speed,
+        ),
         axis: Vec3::new(h(7) - 0.5, h(8) - 0.5, h(9) - 0.5).normalize_or(Vec3::X),
         spin: 3.0 + 9.0 * h(10),
         size: Vec3::new(
@@ -96,6 +100,18 @@ fn chunk_start(seed: u32, center: Vec2) -> ChunkStart {
             size * (0.7 + 0.5 * h(12)),
         ),
         delay: RELEASE_SPREAD * h(13),
+    }
+}
+
+impl ChunkStart {
+    /// Seconds from its release until it is back at the height it left.
+    fn airtime(&self) -> f32 {
+        2.0 * self.velocity.y / GRAVITY
+    }
+
+    /// Where it comes down (it slides a few units after).
+    fn landing(&self) -> Vec2 {
+        self.origin + self.velocity.xz() * self.airtime()
     }
 }
 
@@ -117,7 +133,7 @@ impl Body {
         self.p += self.v * DT;
         self.angle += self.spin * DT;
         let floor = ground + half;
-        if self.p.y <= floor {
+        if self.p.y <= floor && self.v.y <= 0.0 {
             self.p.y = floor;
             if self.first_hit.is_none() {
                 self.first_hit = Some((self.p, now));
@@ -140,19 +156,23 @@ impl Body {
 }
 
 /// Chunk `seed` of a quake centered at `center` (map units), `t` seconds
-/// after the quake, over ground at height `ground` where it lands: None
-/// before its release and after it has sunk. Integrated from its release at
+/// after the quake, thrown from under ground at height `from` and landing on
+/// ground at height `ground`: None before its release and after it has sunk. Integrated from its release at
 /// the fixed `DT` every call, and interpolated between the two steps around
 /// `t`, so the pose is the same however `t` was reached.
-pub fn chunk_pose(seed: u32, center: Vec2, ground: f32, t: f32) -> Option<ChunkPose> {
+pub fn chunk_pose(seed: u32, center: Vec2, from: f32, ground: f32, t: f32) -> Option<ChunkPose> {
     let start = chunk_start(seed, center);
     let since = t - start.delay;
     if !(0.0..REST + SINK).contains(&since) {
         return None;
     }
     let half = start.size.y * 0.5;
+    // Just out of sight, however it is turned.
+    let buried = start.size.max_element() * 0.5;
+    let airtime = start.airtime();
+    let under = |now: f32| from + (ground - from) * (now / airtime).min(1.0);
     let mut body = Body {
-        p: Vec3::new(start.origin.x, ground + start.height, start.origin.y),
+        p: Vec3::new(start.origin.x, from - buried, start.origin.y),
         v: start.velocity,
         angle: 0.0,
         spin: start.spin,
@@ -162,8 +182,10 @@ pub fn chunk_pose(seed: u32, center: Vec2, ground: f32, t: f32) -> Option<ChunkP
     // Past rest, nothing moves: stop stepping once it has settled.
     let mut settled = None;
     for i in 0..steps {
-        body.step(ground, half, (i + 1) as f32 * DT);
-        if body.first_hit.is_some()
+        let now = (i + 1) as f32 * DT;
+        body.step(under(now), half, now);
+        if now >= airtime
+            && body.first_hit.is_some()
             && body.v.length_squared() < 0.01
             && body.spin.abs() < 0.01
             && body.p.y <= ground + half + 1e-3
@@ -176,7 +198,8 @@ pub fn chunk_pose(seed: u32, center: Vec2, ground: f32, t: f32) -> Option<ChunkP
         Some(b) => (b.p, b.angle),
         None => {
             let mut next = body;
-            next.step(ground, half, (steps + 1) as f32 * DT);
+            let now = (steps + 1) as f32 * DT;
+            next.step(under(now), half, now);
             let u = since / DT - steps as f32;
             (
                 body.p.lerp(next.p, u),
@@ -190,6 +213,7 @@ pub fn chunk_pose(seed: u32, center: Vec2, ground: f32, t: f32) -> Option<ChunkP
         turn: Quat::from_axis_angle(start.axis, angle),
         size: start.size,
         seed,
+        out: (Vec3::new(start.origin.x, from, start.origin.y), since),
         hit: settled
             .unwrap_or(body)
             .first_hit
@@ -276,11 +300,9 @@ pub fn rubble(
         for i in 0..CHUNKS_PER_ZONE {
             let seed = (quake.tick as u32).wrapping_mul(31) ^ quake.zone.wrapping_mul(977) ^ i;
             let start = chunk_start(seed, quake.center);
-            // The ground where it lands (it travels a few units after).
-            let fall = (2.0 * start.height / GRAVITY).sqrt();
-            let land = start.origin + Vec2::new(start.velocity.x, start.velocity.z) * fall;
-            let ground = visible_ground_height(land, &known, replay);
-            if let Some(pose) = chunk_pose(seed, quake.center, ground, t) {
+            let from = visible_ground_height(start.origin, &known, replay);
+            let ground = visible_ground_height(start.landing(), &known, replay);
+            if let Some(pose) = chunk_pose(seed, quake.center, from, ground, t) {
                 out.push(pose);
             }
         }
@@ -379,14 +401,19 @@ pub(super) fn quake_rubble(
             }
         }
     }
-    // One puff where each chunk first lands, aged from that impact.
+    // One puff where each chunk breaks out and one where it first lands.
     let dust = LinearRgba::rgb(0.62, 0.55, 0.45);
-    for c in &chunks {
-        let Some((at, age)) = c.hit.filter(|(_, a)| (0.0..DUST_LIFE).contains(a)) else {
+    let puffs = chunks.iter().flat_map(|c| {
+        [(c, 3, Some(c.out)), (c, 0, c.hit)]
+            .into_iter()
+            .filter_map(|(c, first, puff)| puff.map(|(at, age)| (c, first, at, age)))
+    });
+    for (c, first, at, age) in puffs {
+        if !(0.0..DUST_LIFE).contains(&age) {
             continue;
-        };
+        }
         let u = age / DUST_LIFE;
-        for k in 0..3u32 {
+        for k in first..first + 3u32 {
             let seed = c.seed.wrapping_mul(7).wrapping_add(k);
             let drift = Vec3::new(hash3(seed, 1, 1) - 0.5, 0.0, hash3(seed, 2, 2) - 0.5) * 10.0 * u;
             buffer.particles.push(
@@ -795,12 +822,11 @@ mod tests {
         let ground = 5.0;
         let seed = 7;
         let start = chunk_start(seed, Vec2::ZERO);
-        let first = chunk_pose(seed, Vec2::ZERO, ground, start.delay + DT).unwrap();
-        assert!(first.at.y > ground + 10.0, "released high: {}", first.at.y);
+        let first = chunk_pose(seed, Vec2::ZERO, ground, ground, start.delay + DT).unwrap();
         assert!(first.hit.is_none());
-        assert!(chunk_pose(seed, Vec2::ZERO, ground, start.delay - 0.01).is_none());
-        let rest = chunk_pose(seed, Vec2::ZERO, ground, start.delay + 5.0).unwrap();
-        let later = chunk_pose(seed, Vec2::ZERO, ground, start.delay + 8.0).unwrap();
+        assert!(chunk_pose(seed, Vec2::ZERO, ground, ground, start.delay - 0.01).is_none());
+        let rest = chunk_pose(seed, Vec2::ZERO, ground, ground, start.delay + 5.0).unwrap();
+        let later = chunk_pose(seed, Vec2::ZERO, ground, ground, start.delay + 8.0).unwrap();
         assert_eq!(rest.at, later.at, "at rest it does not creep");
         assert!((rest.at.y - (ground + start.size.y * 0.5)).abs() < 1e-3);
         let (hit_at, age) = rest.hit.unwrap();
@@ -810,9 +836,53 @@ mod tests {
             "lands near the zone"
         );
         // It sinks out of sight at the end of its life.
-        assert!(chunk_pose(seed, Vec2::ZERO, ground, start.delay + REST + SINK).is_none());
-        let sinking = chunk_pose(seed, Vec2::ZERO, ground, start.delay + REST + SINK * 0.9);
+        assert!(chunk_pose(seed, Vec2::ZERO, ground, ground, start.delay + REST + SINK).is_none());
+        let sinking = chunk_pose(
+            seed,
+            Vec2::ZERO,
+            ground,
+            ground,
+            start.delay + REST + SINK * 0.9,
+        );
         assert!(sinking.unwrap().at.y < rest.at.y - start.size.y * 0.5);
+    }
+
+    /// A rock that showed up in the air hung there at the top of its throw.
+    #[test]
+    fn a_chunk_breaks_out_of_the_ground_and_rises() {
+        for seed in 0..200 {
+            let start = chunk_start(seed, Vec2::ZERO);
+            let at = |t: f32| chunk_pose(seed, Vec2::ZERO, 5.0, 5.0, start.delay + t).unwrap();
+            let first = at(0.0);
+            let reach = first.size.max_element() * 0.5;
+            assert!(first.at.y + reach <= 5.0 + 1e-3, "{seed} starts in the air");
+            assert!(at(0.05).at.y > first.at.y, "{seed} does not rise");
+            let top = (0..200).map(|i| at(i as f32 * DT).at.y).fold(0.0, f32::max);
+            assert!((8.0..25.0).contains(&top), "{seed} is thrown to {top}");
+        }
+    }
+
+    #[test]
+    fn a_chunk_thrown_across_a_slope_lands_on_the_far_ground() {
+        for seed in 0..200 {
+            let start = chunk_start(seed, Vec2::ZERO);
+            for (from, ground) in [(0.0, 4.0), (4.0, 0.0)] {
+                let at = |t: f32| chunk_pose(seed, Vec2::ZERO, from, ground, start.delay + t);
+                let mut last = at(0.0).unwrap().at;
+                for i in 1..1000 {
+                    let now = at(i as f32 * 0.005).unwrap().at;
+                    assert!(
+                        now.distance(last) < 0.5,
+                        "{seed} jumps from {last} to {now}"
+                    );
+                    last = now;
+                }
+                assert!(
+                    (last.y - ground - start.size.y * 0.5).abs() < 1e-3,
+                    "{seed}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -820,7 +890,7 @@ mod tests {
         let mut last: Option<Vec3> = None;
         for i in 0..2400 {
             let t = 0.7 + i as f32 / 1000.0;
-            if let Some(p) = chunk_pose(3, Vec2::ZERO, 0.0, t) {
+            if let Some(p) = chunk_pose(3, Vec2::ZERO, 0.0, 0.0, t) {
                 if let Some(q) = last {
                     // Under the speed of a falling chunk times the gap.
                     assert!(p.at.distance(q) < 0.1, "jump at {t}: {q} to {}", p.at);

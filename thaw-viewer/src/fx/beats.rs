@@ -501,6 +501,18 @@ impl BeatTable {
             })
     }
 
+    /// When the hand of `agent` is on the gather that the frame at
+    /// `frame_tick` revealed, if it still has to reach for it.
+    pub(crate) fn gather_impact(&self, agent: usize, frame_tick: u64) -> Option<f32> {
+        let beats = self.beats.get(agent)?;
+        let first = beats.partition_point(|b| b.frame_tick < frame_tick);
+        beats[first..]
+            .iter()
+            .take_while(|b| b.frame_tick == frame_tick)
+            .find(|b| b.kind == BeatKind::Gather)
+            .map(|b| b.start + IMPACT * b.length)
+    }
+
     fn active_pose(&self, agent: usize, tick: f32) -> Option<(&Beat, f32)> {
         let beats = self.beats.get(agent).map_or(&[][..], |b| b.as_slice());
         let i = beats.partition_point(|b| b.start <= tick);
@@ -1735,12 +1747,11 @@ fn lean_toward(kind: BeatKind, u: f32, suit: &Transform, target: Vec3) -> Quat {
     let toward = Vec3::new(local.x, 0., local.z).normalize_or_zero();
     let face = local.x.atan2(local.z.max(0.1)).clamp(-0.8, 0.8);
     let weight = crate::art::motion_plan::reach_weight(u);
-    let contact = if matches!(kind, BeatKind::Gather) {
-        0.14
-    } else {
-        0.20
-    };
-    Quat::from_scaled_axis(Vec3::Y.cross(toward) * (contact * weight))
+    if matches!(kind, BeatKind::Gather) {
+        // On one knee already: a lean about the feet would lift it.
+        return Quat::from_rotation_y(face * weight);
+    }
+    Quat::from_scaled_axis(Vec3::Y.cross(toward) * (0.20 * weight))
         * Quat::from_rotation_y(face * weight)
         * Quat::from_rotation_x(lean * (1. - weight))
 }
@@ -2046,6 +2057,23 @@ mod tests {
                 ..default()
             }],
             ..default()
+        }
+    }
+
+    /// The knee and both feet stay on the ground: a gather only turns the
+    /// suit toward its work.
+    #[test]
+    fn a_gather_leans_no_whole_suit() {
+        for i in 0..=50 {
+            for target in [Vec3::new(4.0, 1.0, 8.0), Vec3::new(-6.0, 0.0, 3.0)] {
+                let turn = lean_toward(
+                    BeatKind::Gather,
+                    i as f32 / 50.0,
+                    &Transform::default(),
+                    target,
+                );
+                assert!((turn * Vec3::Y).distance(Vec3::Y) < 1e-5, "{i} {target}");
+            }
         }
     }
 

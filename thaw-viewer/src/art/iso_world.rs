@@ -2641,6 +2641,11 @@ pub(crate) fn mount_cargo_on_spine(
                     slot,
                     rest: local,
                 });
+            } else {
+                mounted.insert(crate::fx::bones::RackRest {
+                    agent: part.agent,
+                    rest: local,
+                });
             }
         }
         commands.entity(shell).insert(CargoMounted);
@@ -3014,7 +3019,9 @@ fn shell_lean(mode: AgentMotion, agent: usize, tick: f32) -> Vec2 {
     let work = (phase * 0.63).sin();
     match mode {
         AgentMotion::Walk => Vec2::new(0.075, 0.0),
-        AgentMotion::Gather => Vec2::new(0.25 + work * 0.035, 0.0),
+        // The kneel bends the back itself. Leaning the whole suit about its
+        // feet as well would lift the knee and the foot behind it.
+        AgentMotion::Gather => Vec2::ZERO,
         AgentMotion::Process | AgentMotion::Deposit => Vec2::new(0.12 + work * 0.025, 0.0),
         AgentMotion::Build | AgentMotion::Repair => Vec2::new(0.02 + work * 0.018, 0.0),
         AgentMotion::Repel => Vec2::new(-0.14, 0.0),
@@ -3068,12 +3075,16 @@ fn clip_state(
     let tick = if ahead { tick + span * 0.5 } else { tick };
     let speed = super::locomotion::speed_in(replay, agent, tick, ahead, span);
     // Legs start as soon as the eased body sets off, and stop while it is
-    // still coasting in, so neither end drags planted feet.
-    let slowing = super::locomotion::speed_in(replay, agent, tick - span, ahead, span)
+    // still coasting in, so neither end drags planted feet. A runner's come
+    // down just before the body halts, or they would hang in the last stride.
+    let lost = super::locomotion::speed_in(replay, agent, tick - span, ahead, span)
         .zip(speed)
-        .is_some_and(|(before, now)| now < before);
+        .map_or(0.0, |(before, now)| before - now);
     let moving = match speed {
-        Some(v) if slowing => v > scientist_clips::STOP_SPEED,
+        Some(v) if lost > 0.0 => {
+            let halts_in = v / lost * scientist_clips::SPEED_SPAN;
+            v > scientist_clips::STOP_SPEED && halts_in > scientist_clips::STOP_LEAD
+        }
         Some(v) => v > scientist_clips::START_SPEED,
         None => super::locomotion::traveling(replay, agent, tick) != Some(false),
     };
@@ -4630,11 +4641,11 @@ mod tests {
             AgentMotion::Idle
         ));
         // The legs keep moving while the eased body still drifts in (nine
-        // units in ten ticks is a run), then settle once it stops.
+        // units in ten ticks is a run), then settle as it halts at tick 22.
         let gait =
             |l: &[scientist_clips::Layer]| clip_weight(l, Clip::Walk) + clip_weight(l, Clip::Run);
-        assert_eq!(gait(&rig_layers(&replay, 24.0)), 1.0);
-        let blending = (24..55)
+        assert_eq!(gait(&rig_layers(&replay, 20.0)), 1.0);
+        let blending = (20..55)
             .find(|&t| {
                 let g = gait(&rig_layers(&replay, t as f32));
                 g > 0.0 && g < 1.0
@@ -4869,6 +4880,214 @@ mod tests {
 
     fn rig_layers(replay: &Replay, tick: f32) -> Vec<scientist_clips::Layer> {
         scientist_clips::blend(&recent_states(replay, tick, 0, false), tick, 60.0)
+    }
+
+    /// The height of each foot above the ground through every clip, in the
+    /// suit's own meters, from the shipped files. The rig's feet hang from its
+    /// root, so a blend's foot is the mean of its clips' feet.
+    #[cfg(not(target_arch = "wasm32"))]
+    struct FootTracks(HashMap<usize, (f32, [FootTrack; 2])>);
+
+    /// Seconds and heights.
+    #[cfg(not(target_arch = "wasm32"))]
+    type FootTrack = Vec<(f32, f32)>;
+
+    #[cfg(not(target_arch = "wasm32"))]
+    impl FootTracks {
+        fn load() -> Self {
+            let open = |name: &str| {
+                let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/mesh/");
+                let bytes = std::fs::read(format!("{folder}{name}")).unwrap();
+                let size = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+                let doc: serde_json::Value = serde_json::from_slice(&bytes[20..20 + size]).unwrap();
+                (doc, bytes[28 + size..].to_vec())
+            };
+            let files = [
+                open("thaw_scientist_engineer.glb"),
+                open("thaw_scientist_clips.glb"),
+            ];
+            let clips = Clip::ALL.iter().map(|clip| {
+                let ((doc, blob), index) = match clip.source() {
+                    scientist_clips::ClipSource::Suit(i) => (&files[0], i),
+                    scientist_clips::ClipSource::Library(i) => (&files[1], i),
+                };
+                let floats = |accessor: &serde_json::Value| -> Vec<f32> {
+                    let accessor = &doc["accessors"][accessor.as_u64().unwrap() as usize];
+                    assert_eq!(accessor["componentType"], 5126);
+                    let view =
+                        &doc["bufferViews"][accessor["bufferView"].as_u64().unwrap() as usize];
+                    let start = view["byteOffset"].as_u64().unwrap_or(0)
+                        + accessor["byteOffset"].as_u64().unwrap_or(0);
+                    let width = if accessor["type"] == "SCALAR" { 1 } else { 3 };
+                    let count = accessor["count"].as_u64().unwrap() as usize * width;
+                    blob[start as usize..]
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .take(count)
+                        .map(|b| f32::from_le_bytes(*b))
+                        .collect()
+                };
+                let nodes = doc["nodes"].as_array().unwrap();
+                let node = |name: &str| nodes.iter().position(|n| n["name"] == name).unwrap();
+                let vec = |v: &serde_json::Value, rest: &[f32]| -> Vec<f32> {
+                    v.as_array().map_or(rest.to_vec(), |v| {
+                        v.iter().map(|x| x.as_f64().unwrap() as f32).collect()
+                    })
+                };
+                let local = |i: usize| {
+                    let n = &nodes[i];
+                    Transform {
+                        translation: Vec3::from_slice(&vec(&n["translation"], &[0.0; 3])),
+                        rotation: Quat::from_slice(&vec(&n["rotation"], &[0.0, 0.0, 0.0, 1.0])),
+                        scale: Vec3::from_slice(&vec(&n["scale"], &[1.0; 3])),
+                    }
+                };
+                let holds = |i: usize, child: usize| {
+                    nodes[i]["children"]
+                        .as_array()
+                        .is_some_and(|c| c.iter().any(|c| c.as_u64() == Some(child as u64)))
+                };
+                let animation = &doc["animations"][index];
+                let mut length = 0.0f32;
+                let tracks = ["Foot.L", "Foot.R"].map(|name| {
+                    let foot = node(name);
+                    let mut above = Transform::IDENTITY;
+                    let mut at = foot;
+                    while let Some(parent) = (0..nodes.len()).find(|&i| holds(i, at)) {
+                        above = local(parent) * above;
+                        at = parent;
+                    }
+                    let channel = animation["channels"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .find(|c| {
+                            c["target"]["node"] == foot && c["target"]["path"] == "translation"
+                        })
+                        .unwrap();
+                    let sampler =
+                        &animation["samplers"][channel["sampler"].as_u64().unwrap() as usize];
+                    let times = floats(&sampler["input"]);
+                    length = length.max(*times.last().unwrap());
+                    let places = floats(&sampler["output"]);
+                    times
+                        .into_iter()
+                        .zip(places.as_chunks::<3>().0)
+                        .map(|(t, p)| (t, above.transform_point(Vec3::from_slice(p)).y))
+                        .collect()
+                });
+                (clip.index(), (length, tracks))
+            });
+            FootTracks(clips.collect())
+        }
+
+        /// The height of the left and right foot of scientist 0 at `tick`.
+        fn heights(&self, replay: &Replay, tick: f32, ahead: bool) -> [f32; 2] {
+            let layers = scientist_clips::blend(&recent_states(replay, tick, 0, ahead), tick, 60.0);
+            [0, 1].map(|side| {
+                layers
+                    .iter()
+                    .map(|layer| {
+                        let (length, tracks) = &self.0[&layer.clip.index()];
+                        let time = scientist_clips::sample_time(
+                            layer.phase,
+                            *length,
+                            tick / 60.0,
+                            0,
+                            |stride| {
+                                super::super::locomotion::cycle_over(replay, 0, tick, ahead, stride)
+                            },
+                        );
+                        let track = &tracks[side];
+                        let next = track.partition_point(|(t, _)| *t <= time);
+                        let (b, a) = (track[next.min(track.len() - 1)], track[next.max(1) - 1]);
+                        let u = ((time - a.0) / (b.0 - a.0).max(1e-6)).clamp(0.0, 1.0);
+                        layer.weight * (a.1 + (b.1 - a.1) * u)
+                    })
+                    .sum()
+            })
+        }
+    }
+
+    /// A shift that runs from tick 30, stops at `stop` and then does `action`.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn run_then(action: &str, stop: u64) -> Replay {
+        let mut replay = Replay::default();
+        replay.episode.agent_count = 1;
+        replay.episode.tick_rate = Some(60.0);
+        replay.register::<super::super::locomotion::WalkHistory>();
+        for tick in 0..=stop + 120 {
+            replay.push_frame(Frame {
+                tick,
+                agents: vec![AgentFrame {
+                    x: Some(tick.clamp(30, stop) as f32 * 1.5),
+                    y: Some(0.0),
+                    action: if (30..stop).contains(&tick) {
+                        "move"
+                    } else {
+                        action
+                    }
+                    .into(),
+                    ..default()
+                }],
+                ..default()
+            });
+        }
+        replay
+    }
+
+    /// Whatever the stride a run ends in, both feet are down within 10 ticks
+    /// (a third of a second at the standard pace) of the body coming to rest,
+    /// and a scientist who stopped to gather is on the way to its knee.
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn a_runner_who_stops_puts_both_feet_down() {
+        let feet = FootTracks::load();
+        for (action, stop) in ["noop", "process", "gather"]
+            .into_iter()
+            .flat_map(|a| (100..124u64).map(move |s| (a, s)))
+        {
+            let replay = run_then(action, stop);
+            for ahead in [false, true] {
+                let body = |t: f32| super::super::motion_plan::position(&replay, 0, t, ahead);
+                let end = stop as f32 * 1.5;
+                let rest = (stop - 20..stop + 40)
+                    .map(|t| t as f32)
+                    .find(|&t| end - body(t).unwrap().x < 0.05)
+                    .unwrap();
+                // It is still running a fifth of a second before.
+                let running = feet.heights(&replay, stop as f32 - 20.0, ahead);
+                assert!(running[0].max(running[1]) > 0.1);
+                let what = format!("{action} at {stop}, ahead {ahead}, at rest from {rest}");
+                for later in 10..90 {
+                    let tick = rest + later as f32;
+                    let [left, right] = feet.heights(&replay, tick, ahead);
+                    // The heel behind a kneel lifts on its toes.
+                    let most = if action == "gather" { 0.14 } else { 0.05 };
+                    assert!(
+                        left < 0.05 && right < most,
+                        "{what}: feet {left} and {right} up at {tick}"
+                    );
+                }
+                if action == "gather" {
+                    let layers = |t: f32| {
+                        scientist_clips::blend(&recent_states(&replay, t, 0, ahead), t, 60.0)
+                    };
+                    assert_eq!(clip_weight(&layers(rest + 10.0), Clip::Run), 0.0, "{what}");
+                    let down = layers(rest + 36.0);
+                    assert_eq!(clip_weight(&down, Clip::KneelWork), 1.0, "{what}");
+                }
+            }
+        }
+    }
+
+    /// Leaning the whole suit over a kneel lifts its back knee and foot.
+    #[test]
+    fn a_gather_keeps_the_whole_suit_upright() {
+        for tick in 0..200 {
+            assert_eq!(shell_lean(AgentMotion::Gather, 0, tick as f32), Vec2::ZERO);
+        }
     }
 
     fn clip_weight(layers: &[scientist_clips::Layer], clip: Clip) -> f32 {

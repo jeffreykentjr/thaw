@@ -1,7 +1,8 @@
 //! Procedural bone offsets for the action beats, bent on top of the
 //! replay-timed clip pose: the arms press into processing and the right arm
 //! thrusts a repel. Gathering and depositing have library clips (a kneel
-//! and a set-down, `art::scientist_clips`), so their beats bend nothing.
+//! and a set-down, `art::scientist_clips`); a gather only bends the back
+//! further over the work.
 //! The offsets run after the animation system has written the clip pose
 //! each frame and are a function of the beat's progress, so they are stable
 //! under pause and seek like the rest of the beat.
@@ -112,6 +113,13 @@ pub struct Reach {
 pub struct CargoRest {
     pub agent: usize,
     pub slot: usize,
+    pub rest: Transform,
+}
+
+/// A bar of the rack the canisters sit in, on scientist `agent`'s chest.
+#[derive(Component, Clone, Copy, Debug)]
+pub struct RackRest {
+    pub agent: usize,
     pub rest: Transform,
 }
 
@@ -251,7 +259,9 @@ pub fn bend(kind: BeatKind, bone: Bone, u: f32) -> f32 {
     let strike = ((u - 0.22) / 0.12).clamp(0.0, 1.0);
     let through = -0.4 + 1.4 * strike * strike * (3.0 - 2.0 * strike);
     let angle = match (kind, bone) {
-        // Gather and Deposit play the kneel and set-down clips instead.
+        // Gather and Deposit play the kneel and set-down clips. A gather also
+        // bends the back over the work, which leaves the knee and feet down.
+        (BeatKind::Gather, Bone::Torso) => 0.5,
         (BeatKind::Process, Bone::Torso) => 0.15,
         (BeatKind::Process, Bone::UpperArmL | Bone::UpperArmR) => -0.6,
         // A right-arm thrust at the animal.
@@ -531,6 +541,42 @@ pub(super) fn reach_arms(
     }
 }
 
+/// Grow each new piece of cargo into its place on the pack
+/// (`motion_plan::loaded`), and widen the rack with the first it holds.
+pub(super) fn load_cargo(
+    replay: Res<crate::replay::ReplayRes>,
+    pb: Res<crate::playback::Playback>,
+    mut cargo: Query<(&CargoRest, &mut Transform), Without<RackRest>>,
+    mut racks: Query<(&RackRest, &mut Transform), Without<CargoRest>>,
+) {
+    use crate::art::motion_plan::{loaded, shown_cargo};
+    // Never zero, which has no inverse.
+    let least = 1e-3;
+    let packs: Vec<([f32; 4], f32)> = (0..replay.episode.agent_count)
+        .map(|agent| {
+            let tick =
+                crate::art::presence::shown(&replay, agent, pb.tick).map_or(pb.tick, |s| s.tick);
+            let load = loaded(&replay, agent, tick).map(|size| size.max(least));
+            let held = shown_cargo(&replay, agent, tick).map_or(0, |c| c.len().min(4));
+            let rack = load[..held].iter().copied().reduce(f32::max);
+            (load, rack.unwrap_or(1.0))
+        })
+        .collect();
+    for (mount, mut t) in &mut cargo {
+        let size = packs.get(mount.agent).map_or(1.0, |p| p.0[mount.slot]);
+        if t.scale != mount.rest.scale * size {
+            t.scale = mount.rest.scale * size;
+        }
+    }
+    for (rack, mut t) in &mut racks {
+        let width = packs.get(rack.agent).map_or(1.0, |p| p.1);
+        let scale = rack.rest.scale * Vec3::new(width, 1.0, 1.0);
+        if t.scale != scale {
+            t.scale = scale;
+        }
+    }
+}
+
 /// Put every cargo part back on its chest mount, turned as mounted, before
 /// the reach moves any or the sway tips it: each frame starts from rest.
 pub(super) fn rest_cargo(mut cargo: Query<(&CargoRest, &mut Transform)>) {
@@ -574,22 +620,28 @@ mod tests {
         assert_eq!(bend(BeatKind::Process, Bone::LowerLegL, 0.4), 0.0);
     }
 
-    /// The kneel and set-down clips carry gathering and depositing, so
-    /// those beats leave the clip pose alone.
+    /// The kneel and set-down clips carry gathering and depositing: those
+    /// beats leave the limbs alone, and only a gather bends the back.
     #[test]
-    fn clip_covered_beats_do_not_bend() {
-        for kind in [BeatKind::Gather, BeatKind::Deposit] {
-            for bone in [
-                Bone::Torso,
-                Bone::UpperArmL,
-                Bone::UpperArmR,
-                Bone::LowerArmR,
-            ] {
-                for i in 0..=20 {
-                    assert_eq!(bend(kind, bone, i as f32 / 20.0), 0.0);
+    fn clip_covered_beats_bend_only_the_gathering_back() {
+        for i in 0..=20 {
+            let u = i as f32 / 20.0;
+            for kind in [BeatKind::Gather, BeatKind::Deposit] {
+                for bone in [
+                    Bone::UpperArmL,
+                    Bone::UpperArmR,
+                    Bone::LowerArmR,
+                    Bone::UpperLegL,
+                    Bone::UpperLegR,
+                    Bone::LowerLegL,
+                    Bone::LowerLegR,
+                ] {
+                    assert_eq!(bend(kind, bone, u), 0.0);
                 }
             }
+            assert_eq!(bend(BeatKind::Deposit, Bone::Torso, u), 0.0);
         }
+        assert!(bend(BeatKind::Gather, Bone::Torso, 0.4) > 0.3);
     }
 
     #[test]
@@ -717,6 +769,62 @@ mod reach {
         assert!(after[1].distance(wrist_world(&mut world, wrist)) < 1e-4);
         world.run_system_once(rest_cargo).unwrap();
         assert_eq!(tubs.map(|entity| wrist_world(&mut world, entity)), before);
+    }
+
+    /// A new piece grows on its own mount, and the rack with the first one,
+    /// whatever was drawn before.
+    #[test]
+    fn a_new_piece_grows_in_its_place_on_the_pack() {
+        use crate::replay::{AgentFrame, Frame, Replay, ReplayRes};
+        let mut replay = Replay::default();
+        replay.episode.tick_rate = Some(60.0);
+        replay.episode.agent_count = 1;
+        for tick in 0..=200u64 {
+            let mut carrying = vec!["ore x1".to_string(), "ore x1".to_string()];
+            carrying.truncate((tick / 50).min(2) as usize);
+            replay.push_frame(Frame {
+                tick,
+                agents: vec![AgentFrame {
+                    carrying,
+                    ..default()
+                }],
+                ..default()
+            });
+        }
+        let mut world = World::new();
+        world.insert_resource(ReplayRes(replay));
+        world.insert_resource(crate::playback::Playback {
+            tick: 0.0,
+            playing: false,
+            speed_idx: 3,
+            following: false,
+        });
+        let rest = Transform::from_xyz(0.3, 1., -1.).with_scale(Vec3::splat(0.5));
+        let tubs = [0, 1].map(|slot| {
+            let mount = CargoRest {
+                agent: 0,
+                slot,
+                rest,
+            };
+            world.spawn((mount, rest)).id()
+        });
+        let rack = world.spawn((RackRest { agent: 0, rest }, rest)).id();
+        let mut look = |tick: f32| {
+            world.resource_mut::<crate::playback::Playback>().tick = tick;
+            world.run_system_once(load_cargo).unwrap();
+            let at = |e: Entity| *world.get::<Transform>(e).unwrap();
+            assert!(tubs.iter().all(|&e| at(e).translation == rest.translation));
+            [at(tubs[0]), at(tubs[1]), at(rack)].map(|t| t.scale.x)
+        };
+        let first = look(50.0);
+        assert!(first[0] < 0.01 && first[2] < 0.01, "{first:?}");
+        let mid = look(57.0);
+        assert!(mid[0] > 0.1 && mid[0] < 0.4 && mid[2] == mid[0], "{mid:?}");
+        assert_eq!(look(90.0), [0.5; 3]);
+        let second = look(100.0);
+        assert!(second[0] == 0.5 && second[1] < 0.01 && second[2] == 0.5);
+        assert_eq!(look(190.0), [0.5; 3]);
+        assert_eq!(look(57.0), mid, "the same from either side");
     }
 
     #[test]
