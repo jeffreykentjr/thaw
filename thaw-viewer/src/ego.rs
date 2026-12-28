@@ -77,6 +77,9 @@ const WORK_PITCH_ACCEL: f32 = 180.0;
 const REPEL_PITCH_ACCEL: f32 = 2160.0;
 /// A suit turns at this constant rate (`body_heading`).
 const BODY_TURN_DEG_PER_SECOND: f32 = 270.0;
+/// The same while it walks. A walk starts at full speed, so at the standing
+/// rate a suit setting off behind itself would run backward for 20 ticks.
+const BODY_WALK_TURN_DEG_PER_SECOND: f32 = 900.0;
 /// The eye's push clear of the station, built structures and creatures
 /// eases over this many world seconds (`eye_ground`).
 const CLEAR_EASE_SECONDS: f32 = 0.4;
@@ -1999,6 +2002,7 @@ pub fn body_heading(replay: &Replay, view: EgoInputs, k: usize, tick: f32, ahead
     let hz = crate::fx::tick_rate(&replay.episode);
     let step = TURN_STEP_SECONDS * hz;
     let rate = (BODY_TURN_DEG_PER_SECOND / hz).to_radians();
+    let walk_rate = (BODY_WALK_TURN_DEG_PER_SECOND / hz).to_radians();
     let settled = (std::f32::consts::PI / (rate * step)).ceil() as usize;
     let appeared = crate::art::presence::since(replay, k, tick).min(tick);
     let first = (appeared / step).ceil() as usize;
@@ -2042,8 +2046,13 @@ pub fn body_heading(replay: &Replay, view: EgoInputs, k: usize, tick: f32, ahead
     let mut target = h;
     for i in from..=last {
         target = raw(i).unwrap_or(target);
-        let span = (tick - i as f32 * step).min(step);
-        h = turn_toward(h, target, rate * span);
+        let at = i as f32 * step;
+        let walking = replay
+            .try_frame(at)
+            .and_then(|frame| frame.agents.get(k))
+            .is_some_and(|a| verb(&a.action) == "move");
+        let rate = if walking { walk_rate } else { rate };
+        h = turn_toward(h, target, rate * (tick - at).min(step));
     }
     replay.turn_memo.put(k, track);
     h
@@ -6175,6 +6184,31 @@ mod tests {
         a.perp_dot(b).atan2(a.dot(b)).abs().to_degrees()
     }
 
+    /// A walk that doubles back faces its new way within about half a turn
+    /// at the walking rate, not after 40 ticks of running backward.
+    #[test]
+    fn a_walk_that_doubles_back_soon_faces_its_new_way() {
+        let mut r = walk();
+        for f in &mut r.frames {
+            let t = f.tick as f32;
+            let a = &mut f.agents[0];
+            a.x = Some(if t < 100.0 { 4.0 * t } else { 800.0 - 4.0 * t });
+            a.y = Some(0.0);
+            a.action = "move".into();
+            a.target = None;
+        }
+        let at = |t| body_heading(&r, EgoInputs::default(), 0, t, false);
+        assert!(turned(at(98.0), Vec2::X) < 1.0);
+        let mut backward = 0;
+        for tick in 101..=130 {
+            let body = |t| crate::art::motion_plan::position(&r, 0, t, false).unwrap();
+            let went = body(tick as f32) - body(tick as f32 - 1.0);
+            backward += (went.dot(at(tick as f32)) < 0.0) as usize;
+        }
+        assert!(backward <= 12, "ran backward for {backward} ticks");
+        assert!(turned(at(130.0), -Vec2::X) < 1.0);
+    }
+
     /// A seat is told only which place a teammate is at, so its recording
     /// moves the teammate there in one frame. That jump is not a walk: the
     /// suit stands at each place without swinging toward the jump and back
@@ -6211,11 +6245,12 @@ mod tests {
     }
 
     /// Turn every suit through the recorded shifts in the folder
-    /// `THAW_TURN_PLAYS` and print each step faster than a suit may turn.
+    /// `THAW_TURN_PLAYS` and print each step faster than a suit may turn and
+    /// each long stretch it travels against its facing.
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
     #[ignore = "reads recorded shifts from THAW_TURN_PLAYS"]
-    fn no_suit_in_the_recorded_shifts_turns_faster_than_its_limit() {
+    fn no_suit_in_the_recorded_shifts_spins_or_runs_backward() {
         let folder = std::env::var("THAW_TURN_PLAYS").unwrap();
         let mut plays: Vec<_> = std::fs::read_dir(folder)
             .unwrap()
@@ -6238,8 +6273,20 @@ mod tests {
                 });
             }
         });
-        assert_eq!(total.into_inner(), 0, "steps faster than the limit");
+        assert_eq!(
+            total.into_inner(),
+            0,
+            "steps faster than the limit, or long backward runs"
+        );
     }
+
+    /// Map units a second below which a suit is not yet, or no longer, walking.
+    #[cfg(not(target_arch = "wasm32"))]
+    const SLOW_WALK: f32 = 8.0;
+    /// Half ticks a walking suit may face away from its way: half a turn at
+    /// the walking rate takes 24, and the body eases into its new way.
+    #[cfg(not(target_arch = "wasm32"))]
+    const LONGEST_BACKWARD: usize = 28;
 
     #[cfg(not(target_arch = "wasm32"))]
     fn turns_in(path: &std::path::Path) -> (usize, String) {
@@ -6274,6 +6321,9 @@ mod tests {
         let mut last = vec![None; agents];
         let (mut steps, mut fast, mut worst) = (0, 0, 0.0f32);
         let mut first = Vec::new();
+        // Each stretch a suit travels against its facing, in half ticks.
+        let mut against = vec![0usize; agents];
+        let mut backward: Vec<(usize, String)> = Vec::new();
         for i in 0..=(last_tick as usize * 2) {
             let tick = i as f32 * STEP;
             let fog = frames.fog_view(tick, seat);
@@ -6282,8 +6332,15 @@ mod tests {
                 anchors: None,
             };
             for (k, last) in last.iter_mut().enumerate() {
+                let mut end = |against: &mut usize| {
+                    if *against > 0 {
+                        backward.push((*against, format!("S{k} to {tick}")));
+                    }
+                    *against = 0;
+                };
                 if replay.agent_position(k, tick).is_none() {
                     *last = None;
+                    end(&mut against[k]);
                     continue;
                 }
                 let since = crate::art::presence::since(&replay, k, tick);
@@ -6294,7 +6351,20 @@ mod tests {
                 {
                     steps += 1;
                     let step = turned(before, now);
-                    if step > most_turn(&replay, STEP) {
+                    // Each step turns at the rate of the action it began in.
+                    let grid = TURN_STEP_SECONDS * crate::fx::tick_rate(&replay.episode);
+                    let walking = [tick - STEP, tick].iter().any(|t| {
+                        replay
+                            .try_frame((t / grid).floor() * grid)
+                            .is_some_and(|f| verb(&f.agents[k].action) == "move")
+                    });
+                    let most = if walking {
+                        most_turn(&replay, STEP) * BODY_WALK_TURN_DEG_PER_SECOND
+                            / BODY_TURN_DEG_PER_SECOND
+                    } else {
+                        most_turn(&replay, STEP)
+                    };
+                    if step > most {
                         fast += 1;
                         worst = worst.max(step);
                         if first.len() < 6 {
@@ -6302,13 +6372,32 @@ mod tests {
                         }
                     }
                 }
+                let at = |t| crate::art::motion_plan::position(&replay, k, t, false);
+                let went = at(tick)
+                    .zip(at(tick - STEP))
+                    .filter(|_| tick - STEP >= since)
+                    .map_or(Vec2::ZERO, |(b, a)| b - a);
+                // Slower than this the suit is setting off or coming to rest.
+                let slow = SLOW_WALK / crate::fx::tick_rate(&replay.episode) * STEP;
+                if went.length() > slow && went.dot(now) < 0.0 {
+                    against[k] += 1;
+                } else {
+                    end(&mut against[k]);
+                }
                 *last = Some((now, since));
             }
         }
         let name = path.file_stem().unwrap().to_string_lossy();
+        backward.sort();
+        let long = backward.iter().filter(|b| b.0 > LONGEST_BACKWARD).count();
+        let ticks = |half: usize| half as f32 / 2.0;
         (
-            fast,
-            format!("{name}: {fast} of {steps} too fast, worst {worst:.0} {first:?}"),
+            fast + long,
+            format!(
+                "{name}: {fast} of {steps} too fast, worst {worst:.0} {first:?}; \
+                 {long} long backward runs, longest {:?}",
+                backward.last().map(|b| (ticks(b.0), &b.1))
+            ),
         )
     }
 

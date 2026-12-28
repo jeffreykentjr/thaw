@@ -2307,8 +2307,8 @@ pub fn spawn_world(
             // A common carrier stays tied to the visible inventory. The
             // four detachable pieces below correspond to occupied slots.
             for (position, size) in [
-                (Vec3::new(0.0, 1.30, -0.42), Vec3::new(0.66, 0.07, 0.11)),
-                (Vec3::new(0.0, 0.87, -0.42), Vec3::new(0.66, 0.07, 0.11)),
+                (on_pack(0.0, 1.36), Vec3::new(0.66, 0.07, 0.11)),
+                (on_pack(0.0, 1.00), Vec3::new(0.66, 0.07, 0.11)),
             ] {
                 parent.spawn((
                     IsoAgentPart {
@@ -2323,15 +2323,7 @@ pub fn spawn_world(
                 ));
             }
             for slot in 0..4 {
-                let side = if slot % 2 == 0 { -1.0 } else { 1.0 };
-                let upper = slot >= 2;
-                let x = side * 0.31;
-                let y = if upper {
-                    1.53 - (slot % 2) as f32 * 0.07
-                } else {
-                    1.04 - (slot % 2) as f32 * 0.06
-                };
-                let base = Vec3::new(x, y, -0.43);
+                let base = cargo_slot(slot);
                 // `cargo::dress` swaps in the model of what is carried.
                 let scene = "embedded://mesh/thaw_cargo.glb#Scene0";
                 parent.spawn((
@@ -2344,7 +2336,7 @@ pub fn spawn_world(
                     Transform::from_translation(base),
                     Visibility::Hidden,
                 ));
-                let tab = if upper {
+                let tab = if slot >= 2 {
                     Vec3::new(0.12, 0.06, 0.018)
                 } else {
                     Vec3::new(0.10, 0.06, 0.018)
@@ -2555,6 +2547,21 @@ pub fn attach_authored_fauna_rigs(
         }
         commands.entity(entity).remove::<AuthoredFaunaRig>();
     }
+}
+
+/// A place on the back of a suit's pack, on the scientist's root: `x` in the
+/// root's units and the height `y` in the suit's own meters. The pack's back
+/// is 0.35 to 0.44 m behind the suit's middle and 1.0 to 1.5 m up; lower than
+/// that the load hangs loose behind the hips when the suit leans into a run.
+fn on_pack(x: f32, y: f32) -> Vec3 {
+    Vec3::new(x, y * SCIENTIST_SHELL_SCALE, -0.43 * SCIENTIST_SHELL_SCALE)
+}
+
+/// The middle of cargo slot `slot` on the pack: two low, then two high.
+fn cargo_slot(slot: usize) -> Vec3 {
+    let right = (slot % 2) as f32;
+    let y = if slot >= 2 { 1.51 } else { 1.15 };
+    on_pack(right * 0.62 - 0.31, y - right * 0.04)
 }
 
 /// The glTF behind a scientist shell, for its rest skeleton.
@@ -2998,6 +3005,48 @@ pub(crate) fn observed_motion(
     } else {
         mode
     }
+}
+
+/// The suit's steady lean for an action, in radians about its left-right and
+/// front-back axes.
+fn shell_lean(mode: AgentMotion, agent: usize, tick: f32) -> Vec2 {
+    let phase = tick * 0.24 + agent as f32 * 0.71;
+    let work = (phase * 0.63).sin();
+    match mode {
+        AgentMotion::Walk => Vec2::new(0.075, 0.0),
+        AgentMotion::Gather => Vec2::new(0.25 + work * 0.035, 0.0),
+        AgentMotion::Process | AgentMotion::Deposit => Vec2::new(0.12 + work * 0.025, 0.0),
+        AgentMotion::Build | AgentMotion::Repair => Vec2::new(0.02 + work * 0.018, 0.0),
+        AgentMotion::Repel => Vec2::new(-0.14, 0.0),
+        AgentMotion::Quarantine => Vec2::new(0.0, -0.08),
+        AgentMotion::Message => Vec2::new(0.0, 0.04),
+        AgentMotion::Exhausted => Vec2::new(0.30, 0.0),
+        AgentMotion::Idle => Vec2::new(0.0, (phase * 0.18).sin() * 0.018),
+    }
+}
+
+/// The lean drawn at `tick`: the mean over the last moments since the suit
+/// appeared, so it eases from one action to the next and a tick between two
+/// actions hardly shows. Reads no later frame.
+fn eased_shell_lean(replay: &Replay, agent: usize, tick: f32) -> Quat {
+    use crate::fx::bones::{EASE_SECONDS, EASE_STEPS};
+    let now = super::presence::shown(replay, agent, tick).map_or(tick, |s| s.tick);
+    let first = super::presence::since(replay, agent, now);
+    let step = EASE_SECONDS * crate::fx::tick_rate(&replay.episode) / EASE_STEPS as f32;
+    let sum: Vec2 = (0..EASE_STEPS)
+        .map(|i| {
+            let at = (now - i as f32 * step).max(first);
+            let mode = replay
+                .try_frame(at)
+                .and_then(|f| f.agents.get(agent))
+                .map_or(AgentMotion::Idle, |state| {
+                    observed_motion(replay, state, at, agent)
+                });
+            shell_lean(mode, agent, at)
+        })
+        .sum();
+    let lean = sum / EASE_STEPS as f32;
+    Quat::from_rotation_x(lean.x) * Quat::from_rotation_z(lean.y)
 }
 
 /// The clip state of scientist `agent` in `state` at `tick`: its recorded
@@ -4145,25 +4194,10 @@ pub fn update_world(
         } else {
             phase
         };
-        let work = (phase * 0.63).sin();
         match part.kind {
             AgentPartKind::Shell => {
                 t.translation.y = 0.0;
-                t.rotation = match mode {
-                    AgentMotion::Walk => Quat::from_rotation_x(0.075),
-                    AgentMotion::Gather => Quat::from_rotation_x(0.25 + work * 0.035),
-                    AgentMotion::Process | AgentMotion::Deposit => {
-                        Quat::from_rotation_x(0.12 + work * 0.025)
-                    }
-                    AgentMotion::Build | AgentMotion::Repair => {
-                        Quat::from_rotation_x(0.02 + work * 0.018)
-                    }
-                    AgentMotion::Repel => Quat::from_rotation_x(-0.14),
-                    AgentMotion::Quarantine => Quat::from_rotation_z(-0.08),
-                    AgentMotion::Message => Quat::from_rotation_z(0.04),
-                    AgentMotion::Exhausted => Quat::from_rotation_x(0.30),
-                    AgentMotion::Idle => Quat::from_rotation_z((phase * 0.18).sin() * 0.018),
-                };
+                t.rotation = eased_shell_lean(&replay, part.agent, pb.tick);
             }
             AgentPartKind::GroundRing => {
                 // The actor root bobs for motion. Keep the identity ring at
@@ -5134,5 +5168,66 @@ mod tests {
         replay.frames[1].events[0].fauna.as_mut().unwrap().fauna_id = Some(1);
         replay.frames[1].events[0].tick = Some(100);
         assert!(exit_ghosts(&history(&replay), &replay, &fog, 140.0, FAUNA_POOL, true).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod shell_lean_tests {
+    use super::*;
+    use crate::replay::Frame;
+
+    #[test]
+    fn the_suit_eases_from_one_lean_to_the_next() {
+        let mut replay = Replay::default();
+        replay.episode.agent_count = 1;
+        for tick in 0..120u64 {
+            // One idle tick between two signals, then a gather.
+            let action = match tick {
+                0..30 | 50 => "noop",
+                30..80 => "repel",
+                _ => "gather",
+            };
+            replay.push_frame(Frame {
+                tick,
+                agents: vec![AgentFrame {
+                    x: Some(0.0),
+                    y: Some(0.0),
+                    zone: Some(0),
+                    action: action.into(),
+                    ..default()
+                }],
+                ..default()
+            });
+        }
+        let at = |tick: f32| eased_shell_lean(&replay, 0, tick);
+        for half in 0..236 {
+            let tick = half as f32 * 0.5;
+            let step = at(tick).angle_between(at(tick + 0.5));
+            assert!(step < 0.06, "tips {step} at tick {tick}");
+        }
+        assert!(
+            at(49.0).angle_between(at(51.0)) < 0.03,
+            "the idle tick shows"
+        );
+        assert!(at(70.0).angle_between(Quat::from_rotation_x(-0.14)) < 1e-3);
+    }
+}
+
+#[cfg(test)]
+mod cargo_slot_tests {
+    use super::*;
+
+    /// Every tub touches the pack: its middle is at the pack's height and its
+    /// front face is inside the pack's back face.
+    #[test]
+    fn cargo_sits_against_the_pack() {
+        // A tub is 0.30 wide and deep on the root (`thaw_cargo.glb`).
+        const HALF_TUB: f32 = 0.15;
+        for slot in 0..4 {
+            let at = cargo_slot(slot) / SCIENTIST_SHELL_SCALE;
+            assert!((1.0..=1.55).contains(&at.y), "slot {slot} at {at}");
+            assert!(at.z + HALF_TUB / SCIENTIST_SHELL_SCALE > -0.35);
+            assert!(at.x.abs() - HALF_TUB / SCIENTIST_SHELL_SCALE < 0.2);
+        }
     }
 }

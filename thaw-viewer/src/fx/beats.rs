@@ -44,6 +44,8 @@ const MAX_LAG: f32 = 0.5;
 /// A process first observed at completion needs room for the immediate handoff.
 const PROCESS_RESULT_SECONDS: f32 = 0.5;
 
+use super::bones::EASE_STEPS;
+
 /// Beat phases as fractions of its length.
 pub const IMPACT: f32 = 0.32;
 pub const HOLD_END: f32 = 0.52;
@@ -520,6 +522,22 @@ impl BeatTable {
             (Some(f), Some(w)) => Some(if f.0.start > w.0.start { f } else { w }),
             (f, w) => f.or(w),
         }
+    }
+
+    /// Signals `agent` sent before the beat playing at `tick` began that are
+    /// still flying or breaking on their target.
+    fn earlier_signals(&self, agent: usize, tick: f32) -> impl Iterator<Item = (&Beat, f32)> {
+        let current = self.active_pose(agent, tick).map(|(beat, _)| beat.start);
+        let beats = self.beats.get(agent).map_or(&[][..], |b| b.as_slice());
+        let i = beats.partition_point(|b| b.start <= tick);
+        beats[..i].iter().rev().take(4).filter_map(move |beat| {
+            let u = (tick - beat.start) / beat.length;
+            (beat.kind == BeatKind::Repel
+                && u < 1.0
+                && current.is_some_and(|start| beat.start < start)
+                && (!beat.observed_from_frame || beat.frame_tick as f32 <= tick))
+                .then_some((beat, u))
+        })
     }
 
     /// How much `agent` is at its work at `tick`, 0 to 1: each beat playing
@@ -1703,6 +1721,30 @@ pub(super) struct BeatPose {
     rotation: Quat,
 }
 
+/// The whole suit's lean for a beat at progress `u`, toward the work at
+/// `target`. The squash is not applied: a non-uniform scale on the suit root
+/// shears the skinned rig under it.
+fn lean_toward(kind: BeatKind, u: f32, suit: &Transform, target: Vec3) -> Quat {
+    let (lean, _squash, _hop) = pose(kind, u);
+    if !matches!(kind, BeatKind::Gather | BeatKind::Deposit) {
+        return Quat::from_rotation_x(lean);
+    }
+    // Shift weight toward the actual work point as the hands arrive.
+    // Keep a rear target from spinning the suit through half a turn.
+    let local = suit.rotation.inverse() * (target - suit.translation);
+    let toward = Vec3::new(local.x, 0., local.z).normalize_or_zero();
+    let face = local.x.atan2(local.z.max(0.1)).clamp(-0.8, 0.8);
+    let weight = crate::art::motion_plan::reach_weight(u);
+    let contact = if matches!(kind, BeatKind::Gather) {
+        0.14
+    } else {
+        0.20
+    };
+    Quat::from_scaled_axis(Vec3::Y.cross(toward) * (contact * weight))
+        * Quat::from_rotation_y(face * weight)
+        * Quat::from_rotation_x(lean * (1. - weight))
+}
+
 /// Play every scientist's current beat: pose the suit, aim its reach and
 /// emit the beat's effects. Runs after `update_world` has placed and turned
 /// the suits (the turn toward the work is the body heading's, so it eases).
@@ -1724,7 +1766,9 @@ pub(super) fn play_beats(
     ego: EgoView,
 ) {
     poses.0.clear();
-    poses.0.resize(replay.episode.agent_count, None);
+    poses
+        .0
+        .resize(replay.episode.agent_count, [None; EASE_STEPS]);
     reaches.0.clear();
     reaches.0.resize(replay.episode.agent_count, None);
     if let Some(targets) = targets.as_deref_mut() {
@@ -1778,8 +1822,10 @@ pub(super) fn play_beats(
             t.rotation = previous.base;
         }
         let base = t.rotation;
-        let played = (|| {
-            let (beat, u) = table.active(k, pb.tick)?;
+        // The rig's height is never squashed, so x is the actor scale.
+        let scale = t.scale.x;
+        // Emit a beat's effects and tell where it lands.
+        let mut play = |beat: &Beat, u: f32| {
             let p = replay.agent_position(k, pb.tick)?;
             let render = crate::agents::visual_position(&replay, &fog, k, pb.tick, p);
             if !beat.visible_to(seat, controlled, &fog, render) {
@@ -1790,8 +1836,6 @@ pub(super) fn play_beats(
                 visible_ground_height(render, &known, &replay),
                 render.y,
             );
-            // The squash below touches only y; x is the actor scale this frame.
-            let scale = t.scale.x;
             let hand = foot + Vec3::Y * 0.9 * scale;
             // In first person the body is hidden: the effects start at the
             // view-model's tool tip and land at the work site in view.
@@ -1870,60 +1914,106 @@ pub(super) fn play_beats(
                     Struck::of(beat.lane),
                 );
             }
-            // A scientist already walking on keeps its stride: the pose
-            // only plays while it stands at the work.
-            let walking = frame
+            Some((target, eye.is_some()))
+        };
+        for (beat, u) in table.earlier_signals(k, pb.tick) {
+            play(beat, u);
+        }
+        let played = table
+            .active(k, pb.tick)
+            .and_then(|(beat, u)| play(beat, u).map(|at| (beat, at)));
+        // The suit is posed as at the moment it is drawn at, which is just
+        // before a jump while it fades out.
+        let now = crate::art::presence::shown(&replay, k, pb.tick).map_or(pb.tick, |s| s.tick);
+        let first = crate::art::presence::since(&replay, k, now);
+        // The beat posed at `tick` and where it lands. A scientist already
+        // walking on keeps its stride: the pose only plays while it stands.
+        let gesture = |tick: f32| {
+            let (beat, u) = table.active(k, tick)?;
+            let frame = replay.try_frame(tick)?;
+            if frame
                 .agents
                 .get(k)
-                .is_some_and(|a| verb(&a.action) == "move");
-            (!walking).then_some((beat, u, target, eye.is_some()))
-        })();
-        if let Some((beat, u, target, eye)) = played {
-            let (kind, event_tick) = (beat.kind, beat.event_tick);
-            if let Some(slot) = targets.as_deref_mut().and_then(|t| t.0.get_mut(k)) {
-                *slot = Some((kind, event_tick, target));
-            }
-            if let Some(slot) = poses.0.get_mut(k) {
-                *slot = Some((kind, u));
-            }
-            // The hands go to the work, peaking at the impact. The eye's
-            // own suit is not drawn, so it does not reach.
-            if !eye
-                && crate::art::motion_plan::reaches(kind)
-                && let Some(slot) = reaches.0.get_mut(k)
+                .is_some_and(|a| verb(&a.action) == "move")
             {
-                *slot = Some(super::bones::Reach {
-                    kind,
-                    target,
-                    weight: crate::art::motion_plan::reach_weight(u),
-                    cargo: beat
-                        .handoff
-                        .map(|i| (i, crate::art::motion_plan::cargo_to_hand(kind, u))),
-                });
+                return None;
             }
-            // The squash is not applied: a non-uniform scale on the suit
-            // root shears the skinned rig under it.
-            let (lean, _squash, hop) = pose(kind, u);
-            t.translation.y += hop;
-            // Shift weight toward the actual work point as the hands arrive.
-            // Keep a rear target from spinning the suit through half a turn.
-            let offset = if matches!(kind, BeatKind::Gather | BeatKind::Deposit) {
-                let local = t.rotation.inverse() * (target - t.translation);
-                let toward = Vec3::new(local.x, 0., local.z).normalize_or_zero();
-                let face = local.x.atan2(local.z.max(0.1)).clamp(-0.8, 0.8);
-                let weight = crate::art::motion_plan::reach_weight(u);
-                let contact = if matches!(kind, BeatKind::Gather) {
-                    0.14
-                } else {
-                    0.20
-                };
-                Quat::from_scaled_axis(Vec3::Y.cross(toward) * (contact * weight))
-                    * Quat::from_rotation_y(face * weight)
-                    * Quat::from_rotation_x(lean * (1. - weight))
-            } else {
-                Quat::from_rotation_x(lean)
-            };
-            t.rotation *= offset;
+            if let Some((active, (target, _))) = played
+                && active.start == beat.start
+                && active.kind == beat.kind
+            {
+                return Some((beat, u, target));
+            }
+            let p = replay.agent_position(k, tick)?;
+            let render = crate::agents::visual_position(&replay, &fog, k, tick, p);
+            if !beat.visible_to(seat, controlled, &fog, render) {
+                return None;
+            }
+            let ground = visible_ground_height(render, &known, &replay);
+            let foot = Vec3::new(render.x, ground, render.y);
+            let target = impact_point(beat, foot, &replay, &fog, &known, frame, &anchors)?;
+            Some((beat, u, target))
+        };
+        let step = super::bones::EASE_SECONDS * clock.rate / EASE_STEPS as f32;
+        // Twice the ease: a gesture seen in the first half may have begun in
+        // the second.
+        let past: [_; 2 * EASE_STEPS] =
+            std::array::from_fn(|i| gesture((now - i as f32 * step).max(first)));
+        let recent = &past[..EASE_STEPS];
+        if let Some(slot) = poses.0.get_mut(k) {
+            *slot = std::array::from_fn(|i| recent[i].map(|(beat, u, _)| (beat.kind, u)));
+        }
+        if let Some((beat, _, target)) = recent[0]
+            && let Some(slot) = targets.as_deref_mut().and_then(|t| t.0.get_mut(k))
+        {
+            *slot = Some((beat.kind, beat.event_tick, target));
+        }
+        // The hands go to the work, peaking at the impact, and let go of it
+        // over a moment when it is cut short. The eye's own suit is not
+        // drawn, so it does not reach.
+        if eye_of != Some(k)
+            && let Some(slot) = reaches.0.get_mut(k)
+        {
+            for (i, (beat, u, target)) in recent.iter().enumerate().filter_map(|(i, g)| {
+                let (beat, u, target) = (*g)?;
+                crate::art::motion_plan::reaches(beat.kind).then_some((i, (beat, u, target)))
+            }) {
+                // How long it had been seen by then: work first seen partway
+                // through eases in too.
+                let seen = past[i..i + EASE_STEPS]
+                    .iter()
+                    .flatten()
+                    .filter(|(b, ..)| b.start == beat.start && b.kind == beat.kind)
+                    .count() as f32
+                    / EASE_STEPS as f32;
+                let seen = seen * seen * (3.0 - 2.0 * seen);
+                let weight = crate::art::motion_plan::reach_weight(u)
+                    * seen
+                    * (1.0 - i as f32 / EASE_STEPS as f32);
+                if slot.is_none_or(|reach: super::bones::Reach| weight > reach.weight) {
+                    *slot = Some(super::bones::Reach {
+                        kind: beat.kind,
+                        target,
+                        weight,
+                        cargo: beat.handoff.filter(|_| i == 0).map(|slot| {
+                            (
+                                slot,
+                                seen * crate::art::motion_plan::cargo_to_hand(beat.kind, u),
+                            )
+                        }),
+                    });
+                }
+            }
+        }
+        if recent.iter().any(Option::is_some) {
+            let mut mean = Vec4::ZERO;
+            for gesture in recent {
+                let lean = gesture.map_or(Quat::IDENTITY, |(beat, u, target)| {
+                    lean_toward(beat.kind, u, &t, target)
+                });
+                mean += Vec4::from(lean);
+            }
+            t.rotation *= Quat::from_vec4(mean).normalize();
         }
         let written = BeatPose {
             base,
@@ -2785,6 +2875,137 @@ mod capture_determinism {
         assert_eq!(state(&mut many, suit), once);
     }
 
+    /// The largest change in one tick of the root's turn, the right arm's
+    /// bend and the reach, over ticks 100 to 180.
+    fn largest_steps(world: &mut World, suit: Entity) -> [f32; 3] {
+        use super::super::bones::{BeatPoses, Bone, Reaches, eased_bend};
+        let mut most = [0f32; 3];
+        let mut last: Option<(Quat, f32, f32)> = None;
+        for tick in 100..=180 {
+            world.resource_mut::<Playback>().tick = tick as f32;
+            world.get_mut::<Transform>(suit).unwrap().rotation = Quat::IDENTITY;
+            state(world, suit);
+            let now = (
+                world.get::<Transform>(suit).unwrap().rotation,
+                eased_bend(&world.resource::<BeatPoses>().0[0], Bone::UpperArmR),
+                world.resource::<Reaches>().0[0].map_or(0.0, |r| r.weight),
+            );
+            if let Some(was) = last {
+                most[0] = most[0].max(was.0.angle_between(now.0));
+                most[1] = most[1].max((was.1 - now.1).abs());
+                most[2] = most[2].max((was.2 - now.2).abs());
+            }
+            last = Some(now);
+        }
+        most
+    }
+
+    /// Give the test world a frame each tick, from (action, last action, its
+    /// tick) at each tick, with a leviathan in the zone.
+    fn act(world: &mut World, at: impl Fn(u64) -> (&'static str, &'static str, u64)) {
+        let mut replay = Replay::default();
+        replay.episode.agent_count = 1;
+        replay.map = world.resource::<ReplayRes>().map.clone();
+        replay.register::<BeatTable>();
+        for tick in 90..=190 {
+            let (action, last, last_tick) = at(tick);
+            replay.push_frame(Frame {
+                tick,
+                agents: vec![AgentFrame {
+                    x: Some(0.0),
+                    y: Some(0.0),
+                    zone: Some(0),
+                    action: action.into(),
+                    target: Some("node 3".into()),
+                    last: Some(last.into()),
+                    last_result: Some("success".into()),
+                    last_tick: Some(last_tick),
+                    ..default()
+                }],
+                fauna: vec![crate::replay::FaunaFrame {
+                    id: 1,
+                    kind: "leviathan".into(),
+                    zone: Some(0),
+                    x: 20.0,
+                    y: 5.0,
+                    ..default()
+                }],
+                ..default()
+            });
+        }
+        world.insert_resource(ReplayRes(replay));
+    }
+
+    #[test]
+    fn a_gesture_cut_short_by_a_walk_lets_go_smoothly() {
+        for (action, cut) in [("gather", 125), ("repel", 125), ("process", 130)] {
+            let (mut w, suit) = world(100.0);
+            act(&mut w, |tick| {
+                let doing = if tick < cut { action } else { "move" };
+                (doing, action, if tick < 104 { 90 } else { 104 })
+            });
+            let [turn, bend, reach] = largest_steps(&mut w, suit);
+            // Turning back from the work, up to 0.8 rad, in nine ticks.
+            assert!(turn < 0.12, "{action}: the suit tips {turn} in a tick");
+            assert!(bend < 0.35, "{action}: the arm bends {bend} in a tick");
+            assert!(reach < 0.25, "{action}: the reach moves {reach} in a tick");
+        }
+    }
+
+    #[test]
+    fn work_first_seen_partway_through_starts_smoothly() {
+        for action in ["gather", "deposit", "process"] {
+            let (mut w, suit) = world(100.0);
+            // It finished at 104, but the view shows "move" until 116.
+            act(&mut w, |tick| {
+                let doing = if tick < 116 { "move" } else { "noop" };
+                (doing, action, if tick < 104 { 90 } else { 104 })
+            });
+            let [turn, _, reach] = largest_steps(&mut w, suit);
+            assert!(turn < 0.12, "{action}: the suit tips {turn} in a tick");
+            assert!(reach < 0.25, "{action}: the reach moves {reach} in a tick");
+        }
+    }
+
+    #[test]
+    fn a_signal_already_sent_flies_on_under_the_next_gesture() {
+        let (mut w, suit) = world(100.0);
+        act(&mut w, |tick| {
+            (
+                "repel",
+                "repel",
+                if tick < 104 {
+                    90
+                } else if tick < 140 {
+                    104
+                } else {
+                    140
+                },
+            )
+        });
+        let replay = w.resource::<ReplayRes>();
+        let table = replay.table::<BeatTable>().unwrap();
+        let beats = table.all(0).to_vec();
+        let (first, next) = beats
+            .iter()
+            .zip(&beats[1..])
+            .find(|(a, b)| b.start < a.start + a.length)
+            .expect("two signals overlap");
+        let tick = next.start + 1.0;
+        let earlier: Vec<_> = table
+            .earlier_signals(0, tick)
+            .map(|(b, _)| b.start)
+            .collect();
+        assert_eq!(earlier, vec![first.start]);
+        assert_eq!(
+            table.earlier_signals(0, first.start + first.length).count(),
+            0
+        );
+        w.resource_mut::<Playback>().tick = tick;
+        state(&mut w, suit);
+        assert!(!w.resource::<FxBuffer>().particles.is_empty());
+    }
+
     #[test]
     fn a_posed_beat_records_where_it_lands_for_the_motion_log() {
         let tick = 104.0 + 0.4 * BeatKind::Gather.seconds() * crate::fx::DEFAULT_TICK_RATE;
@@ -3437,9 +3658,7 @@ mod suit_stays_whole {
                     .resource::<BeatPoses>()
                     .0
                     .first()
-                    .copied()
-                    .flatten()
-                    .is_some();
+                    .is_some_and(|gestures| gestures[0].is_some());
                 let g = global(&w, head);
                 let (scale, _, at) = g.to_scale_rotation_translation();
                 assert!(
@@ -3763,9 +3982,10 @@ mod presented_eye_tests {
                     assert_eq!(log.0, BeatKind::Repel);
                     assert!(tip.distance(log.2) < 0.0001);
                     let particles = &app.world().resource::<FxBuffer>().particles;
-                    assert_eq!(particles.len(), 5);
-                    // Pulse streak 4 still starts at its emitter at this impact tick.
-                    let gap = particles[4].pos.distance(tip);
+                    // An earlier signal may still be flying: this one's five
+                    // streaks come last, and the fifth is still at its emitter.
+                    assert!(matches!(particles.len(), 5 | 10));
+                    let gap = particles[particles.len() - 1].pos.distance(tip);
                     println!("{width}x{height} {label} tick{tick} emitter_gap{gap}");
                     assert!(
                         gap < 0.0001,

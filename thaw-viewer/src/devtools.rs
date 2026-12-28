@@ -489,12 +489,16 @@ fn v3(v: Vec3) -> [f32; 3] {
 }
 
 /// A scientist's entry in the motion log before its bones and reach: its
-/// root position when drawn, and its scale in world units to one authored
-/// meter of the suit, which sits in a shell under the root.
-fn scientist_entry(root: &GlobalTransform, drawn: bool) -> serde_json::Value {
-    let (scale, _, at) = root.to_scale_rotation_translation();
+/// root position, facing in degrees and opacity when drawn, and its scale in
+/// world units to one authored meter of the suit, which sits in a shell under
+/// the root.
+fn scientist_entry(root: &GlobalTransform, drawn: bool, solid: f32) -> serde_json::Value {
+    let (scale, turn, at) = root.to_scale_rotation_translation();
+    let facing = turn * Vec3::Z;
     serde_json::json!({
         "p": drawn.then_some(v3(at)),
+        "yaw": drawn.then_some(facing.x.atan2(facing.z).to_degrees()),
+        "alpha": if drawn { solid } else { 0.0 },
         "scale": scale.x * crate::art::iso_world::SCIENTIST_SHELL_SCALE,
         "drawn": drawn,
         "bones": [null, null, null, null],
@@ -504,8 +508,8 @@ fn scientist_entry(root: &GlobalTransform, drawn: bool) -> serde_json::Value {
 /// One `motion {json}` line per recorded frame, beside the `clip frame`
 /// line, for tools/viewer/motion_metrics.py: the camera's mode, world
 /// position, rotation, vertical field of view and aspect ratio; each
-/// scientist's scale (world units to one authored suit meter) and whether
-/// it is drawn, and for a drawn one its root, feet and wrists in world
+/// scientist's scale (world units to one authored suit meter), opacity and
+/// whether it is drawn, and for a drawn one its root, facing, feet and wrists in world
 /// space and the work its beat lands on with the tick the action resolved;
 /// and each drawn creature's position, kind and footprint radius in world
 /// units. Everything is read from transforms after propagation, so it is
@@ -530,6 +534,7 @@ fn log_motion_frame(
         &crate::art::iso_world::IsoAgent,
         &GlobalTransform,
         &InheritedVisibility,
+        &crate::art::presence::Solid,
     )>,
     bones: Query<(&MotionBone, &GlobalTransform)>,
     targets: Option<Res<crate::fx::bones::BeatTargets>>,
@@ -569,10 +574,10 @@ fn log_motion_frame(
     let mut scientists = BTreeMap::new();
     // A scientist this frame does not draw logs no position: in a seat
     // capture its transform may still hold a place the seat cannot see.
-    for (agent, t, vis) in &agents {
+    for (agent, t, vis, solid) in &agents {
         scientists
             .entry(agent.index())
-            .or_insert_with(|| scientist_entry(t, vis.get()));
+            .or_insert_with(|| scientist_entry(t, vis.get(), solid.0));
     }
     for (bone, t) in &bones {
         if let Some(entry) = scientists.get_mut(&bone.agent)
@@ -928,12 +933,25 @@ mod clip_tests {
         let root = GlobalTransform::from(
             Transform::from_xyz(3.0, 0.0, 4.0).with_scale(Vec3::splat(SCIENTIST_ROOT_SCALE * 1.5)),
         );
-        let entry = scientist_entry(&root, true);
+        let entry = scientist_entry(&root, true, 1.0);
         let scale = entry["scale"].as_f64().unwrap() as f32;
         let expected = SCIENTIST_ROOT_SCALE * 1.5 * SCIENTIST_SHELL_SCALE;
         assert!((scale - expected).abs() < 1e-4, "{scale} != {expected}");
         // A suit the frame does not draw logs no position.
-        assert!(scientist_entry(&root, false)["p"].is_null());
+        assert!(scientist_entry(&root, false, 1.0)["p"].is_null());
+    }
+
+    #[test]
+    fn the_motion_log_tells_a_suits_facing_and_opacity() {
+        let root = GlobalTransform::from(Transform::from_rotation(Quat::from_rotation_y(
+            90f32.to_radians(),
+        )));
+        let entry = scientist_entry(&root, true, 0.25);
+        assert!((entry["yaw"].as_f64().unwrap() - 90.0).abs() < 1e-3);
+        assert_eq!(entry["alpha"], 0.25);
+        let hidden = scientist_entry(&root, false, 1.0);
+        assert!(hidden["yaw"].is_null());
+        assert_eq!(hidden["alpha"], 0.0);
     }
 
     #[test]

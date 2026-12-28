@@ -63,10 +63,30 @@ impl BeatBone {
     }
 }
 
-/// The beat each scientist's pose is playing this frame, with its
-/// progress, written by `beats::play_beats`.
+/// World seconds over which a pose eases when an action starts, ends or is
+/// cut short.
+pub const EASE_SECONDS: f32 = 0.15;
+/// The moments looked at over those seconds, now first.
+pub const EASE_STEPS: usize = 8;
+
+/// The beat a scientist's pose plays at each of the last moments, with its
+/// progress. Their mean is drawn, so a gesture that is dropped or replaced
+/// lets go smoothly, and the pose is still a function of the tick alone.
+pub type Gestures = [Option<(BeatKind, f32)>; EASE_STEPS];
+
+/// Each scientist's gestures this frame, written by `beats::play_beats`.
 #[derive(Resource, Default)]
-pub struct BeatPoses(pub Vec<Option<(BeatKind, f32)>>);
+pub struct BeatPoses(pub Vec<Gestures>);
+
+/// The bend of `bone` averaged over the last moments.
+pub fn eased_bend(gestures: &Gestures, bone: Bone) -> f32 {
+    let sum: f32 = gestures
+        .iter()
+        .flatten()
+        .map(|&(kind, u)| bend(kind, bone, u))
+        .sum();
+    sum / EASE_STEPS as f32
+}
 
 /// Each scientist's work reach this frame, written by `beats::play_beats`
 /// and solved onto the arms by `reach_arms`.
@@ -228,7 +248,8 @@ fn envelope(u: f32) -> f32 {
 /// carry through.
 pub fn bend(kind: BeatKind, bone: Bone, u: f32) -> f32 {
     let w = envelope(u);
-    let through = if u < 0.32 { -0.4 } else { 1.0 };
+    let strike = ((u - 0.22) / 0.12).clamp(0.0, 1.0);
+    let through = -0.4 + 1.4 * strike * strike * (3.0 - 2.0 * strike);
     let angle = match (kind, bone) {
         // Gather and Deposit play the kneel and set-down clips instead.
         (BeatKind::Process, Bone::Torso) => 0.15,
@@ -258,7 +279,7 @@ pub(super) fn pose_bones(
     mut transforms: Query<&mut Transform>,
     tagged: Query<(Entity, &BeatBone)>,
 ) {
-    if poses.0.iter().all(Option::is_none) && idle.0.iter().all(Option::is_none) {
+    if poses.0.iter().flatten().all(Option::is_none) && idle.0.iter().all(Option::is_none) {
         return;
     }
     let bones: Vec<(Entity, BeatBone)> = tagged.iter().map(|(e, b)| (e, *b)).collect();
@@ -267,9 +288,7 @@ pub(super) fn pose_bones(
         let beat = poses
             .0
             .get(bone.agent)
-            .copied()
-            .flatten()
-            .map_or(0.0, |(kind, u)| bend(kind, bone.bone, u));
+            .map_or(0.0, |gestures| eased_bend(gestures, bone.bone));
         let breath = idle
             .0
             .get(bone.agent)
@@ -528,6 +547,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_strike_swings_through_without_a_jump() {
+        let ticks = BeatKind::Repel.seconds() * crate::fx::DEFAULT_TICK_RATE;
+        let at = |tick: f32| bend(BeatKind::Repel, Bone::UpperArmR, tick / ticks);
+        for tick in 0..ticks as usize {
+            let step = (at(tick as f32 + 1.0) - at(tick as f32)).abs();
+            assert!(step < 0.5, "the arm jumps {step} at tick {tick}");
+        }
+    }
+
+    #[test]
     fn bones_rest_outside_the_beat() {
         for kind in [
             BeatKind::Gather,
@@ -767,7 +796,7 @@ mod frame_independence {
         let clip = Quat::from_rotation_z(0.3);
         let run = |frames: usize| {
             let mut world = World::new();
-            world.insert_resource(BeatPoses(vec![Some((BeatKind::Repel, 0.45))]));
+            world.insert_resource(BeatPoses(vec![[Some((BeatKind::Repel, 0.45)); EASE_STEPS]]));
             world.insert_resource(IdlePoses::default());
             let bones = rig(&mut world, clip);
             for _ in 0..frames {
