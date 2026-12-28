@@ -263,6 +263,12 @@ pub fn body_window(replay: &Replay, agent: usize, tick: f32, ahead: bool) -> Opt
     unbroken(replay, &Position(agent), tick, behind, forward)
 }
 
+/// Whether scientist `agent` jumps in the recording after `from` and by
+/// `to`: it appears, disappears, or leaves a held position in one frame.
+pub fn jumps(replay: &Replay, agent: usize, from: f32, to: f32) -> bool {
+    unbroken(replay, &Position(agent), to, to - from, 0.0).is_none_or(|(lo, _)| lo > from)
+}
+
 /// The window behind and ahead of the tick, in ticks, for a view.
 pub fn window_ticks(replay: &Replay, ahead: bool) -> (f32, f32) {
     let hz = crate::fx::tick_rate(&replay.episode);

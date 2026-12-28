@@ -1377,14 +1377,21 @@ impl LookPointLight {
 
 /// Hold each lit suit lamp over the side the art cameras see, whichever way
 /// its scientist faces, so the suit keeps its color at night. A lamp hides
-/// with its scientist.
+/// and fades with its scientist.
+#[allow(clippy::type_complexity)]
 fn hold_suit_lamps(
     look: Res<LookConfig>,
-    parents: Query<&Transform, Without<LookPointLight>>,
-    mut lamps: Query<(&LookPointLight, &ChildOf, &mut Transform, &mut Visibility)>,
+    parents: Query<(&Transform, Option<&crate::art::presence::Solid>), Without<LookPointLight>>,
+    mut lamps: Query<(
+        &LookPointLight,
+        &ChildOf,
+        &mut Transform,
+        &mut Visibility,
+        &mut PointLight,
+    )>,
 ) {
     let suit = look.look.point_lights.suit.as_ref();
-    for (kind, parent, mut at, mut visibility) in &mut lamps {
+    for (kind, parent, mut at, mut visibility, mut light) in &mut lamps {
         if !matches!(kind, LookPointLight::Suit) {
             continue;
         }
@@ -1392,7 +1399,11 @@ fn hold_suit_lamps(
             Some(_) => Visibility::Inherited,
             None => Visibility::Hidden,
         });
-        if let (Some(suit), Ok(root)) = (suit, parents.get(parent.parent())) {
+        if let (Some(suit), Ok((root, solid))) = (suit, parents.get(parent.parent())) {
+            let intensity = suit.intensity * solid.map_or(1.0, |s| s.0);
+            if light.intensity != intensity {
+                light.intensity = intensity;
+            }
             let front = Vec3::new(-1.0, 0.0, 1.0).normalize() * SUIT_LAMP_REACH;
             let held = root.rotation.inverse() * (front + Vec3::Y * suit.height) / root.scale;
             if at.translation != held {

@@ -60,6 +60,7 @@ const SCIENTIST_HELMET_HEIGHT: f32 = 1.82;
 pub(crate) struct IsoRegion(u32);
 
 #[derive(Component)]
+#[require(super::presence::Solid)]
 pub(crate) struct IsoAgent(usize);
 
 impl IsoAgent {
@@ -3181,12 +3182,13 @@ pub fn update_rig_animations(
     mut memo: Local<ClipMemo>,
 ) {
     let rate = replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
-    let seconds = pb.tick / rate;
     let ahead = super::motion_plan::may_look_ahead(&fog);
     memo.sync(&replay, ahead);
     for (shell, part, rig) in &shells {
-        let states = recent_states_with(&replay, pb.tick, part.agent, ahead, Some(&mut memo));
-        let layers = scientist_clips::blend(&states, pb.tick, rate);
+        let tick = super::presence::shown(&replay, part.agent, pb.tick).map_or(pb.tick, |s| s.tick);
+        let seconds = tick / rate;
+        let states = recent_states_with(&replay, tick, part.agent, ahead, Some(&mut memo));
+        let layers = scientist_clips::blend(&states, tick, rate);
         let assigned = scientist_clips::assign_nodes(&layers);
         for entity in children.iter_descendants(shell) {
             let Ok((player_entity, mut player, graph)) = players.get_mut(entity) else {
@@ -3211,7 +3213,7 @@ pub fn update_rig_animations(
                     seconds,
                     part.agent,
                     |stride| {
-                        super::locomotion::cycle_over(&replay, part.agent, pb.tick, ahead, stride)
+                        super::locomotion::cycle_over(&replay, part.agent, tick, ahead, stride)
                     },
                 );
                 if !player.is_playing_animation(*node) {
@@ -3730,7 +3732,12 @@ pub fn update_world(
         (Without<IsoAgent>, Without<IsoFauna>),
     >,
     mut agents: Query<
-        (&IsoAgent, &mut Transform, &mut Visibility),
+        (
+            &IsoAgent,
+            &mut Transform,
+            &mut Visibility,
+            &mut super::presence::Solid,
+        ),
         (Without<IsoRegion>, Without<IsoFauna>, Without<IsoAgentPart>),
     >,
     mut agent_parts: Query<
@@ -4076,14 +4083,18 @@ pub fn update_world(
         fog: Some(&fog),
         anchors: anchors.as_deref(),
     };
-    for (agent, mut t, mut vis) in &mut agents {
-        if let Some(state) = frame.and_then(|f| f.agents.get(agent.0)) {
-            motions[agent.0] = observed_motion(&replay, state, pb.tick, agent.0);
+    for (agent, mut t, mut vis, mut solid) in &mut agents {
+        // A suit fading out stays as it was when this view last saw it.
+        let shown = super::presence::shown(&replay, agent.0, pb.tick);
+        let tick = shown.map_or(pb.tick, |s| s.tick);
+        solid.set_if_neq(super::presence::Solid(shown.map_or(0.0, |s| s.solid)));
+        if let Some(state) = replay.try_frame(tick).and_then(|f| f.agents.get(agent.0)) {
+            motions[agent.0] = observed_motion(&replay, state, tick, agent.0);
             // A dimmed teammate is a last-known marker. Its current cargo
             // comes from spectator state and must not appear in a seat view.
             // A deposit keeps showing the cargo until the hand passes it in.
-            let cargo = super::motion_plan::shown_cargo(&replay, agent.0, pb.tick)
-                .unwrap_or(&state.carrying);
+            let cargo =
+                super::motion_plan::shown_cargo(&replay, agent.0, tick).unwrap_or(&state.carrying);
             if !fog.on || !fog.dimmed_agents.contains(&agent.0) {
                 for (slot, good) in super::cargo::packed(cargo).enumerate() {
                     sealed[agent.0][slot] = good == super::cargo::Cargo::Sealed;
@@ -4091,11 +4102,11 @@ pub fn update_world(
                 }
             }
         }
-        if let Some(p) = replay.agent_position(agent.0, pb.tick) {
+        if let Some(p) = shown.and_then(|s| replay.agent_position(agent.0, s.tick)) {
             // Keep co-located teammates separately readable, as the 2D
             // markers already do. The offset is visual and only counts
             // scientists visible to this view.
-            let render_p = crate::agents::visual_position(&replay, &fog, agent.0, pb.tick, p);
+            let render_p = crate::agents::visual_position(&replay, &fog, agent.0, tick, p);
             if fog.agent_alpha(agent.0) > 0.2 && super::avoidance::takes_part(&fog, agent.0) {
                 drawn_scientists.push(agent.0);
             }
@@ -4103,7 +4114,7 @@ pub fn update_world(
                 &replay,
                 &known_regions,
                 agent.0,
-                pb.tick,
+                tick,
                 render_p,
                 ahead,
                 motions[agent.0],
@@ -4112,7 +4123,7 @@ pub fn update_world(
             // rate toward its walk or its work. A focused seat cannot use a
             // later replay frame to reveal a turn before that scientist has
             // observed it; a spectator's suit leads into the turn.
-            let heading = crate::ego::body_heading(&replay, view, agent.0, pb.tick, ahead);
+            let heading = crate::ego::body_heading(&replay, view, agent.0, tick, ahead);
             t.rotation = Quat::from_rotation_y(heading.x.atan2(heading.y));
             *vis = if fog.agent_alpha(agent.0) > 0.2 {
                 Visibility::Inherited

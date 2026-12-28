@@ -57,8 +57,8 @@ const RECORDINGS_BY_4: &str = "Ice Breaking by Angel_Perez_Grandi (freesound.org
 const RECORDINGS_BY_3: &str = "Frozen Lake Ice and Water Sounds Shotgun Ice Cracking by Andrew5DMII (freesound.org/s/146419), Construction Hammer by Czarcazas (freesound.org/s/330796)";
 const RECORDINGS_FREE: &str = "alexmol, blaukreuz, CapsLok, Crinkem, darthbaul, DBlover, Diramus, guitar_paul1, guyburns, iccleste, idomusics, Kodack, kyles, Mendenhall02, Mihacappy, mshahen, NOAA PMEL Acoustics Program, Nox_Sound, PasekaM, Ryding, sevenbsb, SignatureSoundsOrg, VaderNinja, Zabuhailo, National Park Service, Kenney, artisticdude";
 
-/// The credits screen: a heading and its lines, for the music and then for
-/// everything else that sounds. Homebrew and AppImage players never see the
+/// The credits screen: a heading and its lines, for the studio, the music
+/// and then everything else that sounds. Homebrew and AppImage players never see the
 /// download's Credits folder, so this holds all the licenses ask for.
 pub fn credits() -> Vec<(String, String)> {
     let mut authors: Vec<(&str, Vec<&str>)> = vec![];
@@ -68,19 +68,17 @@ pub fn credits() -> Vec<(String, String)> {
             None => authors.push((piece.author, vec![piece.title])),
         }
     }
-    let mut out: Vec<(String, String)> = authors
-        .into_iter()
-        .map(|(author, titles)| {
-            let site = match author {
-                "Scott Buckley" => "www.scottbuckley.com.au",
-                _ => "chriszabriskie.com",
-            };
-            (
-                format!("Music by {author}, {site}, edited, CC BY 4.0"),
-                titles.join(", "),
-            )
-        })
-        .collect();
+    let mut out = vec![("Made by".to_string(), "Botty Shop Games".to_string())];
+    out.extend(authors.into_iter().map(|(author, titles)| {
+        let site = match author {
+            "Scott Buckley" => "www.scottbuckley.com.au",
+            _ => "chriszabriskie.com",
+        };
+        (
+            format!("Music by {author}, {site}, edited, CC BY 4.0"),
+            titles.join(", "),
+        )
+    }));
     out.push((
         "Recordings, edited, CC BY 4.0".into(),
         RECORDINGS_BY_4.into(),

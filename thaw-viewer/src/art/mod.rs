@@ -70,6 +70,7 @@ pub mod mesh_mips;
 pub mod motion_plan;
 pub(crate) mod overgrowth;
 pub mod player_readiness;
+pub(crate) mod presence;
 pub mod presentation;
 pub mod props;
 pub mod regions;
@@ -247,6 +248,7 @@ impl Plugin for ArtPlugin {
                 Startup,
                 (
                     locomotion::register,
+                    presence::register,
                     fauna_motion::register,
                     threat::register,
                     fieldworks::register,
@@ -335,7 +337,11 @@ impl Plugin for ArtPlugin {
             );
             app.add_systems(
                 Update,
-                (cargo::dress.after(iso_world::update_world), cargo::stock)
+                (
+                    cargo::dress.after(iso_world::update_world),
+                    cargo::stock,
+                    presence::fade_suits.after(iso_world::update_world),
+                )
                     .after(FogCompute)
                     .run_if(in_state(ViewState::Ready)),
             );

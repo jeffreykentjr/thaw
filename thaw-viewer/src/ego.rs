@@ -75,10 +75,8 @@ const WORK_PITCH_ACCEL: f32 = 180.0;
 /// Enough acceleration to acquire a 45-degree pitch change in about 0.3
 /// seconds, including braking, without an instantaneous change of rate.
 const REPEL_PITCH_ACCEL: f32 = 2160.0;
-/// A suit turns at this constant rate (`body_heading`), and its turn is
-/// integrated over this window.
+/// A suit turns at this constant rate (`body_heading`).
 const BODY_TURN_DEG_PER_SECOND: f32 = 270.0;
-const BODY_TURN_SECONDS: f32 = 96.0 / 60.0;
 /// The eye's push clear of the station, built structures and creatures
 /// eases over this many world seconds (`eye_ground`).
 const CLEAR_EASE_SECONDS: f32 = 0.4;
@@ -795,7 +793,8 @@ fn raw_heading_from(
     let now = motion_plan::position(replay, k, at, ahead).unwrap_or(p);
     let before = motion_plan::position(replay, k, (at - STEP_TICKS).max(0.0), ahead).unwrap_or(now);
     let walked = now - before;
-    if walked.length() > WALK_EPS {
+    // A teammate told to be somewhere else did not walk there.
+    if walked.length() > WALK_EPS && !motion_plan::jumps(replay, k, at - STEP_TICKS, at) {
         // The visible suit follows the clear footpath, including a turn in
         // front of a building. Ignore crowd spread when computing its yaw.
         if !local_work
@@ -1984,30 +1983,171 @@ fn with_history_aspect<R>(
     out
 }
 
-/// The heading of scientist `k`'s suit at `tick`: toward the same held
-/// heading as the eye, turning at `BODY_TURN_DEG_PER_SECOND` without the
-/// eye's ease, so a walking suit faces along its path; with `ahead`
-/// (`art::motion_plan::may_look_ahead`) a spectator's suit leads into its
-/// turns. The eye's own suit is not drawn in first person.
+/// The heading of scientist `k`'s suit at `tick`: toward its raw heading
+/// (`raw_heading`, the last one while it has none), turning at
+/// `BODY_TURN_DEG_PER_SECOND` without the eye's ease, so a walking suit
+/// faces along its path; with `ahead` (`art::motion_plan::may_look_ahead`) a
+/// spectator's suit leads into its turns. The eye's own suit is not drawn in
+/// first person.
+///
+/// The turn runs step by step from where the suit last appeared, facing its
+/// start heading there. It need not run all of it: once the raw heading has
+/// held still for half a turn the suit faces it, whatever came before, so
+/// the turn starts from the newest such step. No choice of start can show,
+/// and the suit never turns faster than its rate.
 pub fn body_heading(replay: &Replay, view: EgoInputs, k: usize, tick: f32, ahead: bool) -> Vec2 {
     let hz = crate::fx::tick_rate(&replay.episode);
     let step = TURN_STEP_SECONDS * hz;
-    let first = (((tick - BODY_TURN_SECONDS * hz) / step).floor() * step).max(0.0);
-    let mut h = held_heading(replay, view, k, first, ahead);
-    let mut target = h;
-    let mut s = first;
-    let rate = BODY_TURN_DEG_PER_SECOND / hz;
+    let rate = (BODY_TURN_DEG_PER_SECOND / hz).to_radians();
+    let settled = (std::f32::consts::PI / (rate * step)).ceil() as usize;
+    let appeared = crate::art::presence::since(replay, k, tick).min(tick);
+    let first = (appeared / step).ceil() as usize;
+    let last = (tick / step).floor() as usize;
+    let mut track = replay.turn_memo.take(replay, view, k, ahead);
+    let mut raw = |i: usize| {
+        *track
+            .entry(i)
+            .get_or_insert_with(|| raw_heading(replay, view, k, i as f32 * step, ahead))
+    };
+    // Back to the newest run of one raw heading long enough to face it.
+    let mut run: Option<(Vec2, usize)> = None;
+    let mut newer = last + 1;
+    let mut start = None;
+    for i in (first..=last).rev() {
+        let Some(h) = raw(i) else {
+            continue;
+        };
+        // It held through the steps after it that had none.
+        let end = match run {
+            Some((same, end)) if h.distance_squared(same) < 1e-8 => end,
+            _ => newer - 1,
+        };
+        run = Some((h, end));
+        newer = i;
+        // One more than half a turn takes: the newest step is under way.
+        if end - i + 1 > settled {
+            start = Some((h, end + 1));
+            break;
+        }
+    }
+    let (mut h, from) = start.unwrap_or_else(|| {
+        let h = raw_heading(replay, view, k, appeared, ahead).unwrap_or_else(|| {
+            let p = replay.agent_position(k, appeared).unwrap_or(Vec2::ZERO);
+            start_heading(replay, view.fog, k, p)
+        });
+        (h, first)
+    });
     // Each step turns toward the heading held at its start, so the suit
     // moves continuously with the tick inside a step as well as across one.
-    while s < tick {
-        let next = (s + step).min(tick);
-        if let Some(raw) = raw_heading(replay, view, k, s, ahead) {
-            target = raw;
-        }
-        h = turn_toward(h, target, (rate * (next - s)).to_radians());
-        s = next;
+    let mut target = h;
+    for i in from..=last {
+        target = raw(i).unwrap_or(target);
+        let span = (tick - i as f32 * step).min(step);
+        h = turn_toward(h, target, rate * span);
     }
+    replay.turn_memo.put(k, track);
     h
+}
+
+/// The raw headings `body_heading` has read, kept across frames: a suit
+/// that has stood for minutes asks for its whole stand again every frame. A
+/// heading keeps the answer from the first time it was asked, so what a
+/// view learns later never turns a suit that has already turned. Only a
+/// cache: when frames arrive the headings that could read a changed or new
+/// frame are dropped, and a new run, a rewind or another view empties it.
+#[derive(Default)]
+pub struct TurnMemo(std::sync::Mutex<TurnMemoInner>);
+
+#[derive(Default)]
+struct TurnMemoInner {
+    view: Option<TurnView>,
+    revision: u64,
+    seen: usize,
+    tracks: HashMap<usize, TurnTrack>,
+}
+
+/// What a kept heading depends on besides the frames.
+#[derive(PartialEq)]
+struct TurnView {
+    model: (u64, u64, Option<u64>),
+    focus: Option<Option<usize>>,
+    ahead: bool,
+    anchors: [u32; 12],
+    layout: u64,
+}
+
+/// One scientist's raw headings by step, None where not yet asked.
+#[derive(Default)]
+struct TurnTrack(Vec<Option<Option<Vec2>>>);
+
+impl TurnTrack {
+    fn entry(&mut self, i: usize) -> &mut Option<Option<Vec2>> {
+        if self.0.len() <= i {
+            self.0.resize(i + 1, None);
+        }
+        &mut self.0[i]
+    }
+}
+
+impl TurnMemo {
+    /// Scientist `k`'s track, out of the memo while in use.
+    fn take(&self, replay: &Replay, view: EgoInputs, k: usize, ahead: bool) -> TurnTrack {
+        let now = TurnView {
+            model: (
+                replay.timeline(),
+                replay.rewinds,
+                replay.frames.first().map(|f| f.tick),
+            ),
+            focus: view.fog.filter(|fog| fog.on).map(|fog| fog.focus),
+            ahead,
+            anchors: anchor_bits(view.anchors),
+            layout: crate::art::station_layout::revision(replay),
+        };
+        let mut m = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if m.view.as_ref() != Some(&now) || replay.frames.len() < m.seen {
+            m.view = Some(now);
+            m.tracks.clear();
+        } else if replay.revision != m.revision {
+            // As `PathMemo`: the third last frame seen, less what a heading
+            // reads after its tick.
+            let hz = crate::fx::tick_rate(&replay.episode);
+            let lead = if ahead {
+                crate::art::motion_plan::window_ticks(replay, true).1
+                    + crate::art::motion_plan::HEADING_LEAD_SECONDS * hz
+            } else {
+                0.0
+            };
+            let stable = m
+                .seen
+                .checked_sub(3)
+                .and_then(|i| replay.frames.get(i))
+                .map_or(0.0, |frame| frame.tick as f32 - lead);
+            let keep = (stable / (TURN_STEP_SECONDS * hz)).max(0.0) as usize;
+            for track in m.tracks.values_mut() {
+                track.0.truncate(keep);
+            }
+        }
+        m.revision = replay.revision;
+        m.seen = replay.frames.len();
+        m.tracks.remove(&k).unwrap_or_default()
+    }
+
+    fn put(&self, k: usize, track: TurnTrack) {
+        let mut m = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        m.tracks.insert(k, track);
+    }
+}
+
+impl std::fmt::Debug for TurnMemo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TurnMemo")
+    }
+}
+
+impl Clone for TurnMemo {
+    fn clone(&self) -> Self {
+        TurnMemo::default()
+    }
 }
 
 /// `from` turned toward `to` by at most `max` radians. A reversal turns
@@ -6023,6 +6163,153 @@ mod tests {
             t += 0.5;
         }
         assert!((heading(&r, 0, 240.0) + Vec2::X).length() < 1e-3);
+    }
+
+    /// The most the suit turns in `step` ticks, with room for rounding.
+    fn most_turn(r: &Replay, step: f32) -> f32 {
+        BODY_TURN_DEG_PER_SECOND / crate::fx::tick_rate(&r.episode) * step + 0.01
+    }
+
+    /// Degrees between two headings.
+    fn turned(a: Vec2, b: Vec2) -> f32 {
+        a.perp_dot(b).atan2(a.dot(b)).abs().to_degrees()
+    }
+
+    /// A seat is told only which place a teammate is at, so its recording
+    /// moves the teammate there in one frame. That jump is not a walk: the
+    /// suit stands at each place without swinging toward the jump and back
+    /// (found on film: standing teammates flipped every six ticks).
+    #[test]
+    fn a_teammate_moved_to_another_place_stands_there_without_spinning() {
+        let mut r = walk();
+        for f in &mut r.frames {
+            let a = &mut f.agents[0];
+            // A place on the far side of the middle, then one near it.
+            (a.x, a.y) = if f.tick < 60 {
+                (Some(-80.0), Some(-20.0))
+            } else {
+                (Some(90.0), Some(70.0))
+            };
+            a.snap = true;
+            a.action = "noop".into();
+            a.target = None;
+        }
+        for ahead in [false, true] {
+            for (from, to) in [(0.0, 59.75), (60.0, 260.0)] {
+                let at = |t| body_heading(&r, EgoInputs::default(), 0, t, ahead);
+                let mut last = at(from);
+                let mut t = from;
+                while t < to {
+                    t += 0.25;
+                    let now = at(t);
+                    let step = turned(last, now);
+                    assert!(step <= most_turn(&r, 0.25), "tick {t}: turned {step}");
+                    last = now;
+                }
+            }
+        }
+    }
+
+    /// Turn every suit through the recorded shifts in the folder
+    /// `THAW_TURN_PLAYS` and print each step faster than a suit may turn.
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    #[ignore = "reads recorded shifts from THAW_TURN_PLAYS"]
+    fn no_suit_in_the_recorded_shifts_turns_faster_than_its_limit() {
+        let folder = std::env::var("THAW_TURN_PLAYS").unwrap();
+        let mut plays: Vec<_> = std::fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_some_and(|e| e == "jsonl"))
+            .collect();
+        plays.sort();
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let total = std::sync::atomic::AtomicUsize::new(0);
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    while let Some(path) =
+                        plays.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+                    {
+                        let (fast, report) = turns_in(path);
+                        total.fetch_add(fast, std::sync::atomic::Ordering::Relaxed);
+                        println!("{report}");
+                    }
+                });
+            }
+        });
+        assert_eq!(total.into_inner(), 0, "steps faster than the limit");
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn turns_in(path: &std::path::Path) -> (usize, String) {
+        use crate::seat::model;
+        const STEP: f32 = 0.5;
+        let text = std::fs::read_to_string(path).unwrap();
+        let mut state = crate::seat::state::SeatState::new(true);
+        let mut replay = Replay::default();
+        let mut world = model::SeatWorld::default();
+        let mut frames = model::SeatFrames::default();
+        for message in crate::seat::link::parse_capture(&text).unwrap() {
+            match state.apply(message) {
+                crate::seat::state::Change::NewSession => {
+                    (replay, world) = model::replay_from_hello(state.hello.as_ref().unwrap());
+                    replay.register::<BeatTable>();
+                    replay.register::<crate::art::presence::Cuts>();
+                }
+                crate::seat::state::Change::View(view) => {
+                    model::grow_nodes(&mut replay, &view.obs);
+                    let hello = state.hello.as_ref().unwrap();
+                    let (frame, seat) =
+                        model::frames_from_view(&replay, &mut world, hello, view.tick, &view.obs);
+                    replay.push_frame(frame);
+                    frames.push(seat);
+                }
+                _ => {}
+            }
+        }
+        let seat = state.hello.as_ref().unwrap().seat as usize;
+        let last_tick = replay.frames.last().unwrap().tick;
+        let agents = replay.episode.agent_count;
+        let mut last = vec![None; agents];
+        let (mut steps, mut fast, mut worst) = (0, 0, 0.0f32);
+        let mut first = Vec::new();
+        for i in 0..=(last_tick as usize * 2) {
+            let tick = i as f32 * STEP;
+            let fog = frames.fog_view(tick, seat);
+            let view = EgoInputs {
+                fog: Some(&fog),
+                anchors: None,
+            };
+            for (k, last) in last.iter_mut().enumerate() {
+                if replay.agent_position(k, tick).is_none() {
+                    *last = None;
+                    continue;
+                }
+                let since = crate::art::presence::since(&replay, k, tick);
+                let now = body_heading(&replay, view, k, tick, false);
+                // A new place is a new appearance.
+                if let Some((before, at)) = *last
+                    && since == at
+                {
+                    steps += 1;
+                    let step = turned(before, now);
+                    if step > most_turn(&replay, STEP) {
+                        fast += 1;
+                        worst = worst.max(step);
+                        if first.len() < 6 {
+                            first.push(format!("S{k} {tick}: {step:.0}"));
+                        }
+                    }
+                }
+                *last = Some((now, since));
+            }
+        }
+        let name = path.file_stem().unwrap().to_string_lossy();
+        (
+            fast,
+            format!("{name}: {fast} of {steps} too fast, worst {worst:.0} {first:?}"),
+        )
     }
 
     #[test]

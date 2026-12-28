@@ -8,6 +8,7 @@
 use bevy::prelude::*;
 
 use crate::art::iso_world::{IsoAgent, IsoAgentPart, IsoFauna};
+use crate::art::presence::Solid;
 use crate::focus::Focus;
 use crate::overlay_fog::FogView;
 use crate::playback::Playback;
@@ -52,7 +53,7 @@ pub(super) fn actor_decals(
     hide_idle: Option<Res<super::HideIdleRings>>,
     clock: Res<FxClock>,
     mut buffer: ResMut<FxBuffer>,
-    agents: Query<(&IsoAgent, &Transform, &Visibility), Without<IsoAgentPart>>,
+    agents: Query<(&IsoAgent, &Transform, &Visibility, &Solid), Without<IsoAgentPart>>,
     fauna: Query<(&IsoFauna, &Transform, &Visibility, &Children)>,
     models: Query<(
         &crate::art::iso_world::IsoFaunaModel,
@@ -75,7 +76,7 @@ pub(super) fn actor_decals(
     }
     let full = ((clock.pull_back - 1.0) / (super::MAX_PULL_BACK - 1.0)).clamp(0.0, 1.0);
     let shadow_alpha = SHADOW_ALPHA + (SHADOW_ALPHA_FULL - SHADOW_ALPHA) * full;
-    for (agent, t, vis) in &agents {
+    for (agent, t, vis, solid) in &agents {
         if *vis == Visibility::Hidden {
             continue;
         }
@@ -91,7 +92,7 @@ pub(super) fn actor_decals(
         buffer.decals.push(Decal::new(
             at,
             SHADOW_RADIUS * s,
-            SHADOW_COLOR.with_alpha(shadow_alpha),
+            SHADOW_COLOR.with_alpha(shadow_alpha * solid.0),
             atlas::SHADOW,
         ));
         // Only the selected scientist gets a ring, in ice, thin, so the

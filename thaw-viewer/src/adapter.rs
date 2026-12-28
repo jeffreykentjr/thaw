@@ -167,6 +167,7 @@ pub fn replay_from_header(h: &SpectatorHeader) -> Replay {
         height_memo: Default::default(),
         ground_memo: Default::default(),
         path_memo: Default::default(),
+        turn_memo: Default::default(),
         world: Default::default(),
     }
 }

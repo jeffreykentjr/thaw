@@ -64,6 +64,9 @@ pub struct Replay {
     /// Eased body positions already worked out (`motion_plan::PathMemo`).
     #[serde(skip)]
     pub path_memo: crate::art::motion_plan::PathMemo,
+    /// Suit headings already worked out (`ego::TurnMemo`).
+    #[serde(skip)]
+    pub turn_memo: crate::ego::TurnMemo,
     /// Spectator state beyond the model frames (weather, pollution,
     /// corruption stages), for the world rendering. Empty for a source that
     /// does not carry it.

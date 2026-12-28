@@ -339,7 +339,7 @@ mod tests {
             let bytes = std::fs::read(&path).unwrap();
             let _ = std::fs::remove_file(&path);
             assert_eq!(bytes[..44], header(pace.samples(40)));
-            let left: Vec<i16> = (bytes[44..].chunks_exact(4))
+            let left: Vec<i16> = (bytes[44..].as_chunks::<4>().0.iter())
                 .map(|s| i16::from_le_bytes([s[0], s[1]]))
                 .collect();
             assert_eq!(left.len() as u64, 40 * RATE as u64 / fps as u64);

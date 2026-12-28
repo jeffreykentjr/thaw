@@ -1413,13 +1413,13 @@ mod tests {
         }];
         own_signal_lands(&mut after);
         let named = after.clone();
-        land_crew_signals(&mut after, &[before.clone()], 120, 0);
+        land_crew_signals(&mut after, std::slice::from_ref(&before), 120, 0);
         assert_eq!(landed(&after), [1, 2]);
         assert_eq!(after.agents[2].last_tick, Some(101));
         // Only the scientists the event names took part.
         let mut two = named;
         two.events[0].fauna.as_mut().unwrap().contributors = vec![0, 2];
-        land_crew_signals(&mut two, &[before.clone()], 120, 0);
+        land_crew_signals(&mut two, std::slice::from_ref(&before), 120, 0);
         assert_eq!(landed(&two), [2]);
     }
 
@@ -1469,7 +1469,7 @@ mod tests {
                 contributors: vec![1, 2],
             }),
         }];
-        land_crew_signals(&mut second, &[first.clone()], 120, 0);
+        land_crew_signals(&mut second, std::slice::from_ref(&first), 120, 0);
         assert!(landed(&second).is_empty());
         let mut both = last.clone();
         land_crew_signals(&mut both, &[first.clone(), second.clone()], 120, 0);
@@ -1484,7 +1484,7 @@ mod tests {
     fn a_crewmate_lands_a_signal_alone() {
         let (before, mut after) = signal_frames(1);
         after.agents[2].action = "repel".into();
-        land_crew_signals(&mut after, &[before.clone()], 120, 0);
+        land_crew_signals(&mut after, std::slice::from_ref(&before), 120, 0);
         assert_eq!(landed(&after), [1]);
     }
 
@@ -1492,16 +1492,16 @@ mod tests {
     fn a_signal_the_leviathan_did_not_count_is_not_drawn() {
         // Both stopped and nothing landed.
         let (before, mut after) = signal_frames(0);
-        land_crew_signals(&mut after, &[before.clone()], 120, 0);
+        land_crew_signals(&mut after, std::slice::from_ref(&before), 120, 0);
         assert!(landed(&after).is_empty());
         // The one that landed is the player's.
         let (before, mut after) = signal_frames(1);
         own_signal_lands(&mut after);
-        land_crew_signals(&mut after, &[before.clone()], 120, 0);
+        land_crew_signals(&mut after, std::slice::from_ref(&before), 120, 0);
         assert!(landed(&after).is_empty());
         // One landed, but the view can't tell whose.
         let (before, mut after) = signal_frames(1);
-        land_crew_signals(&mut after, &[before.clone()], 120, 0);
+        land_crew_signals(&mut after, std::slice::from_ref(&before), 120, 0);
         assert!(landed(&after).is_empty());
     }
 
@@ -1509,12 +1509,12 @@ mod tests {
     fn a_crewmate_out_of_view_draws_no_signal() {
         let (before, mut after) = signal_frames(2);
         after.agents[1].zone = None;
-        land_crew_signals(&mut after, &[before.clone()], 120, 0);
+        land_crew_signals(&mut after, std::slice::from_ref(&before), 120, 0);
         assert_eq!(landed(&after), [2]);
         let (mut before, mut after) = signal_frames(1);
         before.agents[2].action = "noop".into();
         before.agents[1].zone = None;
-        land_crew_signals(&mut after, &[before.clone()], 120, 0);
+        land_crew_signals(&mut after, std::slice::from_ref(&before), 120, 0);
         assert!(landed(&after).is_empty());
     }
 
@@ -1524,7 +1524,7 @@ mod tests {
         before.fauna[0].repel_points = Some(1);
         before.fauna[0].repel_left = Some(1);
         after.agents[2].action = "repel".into();
-        land_crew_signals(&mut after, &[before.clone()], 120, 0);
+        land_crew_signals(&mut after, std::slice::from_ref(&before), 120, 0);
         assert_eq!(landed(&after), [1]);
     }
 
