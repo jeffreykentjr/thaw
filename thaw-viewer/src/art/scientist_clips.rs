@@ -10,6 +10,11 @@
 //! `tools/viewer/retarget_humanoid.py`) live once in `LIBRARY`, on the same
 //! skeleton, and play on every suit by bone name.
 
+use std::collections::HashSet;
+
+use bevy::animation::AnimationTargetId;
+use bevy::prelude::*;
+
 use super::iso_world::AgentMotion;
 
 /// The shared library clip file.
@@ -35,7 +40,7 @@ pub(super) const START_SPEED: f32 = 2.0;
 pub(super) const STOP_SPEED: f32 = 8.0;
 /// The legs also stop once the slowing body would halt within this many
 /// seconds, however fast it still is.
-pub(super) const STOP_LEAD: f32 = 0.15;
+pub(super) const STOP_LEAD: f32 = 0.22;
 /// How fast the kneel's descent plays: a gather takes about 0.75 seconds, so
 /// at its own 0.8 the scientist would never get down to work.
 const KNEEL_SPEED: f32 = 1.6;
@@ -170,6 +175,61 @@ impl Clip {
     }
 }
 
+/// The joints that carry a standing suit: its pelvis, legs and feet.
+const STANCE: [&[&str]; 7] = [
+    &["Body"],
+    &["Body", "UpperLeg.L"],
+    &["Body", "UpperLeg.L", "LowerLeg.L"],
+    &["Body", "UpperLeg.R"],
+    &["Body", "UpperLeg.R", "LowerLeg.R"],
+    &["Foot.L"],
+    &["Foot.R"],
+];
+
+/// The clips a suit rests in that the library poses with one foot far behind
+/// the other: a suit at rest slid into what looked like a stride held forever.
+pub(super) const RESTING: [Clip; 2] = [Clip::IdleLook, Clip::Talk];
+
+/// `clip` on the legs of `idle`.
+fn standing(clip: &AnimationClip, idle: &AnimationClip) -> AnimationClip {
+    let mut clip = clip.clone();
+    for joint in STANCE {
+        let names = ["CharacterArmature", "Root"].iter().chain(joint);
+        let path: Vec<Name> = names.map(|n| Name::new(*n)).collect();
+        let target = AnimationTargetId::from_names(path.iter());
+        if let Some(curves) = idle.curves_for_target(target) {
+            clip.curves_mut().insert(target, curves.clone());
+        }
+    }
+    clip
+}
+
+/// Fill in each suit's resting clips once their files load. They are clips of
+/// their own: changing a loaded one would respawn every suit that holds it.
+pub(super) fn build_resting_clips(
+    rigs: Query<&super::iso_world::RigAnimation>,
+    mut clips: ResMut<Assets<AnimationClip>>,
+    mut done: Local<HashSet<AssetId<AnimationClip>>>,
+) {
+    for rig in &rigs {
+        for (clip, source) in RESTING.into_iter().zip(rig.resting_sources()) {
+            let id = rig.clip(clip).id();
+            // The empty clip must be in place first, or it would replace this.
+            if done.contains(&id) || !clips.contains(id) {
+                continue;
+            }
+            let (Some(source), Some(idle)) = (clips.get(source), clips.get(rig.clip(Clip::Idle)))
+            else {
+                continue;
+            };
+            let built = standing(source, idle);
+            if clips.insert(id, built).is_ok() {
+                done.insert(id);
+            }
+        }
+    }
+}
+
 /// What a scientist's body is doing at one recorded frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ClipState {
@@ -279,6 +339,8 @@ fn fade(from: ClipState, to: ClipState) -> f32 {
         (_, ClipState::Repel) => 0.08,
         (_, ClipState::Kneel | ClipState::Deposit) => 0.12,
         (ClipState::Kneel, _) => 0.15,
+        // Feet come down with the body, not after it.
+        (a, _) if a.is_gait() => 0.15,
         _ => 0.18,
     }
 }
@@ -973,6 +1035,114 @@ mod tests {
                         check(&schedule, 395.0, 470.0 + gap);
                     }
                 }
+            }
+        }
+    }
+
+    /// Every clip a suit rests in keeps its feet together under it: the pose
+    /// is read from the real rig after the animation systems have run.
+    #[test]
+    fn a_suit_at_rest_keeps_its_feet_under_it() {
+        use bevy::animation::graph::AnimationGraphHandle;
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            AssetPlugin {
+                file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/assets/mesh").into(),
+                ..default()
+            },
+            bevy::world_serialization::WorldSerializationPlugin,
+            bevy::transform::TransformPlugin,
+            bevy::image::ImagePlugin::default(),
+            bevy::mesh::MeshPlugin,
+            bevy::gltf::GltfPlugin::default(),
+            bevy::camera::visibility::VisibilityPlugin,
+            bevy::animation::AnimationPlugin,
+        ))
+        .init_asset::<StandardMaterial>()
+        .init_asset::<bevy::shader::Shader>()
+        .add_plugins(bevy::pbr::PbrPlugin::default())
+        .add_systems(Update, build_resting_clips);
+        app.finish();
+        app.cleanup();
+        let server = app.world().resource::<AssetServer>().clone();
+        let suit = "thaw_scientist_engineer.glb";
+        // Each file is loaded once before its parts are asked for: a second
+        // load of a file respawns the scenes already made from it.
+        let files = [suit, "thaw_scientist_clips.glb"].map(|f| server.load::<bevy::gltf::Gltf>(f));
+        for _ in 0..12000 {
+            app.update();
+            if files.iter().all(|f| server.is_loaded_with_dependencies(f)) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let loaded = Clip::ALL.map(|clip| {
+            let (index, file) = match clip.source() {
+                ClipSource::Suit(i) => (i, suit),
+                ClipSource::Library(i) => (i, "thaw_scientist_clips.glb"),
+            };
+            server.load::<AnimationClip>(format!("{file}#Animation{index}"))
+        });
+        let (clips, sources) = super::super::iso_world::with_resting_clips(loaded, &server);
+        let mut graph = AnimationGraph::new();
+        let nodes = clips.clone().map(|c| graph.add_clip(c, 1.0, graph.root));
+        let graph = app
+            .world_mut()
+            .resource_mut::<Assets<AnimationGraph>>()
+            .add(graph);
+        let scene = server.load(format!("{suit}#Scene0"));
+        app.world_mut().spawn((
+            super::super::iso_world::RigAnimation::for_test(
+                graph.clone(),
+                &nodes,
+                clips.clone(),
+                sources.clone(),
+            ),
+            WorldAssetRoot(scene.clone()),
+        ));
+        let find = |app: &mut App| {
+            let world = app.world_mut();
+            let mut players = world.query_filtered::<Entity, With<AnimationPlayer>>();
+            players.iter(world).next()
+        };
+        let mut settled = 0;
+        for _ in 0..4000 {
+            app.update();
+            let loaded = app.world().resource::<Assets<AnimationClip>>();
+            let ready = clips.iter().chain(&sources).all(|c| loaded.contains(c))
+                && server.is_loaded_with_dependencies(&scene)
+                && find(&mut app).is_some();
+            settled = if ready { settled + 1 } else { 0 };
+            if settled > 20 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let player = find(&mut app).expect("the suit spawned");
+        app.world_mut()
+            .entity_mut(player)
+            .insert(AnimationGraphHandle(graph));
+        for clip in [Clip::Idle, Clip::IdleLook, Clip::Talk] {
+            for step in 0..12 {
+                let mut playing = app.world_mut().get_mut::<AnimationPlayer>(player).unwrap();
+                playing.stop_all();
+                playing
+                    .play(nodes[clip.index()])
+                    .set_speed(0.0)
+                    .set_seek_time(step as f32 * 0.2);
+                app.update();
+                app.update();
+                let world = app.world_mut();
+                let feet: Vec<Vec3> = world
+                    .query::<(&Name, &Transform)>()
+                    .iter(world)
+                    .filter(|(name, _)| ["Foot.L", "Foot.R"].contains(&name.as_str()))
+                    .map(|(_, t)| t.translation * 100.0)
+                    .collect();
+                assert_eq!(feet.len(), 2);
+                let apart = feet[0].distance(feet[1]);
+                assert!(apart < 0.3, "{clip:?} step {step}: feet {apart} m apart");
             }
         }
     }

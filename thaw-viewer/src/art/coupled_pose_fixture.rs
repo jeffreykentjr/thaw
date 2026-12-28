@@ -591,6 +591,7 @@ fn recorded_coupled_body_phases() {
         (
             super::super::station_layout::update_layout,
             update_world,
+            super::super::scientist_clips::build_resting_clips,
             update_rig_animations,
             mount_cargo_on_spine,
         )

@@ -300,18 +300,32 @@ fn resource_transform(
     ground: impl Fn(Vec2) -> f32,
 ) -> Option<Transform> {
     let p = resource_position(replay, node)?;
-    let quantity = frame
-        .nodes
-        .as_deref()
-        .unwrap_or_default()
-        .iter()
-        .find(|n| n.id == node.id)
-        .map_or(0.0, |n| n.q);
-    let growth = (quantity / node.quantity_max.unwrap_or(1.0).max(1.0)).clamp(0.0, 1.0);
-    Some(
-        Transform::from_xyz(p.x, ground(p) + 0.2, p.y)
-            .with_scale(Vec3::splat(scale * (0.35 + growth * 0.65))),
-    )
+    let size = resource_size(replay, node, frame.tick);
+    Some(Transform::from_xyz(p.x, ground(p) + 0.2, p.y).with_scale(Vec3::splat(scale * size)))
+}
+
+/// Seconds a plant takes to reach a new size.
+const GROW_SECONDS: f32 = 0.5;
+
+/// A plant's size at `tick`: the mean of what its readings over the last
+/// moments call for. A noisy instrument reads a different quantity every tick,
+/// and a harvest takes its share in one, so neither shows as a jump. Reads no
+/// later frame.
+fn resource_size(replay: &ReplayRes, node: &crate::replay::ResourceNode, tick: u64) -> f32 {
+    let full = node.quantity_max.unwrap_or(1.0).max(1.0);
+    let ticks = (GROW_SECONDS * crate::fx::tick_rate(&replay.episode)).max(1.0) as u64;
+    let first = replay.frames.first().map_or(tick, |f| f.tick);
+    let sizes: Vec<f32> = (tick.saturating_sub(ticks - 1).max(first)..=tick)
+        .filter_map(|t| {
+            let nodes = replay.try_frame(t as f32)?.nodes.as_deref()?;
+            let quantity = nodes.iter().find(|n| n.id == node.id)?.q;
+            Some(0.35 + (quantity / full).clamp(0.0, 1.0) * 0.65)
+        })
+        .collect();
+    if sizes.is_empty() {
+        return 0.35;
+    }
+    sizes.iter().sum::<f32>() / sizes.len() as f32
 }
 
 pub(crate) fn known_resource_regions(replay: &ReplayRes, fog: &FogView) -> Vec<regions::Region> {
@@ -1213,6 +1227,45 @@ mod tests {
             *app.world().get::<Visibility>(entity).unwrap(),
             Visibility::Hidden
         );
+    }
+
+    /// A noisy reading and a finished harvest both change a plant's size
+    /// smoothly, and the size still follows the quantity.
+    #[test]
+    fn a_plant_changes_size_smoothly() {
+        use crate::replay::{NodeFrame, Replay};
+        let mut replay = Replay::from_json(crate::replay::SAMPLE_REPLAY).unwrap();
+        let mut node = replay.map.resources[0].clone();
+        node.quantity_max = Some(30.0);
+        let still = replay.frames[0].clone();
+        replay.frames.clear();
+        for tick in 0..300u64 {
+            // Readings between 22 and 30, then a harvest down to 6.
+            let noise = (tick * 7919 % 9) as f32;
+            let mut frame = still.clone();
+            frame.tick = tick;
+            frame.nodes = Some(vec![NodeFrame {
+                id: node.id,
+                q: if tick < 150 { 22.0 + noise } else { 6.0 },
+                acc: true,
+                by: None,
+            }]);
+            replay.push_frame(frame);
+        }
+        let replay = ReplayRes(replay);
+        let size = |tick| resource_size(&replay, &node, tick);
+        for tick in 40..299 {
+            let step = (size(tick + 1) / size(tick) - 1.0).abs();
+            assert!(step < 0.04, "changes {step} at {tick}");
+        }
+        for tick in 40..140 {
+            assert!(
+                (size(tick) - 0.913).abs() < 0.02,
+                "{} at {tick}",
+                size(tick)
+            );
+        }
+        assert!((size(200) - 0.48).abs() < 1e-3);
     }
 
     #[test]

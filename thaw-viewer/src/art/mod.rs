@@ -297,6 +297,7 @@ impl Plugin for ArtPlugin {
                     landform_patch::update_detail
                         .after(FogCompute)
                         .run_if(resource_exists::<landform_patch::LandformDetail>),
+                    scientist_clips::build_resting_clips.before(iso_world::update_rig_animations),
                     iso_world::update_rig_animations.after(iso_world::update_world),
                     iso_world::mount_cargo_on_spine.after(iso_world::update_world),
                     iso_world::attach_authored_fauna_rigs.after(iso_world::sync_fauna_models),

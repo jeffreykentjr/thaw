@@ -120,6 +120,45 @@ pub(crate) struct RigAnimation {
     /// `scientist_clips::SLOTS` nodes per clip, in `Clip::ALL` order.
     nodes: Vec<AnimationNodeIndex>,
     clips: [Handle<AnimationClip>; 14],
+    /// The library's own `scientist_clips::RESTING` clips.
+    resting_sources: [Handle<AnimationClip>; 2],
+}
+
+/// Swap the library's resting clips for ones `build_resting_clips` fills in.
+pub(super) fn with_resting_clips(
+    mut clips: [Handle<AnimationClip>; 14],
+    server: &AssetServer,
+) -> ([Handle<AnimationClip>; 14], [Handle<AnimationClip>; 2]) {
+    let sources = scientist_clips::RESTING.map(|clip| {
+        let own = server.add(AnimationClip::default());
+        std::mem::replace(&mut clips[clip.index()], own)
+    });
+    (clips, sources)
+}
+
+impl RigAnimation {
+    pub(super) fn resting_sources(&self) -> &[Handle<AnimationClip>; 2] {
+        &self.resting_sources
+    }
+
+    pub(super) fn clip(&self, clip: Clip) -> &Handle<AnimationClip> {
+        &self.clips[clip.index()]
+    }
+
+    #[cfg(test)]
+    pub(super) fn for_test(
+        graph: Handle<AnimationGraph>,
+        nodes: &[AnimationNodeIndex],
+        clips: [Handle<AnimationClip>; 14],
+        resting_sources: [Handle<AnimationClip>; 2],
+    ) -> Self {
+        RigAnimation {
+            graph,
+            nodes: nodes.to_vec(),
+            clips,
+            resting_sources,
+        }
+    }
 }
 
 #[derive(Component)]
@@ -2172,6 +2211,7 @@ pub fn spawn_world(
                 };
                 asset_server.load(GltfAssetLabel::Animation(index).from_asset(file))
             });
+            let (clips, resting_sources) = with_resting_clips(clips, &asset_server);
             let mut graph = AnimationGraph::new();
             let nodes = clips
                 .iter()
@@ -2182,6 +2222,7 @@ pub fn spawn_world(
                 graph: animation_graphs.add(graph),
                 nodes,
                 clips,
+                resting_sources,
             }
         })
         .collect();
@@ -5037,8 +5078,8 @@ mod tests {
         replay
     }
 
-    /// Whatever the stride a run ends in, both feet are down within 10 ticks
-    /// (a third of a second at the standard pace) of the body coming to rest,
+    /// Whatever the stride a run ends in, both feet are down within 6 ticks
+    /// (a fifth of a second at the standard pace) of the body coming to rest,
     /// and a scientist who stopped to gather is on the way to its knee.
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
@@ -5060,7 +5101,7 @@ mod tests {
                 let running = feet.heights(&replay, stop as f32 - 20.0, ahead);
                 assert!(running[0].max(running[1]) > 0.1);
                 let what = format!("{action} at {stop}, ahead {ahead}, at rest from {rest}");
-                for later in 10..90 {
+                for later in 6..90 {
                     let tick = rest + later as f32;
                     let [left, right] = feet.heights(&replay, tick, ahead);
                     // The heel behind a kneel lifts on its toes.
