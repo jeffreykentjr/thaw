@@ -108,6 +108,8 @@ fn ease(value: f32) -> f32 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Mount {
     Building(u32),
+    /// A building still going up, by its site.
+    Raising(u64),
     Route(u32, u8),
     Roof(u8),
     Colony(u64),
@@ -130,7 +132,43 @@ impl Fitting {
 /// Retain hidden variants so a repair never waits on a second GLB load.
 type Layout = BTreeMap<Fitting, Option<Transform>>;
 
-fn machinery(parts: &mut Layout, structure: &StructureFrame, root: &Transform, tick: f32) {
+/// How a dish and a collector rest without power, as they go up.
+const DISH_REST: f32 = -0.61;
+const COLLECTOR_REST: f32 = -0.34;
+/// How high each sits on its building.
+const DISH_HEIGHT: f32 = 13.84;
+const COLLECTOR_HEIGHT: f32 = 13.72;
+
+/// The head of a building going up rides on the model rising under it, so
+/// a relay is seen to be one from the start. The root's height is the
+/// share built so far; the head keeps its own shape.
+fn raise(parts: &mut Layout, id: u64, kind: &str, root: &Transform) {
+    let (part, height, rest) = match kind {
+        "comm_relay" => (Part::Dish, DISH_HEIGHT, Quat::from_rotation_y(DISH_REST)),
+        "field_station" => (
+            Part::Collector,
+            COLLECTOR_HEIGHT,
+            Quat::from_rotation_z(COLLECTOR_REST),
+        ),
+        _ => return,
+    };
+    let head = Transform {
+        translation: root.transform_point(Vec3::Y * height),
+        rotation: root.rotation * rest,
+        scale: Vec3::splat(root.scale.x),
+    };
+    parts.insert(Fitting(Mount::Raising(id), part), Some(head));
+}
+
+/// `awake` is how far a building just finished has come to life, 0 to 1:
+/// its head starts to turn from where it rested while going up.
+fn machinery(
+    parts: &mut Layout,
+    structure: &StructureFrame,
+    root: &Transform,
+    tick: f32,
+    awake: f32,
+) {
     let mounted = Mount::Building(structure.id);
     let mut set = |part, active: bool, height, rotation| {
         let local = Transform::from_xyz(0., height, 0.).with_rotation(rotation);
@@ -147,13 +185,14 @@ fn machinery(parts: &mut Layout, structure: &StructureFrame, root: &Transform, t
             // can tear a reflector sector away without taking the relay down.
             let yaw = if powered {
                 let sweep = if damaged { 0.18 } else { 0.65 };
-                0.39 + (tick * 0.014 + structure.id as f32 * 0.31).sin() * sweep
+                let turn = 0.39 + (tick * 0.014 + structure.id as f32 * 0.31).sin() * sweep;
+                DISH_REST + (turn - DISH_REST) * awake
             } else {
-                -0.61
+                DISH_REST
             };
             let heading = Quat::from_rotation_y(yaw);
-            set(Part::Dish, !damaged, 13.84, heading);
-            set(Part::Fractured, damaged, 13.84, heading);
+            set(Part::Dish, !damaged, DISH_HEIGHT, heading);
+            set(Part::Fractured, damaged, DISH_HEIGHT, heading);
             set(Part::Link, powered, 10.08, Quat::IDENTITY);
             set(
                 Part::Warning,
@@ -164,13 +203,13 @@ fn machinery(parts: &mut Layout, structure: &StructureFrame, root: &Transform, t
         }
         "field_station" => {
             let tilt = if powered {
-                (tick * 0.012).sin() * 0.14
+                COLLECTOR_REST + ((tick * 0.012).sin() * 0.14 - COLLECTOR_REST) * awake
             } else {
-                -0.34
+                COLLECTOR_REST
             };
             let axis = Quat::from_rotation_z(tilt);
-            set(Part::Collector, !damaged && powered, 13.72, axis);
-            set(Part::Damaged, damaged || !powered, 13.72, axis);
+            set(Part::Collector, !damaged && powered, COLLECTOR_HEIGHT, axis);
+            set(Part::Damaged, damaged || !powered, COLLECTOR_HEIGHT, axis);
         }
         _ => {}
     }
@@ -519,11 +558,20 @@ pub(super) fn update(
             let stock = observed.q / limit * super::blight::alive(&replay, id, tick);
             colony(&mut layout, id, *root, stock, tick);
         }
+        let built = replay.table::<crate::worldstate::History>();
         for (site, root, visible) in &sites {
+            if *visible != Visibility::Hidden
+                && let Some((id, kind)) = site.raising()
+            {
+                raise(&mut layout, id, kind, root);
+            }
             if *visible != Visibility::Hidden
                 && let Some(structure) = site.mechanism(frame)
             {
-                machinery(&mut layout, structure, root, tick);
+                let awake = built
+                    .and_then(|h| h.structure_built(structure.id))
+                    .map_or(1., |since| ease((tick - since as f32) / 60.));
+                machinery(&mut layout, structure, root, tick, awake);
                 if structure.kind == "comm_relay" && structure.hp.is_finite() {
                     panels.insert(structure.id, (console_pose(root, structure), structure.hp));
                 }
@@ -852,6 +900,35 @@ mod tests {
     use super::*;
     use crate::replay::{Replay, RouteFrame, Zone};
 
+    /// The head a building goes up with is the one it finishes with, at the
+    /// same place and turned the same way.
+    #[test]
+    fn a_building_finishes_as_it_went_up() {
+        for (kind, part) in [
+            ("comm_relay", Part::Dish),
+            ("field_station", Part::Collector),
+        ] {
+            let scale = presentation::default_scale(kind);
+            let root = Transform::from_xyz(5., 2., 9.).with_scale(Vec3::splat(scale));
+            let mut parts = Layout::new();
+            raise(&mut parts, 4, kind, &root);
+            let last = parts[&Fitting(Mount::Raising(4), part)].unwrap();
+            let s = StructureFrame {
+                id: 9,
+                kind: kind.into(),
+                hp: 1.,
+                op: true,
+                x: 0.,
+                y: 0.,
+            };
+            machinery(&mut parts, &s, &root, 700., 0.);
+            let first = parts[&Fitting(Mount::Building(9), part)].unwrap();
+            assert!(first.translation.distance(last.translation) < 1e-3);
+            assert!(first.rotation.angle_between(last.rotation) < 1e-3);
+            assert!(first.scale.distance(last.scale) < 1e-3);
+        }
+    }
+
     #[test]
     fn depleted_colony_retains_the_mat_without_fertile_cups() {
         let mut parts = Layout::default();
@@ -939,7 +1016,7 @@ mod tests {
                 hp,
                 op,
             };
-            machinery(&mut parts, &s, &Transform::IDENTITY, 12.);
+            machinery(&mut parts, &s, &Transform::IDENTITY, 12., 1.);
             [Part::Link, Part::Warning, Part::Dish, Part::Fractured]
                 .map(|p| parts[&Fitting(Mount::Building(9), p)].is_some())
         };

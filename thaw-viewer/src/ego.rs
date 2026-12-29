@@ -834,6 +834,11 @@ fn raw_heading_from(
         let to = target - eye;
         return (to.length() > FACE_MIN).then(|| to.normalize());
     }
+    if !local_work
+        && let Some((hold, _)) = crate::art::presentation::builders_hold(replay, k, tick, p)
+    {
+        return (hold - p).try_normalize();
+    }
     // The eye stands where the suit is drawn: on the station's apron there.
     let from = observed_apron(replay, view.fog, k, p);
     if let Some(agent) = replay.try_frame(tick).and_then(|frame| frame.agents.get(k))
@@ -2598,6 +2603,7 @@ fn eye_ground(
 /// scientist positions remain unchanged.
 const STAND_REACH: f32 = 5.5;
 const LEAN_MAX: f32 = 24.0;
+const LEAN_EASE: f32 = 8.0;
 /// The clear resource stance is planned from the logical node. Give the
 /// eye room to acquire it from its normal co-located separation as well.
 const GATHER_STEP_MAX: f32 = LEAN_MAX + 4.0;
@@ -3276,7 +3282,7 @@ fn working_offset(
     let service = anchors.and_then(|a| a.service);
     let layout = crate::art::station_layout::inputs(replay)
         .filter(|layout| fog.is_none_or(|fog| crate::art::regions::region_known(fog, layout.zone)));
-    for (beat, w) in work_pulls(replay, k, tick, service.is_some() || layout.is_some()) {
+    for (beat, mut w) in work_pulls(replay, k, tick, service.is_some() || layout.is_some()) {
         let Some(surface) = work_site(replay, fog, anchors, beat, tick, eye) else {
             continue;
         };
@@ -3304,6 +3310,13 @@ fn working_offset(
                 || (layout.is_none() && service.is_some() && service_spot.is_none()))
         {
             continue;
+        }
+        if station_work && let Some(layout) = layout.as_ref().filter(|l| l.joint_work_stance()) {
+            // Let go of the panel over the last steps to the limit, so a
+            // body walking off past it does not stand up in one frame.
+            let left = LEAN_MAX - at.distance(layout.bays[k % 4].approach);
+            let t = (left / LEAN_EASE).clamp(0.0, 1.0);
+            w *= t * t * (3.0 - 2.0 * t);
         }
         // Acquire a clear stance at the drawn surface, keeping the arm at
         // ordinary reach instead of stretching it to a distant logical node.
@@ -6303,6 +6316,7 @@ mod tests {
                     (replay, world) = model::replay_from_hello(state.hello.as_ref().unwrap());
                     replay.register::<BeatTable>();
                     replay.register::<crate::art::presence::Cuts>();
+                    replay.register::<crate::agents::spots::Spots>();
                 }
                 crate::seat::state::Change::View(view) => {
                     model::grow_nodes(&mut replay, &view.obs);

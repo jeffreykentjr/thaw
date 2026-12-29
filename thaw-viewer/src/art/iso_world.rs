@@ -162,6 +162,7 @@ impl RigAnimation {
 }
 
 #[derive(Component)]
+#[require(super::presence::Solid)]
 pub(crate) struct IsoFauna(usize);
 
 impl IsoFauna {
@@ -3064,7 +3065,9 @@ fn shell_lean(mode: AgentMotion, agent: usize, tick: f32) -> Vec2 {
         // feet as well would lift the knee and the foot behind it.
         AgentMotion::Gather => Vec2::ZERO,
         AgentMotion::Process | AgentMotion::Deposit => Vec2::new(0.12 + work * 0.025, 0.0),
-        AgentMotion::Build | AgentMotion::Repair => Vec2::new(0.02 + work * 0.018, 0.0),
+        // Over the rail the hands are on.
+        AgentMotion::Build => Vec2::new(0.10 + work * 0.018, 0.0),
+        AgentMotion::Repair => Vec2::new(0.02 + work * 0.018, 0.0),
         AgentMotion::Repel => Vec2::new(-0.14, 0.0),
         AgentMotion::Quarantine => Vec2::new(0.0, -0.08),
         AgentMotion::Message => Vec2::new(0.0, 0.04),
@@ -3095,6 +3098,14 @@ fn eased_shell_lean(replay: &Replay, agent: usize, tick: f32) -> Quat {
         .sum();
     let lean = sum / EASE_STEPS as f32;
     Quat::from_rotation_x(lean.x) * Quat::from_rotation_z(lean.y)
+}
+
+/// Whether scientist `agent` stands building at `tick`, as its legs show it.
+pub(crate) fn building(replay: &Replay, agent: usize, tick: f32, ahead: bool) -> bool {
+    replay
+        .try_frame(tick)
+        .and_then(|f| f.agents.get(agent))
+        .is_some_and(|state| clip_state(replay, state, tick, agent, ahead) == ClipState::Build)
 }
 
 /// The clip state of scientist `agent` in `state` at `tick`: its recorded
@@ -3851,7 +3862,12 @@ pub fn update_world(
         ),
     >,
     mut fauna: Query<
-        (&IsoFauna, &mut Transform, &mut Visibility),
+        (
+            &IsoFauna,
+            &mut Transform,
+            &mut Visibility,
+            &mut super::presence::Solid,
+        ),
         (
             Without<IsoRegion>,
             Without<IsoAgent>,
@@ -4378,7 +4394,7 @@ pub fn update_world(
     };
     // Built on the first creature that needs it, once a frame.
     let mut creature_samples = None;
-    for (slot, mut t, mut vis) in &mut fauna {
+    for (slot, mut t, mut vis, mut solid) in &mut fauna {
         let ghost = ghosts.iter().find(|g| g.slot == slot.0);
         let Some(f) = frame.fauna.get(slot.0).or_else(|| ghost.map(|g| &g.fauna)) else {
             *vis = Visibility::Hidden;
@@ -4388,6 +4404,11 @@ pub fn update_world(
             *vis = Visibility::Hidden;
             continue;
         }
+        solid.set_if_neq(super::presence::Solid(if ghost.is_some() {
+            1.0
+        } else {
+            super::presence::animal(&replay, f.id, pb.tick)
+        }));
         let p = positions
             .iter()
             .find(|(animal, _)| animal.id == f.id)

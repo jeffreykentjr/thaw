@@ -394,12 +394,10 @@ impl DerivedTable for History {
                 let kind = a
                     .target
                     .as_deref()
-                    .or_else(|| a.action.strip_prefix("build "))?;
-                if !matches!(kind, "field_station" | "comm_relay") {
-                    return None;
-                }
+                    .or_else(|| a.action.strip_prefix("build "))
+                    .map(crate::adapter::snake_case)?;
                 let at = Vec2::new(a.x?, a.y?);
-                at.is_finite().then(|| (kind.to_string(), at))
+                at.is_finite().then_some((kind, at))
             })
             .collect();
         if builders.is_empty() {
@@ -1057,6 +1055,29 @@ mod tests {
         replay.push_frame(structure_frame(60, &[(7, 0.4), (8, 1.0)], None));
         let history = replay.table::<History>().unwrap();
         assert_eq!(history.structure_built(8), None);
+    }
+
+    /// A player's view names the kind as the game does.
+    #[test]
+    fn a_player_sees_a_building_finish() {
+        for (target, built) in [
+            (Some("FieldStation"), Some(20)),
+            (None, None),
+            (Some("CommRelay"), None),
+        ] {
+            let mut replay = Replay::default();
+            replay.register::<History>();
+            replay.push_frame(structure_frame(0, &[], None));
+            let mut building = structure_frame(10, &[], Some(Vec2::new(100.0, 0.0)));
+            for a in &mut building.agents {
+                a.action = "build".into();
+                a.target = target.map(Into::into);
+            }
+            replay.push_frame(building);
+            replay.push_frame(structure_frame(20, &[(9, 1.0)], None));
+            let history = replay.table::<History>().unwrap();
+            assert_eq!(history.structure_built(9), built, "{target:?}");
+        }
     }
 
     #[test]

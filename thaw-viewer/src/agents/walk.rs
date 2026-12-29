@@ -296,7 +296,21 @@ pub(crate) fn position(
         }
     };
     let (a, b) = (stand(a), stand(b));
-    let solids = obstacles(replay, fog, camp, a, b);
+    let mut solids = obstacles(replay, fog, camp, a, b);
+    // Teammates wait on the other stands. Go round them too, whether or not
+    // one is there now: a path that changed as they came and went would jump.
+    let own = super::compact_apron_position(replay, agent, camp);
+    if a == own || b == own {
+        solids.extend(
+            (0..replay.episode.agent_count.min(super::STANDS))
+                .map(|k| super::compact_apron_position(replay, k, camp))
+                .filter(|at| at.distance_squared(own) > 1.)
+                .map(|at| Solid::Disc {
+                    at,
+                    radius: crate::art::avoidance::PAIR_GAP,
+                }),
+        );
+    }
     let offset = spread * (1. - super::apron_weight(p, camp)) + delta;
     Some(Course { a, b, solids }.sample(t, offset))
 }
@@ -311,6 +325,29 @@ pub(super) fn sidestep(replay: &Replay, fog: &FogView, from: Vec2, step: Vec2) -
         return carry(&solids, from, step);
     }
     from + step
+}
+
+/// The step to side `side` of a shared spot `at` (`spots::steps`), so nobody is sent into a rock or a plant this view shows
+/// and two sides never come to the same place.
+pub(super) fn side(replay: &Replay, fog: &FogView, at: Vec2, side: u8) -> Vec2 {
+    if side == 0 {
+        return Vec2::ZERO;
+    }
+    let solids = replay
+        .map
+        .zones
+        .iter()
+        .find(|z| z.is_outpost && regions::region_known(fog, z.id))
+        .map(|z| obstacles(replay, fog, Vec2::new(z.x, z.y), at, at))
+        .unwrap_or_default();
+    // A map can put the spot itself inside a solid. Walkers then stop beside
+    // it, and only the place they step to can be checked.
+    let inside = !clear(&solids, at, at);
+    super::spots::steps(usize::from(side), |step| {
+        clear(&solids, if inside { at + step } else { at }, at + step)
+    })
+    .pop()
+    .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -375,6 +412,71 @@ mod tests {
         for tick in (2100..=2160).step_by(2) {
             let turn = sample(tick + 2) - 2. * sample(tick) + sample(tick - 2);
             assert!(turn.length() < 10., "sudden turn at {tick}: {turn}");
+        }
+    }
+
+    /// A plant beside the shared spot used to block the step to a side, and
+    /// left both scientists on the spot.
+    #[test]
+    fn a_shared_spot_by_a_plant_has_clear_sides() {
+        let field = Vec2::new(80., 345.);
+        for angle in 0..16 {
+            let out = Vec2::from_angle(angle as f32 * std::f32::consts::TAU / 16.);
+            let plant = field + out * 16.;
+            let replay = roundtrip(
+                Vec2::ZERO,
+                field,
+                json!([{"id":1,"zone_id":102,"resource_type":"xenoflora_sample",
+                        "x":plant.x,"y":plant.y}]),
+            );
+            let fog = FogView::default();
+            let solids = obstacles(&replay, &fog, Vec2::ZERO, field, field);
+            assert_eq!(solids.len(), 7, "the plant is by the spot");
+            let sides: Vec<Vec2> = (0..4).map(|n| side(&replay, &fog, field, n)).collect();
+            for (n, step) in sides.iter().enumerate() {
+                assert!(n == 0 || clear(&solids, field + *step, field + *step));
+                assert!(
+                    n != 1 || step.dot(Vec2::ONE) > -0.1,
+                    "{angle}: swings right round"
+                );
+                for other in &sides[..n] {
+                    assert!(
+                        step.distance(*other) > crate::agents::spots::SIDES_APART,
+                        "{angle}: {sides:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Kepler used to run through Margulis, who waits where the path round
+    /// the station bends.
+    #[test]
+    fn a_walk_home_goes_round_teammates_on_their_stands() {
+        for i in 0..24 {
+            let end = Vec2::from_angle(i as f32 * std::f32::consts::TAU / 24.) * 150.;
+            let mut replay = roundtrip(Vec2::ZERO, end, json!([]));
+            replay.0.episode.agent_count = 4;
+            for agent in 0..4 {
+                let stand = |k| crate::agents::compact_apron_position(&replay, k, Vec2::ZERO);
+                let fog = FogView::default();
+                let mut last = position(&replay, &fog, agent, Vec2::ZERO, Vec2::ZERO).unwrap();
+                assert!(last.distance(stand(agent)) < 0.01, "{i} {agent} {last}");
+                for step in 0..=300 {
+                    let p = end * (step as f32 / 300.);
+                    let at = position(&replay, &fog, agent, p, Vec2::ZERO).unwrap();
+                    for other in (0..4).filter(|k| *k != agent) {
+                        let gap = at.distance(stand(other));
+                        assert!(
+                            gap > crate::art::avoidance::PAIR_GAP - 0.05,
+                            "{agent} from {end} passes {gap} from {other}"
+                        );
+                    }
+                    assert!(at.distance(last) < 3., "{agent} from {end}: {last} to {at}");
+                    last = at;
+                }
+                assert!(last.distance(end) < 0.01, "{agent} never reaches {end}");
+            }
         }
     }
 

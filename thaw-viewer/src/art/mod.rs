@@ -249,6 +249,7 @@ impl Plugin for ArtPlugin {
                 (
                     locomotion::register,
                     presence::register,
+                    crate::agents::spots::register,
                     fauna_motion::register,
                     threat::register,
                     fieldworks::register,

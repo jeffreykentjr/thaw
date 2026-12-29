@@ -445,7 +445,12 @@ fn push_at(replay: &Replay, fog: &FogView, k: usize, tick: f32, ahead: bool) -> 
         let (standing, passing) = pair_step(me, other, velocity, apart(k, j), PAIR_GAP, lead);
         let part = share(work(k), my_velocity.length(), work(j), theirs.length()) * eased;
         push.0 += standing * part;
-        push.1 += passing * part;
+        // One who has come to a teammate's spot is not passing it: its own
+        // side of the spot keeps them apart, and a sidestep would have to
+        // be taken back once it stands.
+        if !crate::agents::on_one_spot(replay, k, j, tick) {
+            push.1 += passing * part;
+        }
     }
     push
 }
@@ -1009,6 +1014,7 @@ mod tests {
         let bytes = std::fs::read(path).unwrap();
         let mut r = crate::adapter::replay_from_recording(&bytes).unwrap();
         r.register::<BeatTable>();
+        r.register::<crate::agents::spots::Spots>();
         let fog = FogView::default();
         let drawn: Vec<usize> = (0..r.episode.agent_count).collect();
         let ticks: Vec<f32> = (1870..2990).step_by(4).map(|t| t as f32).collect();

@@ -104,6 +104,8 @@ pub struct Reach {
     pub weight: f32,
     /// Which pack slot travels to the wrist, and how far it has gone.
     pub cargo: Option<(usize, f32)>,
+    /// How far the right hand is raised over the work, suit meters.
+    pub lift: f32,
 }
 
 /// A carried canister's mount on scientist `agent`'s chest, as
@@ -478,7 +480,13 @@ pub(super) fn reach_arms(
             let [s, e, w] = [0, 1, 2].map(|j| Vec3::from(frames[j].translation));
             // Each hand a little to its own side of the work point.
             let side = (s - middle) * Vec3::new(0.6, 0.0, 0.6);
-            let goal = w.lerp(target + if both { side } else { Vec3::ZERO }, reach.weight);
+            let raised = if i == 0 {
+                Vec3::new(0.0, reach.lift, -reach.lift * 0.4)
+            } else {
+                Vec3::ZERO
+            };
+            let hold = target + raised + if both { side } else { Vec3::ZERO };
+            let goal = w.lerp(hold, reach.weight);
             let (first, second) = two_bone(s, e, w, goal);
             let upper_local = transforms
                 .get(chain[0])
@@ -743,6 +751,7 @@ mod reach {
             target: Vec3::new(6.0, 4.0, 8.0),
             weight: 1.0,
             cargo: Some((1, 1.0)),
+            lift: 0.0,
         })]));
         let [root, _, _, wrist] = arm(&mut world);
         let chest = world
@@ -837,6 +846,7 @@ mod reach {
                 target,
                 weight,
                 cargo: None,
+                lift: 0.0,
             })]));
             let [_, upper, lower, wrist] = arm(&mut world);
             world.run_system_once(reach_arms).unwrap();

@@ -2012,8 +2012,38 @@ pub(super) fn play_beats(
                                 seen * crate::art::motion_plan::cargo_to_hand(beat.kind, u),
                             )
                         }),
+                        lift: 0.0,
                     });
                 }
+            }
+        }
+        // A builder holds the scaffold's rail and works on it with the right
+        // hand, which comes down with each strike's sparks (`work_beats`).
+        if eye_of != Some(k)
+            && let Some(slot) = reaches.0.get_mut(k)
+            && slot.is_none()
+        {
+            let ahead = crate::art::motion_plan::may_look_ahead(&fog);
+            let at = |i: usize| {
+                let tick = (now - i as f32 * step).max(first);
+                if !crate::art::iso_world::building(&replay, k, tick, ahead) {
+                    return None;
+                }
+                let p = replay.agent_position(k, tick)?;
+                let from = crate::agents::visual_position(&replay, &fog, k, tick, p);
+                crate::art::presentation::builders_hold(&replay, k, tick, from)
+            };
+            let held: [_; EASE_STEPS] = std::array::from_fn(at);
+            if let Some((hold, height)) = held.iter().flatten().next().copied() {
+                let seen = held.iter().flatten().count() as f32 / EASE_STEPS as f32;
+                let ground = visible_ground_height(hold, &known, &replay);
+                *slot = Some(super::bones::Reach {
+                    kind: BeatKind::Gather,
+                    target: Vec3::new(hold.x, ground + height, hold.y),
+                    weight: seen * seen * (3.0 - 2.0 * seen),
+                    cargo: None,
+                    lift: strike_lift(clock.t),
+                });
             }
         }
         if recent.iter().any(Option::is_some) {
@@ -3387,6 +3417,18 @@ pub(super) fn gather_bursts(
 pub const WORK_PERIOD: f32 = 0.7;
 /// The strike lands this long into each period: the anticipation.
 const WORK_WINDUP: f32 = 0.12;
+
+/// How high a builder's right hand is over the rail, suit meters: on it as
+/// the strike lands, drawn up after it and brought down faster.
+fn strike_lift(t: f32) -> f32 {
+    let u = ((t - WORK_WINDUP) / WORK_PERIOD).rem_euclid(1.0);
+    let smooth = |x: f32| x * x * (3.0 - 2.0 * x);
+    0.3 * if u < 0.65 {
+        smooth(u / 0.65)
+    } else {
+        1.0 - smooth((u - 0.65) / 0.35)
+    }
+}
 
 /// Where a scientist's build or repair lands in this view: the action's
 /// installation if visible, else a recorded point or a step ahead.

@@ -16,6 +16,7 @@ use crate::playback::Playback;
 use crate::replay::{AgentFrame, Frame, Replay, ReplayRes};
 use crate::view::{ScreenScaled, ViewScale};
 
+pub(crate) mod spots;
 pub(crate) mod walk;
 
 const PROGRESS_WIDTH: f32 = 24.0;
@@ -100,40 +101,19 @@ pub(crate) fn compact_camp_stands(replay: &Replay, agent: usize) -> Vec<Vec2> {
 /// plus a scientist's half width.
 const HAB_CLEARANCE: f32 = 25.0;
 
-/// Ticks over which a co-located spread eases in or out, so a suit does not
+/// Ticks over which a change of side eases in or out, so a suit does not
 /// jump sideways on the tick a teammate arrives on or leaves its spot.
 const SPREAD_EASE_TICKS: f32 = 20.0;
 /// Samples taken across `SPREAD_EASE_TICKS`: a quarter tick apart, fine
 /// enough that the eased spread moves in steps of about one percent.
 const SPREAD_EASE_SAMPLES: usize = 80;
-
-/// The sideways offset that keeps scientist `agent` apart from teammates on
-/// the same spot at `tick`, or zero when it stands alone. `seen` and
-/// `positions` are every scientist's `fog.agent_alpha(k) > 0.2` and
-/// recorded position at `tick` (`Replay::memo_positions`).
-fn spread_offset(seen: &[bool], positions: &[Option<Vec2>], agent: usize, p: Vec2) -> Vec2 {
-    let mut count = 0;
-    let mut rank = 0;
-    for (other, position) in positions.iter().enumerate() {
-        if seen[other] && position.is_some_and(|q| q.distance(p) < 2.0) {
-            if other == agent {
-                rank = count;
-            }
-            count += 1;
-        }
-    }
-    if count <= 1 {
-        return Vec2::ZERO;
-    }
-    let spread = (rank as f32 - (count - 1) as f32 * 0.5) * COLLOCATED_SPREAD;
-    Vec2::splat(std::f32::consts::FRAC_1_SQRT_2 * spread)
-}
+/// How far out a newcomer starts toward its side of a shared spot.
+const APPROACH: f32 = 48.0;
 
 /// Keep a co-located model's 2D identity marks at the same displayed world
 /// position as its 3D suit. Only teammates visible to this view take part.
-/// The spread is a triangle-weighted average over the last
-/// `SPREAD_EASE_TICKS`, a pure function of replay time, so an arrival or a
-/// departure slides the suits apart or together instead of snapping them.
+/// Whoever stands on a spot first keeps it, and a newcomer walks to a side
+/// of it on the way in (`spots`, `eased_spread`).
 /// The point moves with the suit's eased body path
 /// (`art::motion_plan`), which a focused seat takes from earlier frames
 /// only.
@@ -355,7 +335,8 @@ fn body_or_eye(
     {
         return compound_position(replay, fog, agent, tick, p, ahead);
     }
-    let spread = eased_spread(replay, fog, agent, tick, p);
+    let body = p + crate::art::motion_plan::offset(replay, agent, tick, ahead);
+    let spread = eased_spread(replay, fog, agent, tick, body);
     if route_body
         && !replay.map.routes.is_empty()
         && let Some(now) = replay.agent_position(agent, tick)
@@ -527,49 +508,97 @@ pub(crate) fn compound_samples(
     )
 }
 
-/// The co-located spread of `placed_position`, eased over
-/// `SPREAD_EASE_TICKS`. It reads every scientist's position at each of the
-/// samples. The shared Replay memo keeps sampled positions and the finished
-/// unpushed position, so avoidance and every suit placement reuse them.
-fn eased_spread(replay: &Replay, fog: &FogView, agent: usize, tick: f32, p: Vec2) -> Vec2 {
-    let seen: Vec<bool> = (0..replay.episode.agent_count)
-        .map(|k| fog.agent_alpha(k) > 0.2)
-        .collect();
-    // At the camp of a live game, scientists on different stands are apart
-    // already. Only those sharing one make room, so the player's helmet does
-    // not slide each time a teammate comes home or leaves.
-    let camp = replay
-        .episode
-        .pace
-        .and_then(|_| replay.map.zones.iter().find(|zone| zone.is_outpost))
-        .map(|zone| Vec2::new(zone.x, zone.y));
-    let neighbors: Vec<bool> = seen
-        .iter()
-        .enumerate()
-        .map(|(other, seen)| *seen && other % STANDS == agent % STANDS)
-        .collect();
-    let here = replay.agent_position(agent, tick);
+/// Scientist `agent`'s step to its side of a spot it shares, at `body` on its
+/// path. It comes in with the distance left to a teammate standing there, so
+/// it is over when the walk is, and goes the same way on leaving. Who stands
+/// where is averaged over the last `SPREAD_EASE_TICKS`, so a teammate coming
+/// or going changes it smoothly. Only teammates this view shows count.
+fn eased_spread(replay: &Replay, fog: &FogView, agent: usize, tick: f32, body: Vec2) -> Vec2 {
+    let table = spots::spots(replay, tick);
+    let seen = |k: usize| fog.agent_alpha(k) > 0.2;
+    let near = |at: Vec2| {
+        let t = (1.0 - body.distance(at) / APPROACH).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    let mut known: Vec<(Vec2, u8, Vec2)> = Vec::new();
+    let mut side_step = |at: Vec2, side: u8| {
+        let found = known.iter().find(|(p, s, _)| *p == at && *s == side);
+        found.map(|(_, _, step)| *step).unwrap_or_else(|| {
+            let step = walk::side(replay, fog, at, side);
+            known.push((at, side, step));
+            step
+        })
+    };
+    let mut step_at = |t: u64| {
+        let Some(mine) = table.at(agent, t) else {
+            return Vec2::ZERO;
+        };
+        let shares = |k: usize, s: &spots::Spot| {
+            spots::share(&replay.map, k, agent, s.at) && s.at.distance(mine.at) < spots::SHARED
+        };
+        let others: Vec<(usize, spots::Spot)> = (0..table.count())
+            .filter(|k| *k != agent)
+            .filter_map(|k| Some((k, table.at(k, t)?)))
+            .collect();
+        let (mut hidden, mut shown) = (false, false);
+        for (k, s) in &others {
+            if shares(*k, s) {
+                shown |= seen(*k);
+                hidden |= !seen(*k);
+            }
+        }
+        if shown || (table.standing(agent, t) && mine.side != 0) {
+            // A teammate out of this view must not show in where I stand.
+            return if hidden && !shown {
+                Vec2::ZERO
+            } else {
+                side_step(mine.at, mine.side)
+            };
+        }
+        // On the way to, or from, a spot where others stand: its next side.
+        others
+            .iter()
+            .filter(|(k, s)| {
+                seen(*k) && table.standing(*k, t) && spots::share(&replay.map, *k, agent, s.at)
+            })
+            .min_by(|(_, a), (_, b)| body.distance(a.at).total_cmp(&body.distance(b.at)))
+            .map_or(Vec2::ZERO, |(_, spot)| {
+                let side = spots::free(
+                    others
+                        .iter()
+                        .filter(|(k, s)| seen(*k) && s.at.distance(spot.at) < spots::SHARED)
+                        .map(|(_, s)| s.side),
+                );
+                side_step(spot.at, side) * near(spot.at)
+            })
+    };
     let mut sum = Vec2::ZERO;
     let mut weight = 0.0;
+    let mut last: Option<(u64, Vec2)> = None;
     for k in 0..=SPREAD_EASE_SAMPLES {
-        let back = k as f32 * SPREAD_EASE_TICKS / SPREAD_EASE_SAMPLES as f32;
-        let t = tick - back;
+        let t = tick - k as f32 * SPREAD_EASE_TICKS / SPREAD_EASE_SAMPLES as f32;
         if t < 0.0 && k > 0 {
             break;
         }
-        // The point this caller asked about, carried back with the agent.
-        let positions = replay.memo_positions(t);
-        let q = match (here, positions.get(agent).copied().flatten()) {
-            (Some(now), Some(then)) if k > 0 => p + (then - now),
-            _ => p,
+        let at = t.max(0.0) as u64;
+        let step = match last {
+            Some((then, step)) if then == at => step,
+            _ => step_at(at),
         };
+        last = Some((at, step));
         let w = (SPREAD_EASE_SAMPLES + 1 - k) as f32;
-        let at_camp = camp.is_some_and(|camp| q.distance(camp) < STAND_REACH);
-        let near = if at_camp { &neighbors } else { &seen };
-        sum += spread_offset(near, &positions, agent, q) * w;
+        sum += step * w;
         weight += w;
     }
     sum / weight
+}
+
+/// Whether `a` and `b` are recorded on the same spot at `tick`.
+pub(crate) fn on_one_spot(replay: &Replay, a: usize, b: usize, tick: f32) -> bool {
+    let at = |k| replay.agent_position(k, tick);
+    at(a)
+        .zip(at(b))
+        .is_some_and(|(p, q)| p.distance(q) < spots::SHARED && spots::share(&replay.map, a, b, p))
 }
 
 /// Samples of the apron step across the body path's window.
@@ -1602,14 +1631,14 @@ mod tests {
         let spectator = FogView::default();
         let mut focused = FogView {
             on: true,
-            focus: Some(0),
+            focus: Some(1),
             ..default()
         };
-        focused.dimmed_agents.insert(1);
+        focused.dimmed_agents.insert(0);
         let tick = 60.0;
-        let p = replay.agent_position(0, tick).unwrap();
-        let crowded = placed_position(&replay, &spectator, 0, tick, p, true);
-        let private = placed_position(&replay, &focused, 0, tick, p, false);
+        let p = replay.agent_position(1, tick).unwrap();
+        let crowded = placed_position(&replay, &spectator, 1, tick, p, true);
+        let private = placed_position(&replay, &focused, 1, tick, p, false);
         assert_ne!(
             crowded, private,
             "hidden teammate must not spread the focused scientist"
@@ -1618,65 +1647,72 @@ mod tests {
             let ahead = crate::art::motion_plan::may_look_ahead(fog);
             let clean = replay.clone();
             assert_eq!(
-                placed_position(&replay, fog, 0, tick, p, ahead),
-                placed_position(&clean, fog, 0, tick, p, ahead)
+                placed_position(&replay, fog, 1, tick, p, ahead),
+                placed_position(&clean, fog, 1, tick, p, ahead)
             );
         }
         focused.dimmed_agents.clear();
-        let visible = placed_position(&replay, &focused, 0, tick, p, false);
+        let visible = placed_position(&replay, &focused, 1, tick, p, false);
         assert_eq!(visible, crowded);
         assert_ne!(visible, private);
     }
 
-    /// `spread_offset` at one time, as `eased_spread` calls it.
-    fn spread_at(r: &Replay, fog: &FogView, agent: usize, tick: f32, p: Vec2) -> Vec2 {
-        let seen: Vec<bool> = (0..r.episode.agent_count)
-            .map(|k| fog.agent_alpha(k) > 0.2)
-            .collect();
-        let positions: Vec<_> = (0..r.episode.agent_count)
-            .map(|k| r.agent_position(k, tick))
-            .collect();
-        spread_offset(&seen, &positions, agent, p)
-    }
-
+    /// The first on a spot used to slide aside for each newcomer.
     #[test]
-    fn a_teammate_arriving_or_leaving_eases_the_spread() {
-        let r = meeting();
+    fn whoever_is_there_first_stands_still_and_a_newcomer_walks_to_its_side() {
+        // S1 walks in at 4 units a tick, stops at tick 60 on S0's spot, and
+        // S0 walks off at 120.
+        let mut r = Replay::default();
+        r.episode.agent_count = 2;
+        r.episode.tick_rate = Some(60.0);
+        for tick in 0..=200u64 {
+            let at = |x: f32| crate::replay::AgentFrame {
+                x: Some(x),
+                y: Some(0.0),
+                ..default()
+            };
+            let out = tick.saturating_sub(120) as f32 * -4.0;
+            let into = 60u64.saturating_sub(tick) as f32 * 4.0;
+            r.push_frame(crate::replay::Frame {
+                tick,
+                agents: vec![at(out), at(into)],
+                ..default()
+            });
+        }
         let fog = FogView::default();
-        let full = spread_at(&r, &fog, 0, 60.0, Vec2::ZERO);
-        assert!(full.length() > 1.0, "S0 is spread while S1 is there");
-        let shown = |tick: f32| visual_position(&r, &fog, 0, tick, Vec2::ZERO);
-        // Alone before the meeting, fully spread once the ease has run. While
-        // the spread eases in the suits stand closer than a suit's width, so
-        // the step apart (`art::avoidance`, averaged over its own window)
-        // runs a little past the spread's ease.
-        let settled = SPREAD_EASE_TICKS
-            + crate::art::avoidance::PUSH_EASE_SECONDS * crate::fx::DEFAULT_TICK_RATE;
-        assert_eq!(shown(29.0), Vec2::ZERO);
-        assert!((shown(30.0 + settled) - full).length() < 1e-4);
-        assert!((shown(80.0) - full).length() < 1e-4);
-        // Back alone once the departure has eased out.
-        assert!(shown(90.0 + SPREAD_EASE_TICKS).length() < 1e-4);
-        // No frame-to-frame jump through either change: a quarter tick never
-        // moves the suit more than a small part of the full spread.
-        let mut last = shown(20.0);
-        let mut tick = 20.0;
-        while tick < 130.0 {
-            tick += 0.25;
-            let now = shown(tick);
-            assert!(
-                (now - last).length() < full.length() * 0.05,
-                "jump of {} at tick {tick}",
-                (now - last).length()
-            );
-            last = now;
+        for ahead in [false, true] {
+            let shown = |k: usize, t: f32| {
+                placed_position(&r, &fog, k, t, r.agent_position(k, t).unwrap(), ahead)
+            };
+            let body =
+                |k: usize, t: f32| crate::art::motion_plan::position(&r, k, t, ahead).unwrap();
+            for t in 0..=110 {
+                assert!(shown(0, t as f32).length() < 1e-3, "S0 moved at {t}");
+            }
+            let side = shown(1, 110.0);
+            assert!(side.length() >= crate::art::avoidance::PAIR_GAP, "{side}");
+            for t in 60..=200 {
+                // Once its walk is over it does not slide, nor when S0 goes.
+                if body(1, t as f32).length() < 0.05 {
+                    assert!(shown(1, t as f32).distance(side) < 0.3, "slid at {t}");
+                }
+            }
+            let mut last = [shown(0, 0.0), shown(1, 0.0)];
+            for i in 1..=800 {
+                let now = [shown(0, i as f32 * 0.25), shown(1, i as f32 * 0.25)];
+                for k in 0..2 {
+                    assert!(now[k].distance(last[k]) < 2.0, "S{k} jumps at {i}");
+                }
+                assert!(now[0].distance(now[1]) > 6.0, "touching at {i}");
+                last = now;
+            }
         }
     }
 
     #[test]
-    fn a_live_camp_holds_still_when_a_teammate_on_another_stand_comes_home() {
+    fn a_live_camp_holds_still_when_a_teammate_comes_home() {
         // The visitor takes another stand, then the same one.
-        for (visitor, shares) in [(1, false), (4, true)] {
+        for visitor in [1, 4] {
             let mut r = Replay::default();
             r.episode.agent_count = 5;
             r.episode.pace = Some(30.0);
@@ -1709,7 +1745,9 @@ mod tests {
             let fog = FogView::default();
             let shown = |tick: f32| visual_position(&r, &fog, 0, tick, Vec2::ZERO);
             let moved = shown(80.0).distance(shown(20.0));
-            assert_eq!(moved > 2.0, shares, "visitor {visitor}: moved {moved}");
+            assert!(moved < 0.01, "visitor {visitor}: moved {moved}");
+            let at = |k| visual_position(&r, &fog, k, 80.0, Vec2::ZERO);
+            assert!(at(0).distance(at(visitor)) > 7.0, "visitor {visitor}");
         }
     }
 
@@ -1750,9 +1788,8 @@ mod tests {
         }
         let fog = FogView::default();
         let p = r.agent_position(1, 45.0).unwrap();
-        let full = spread_at(&r, &fog, 1, 45.0, p);
-        assert!(full.length() > 1.0);
-        assert!((visual_position(&r, &fog, 1, 45.0, p) - (p + full)).length() < 1e-3);
+        let apart = visual_position(&r, &fog, 1, 45.0, p) - visual_position(&r, &fog, 0, 45.0, p);
+        assert!((apart.length() - COLLOCATED_SPREAD).abs() < 1e-3, "{apart}");
     }
 
     fn boxed(x: f32, y: f32, bubble: bool) -> LabelBox {

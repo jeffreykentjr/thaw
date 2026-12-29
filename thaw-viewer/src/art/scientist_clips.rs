@@ -313,9 +313,11 @@ impl ClipState {
                     offset: RUN_PHASE,
                 },
             ),
-            ClipState::StandWork | ClipState::Deposit => (Clip::Interact, looping(1.0)),
+            // A builder's hands go to the scaffold from here (`fx::beats`).
+            ClipState::StandWork | ClipState::Build | ClipState::Deposit => {
+                (Clip::Interact, looping(1.0))
+            }
             ClipState::Kneel => (Clip::KneelWork, looping(1.0)),
-            ClipState::Build => (Clip::Push, looping(1.0)),
             ClipState::Repel => (Clip::Punch, looping(1.0)),
             ClipState::Wave => (Clip::Wave, looping(0.9)),
             ClipState::Talk => (Clip::Talk, looping(1.0)),
@@ -399,22 +401,6 @@ fn own(state: ClipState, elapsed: f32) -> Vec<Layer> {
             weight: 1.0 - w,
         });
         return layers;
-    }
-    if state == ClipState::Build {
-        // The push alone braces against a full-height wall. On a knee-high
-        // frame, keep the stance and alternate the hands over the rail.
-        return vec![
-            Layer {
-                clip: hold,
-                phase,
-                weight: 0.34,
-            },
-            Layer {
-                clip: Clip::Interact,
-                phase: Phase::Looping { rate: 1.0 },
-                weight: 0.66,
-            },
-        ];
     }
     if state == ClipState::Idle && elapsed >= IDLE_LOOK_AFTER {
         let w = ((elapsed - IDLE_LOOK_AFTER) / IDLE_LOOK_BLEND).clamp(0.0, 1.0);

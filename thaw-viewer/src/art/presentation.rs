@@ -378,9 +378,19 @@ fn asset_path(scene: &str) -> String {
 pub struct Site {
     id: u64,
     structure: bool,
+    /// The kind of a building still going up.
+    raising: Option<String>,
 }
 
 impl Site {
+    /// The site of a built-in building still going up, and its kind.
+    pub(super) fn raising(&self) -> Option<(u64, &str)> {
+        let kind = self.raising.as_deref()?;
+        PACK.get()
+            .is_none_or(|pack| !pack.structures.contains_key(kind))
+            .then_some((self.id, kind))
+    }
+
     /// Only complete, observed structures with built-in geometry have
     /// mechanical attachments. Custom packs supply their own state models.
     pub(super) fn mechanism<'a>(
@@ -399,9 +409,17 @@ impl Site {
     }
 }
 
-/// Site ids of structures still being built, by builder: above any id the
-/// sim hands out.
+/// Site ids of structures still being built: above any id the sim hands out.
 const BUILDING_ID: u64 = 1 << 40;
+
+/// One id for each builder and kind, since a site keeps the model it was
+/// first drawn with.
+fn building_id(agent: usize, kind: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    kind.hash(&mut h);
+    BUILDING_ID | ((h.finish() & 0xff_ffff) << 16) | agent as u64
+}
 
 /// How far a damaged structure leans, radians at no health.
 const MAX_LEAN: f32 = 0.5;
@@ -446,6 +464,9 @@ pub(crate) struct BuildingSite {
     /// The builder, or the structure id for one just finished.
     pub agent: usize,
     pub kind: String,
+    /// Whether this view was told the kind. If not, `kind` only sizes the
+    /// scaffold, and no building is drawn inside it.
+    pub known: bool,
     pub at: Vec2,
     /// 0 to 1 while building; 1 once the structure stands.
     pub progress: f32,
@@ -550,6 +571,7 @@ pub(crate) fn building_sites(
         out.push(BuildingSite {
             agent: k,
             kind,
+            known: agent.target.is_some(),
             at,
             progress: agent.progress.unwrap_or(0.5),
             settle: 0.0,
@@ -575,6 +597,7 @@ pub(crate) fn building_sites(
                 out.push(BuildingSite {
                     agent: structure.id as usize,
                     kind: structure.kind.clone(),
+                    known: true,
                     at: structure_position(replay, at, &structure.kind),
                     progress: 1.0,
                     settle: age / SETTLE_TICKS,
@@ -635,7 +658,7 @@ fn scaffold_mesh() -> Mesh {
     for (i, c) in corners.iter().enumerate() {
         let next = corners[(i + 1) % 4];
         bar(Vec3::new(c.x, 0.0, c.y), Vec3::new(c.x, 1.0, c.y), 0.05);
-        for tier in [0.33, 0.66, 1.0] {
+        for tier in TIERS {
             bar(
                 Vec3::new(c.x, tier, c.y),
                 Vec3::new(next.x, tier, next.y),
@@ -668,6 +691,56 @@ fn scaffold_size(kind: &str) -> Vec3 {
     let half = structure_half_width(kind);
     let height = if kind == "comm_relay" { 18.0 } else { 9.5 };
     Vec3::new(half * 2.6, height, half * 2.6)
+}
+
+/// The tiers of the scaffold's rails, as shares of its height.
+const TIERS: [f32; 3] = [0.33, 0.66, 1.0];
+/// About where a builder's hands work, world units over the ground.
+const HAND_HEIGHT: f32 = 10.0;
+
+/// Where a builder standing at `from` takes hold of the scaffold of a `kind`
+/// going up at `at`: the nearest point of the rail nearest hand height, as
+/// a map point and a height over the ground.
+pub(crate) fn scaffold_hold(kind: &str, at: Vec2, from: Vec2) -> (Vec2, f32) {
+    let size = scaffold_size(kind);
+    let half = size.x * 0.5;
+    let mut p = (from - at).clamp(Vec2::splat(-half), Vec2::splat(half));
+    // From inside, the nearest side.
+    if p == from - at {
+        let side = if p.x.abs() > p.y.abs() {
+            &mut p.x
+        } else {
+            &mut p.y
+        };
+        *side = half.copysign(*side);
+    }
+    let rail = TIERS
+        .map(|tier| tier * size.y)
+        .into_iter()
+        .min_by(|a, b| (a - HAND_HEIGHT).abs().total_cmp(&(b - HAND_HEIGHT).abs()))
+        .unwrap_or(HAND_HEIGHT);
+    (at + p, rail)
+}
+
+/// `scaffold_hold` of the building scientist `k` is raising at `tick`, from
+/// where its suit stands.
+pub(crate) fn builders_hold(
+    replay: &crate::replay::Replay,
+    k: usize,
+    tick: f32,
+    from: Vec2,
+) -> Option<(Vec2, f32)> {
+    let agent = replay.try_frame(tick)?.agents.get(k)?;
+    if super::actors::verb(&agent.action) != "build" {
+        return None;
+    }
+    let here = replay.agent_position(k, tick)?;
+    let kind = crate::adapter::snake_case(agent.target.as_deref().unwrap_or("field_station"));
+    Some(scaffold_hold(
+        &kind,
+        build_position(replay, None, here, &kind),
+        from,
+    ))
 }
 
 /// Draw a scaffold around every structure being built or just finished:
@@ -1011,10 +1084,12 @@ pub fn update_sites(
     // (`update_scaffolds`), by the builder's observed progress.
     let seat = seat.as_ref().and_then(|s| s.seat()).map(|s| s as usize);
     let view = crate::worldstate::View::new(&replay, seat_frames.as_deref(), &fog);
+    let mut raising = HashMap::new();
     for site in building_sites(&replay, &view, &fog, seat, playback.tick) {
         // Only the temporary scaffold continues to settle once a structure
         // exists. A second finished shell would obscure damage and repair.
-        if site.settle > 0.0
+        if !site.known
+            || site.settle > 0.0
             || site.progress >= 1.0
                 && frame.structures.iter().any(|s| {
                     s.kind == site.kind
@@ -1032,8 +1107,10 @@ pub fn update_sites(
             .map(scene_path)
             .unwrap_or_else(|| super::fieldworks::base(&site.kind));
         let scale = appearance.map_or(default_scale(&site.kind), |a| a.scale);
+        let id = building_id(site.agent, &site.kind);
+        raising.insert(id, site.kind.clone());
         rows.insert(
-            (true, BUILDING_ID + site.agent as u64),
+            (true, id),
             (
                 Some(scene),
                 Transform::from_xyz(
@@ -1064,7 +1141,11 @@ pub fn update_sites(
     for ((structure, id), (scene, transform, states)) in rows {
         let mut entity = commands.spawn((
             DespawnOnExit(ViewState::Ready),
-            Site { id, structure },
+            Site {
+                id,
+                structure,
+                raising: raising.remove(&id),
+            },
             RenderLayers::layer(0),
             Visibility::Inherited,
             transform,
@@ -1090,6 +1171,20 @@ pub fn update_sites(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The rail a builder holds is an arm away and at hand height.
+    #[test]
+    fn a_builder_can_reach_the_scaffold() {
+        for kind in ["comm_relay", "field_station"] {
+            let away = 7.5 + structure_half_width(kind);
+            for i in 0..32 {
+                let at = Vec2::from_angle(i as f32 * std::f32::consts::TAU / 32.0) * away;
+                let (hold, height) = scaffold_hold(kind, at, Vec2::ZERO);
+                assert!((9.0..12.5).contains(&height), "{kind} {height}");
+                assert!(hold.length() < 6.5, "{kind} {i} {}", hold.length());
+            }
+        }
+    }
 
     #[test]
     fn damage_shows_on_the_structure_and_repair_clears_it() {
@@ -1179,6 +1274,7 @@ mod tests {
                 Site {
                     id: 10,
                     structure: false,
+                    raising: None,
                 },
                 Visibility::Hidden,
                 Transform::default(),

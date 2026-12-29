@@ -168,6 +168,39 @@ impl SeatFrames {
 pub struct SeatWorld {
     zones: BTreeMap<u32, ZoneFrame>,
     routes: BTreeMap<u32, RouteFrame>,
+    builds: BTreeMap<u32, Build>,
+}
+
+/// A build in hand. The order's first report names the structure and the
+/// ticks it takes ("started CommRelay, ticks_remaining=120"); later ones
+/// give only the ticks left, and a scientist the player is not looking
+/// through gives neither.
+#[derive(Debug, Clone, Default)]
+struct Build {
+    kind: Option<String>,
+    total: Option<u64>,
+    done_at: Option<u64>,
+}
+
+impl Build {
+    fn report(&mut self, detail: &str, tick: u64) {
+        let left = detail
+            .rsplit_once("ticks_remaining=")
+            .and_then(|(_, n)| n.trim().parse::<u64>().ok());
+        if let Some(left) = left {
+            self.done_at = Some(tick + left);
+        }
+        if let Some(started) = detail.strip_prefix("started ") {
+            self.kind = started.split(',').next().map(|kind| kind.trim().into());
+            self.total = left;
+        }
+    }
+
+    fn progress(&self, tick: u64) -> Option<f32> {
+        let total = self.total.filter(|total| *total > 0)?;
+        let left = self.done_at?.saturating_sub(tick);
+        Some((1.0 - left as f32 / total as f32).clamp(0.0, 1.0))
+    }
 }
 
 impl SeatWorld {
@@ -247,6 +280,7 @@ pub fn replay_from_hello(h: &SeatHello) -> (Replay, SeatWorld) {
                 )
             })
             .collect(),
+        builds: BTreeMap::new(),
     };
     let teammates: Vec<String> = h.teammates.iter().map(|t| t.name.clone()).collect();
     let replay = Replay {
@@ -712,6 +746,24 @@ pub fn frames_from_view(
             .as_ref()
             .and_then(|c| c.bandwidth_remaining)
             .map(|b| b.max(0.0) as u32);
+    }
+    world
+        .builds
+        .retain(|k, _| agents.get(*k as usize).is_some_and(|a| a.action == "build"));
+    for (k, agent) in agents.iter_mut().enumerate() {
+        if agent.action != "build" {
+            continue;
+        }
+        let build = world.builds.entry(k as u32).or_default();
+        if k == seat as usize
+            && let Some(outcome) = &obs.agent.last_action_outcome
+            && let Some(detail) = outcome.get("detail").and_then(|d| d.as_str())
+        {
+            let at = outcome.get("outcome_tick").and_then(|t| t.as_u64());
+            build.report(detail, at.unwrap_or(tick));
+        }
+        agent.target = build.kind.clone();
+        agent.progress = build.progress(tick);
     }
 
     let fauna = obs
@@ -1274,6 +1326,43 @@ mod tests {
         let seen = see(Some(2), 0.5);
         assert!(!seen.icefall, "another trail is slowed");
         assert_eq!(seen.melted.get(&zone), Some(&true));
+    }
+
+    /// Relays used to go up as a field station that stood at half height
+    /// until the tick it finished.
+    #[test]
+    fn a_build_keeps_its_kind_and_rises_to_its_end() {
+        let mut fix = ContactFixture::new();
+        let seat = fix.hello.seat as usize;
+        let mut see = |tick: u64, detail: Option<&str>| {
+            fix.obs.agent.last_action_outcome = detail.map(|detail| {
+                serde_json::json!({
+                    "action_executed": {"action_type": "build", "target": null},
+                    "detail": detail, "outcome_tick": tick,
+                    "result": if detail.starts_with("built") { "success" } else { "pending" },
+                })
+            });
+            let (frame, _) =
+                frames_from_view(&fix.replay, &mut fix.world, &fix.hello, tick, &fix.obs);
+            let me = &frame.agents[seat];
+            (me.target.clone(), me.progress)
+        };
+        let relay = Some("CommRelay".to_string());
+        assert_eq!(
+            see(110, Some("started CommRelay, ticks_remaining=120")),
+            (relay.clone(), Some(0.0))
+        );
+        assert_eq!(
+            see(140, Some("ticks_remaining=90")),
+            (relay.clone(), Some(0.25))
+        );
+        assert_eq!(
+            see(229, Some("ticks_remaining=1")),
+            (relay, Some(1.0 - 1.0 / 120.0))
+        );
+        assert_eq!(see(230, Some("built CommRelay (id=9)")), (None, None));
+        // Joined part way: neither is known, and the last build is not it.
+        assert_eq!(see(300, Some("ticks_remaining=40")), (None, None));
     }
 
     struct ContactFixture {

@@ -14,7 +14,7 @@ use std::borrow::Cow;
 use bevy::camera::visibility::VisibilityRange;
 use bevy::prelude::*;
 
-use super::iso_world::IsoAgent;
+use super::iso_world::{IsoAgent, IsoFauna};
 use crate::replay::{ChangeList, DerivedTable, EpisodeInfo, Frame, MapData, Replay, ReplayRes};
 
 /// World seconds a suit takes to fade in, and to fade out.
@@ -177,7 +177,32 @@ pub(crate) fn shown(replay: &Replay, agent: usize, tick: f32) -> Option<Shown> {
     })
 }
 
-/// How solidly a suit is drawn, 0 to 1. On each `IsoAgent`.
+/// How solidly animal `id` is drawn at `tick`. A player's view lists an
+/// animal from the moment its place comes into sight, so it fades in over
+/// the same moment as a suit. It counts back only through frames already
+/// seen, and one lost for an instant does not blink.
+pub(crate) fn animal(replay: &Replay, id: u32, tick: f32) -> f32 {
+    let fade = FADE_SECONDS * crate::fx::tick_rate(&replay.episode);
+    let end = replay.frames.partition_point(|f| f.tick as f32 <= tick);
+    let from = tick - 2.0 * fade;
+    let start = replay.frames[..end]
+        .partition_point(|f| f.tick as f32 <= from)
+        .saturating_sub(1);
+    let listed = |f: &Frame| f.fauna.iter().any(|a| a.id == id);
+    let frames = &replay.frames[start..end];
+    let mut solid = frames
+        .first()
+        .map_or(0.0, |f| f32::from(u8::from(listed(f))));
+    for (i, frame) in frames.iter().enumerate() {
+        let until = frames.get(i + 1).map_or(tick, |f| f.tick as f32);
+        let change = (until - (frame.tick as f32).max(from)).max(0.0) / fade;
+        solid = (solid + if listed(frame) { change } else { -change }).clamp(0.0, 1.0);
+    }
+    solid
+}
+
+/// How solidly a suit or an animal is drawn, 0 to 1. On each `IsoAgent` and
+/// `IsoFauna`.
 #[derive(Component, Clone, Copy, PartialEq)]
 pub(crate) struct Solid(pub f32);
 
@@ -205,11 +230,13 @@ fn range(solid: f32) -> VisibilityRange {
     }
 }
 
-/// Fade every mesh a suit is made of, cargo and rings included. A solid
-/// suit keeps a range too, so its first fade needs no new pipeline.
+type Bodies = Or<(With<IsoAgent>, With<IsoFauna>)>;
+
+/// Fade every mesh a suit or an animal is made of, cargo and rings
+/// included. A solid one keeps a range too, so its first fade needs no new pipeline.
 pub(super) fn fade_suits(
     mut commands: Commands,
-    suits: Query<(Entity, &Solid), With<IsoAgent>>,
+    suits: Query<(Entity, &Solid), Bodies>,
     children: Query<&Children>,
     meshes: Query<Option<&VisibilityRange>, With<Mesh3d>>,
 ) {
@@ -282,6 +309,36 @@ mod tests {
             if let (Some(a), Some(b)) = (last, now) {
                 assert!(a.0 == b.0 || a.1.max(b.1) < 0.02, "moved in view at {i}");
             }
+            last = now;
+        }
+    }
+
+    #[test]
+    fn an_animal_coming_into_sight_fades_in() {
+        let mut r = Replay::default();
+        r.episode.tick_rate = Some(60.0);
+        for tick in 0..=200 {
+            let fauna = [(7, true), (9, tick >= 100 && tick != 160)]
+                .into_iter()
+                .filter(|(_, listed)| *listed)
+                .map(|(id, _)| crate::replay::FaunaFrame { id, ..default() })
+                .collect();
+            r.push_frame(Frame {
+                tick,
+                fauna,
+                ..default()
+            });
+        }
+        assert_eq!(animal(&r, 7, 0.0), 1.0, "there from the start");
+        assert_eq!(animal(&r, 9, 100.0), 0.0);
+        assert!((animal(&r, 9, 107.5) - 0.5).abs() < 1e-3);
+        assert_eq!(animal(&r, 9, 116.0), 1.0);
+        let mut last = 0.0;
+        for i in 0..400 {
+            let t = 100.0 + i as f32 * 0.25;
+            let now = animal(&r, 9, t);
+            assert!((now - last).abs() < 0.02, "at {t}");
+            assert!(t < 116.0 || now > 0.9, "blinks at {t}");
             last = now;
         }
     }
