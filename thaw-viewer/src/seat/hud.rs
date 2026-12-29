@@ -1706,9 +1706,32 @@ fn own_action(replay: &Replay, frame: &Frame, seat: usize) -> Option<String> {
         Some(t) if a.action == "move" || a.action == "move_to" => {
             format!("{} to {}", doing(&a.action), replay.target_label(t))
         }
+        Some(t) if a.action == "build" => {
+            // Orders and briefings call a comm relay the relay.
+            let name = crate::adapter::snake_case(t).replace('_', " ");
+            format!("Building the {}", name.trim_start_matches("comm "))
+        }
         Some(t) => format!("{} at {}", doing(&a.action), replay.target_label(t)),
         None => doing(&a.action),
     })
+}
+
+#[cfg(test)]
+#[test]
+fn a_build_is_named_as_what_goes_up() {
+    for (target, words) in [
+        ("FieldStation", "Building the field station"),
+        ("CommRelay", "Building the relay"),
+    ] {
+        let mut frame = Frame::default();
+        frame.agents.push(crate::replay::AgentFrame {
+            action: "build".into(),
+            target: Some(target.into()),
+            ..default()
+        });
+        let said = own_action(&Replay::default(), &frame, 0);
+        assert_eq!(said.as_deref(), Some(words));
+    }
 }
 
 /// The scientist who files a treatment is giving it.

@@ -262,7 +262,7 @@ pub struct History {
     /// The tick a structure was seen to be built, where a build backs it.
     built: BTreeMap<u32, u64>,
     /// Where the scientists this view saw building stood, by frame tick.
-    builders: BTreeMap<u64, Vec<(String, Vec2)>>,
+    builders: BTreeMap<u64, Vec<Builder>>,
     /// Every frame tick pushed, ascending.
     ticks: Vec<u64>,
     /// Ticks a pollution cleanup event landed, by zone, ascending.
@@ -272,6 +272,9 @@ pub struct History {
 /// Position tolerance for an unambiguous build at the worker's feet.
 /// Nearby construction without an observed target is not evidence.
 const BUILD_REACH: f32 = 0.01;
+/// Ticks a teammate's unnamed build is watched before what then stands
+/// there counts as its work. The shortest build takes twice as long.
+const WATCHED_BUILD: u64 = 30;
 
 /// A state and the tick it began.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -351,6 +354,30 @@ impl History {
     }
 }
 
+/// A scientist this view saw building, and since when without a break.
+#[derive(Debug, Clone)]
+struct Builder {
+    agent: usize,
+    /// What it raises, when the view was told.
+    kind: Option<String>,
+    at: Vec2,
+    since: u64,
+}
+
+impl Builder {
+    /// Whether a structure first seen at `at` on `tick` is this one's work.
+    /// A teammate's order does not say what goes up. Then only a build this
+    /// view has watched for a while counts, since a builder can also come
+    /// into sight beside something that already stood there.
+    fn raised(&self, structure: &crate::replay::StructureFrame, at: Vec2, tick: u64) -> bool {
+        self.at.distance(at) <= BUILD_REACH
+            && match &self.kind {
+                Some(kind) => *kind == structure.kind,
+                None => tick.saturating_sub(self.since) >= WATCHED_BUILD,
+            }
+    }
+}
+
 impl DerivedTable for History {
     fn push(&mut self, _episode: &EpisodeInfo, _map: &MapData, frame: &Frame) {
         if let Some(zones) = &frame.zones {
@@ -386,18 +413,30 @@ impl DerivedTable for History {
             self.ticks.pop();
         }
         self.ticks.push(frame.tick);
-        let builders: Vec<(String, Vec2)> = frame
+        let earlier = prev.and_then(|t| self.builders.get(&t));
+        let builders: Vec<Builder> = frame
             .agents
             .iter()
-            .filter(|a| crate::art::actors::verb(&a.action) == "build")
-            .filter_map(|a| {
+            .enumerate()
+            .filter(|(_, a)| crate::art::actors::verb(&a.action) == "build")
+            .filter_map(|(agent, a)| {
                 let kind = a
                     .target
                     .as_deref()
                     .or_else(|| a.action.strip_prefix("build "))
-                    .map(crate::adapter::snake_case)?;
+                    .map(crate::adapter::snake_case);
                 let at = Vec2::new(a.x?, a.y?);
-                at.is_finite().then_some((kind, at))
+                let since = earlier
+                    .into_iter()
+                    .flatten()
+                    .find(|b| b.agent == agent && b.at.distance(at) <= BUILD_REACH)
+                    .map_or(frame.tick, |b| b.since);
+                at.is_finite().then_some(Builder {
+                    agent,
+                    kind,
+                    at,
+                    since,
+                })
             })
             .collect();
         if builders.is_empty() {
@@ -423,7 +462,7 @@ impl DerivedTable for History {
                 .flatten()
                 .filter_map(|t| self.builders.get(&t))
                 .flatten()
-                .any(|(kind, b)| *kind == s.kind && b.distance(at) <= BUILD_REACH);
+                .any(|b| b.raised(s, at, frame.tick));
             if first && prev.is_some() && backed {
                 self.built.insert(s.id, frame.tick);
             }
@@ -1193,6 +1232,25 @@ mod tests {
         assert!(view.quarantined(2, 20.0));
         assert!(!view.quarantined(2, 95.0));
         assert!(!view.thermal_up(20.0));
+    }
+
+    /// A teammate's build vanished in one frame, scaffold and all.
+    #[test]
+    fn a_teammates_build_watched_to_its_end_is_seen_to_finish() {
+        let spot = Vec2::new(100.0, 0.0);
+        let built = |from: u64| {
+            let mut replay = Replay::default();
+            replay.register::<History>();
+            for tick in (from..160).step_by(5) {
+                let mut frame = structure_frame(tick, &[], Some(spot));
+                frame.agents[0].action = "build".into();
+                replay.push_frame(frame);
+            }
+            replay.push_frame(structure_frame(160, &[(9, 1.0)], None));
+            replay.table::<History>().unwrap().structure_built(9)
+        };
+        assert_eq!(built(100), Some(160));
+        assert_eq!(built(150), None, "came into sight beside it");
     }
 
     #[test]

@@ -1344,7 +1344,10 @@ fn impact_point(
         BeatKind::Repel => {
             let p = Vec2::new(at.x, at.z);
             let target = signal_target(replay, beat, frame, fog, p)?;
-            let q = Vec2::new(target.x, target.y);
+            let mut q = Vec2::new(target.x, target.y);
+            if !fog.on || fog.hidden_fauna.is_empty() {
+                q += crate::art::fauna_lanes::step(replay, fog, target.id, frame.tick as f32);
+            }
             let ground = Vec3::new(q.x, visible_ground_height(q, known, replay), q.y);
             Some(fauna_contact(&target.kind, ground, at + Vec3::Y * 5.0))
         }

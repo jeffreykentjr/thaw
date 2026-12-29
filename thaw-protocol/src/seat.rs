@@ -463,6 +463,10 @@ pub struct SeatControlledScientist {
     pub zone: Option<u32>,
     pub energy: f64,
     pub action: String,
+    /// While it builds, its own progress report: "started CommRelay,
+    /// ticks_remaining=120", then "ticks_remaining=119" and so on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<String>,
     /// This scientist's own exposure and phase, only in an episode with
     /// `SeatEpisode::exposure`.
     #[serde(default, skip_serializing_if = "Option::is_none")]

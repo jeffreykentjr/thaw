@@ -54,7 +54,7 @@ pub(super) fn actor_decals(
     clock: Res<FxClock>,
     mut buffer: ResMut<FxBuffer>,
     agents: Query<(&IsoAgent, &Transform, &Visibility, &Solid), Without<IsoAgentPart>>,
-    fauna: Query<(&IsoFauna, &Transform, &Visibility, &Children)>,
+    fauna: Query<(&IsoFauna, &Transform, &Visibility, &Children, &Solid)>,
     models: Query<(
         &crate::art::iso_world::IsoFaunaModel,
         &Visibility,
@@ -111,7 +111,7 @@ pub(super) fn actor_decals(
             });
         }
     }
-    for (_, t, vis, children) in &fauna {
+    for (_, t, vis, children, solid) in &fauna {
         if *vis == Visibility::Hidden {
             continue;
         }
@@ -132,7 +132,7 @@ pub(super) fn actor_decals(
         buffer.decals.push(Decal::new(
             t.translation.xz(),
             radius * t.scale.x,
-            SHADOW_COLOR.with_alpha(shadow_alpha),
+            SHADOW_COLOR.with_alpha(shadow_alpha * solid.0),
             atlas::SHADOW,
         ));
     }
@@ -273,7 +273,10 @@ pub(super) fn threat_telegraphs(
         if fog.fauna_hidden(f.id) {
             continue;
         }
-        let at = Vec2::new(f.x, f.y);
+        let mut at = Vec2::new(f.x, f.y);
+        if !fog.on || seat.is_some() {
+            at += crate::art::fauna_lanes::step(&replay, &fog, f.id, pb.tick);
+        }
         let menacing = matches!(f.state.as_str(), "hunting" | "attacking" | "alert");
         if f.kind == "leviathan" {
             if f.state != "retreating" {

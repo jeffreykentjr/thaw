@@ -8,7 +8,7 @@ use crate::replay::Replay;
 const EASE_TICKS: f32 = 20.0;
 // Co-located scientists spread along (1, 1). Put the feeding line across
 // their path so they can walk between animals to reach the same node.
-const AXIS: Vec2 = Vec2::new(
+pub(super) const AXIS: Vec2 = Vec2::new(
     -std::f32::consts::FRAC_1_SQRT_2,
     std::f32::consts::FRAC_1_SQRT_2,
 );

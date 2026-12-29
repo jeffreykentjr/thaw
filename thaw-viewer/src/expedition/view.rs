@@ -429,6 +429,9 @@ impl Memory {
                     zone: Some(a.current_zone),
                     energy: a.energy.into(),
                     action: action(obs),
+                    build: (action(obs) == "build")
+                        .then(|| obs.last_action_outcome.as_ref()?.detail.clone())
+                        .flatten(),
                     exposure: ep.exposure.is_some().then(|| a.biosphere_exposure.into()),
                     corruption_phase: ep.exposure.is_some().then(|| a.corruption_phase.clone()),
                 })

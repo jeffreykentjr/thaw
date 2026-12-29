@@ -16,7 +16,7 @@ pub(super) const PROPS: [(&str, f32, f32, f32); 4] = [
 ];
 
 #[derive(Clone, Copy)]
-pub(super) struct TransectPlacement {
+pub(crate) struct TransectPlacement {
     pub camp: Vec2,
     pub frontier: Vec2,
     pub direction: Vec2,
@@ -26,7 +26,7 @@ pub(super) struct TransectPlacement {
     pub frontier_zone: u32,
 }
 
-pub(super) fn public_transect(replay: &Replay, regions: &[Region]) -> Option<TransectPlacement> {
+pub(crate) fn public_transect(replay: &Replay, regions: &[Region]) -> Option<TransectPlacement> {
     let camp = regions.iter().find(|r| r.biome == Biome::Camp)?;
     let frontier = regions.iter().find(|r| r.biome == Biome::MossHollow)?;
     let route_exists = replay.map.routes.iter().any(|route| {
@@ -52,6 +52,15 @@ pub(super) fn public_transect(replay: &Replay, regions: &[Region]) -> Option<Tra
 }
 
 impl TransectPlacement {
+    /// Where each piece stands and what its deck covers, for a walker `reach`
+    /// wide. The road past it always stays open.
+    pub(crate) fn decks(self, reach: f32) -> impl Iterator<Item = (Vec2, f32)> {
+        PROPS.iter().map(move |(_, t, shoulder, radius)| {
+            let prop = self.camp.lerp(self.frontier, *t) + self.side * *shoulder;
+            (prop, (radius + reach).min(shoulder - 0.5))
+        })
+    }
+
     /// Whether anything `reach` wide at `at` would touch the equipment.
     pub(super) fn touches(self, at: Vec2, reach: f32) -> bool {
         PROPS.iter().any(|(_, t, shoulder, radius)| {

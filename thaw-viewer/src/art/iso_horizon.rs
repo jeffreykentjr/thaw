@@ -9,7 +9,7 @@
 //! public analytic ground (`height_at`, `mass_height` and the route bed)
 //! plus large ridges that rise with the distance past the edge, so every
 //! line of sight ends on ground above the horizon. The aerial fog of the
-//! first-person look takes the massifs long before the ring's outer rim.
+//! first-person look softens the massifs and covers the ring's outer rim.
 //!
 //! The ring depends only on the public map layout: no seat knowledge, no
 //! terrain state, no frame. Its material is the terrain material with no
@@ -36,8 +36,8 @@ use super::iso_world::{height_at, landform_sample, terrain_colors, terrain_splat
 use super::landform_patch;
 
 /// How far the ring runs past the detailed terrain's farthest corner. The
-/// first-person haze is all but opaque at 900 units from the eye, and the
-/// eye can stand at the terrain edge.
+/// first-person haze is all but opaque there by day, and from 900 units at
+/// night, and the eye can stand at the terrain edge.
 pub(crate) const RING_REACH: f32 = 1600.0;
 /// Rows from the terrain edge to the rim, spaced quadratically: about a
 /// unit apart at the seam, where the eye can stand close, and tens of

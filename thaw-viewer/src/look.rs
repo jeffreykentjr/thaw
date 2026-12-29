@@ -90,6 +90,9 @@ pub struct Hour {
     pub haze: Hex,
     /// Opacity of the glare in the corner, in the sky's glow color.
     pub glare: f32,
+    /// The density of the helmet's haze, in place of the look's.
+    #[serde(default)]
+    pub ego_fog_density: Option<f32>,
     /// How much cirrus and cloud the helmet's sky shows, over the look's.
     pub cloud: f32,
     /// The station's lamp.
@@ -111,6 +114,9 @@ impl Hour {
         look.camera.scene_fill = None;
         if let Some(ego) = &mut look.camera.ego {
             ego.sun_color = key;
+            if let Some(density) = self.ego_fog_density {
+                ego.fog_density = density;
+            }
             ego.sky_bands *= self.cloud;
             ego.sky_cloud *= self.cloud;
             // The key is only light here; no body hangs in the sky.
@@ -2414,7 +2420,7 @@ pub fn ego_cascades(e: &EgoLook, preset_cascades: usize) -> CascadeShadowConfig 
 
 /// The first-person camera's shadows and haze: cascades from the eye out
 /// to `shadow_distance`, and an exponential squared aerial fog in the sky's
-/// horizon color that takes the far ground entirely.
+/// horizon color that thickens over the far ground.
 fn fit_ego_shadows_and_fog(
     look: &LookConfig,
     air: crate::render_tier::AirSupport,
@@ -2577,6 +2583,17 @@ mod tests {
         app.insert_resource(HourOfDay(None));
         app.update();
         assert_eq!(*app.world().resource::<LookConfig>(), day.day);
+    }
+
+    #[test]
+    fn the_first_person_haze_is_thinner_by_day_than_at_night() {
+        let look = parse_hours(EMBEDDED, "full").unwrap();
+        let day = look.at(HourOfDay(None));
+        let night = look.at(HourOfDay(Some("night")));
+        // By day the mountains keep their shape. At night thicker haze
+        // covers the stepped rock and the swirls in the far ice.
+        assert_eq!(day.look.camera.ego().fog_density, 0.0014);
+        assert_eq!(night.look.camera.ego().fog_density, 0.0024);
     }
 
     #[test]

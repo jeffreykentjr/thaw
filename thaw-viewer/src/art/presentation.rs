@@ -544,7 +544,6 @@ pub(crate) fn building_sites(
     replay: &crate::replay::Replay,
     view: &crate::worldstate::View,
     fog: &FogView,
-    seat: Option<usize>,
     tick: f32,
 ) -> Vec<BuildingSite> {
     let Some(frame) = replay.try_frame(tick) else {
@@ -557,7 +556,9 @@ pub(crate) fn building_sites(
             continue;
         }
         let here = replay.agent_position(k, tick);
-        if !super::iso_effects::agent_visible(k, seat, fog, here) {
+        // Anyone this view shows building has a scaffold, whoever the player
+        // looks through.
+        if fog.agent_alpha(k) <= 0.2 {
             continue;
         }
         let Some(here) = here else {
@@ -751,16 +752,14 @@ pub(crate) fn update_scaffolds(
     replay: Res<ReplayRes>,
     playback: Res<Playback>,
     fog: Res<FogView>,
-    seat: Option<Res<crate::seat::SeatRes>>,
     seat_frames: Option<Res<crate::seat::SeatFrames>>,
     assets: Option<Res<ScaffoldAssets>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut scaffolds: Query<(Entity, &mut Transform, &mut Visibility), With<Scaffold>>,
 ) {
-    let seat = seat.as_ref().and_then(|s| s.seat()).map(|s| s as usize);
     let view = crate::worldstate::View::new(&replay, seat_frames.as_deref(), &fog);
-    let sites = building_sites(&replay, &view, &fog, seat, playback.tick);
+    let sites = building_sites(&replay, &view, &fog, playback.tick);
     let regions = known_resource_regions(&replay, &fog);
     let mut placed = sites.iter().map(|site| {
         let size = scaffold_size(&site.kind);
@@ -990,7 +989,6 @@ pub fn update_sites(
     replay: Res<ReplayRes>,
     playback: Res<Playback>,
     fog: Res<FogView>,
-    seat: Option<Res<crate::seat::SeatRes>>,
     seat_frames: Option<Res<crate::seat::SeatFrames>>,
     server: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -1082,10 +1080,9 @@ pub fn update_sites(
     }
     // A structure going up: its own model rising inside the scaffold
     // (`update_scaffolds`), by the builder's observed progress.
-    let seat = seat.as_ref().and_then(|s| s.seat()).map(|s| s as usize);
     let view = crate::worldstate::View::new(&replay, seat_frames.as_deref(), &fog);
     let mut raising = HashMap::new();
-    for site in building_sites(&replay, &view, &fog, seat, playback.tick) {
+    for site in building_sites(&replay, &view, &fog, playback.tick) {
         // Only the temporary scaffold continues to settle once a structure
         // exists. A second finished shell would obscure damage and repair.
         if !site.known

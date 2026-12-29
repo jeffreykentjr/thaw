@@ -173,8 +173,8 @@ pub struct SeatWorld {
 
 /// A build in hand. The order's first report names the structure and the
 /// ticks it takes ("started CommRelay, ticks_remaining=120"); later ones
-/// give only the ticks left, and a scientist the player is not looking
-/// through gives neither.
+/// give only the ticks left. The scientists the player directs report the
+/// same way. A teammate who only happens to be in view gives neither.
 #[derive(Debug, Clone, Default)]
 struct Build {
     kind: Option<String>,
@@ -761,6 +761,13 @@ pub fn frames_from_view(
         {
             let at = outcome.get("outcome_tick").and_then(|t| t.as_u64());
             build.report(detail, at.unwrap_or(tick));
+        } else if let Some(detail) = obs
+            .controlled_scientists
+            .iter()
+            .find(|c| c.scientist == k as u32)
+            .and_then(|c| c.build.as_deref())
+        {
+            build.report(detail, tick);
         }
         agent.target = build.kind.clone();
         agent.progress = build.progress(tick);
@@ -1363,6 +1370,52 @@ mod tests {
         assert_eq!(see(230, Some("built CommRelay (id=9)")), (None, None));
         // Joined part way: neither is known, and the last build is not it.
         assert_eq!(see(300, Some("ticks_remaining=40")), (None, None));
+    }
+
+    /// A build ordered from someone else's helmet had no scaffold at all.
+    #[test]
+    fn a_crew_members_build_is_known_from_another_helmet() {
+        let mut fix = ContactFixture::new();
+        let mate = (fix.hello.seat + 1) % fix.hello.episode.agent_count;
+        fix.hello.controller = Some(
+            serde_json::from_value(serde_json::json!({
+                "name": "crew", "scientists": [fix.hello.seat, mate]
+            }))
+            .unwrap(),
+        );
+        for (tick, report, progress) in [
+            (110, "started CommRelay, ticks_remaining=120", 0.0),
+            (140, "ticks_remaining=90", 0.25),
+        ] {
+            fix.obs.controlled_scientists = vec![thaw_protocol::SeatControlledScientist {
+                scientist: mate,
+                position: thaw_protocol::seat::SeatPoint { x: 80.0, y: 345.0 },
+                zone: None,
+                energy: 100.0,
+                action: "build".into(),
+                build: Some(report.into()),
+                exposure: None,
+                corruption_phase: None,
+            }];
+            let (frame, _) =
+                frames_from_view(&fix.replay, &mut fix.world, &fix.hello, tick, &fix.obs);
+            let agent = &frame.agents[mate as usize];
+            assert_eq!(agent.target.as_deref(), Some("CommRelay"));
+            assert_eq!(agent.progress, Some(progress));
+            fix.replay.push_frame(frame);
+            let sites = crate::art::presentation::building_sites(
+                &fix.replay,
+                &crate::worldstate::View::new(&fix.replay, None, &FogView::default()),
+                &FogView::default(),
+                tick as f32,
+            );
+            assert_eq!(
+                sites.len(),
+                1,
+                "one scaffold, whoever the player looks through"
+            );
+            assert!(sites[0].known && sites[0].kind == "comm_relay");
+        }
     }
 
     struct ContactFixture {

@@ -76,6 +76,7 @@ fn full_observation() -> SeatObservation {
             zone: Some(1),
             energy: 88.5,
             action: "move".into(),
+            build: None,
             exposure: Some(0.25),
             corruption_phase: Some("clean".into()),
         }],

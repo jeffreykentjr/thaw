@@ -3432,6 +3432,7 @@ pub fn update_fauna_rig_animations(
         };
         let warning = (build / 0.12).clamp(0.0, 1.0);
         let weights = model.feeding.blend(weights).map(|w| w * (1.0 - warning));
+        let mut posed = false;
         for entity in children.iter_descendants(shell) {
             let Ok((player_entity, mut player, graph)) = players.get_mut(entity) else {
                 continue;
@@ -3453,6 +3454,7 @@ pub fn update_fauna_rig_animations(
                         active
                             .set_weight(warning)
                             .set_seek_time(pose * clip.duration());
+                        posed = true;
                     }
                 }
             }
@@ -3480,11 +3482,12 @@ pub fn update_fauna_rig_animations(
                 }
                 if let Some(active) = player.animation_mut(node) {
                     active.set_weight(*weight).set_seek_time(phase);
-                    if ready.is_none() {
-                        commands.entity(shell).insert(FaunaPoseReady);
-                    }
+                    posed = true;
                 }
             }
+        }
+        if posed && ready.is_none() {
+            commands.entity(shell).insert(FaunaPoseReady);
         }
     }
 }
@@ -4435,6 +4438,9 @@ pub fn update_world(
             .map(|(_, step)| *step)
             .unwrap_or_default();
         let mut shown = step.position(p);
+        if !fog.on || seat_frames.is_some() {
+            shown += super::fauna_lanes::step(&replay, &fog, f.id, pb.tick);
+        }
         // A creature on the ground steps back from a suit it would walk through.
         let mut stalk = None;
         let offset = {
@@ -4613,6 +4619,91 @@ fn fauna_scale(kind: &str) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A stalker first drawn while it is already winding up is shown at once,
+    /// though none of its idle, walk and strike clips play then.
+    #[test]
+    fn a_stalker_first_seen_winding_up_is_shown() {
+        use crate::replay::{AgentFrame, FaunaFrame, Frame};
+        for (tick, winding_up) in [(2, false), (90, true)] {
+            let mut replay = crate::replay::Replay::default();
+            replay.register::<crate::art::threat::Threats>();
+            for tick in 0..=tick {
+                replay.push_frame(Frame {
+                    tick,
+                    agents: vec![AgentFrame {
+                        x: Some(0.0),
+                        y: Some(0.0),
+                        zone: Some(7),
+                        ..default()
+                    }],
+                    fauna: vec![FaunaFrame {
+                        id: 3,
+                        kind: "stalker".into(),
+                        x: 0.0,
+                        y: 30.0,
+                        state: "lurking".into(),
+                        zone: Some(7),
+                        target: None,
+                        departs_in: None,
+                        repel_points: None,
+                        repel_left: None,
+                        strike_ready: Some(true),
+                    }],
+                    ..default()
+                });
+            }
+            let build = crate::art::threat::build(&replay, 3, tick as f32);
+            assert_eq!(build > 0.12, winding_up, "{build}");
+            let mut app = App::new();
+            app.insert_resource(ReplayRes(replay))
+                .insert_resource(Playback {
+                    tick: tick as f32,
+                    playing: false,
+                    speed_idx: 0,
+                    following: false,
+                })
+                .init_resource::<Focus>()
+                .init_resource::<Layers>()
+                .init_resource::<FogView>()
+                .init_resource::<crate::seat::SeatFrames>()
+                .init_resource::<Assets<AnimationClip>>()
+                .init_resource::<Assets<AnimationGraph>>()
+                .add_systems(Update, update_fauna_rig_animations);
+            let mut graph = AnimationGraph::new();
+            let mut clips = app.world_mut().resource_mut::<Assets<AnimationClip>>();
+            let clips: [_; 4] = std::array::from_fn(|_| {
+                let mut clip = AnimationClip::default();
+                clip.set_duration(1.0);
+                clips.add(clip)
+            });
+            let [idle, walk, work, threat] =
+                clips.map(|clip| (graph.add_clip(clip.clone(), 1.0, graph.root), clip));
+            let graph = app
+                .world_mut()
+                .resource_mut::<Assets<AnimationGraph>>()
+                .add(graph);
+            let rig = FaunaRigAnimation {
+                graph,
+                nodes: [idle.0, walk.0, work.0],
+                clips: [idle.1, walk.1, work.1],
+                threat: Some(threat),
+                stride: None,
+                positive_forward: false,
+                feed_clip: false,
+            };
+            let model = app
+                .world_mut()
+                .spawn((IsoFaunaModel::for_test("stalker"), rig))
+                .with_child(AnimationPlayer::default())
+                .id();
+            app.update();
+            assert!(
+                app.world().get::<FaunaPoseReady>(model).is_some(),
+                "hidden at tick {tick}"
+            );
+        }
+    }
 
     /// The snow shader takes the regular ridges back out of the normal. Its
     /// numbers have to stay the ones the ground is built with.

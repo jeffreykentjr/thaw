@@ -44,13 +44,14 @@
             )),
             // First person (`--camera ego`): the seat's warm key, and an
             // aerial haze in the sky's horizon color that thickens with the
-            // square of the distance, so the near ground is clear and the far
-            // ring dissolves (the lore's poorly exposed photograph).
+            // square of the distance, so the near ground is clear and the
+            // mountains keep their shape through it. Night has its own
+            // density (hours).
             ego: Some((
                 exposure_ev: 0.0,
                 sun_color: Some("#ffe0a0"),
                 sun_gain: 1.4,
-                fog_density: 0.0024,
+                fog_density: 0.0014,
                 // The sky carries the warm solar haze. Adding it again here
                 // paints the distant terrain as a solid cream silhouette.
                 fog_sun_color: "#000000",
@@ -205,6 +206,9 @@
                 intensity: 150.0,
             ),
             haze: "#2b425a",
+            // Thicker than day: thinner haze shows the stepped rock and the
+            // swirls in the far ice.
+            ego_fog_density: Some(0.0024),
             glare: 0.2,
             cloud: 0.3,
             station: (color: "#ffa250", intensity: 40000000.0, range: 170.0, height: 16.0),

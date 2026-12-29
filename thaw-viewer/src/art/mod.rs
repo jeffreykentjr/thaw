@@ -32,6 +32,7 @@ pub(crate) mod discovery;
 mod drifts;
 pub mod fauna_finish;
 pub(crate) mod fauna_footprint;
+pub(crate) mod fauna_lanes;
 mod fauna_motion;
 mod fauna_spacing;
 mod fieldworks;
@@ -250,6 +251,7 @@ impl Plugin for ArtPlugin {
                     locomotion::register,
                     presence::register,
                     crate::agents::spots::register,
+                    fauna_lanes::register,
                     fauna_motion::register,
                     threat::register,
                     fieldworks::register,

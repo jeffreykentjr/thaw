@@ -8,8 +8,8 @@ use bevy::prelude::*;
 
 use crate::{
     art::{
-        iso_geothermal_site as rock, iso_resource_site as crystal, presentation, regions,
-        station_layout::Layout,
+        iso_geothermal_site as rock, iso_resource_site as crystal, iso_transect, presentation,
+        regions, station_layout::Layout,
     },
     ego::{STATION_HAB, STATION_SOLIDS},
     overlay_fog::{FogState, FogView},
@@ -25,12 +25,69 @@ enum Solid {
     Box { at: Vec2, axis: Vec2, half: Vec2 },
 }
 
+/// Half an animal's width, so its flank clears what it passes.
+const FLANK: f32 = 8.0;
+
+/// How far an animal at `at` may move over toward `side` (a unit vector)
+/// with room left to every rock, plant and station wall this view shows. It
+/// narrows as the animal comes near one on that side and opens again past it.
+pub(crate) fn room_beside(replay: &Replay, fog: &FogView, at: Vec2, side: Vec2) -> f32 {
+    let Some(camp) = replay
+        .map
+        .zones
+        .iter()
+        .find(|z| z.is_outpost && regions::region_known(fog, z.id))
+    else {
+        return f32::MAX;
+    };
+    obstacles(replay, fog, Vec2::new(camp.x, camp.y), at, at)
+        .iter()
+        .map(|solid| {
+            let to = solid.nearest(at) - at;
+            let gap = (to.length() - FLANK).max(0.0);
+            // Half as much toward it as along it, so it moves over gradually.
+            gap * 0.7 / (1.0 + side.dot(to.normalize_or_zero())).max(1.0)
+        })
+        .fold(f32::MAX, f32::min)
+}
+
 fn fraction(a: Vec2, b: Vec2, p: Vec2) -> f32 {
     let d = b - a;
     ((p - a).dot(d) / d.length_squared().max(1e-8)).clamp(0., 1.)
 }
 
 impl Solid {
+    /// The point of it nearest `p`, which is `p` itself from inside.
+    fn nearest(self, p: Vec2) -> Vec2 {
+        match self {
+            Self::Disc { at, radius } => at + (p - at).clamp_length_max(radius),
+            Self::Box { at, axis, half } => {
+                let local = Vec2::new(axis.dot(p - at), axis.perp_dot(p - at));
+                at + axis.rotate(local.clamp(-half, half))
+            }
+        }
+    }
+
+    /// The nearest point just outside, to one inside.
+    fn edge(self, p: Vec2) -> Vec2 {
+        const OUT: f32 = 0.01;
+        match self {
+            Self::Disc { at, radius } => {
+                at + (p - at).try_normalize().unwrap_or(Vec2::X) * (radius + OUT)
+            }
+            Self::Box { at, axis, half } => {
+                let mut local = Vec2::new(axis.dot(p - at), axis.perp_dot(p - at));
+                let gap = half - local.abs();
+                if gap.x < gap.y {
+                    local.x = (half.x + OUT).copysign(local.x);
+                } else {
+                    local.y = (half.y + OUT).copysign(local.y);
+                }
+                at + axis.rotate(local)
+            }
+        }
+    }
+
     fn hit(self, a: Vec2, b: Vec2) -> bool {
         match self {
             Self::Disc { at, radius } => {
@@ -90,6 +147,20 @@ fn carry(solids: &[Solid], from: Vec2, step: Vec2) -> Vec2 {
         }
     }
     from + step * lo
+}
+
+/// Where a short `step` off the path at `from` ends, moved out to the edge of
+/// a solid it would end in. `carry` cuts a step short the moment a corner
+/// comes between, and a walker would jump back onto the path.
+fn beside(solids: &[Solid], from: Vec2, step: Vec2) -> Vec2 {
+    let mut end = from + step;
+    for _ in 0..4 {
+        let Some(solid) = solids.iter().find(|s| s.hit(end, end)) else {
+            return end;
+        };
+        end = solid.edge(end);
+    }
+    carry(solids, from, step)
 }
 
 fn obstacles(replay: &Replay, fog: &FogView, camp: Vec2, a: Vec2, b: Vec2) -> Vec<Solid> {
@@ -252,11 +323,11 @@ impl Course {
             for w in path.windows(2) {
                 let len = w[0].distance(w[1]);
                 if left < len {
-                    return carry(&course.solids, w[0].lerp(w[1], left / len), offset);
+                    return beside(&course.solids, w[0].lerp(w[1], left / len), offset);
                 }
                 left -= len;
             }
-            carry(&course.solids, *path.last().unwrap(), offset)
+            beside(&course.solids, *path.last().unwrap(), offset)
         })
     }
 }
@@ -327,27 +398,81 @@ pub(super) fn sidestep(replay: &Replay, fog: &FogView, from: Vec2, step: Vec2) -
     from + step
 }
 
-/// The step to side `side` of a shared spot `at` (`spots::steps`), so nobody is sent into a rock or a plant this view shows
-/// and two sides never come to the same place.
-pub(super) fn side(replay: &Replay, fog: &FogView, at: Vec2, side: u8) -> Vec2 {
+/// The field equipment beside the road to the moss, once this view shows it.
+/// The road itself runs clear of it, so only a second walker needs to know.
+fn gear(replay: &Replay, fog: &FogView) -> Vec<Solid> {
+    iso_transect::public_transect(replay, &regions::regions(replay))
+        .filter(|t| regions::region_known(fog, t.frontier_zone))
+        .map(|t| {
+            t.decks(MARGIN)
+                .map(|(at, radius)| Solid::Disc { at, radius })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// How far down the road a pair looks for room to run side by side.
+const LOOK: f32 = 80.;
+
+/// How far the drawn walk trails the recorded one: a pair keeps in line until
+/// what it passed is this far behind.
+const TRAIL: f32 = 24.;
+
+/// The step to side `side` of a shared spot `at` (`spots::steps`), so nobody
+/// is sent into a rock or a plant this view shows and two sides never come to
+/// the same place. A pair on its way looks as far as the next place on the
+/// road, so one of them drops in behind before something narrows it.
+pub(super) fn side(
+    replay: &Replay,
+    fog: &FogView,
+    at: Vec2,
+    side: u8,
+    pair: Option<&super::spots::Pair>,
+) -> Vec2 {
     if side == 0 {
         return Vec2::ZERO;
     }
-    let solids = replay
+    let next = pair.filter(|p| p.walking).map_or(0., |p| {
+        let zones = replay.map.zones.iter().filter_map(|z| {
+            let to = Vec2::new(z.x, z.y) - at;
+            (p.way.dot(to) > 0. && p.way.perp_dot(to).abs() < 4.).then_some(p.way.dot(to))
+        });
+        zones.min_by(f32::total_cmp).unwrap_or(0.)
+    });
+    let ahead = pair.map_or(Vec2::ZERO, |p| p.way * next.min(LOOK));
+    let back = pair.map_or(Vec2::ZERO, |p| p.way * TRAIL);
+    let camp = replay
         .map
         .zones
         .iter()
         .find(|z| z.is_outpost && regions::region_known(fog, z.id))
-        .map(|z| obstacles(replay, fog, Vec2::new(z.x, z.y), at, at))
+        .map(|z| Vec2::new(z.x, z.y));
+    let mut solids = camp
+        .map(|camp| obstacles(replay, fog, camp, at - back, at + ahead))
         .unwrap_or_default();
+    if pair.is_some() {
+        solids.extend(gear(replay, fog));
+    }
     // A map can put the spot itself inside a solid. Walkers then stop beside
     // it, and only the place they step to can be checked.
     let inside = !clear(&solids, at, at);
-    super::spots::steps(usize::from(side), |step| {
-        clear(&solids, if inside { at + step } else { at }, at + step)
-    })
-    .pop()
-    .unwrap_or_default()
+    let open = |back: Vec2, ahead: Vec2| {
+        super::spots::steps(usize::from(side), pair, |step| {
+            clear(&solids, if inside { at + step } else { at }, at + step)
+                && clear(&solids, at + step - back, at + step + ahead)
+        })
+        .pop()
+        .unwrap_or_default()
+    };
+    // Where the road bends there may be no way through on one side. What they
+    // are passing then counts before what is still to come.
+    for (back, ahead) in [(back, ahead), (back, Vec2::ZERO)] {
+        let step = open(back, ahead);
+        if clear(&solids, at + step - back, at + step + ahead) {
+            return step;
+        }
+    }
+    open(Vec2::ZERO, Vec2::ZERO)
 }
 
 #[cfg(test)]
@@ -432,7 +557,9 @@ mod tests {
             let fog = FogView::default();
             let solids = obstacles(&replay, &fog, Vec2::ZERO, field, field);
             assert_eq!(solids.len(), 7, "the plant is by the spot");
-            let sides: Vec<Vec2> = (0..4).map(|n| side(&replay, &fog, field, n)).collect();
+            let sides: Vec<Vec2> = (0..4)
+                .map(|n| side(&replay, &fog, field, n, None))
+                .collect();
             for (n, step) in sides.iter().enumerate() {
                 assert!(n == 0 || clear(&solids, field + *step, field + *step));
                 assert!(
@@ -447,6 +574,236 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Two who run up to a plant part round it on the way in. Neither is
+    /// drawn in the other, and nobody jumps to the open side at the end.
+    #[test]
+    fn a_pair_running_up_to_a_plant_stays_apart_and_never_jumps() {
+        let (mut bad, mut tried) = (Vec::new(), 0);
+        for angle in 0..16 {
+            for road in [
+                Vec2::new(80., 345.),
+                Vec2::new(-300., 120.),
+                Vec2::new(250., -260.),
+            ] {
+                let out = Vec2::from_angle(angle as f32 * std::f32::consts::TAU / 16.);
+                let plant = road + out * 16.;
+                let mut replay = roundtrip(
+                    Vec2::ZERO,
+                    road,
+                    json!([{"id":1,"zone_id":102,"resource_type":"xenoflora_sample",
+                            "x":plant.x,"y":plant.y}]),
+                );
+                let fog = FogView::default();
+                let solids = obstacles(&replay, &fog, Vec2::ZERO, road, road);
+                if !clear(&solids, road * 0.7, road) {
+                    continue; // In the road itself, which then bends.
+                }
+                tried += 1;
+                replay.0.frames.clear();
+                replay.0.episode.agent_count = 2;
+                replay.0.register::<crate::agents::spots::Spots>();
+                let ticks = (road.length() / 4.) as u64;
+                for tick in 0..=ticks + 40 {
+                    let at = road * (tick as f32 / ticks as f32).min(1.);
+                    let one = AgentFrame {
+                        x: Some(at.x),
+                        y: Some(at.y),
+                        ..Default::default()
+                    };
+                    replay.0.push_frame(Frame {
+                        tick,
+                        agents: vec![one; 2],
+                        ..Default::default()
+                    });
+                }
+                let apart = |t: f32| {
+                    let shown = |k| {
+                        let p = replay.agent_position(k, t).unwrap();
+                        placed_position(&replay, &fog, k, t, p, false)
+                    };
+                    shown(1) - shown(0)
+                };
+                let from = ticks as f32 - 30.;
+                let (mut last, mut least, mut hop) = (apart(from), f32::MAX, 0f32);
+                for half in 1..=130 {
+                    let now = apart(from + half as f32 * 0.5);
+                    least = least.min(now.length());
+                    hop = hop.max(now.distance(last));
+                    last = now;
+                }
+                if least < 5. || hop > 1.2 {
+                    bad.push(format!("{road} {angle}: {least:.1} apart, moves {hop:.1}"));
+                }
+            }
+        }
+        assert!(tried > 20, "{tried}");
+        assert!(bad.is_empty(), "{} of {tried}: {bad:#?}", bad.len());
+    }
+
+    /// Whoever runs beside a teammate between the camp and the moss, either
+    /// way, keeps out of the sampler and the pylon that stand by that road.
+    #[test]
+    fn a_pair_keeps_out_of_the_equipment_beside_the_road() {
+        let mut checked = 0;
+        for angle in 0..8 {
+            let moss = Vec2::from_angle(angle as f32 * std::f32::consts::TAU / 8.) * 354.;
+            for homeward in [false, true] {
+                let mut replay = roundtrip(
+                    Vec2::ZERO,
+                    moss,
+                    json!([{"id":1,"zone_id":102,"resource_type":"xenoflora_sample",
+                            "x":moss.x,"y":moss.y}]),
+                );
+                let fog = FogView::default();
+                let decks: Vec<_> =
+                    iso_transect::public_transect(&replay, &regions::regions(&replay))
+                        .unwrap()
+                        .decks(0.)
+                        .collect();
+                let stand = crate::agents::compact_apron_position(&replay, 1, Vec2::ZERO);
+                replay.0.frames.clear();
+                replay.0.episode.agent_count = 2;
+                replay.0.register::<crate::agents::spots::Spots>();
+                for tick in 0..=100 {
+                    let along = tick as f32 / 88.;
+                    let along = if homeward { 1. - along } else { along };
+                    let at = moss * along.clamp(0., 1.);
+                    let one = AgentFrame {
+                        x: Some(at.x),
+                        y: Some(at.y),
+                        ..Default::default()
+                    };
+                    replay.0.push_frame(Frame {
+                        tick,
+                        agents: vec![one; 2],
+                        ..Default::default()
+                    });
+                }
+                for tick in 0..=100 {
+                    let t = tick as f32;
+                    let p = replay.agent_position(1, t).unwrap();
+                    let shown = placed_position(&replay, &fog, 1, t, p, false);
+                    for (deck, radius) in &decks[2..] {
+                        // Some ways from a stand cross one, alone or not.
+                        let way = stand.lerp(moss, fraction(stand, moss, *deck));
+                        if way.distance(*deck) < *radius {
+                            continue;
+                        }
+                        checked += 1;
+                        assert!(
+                            deck.distance(shown) > *radius,
+                            "{moss} homeward {homeward}: in the one at {deck} at {tick}"
+                        );
+                    }
+                }
+            }
+        }
+        assert!(checked > 2000, "{checked}");
+    }
+
+    /// Follow every two scientists who go somewhere together, once they are
+    /// clear of the station and have been in step for as long as a side takes
+    /// to ease in, through the recorded shifts in the folder `THAW_TURN_PLAYS`.
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    #[ignore = "reads recorded shifts from THAW_TURN_PLAYS"]
+    fn no_pair_in_the_recorded_shifts_touches_or_jumps() {
+        use crate::seat::{link, model, state};
+        use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+        let mut plays: Vec<_> = std::fs::read_dir(std::env::var("THAW_TURN_PLAYS").unwrap())
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.extension().is_some_and(|e| e == "jsonl"))
+            .collect();
+        plays.sort();
+        let (next, bad) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let follow = |path: &std::path::Path| {
+            let text = std::fs::read_to_string(path).unwrap();
+            let mut seat = state::SeatState::new(true);
+            let mut replay = Replay::default();
+            let mut world = model::SeatWorld::default();
+            for message in link::parse_capture(&text).unwrap() {
+                match seat.apply(message) {
+                    state::Change::NewSession => {
+                        (replay, world) = model::replay_from_hello(seat.hello.as_ref().unwrap());
+                        replay.register::<crate::fx::beats::BeatTable>();
+                        replay.register::<crate::art::presence::Cuts>();
+                        replay.register::<crate::agents::spots::Spots>();
+                    }
+                    state::Change::View(view) => {
+                        model::grow_nodes(&mut replay, &view.obs);
+                        let hello = seat.hello.as_ref().unwrap();
+                        let (frame, _) = model::frames_from_view(
+                            &replay, &mut world, hello, view.tick, &view.obs,
+                        );
+                        replay.push_frame(frame);
+                    }
+                    _ => {}
+                }
+            }
+            let fog = FogView::default();
+            let count = replay.episode.agent_count;
+            let camp = replay.map.zones.iter().find(|z| z.is_outpost).unwrap();
+            let camp = Vec2::new(camp.x, camp.y);
+            let end = replay.frames.last().map_or(0, |f| f.tick) * 2;
+            for (a, b) in (0..count).flat_map(|a| (a + 1..count).map(move |b| (a, b))) {
+                let mut last: Option<Vec2> = None;
+                let mut since = None;
+                let (mut together, mut least, mut hop) = (0, (f32::MAX, 0.), (0f32, 0.));
+                for half in 0..=end {
+                    let t = half as f32 * 0.5;
+                    let at = |k| replay.agent_position(k, t);
+                    let far = at(a).is_some_and(|p| p.distance(camp) > 100.);
+                    let table = replay.table::<crate::agents::spots::Spots>().unwrap();
+                    let paired = |k| table.at(k, t as u64).is_some_and(|s| s.pair.is_some());
+                    let going = far
+                        && paired(a)
+                        && paired(b)
+                        && crate::agents::on_one_spot(&replay, a, b, t);
+                    since = since.filter(|_| going).or(going.then_some(t));
+                    if since.is_none_or(|s| t < s + 20.) {
+                        last = None;
+                        continue;
+                    }
+                    let shown = |k| placed_position(&replay, &fog, k, t, at(k).unwrap(), false);
+                    let now = shown(b) - shown(a);
+                    together += 1;
+                    if now.length() < least.0 {
+                        least = (now.length(), t);
+                    }
+                    if let Some(last) = last
+                        && now.distance(last) > hop.0
+                    {
+                        hop = (now.distance(last), t);
+                    }
+                    last = Some(now);
+                }
+                if together > 0 {
+                    println!(
+                        "PAIR {} {a}+{b}: {together} half ticks, closest {:.1} at {}, moves {:.2} at {}",
+                        path.file_stem().unwrap().to_string_lossy(),
+                        least.0,
+                        least.1,
+                        hop.0,
+                        hop.1
+                    );
+                    // Two units in half a tick is walking pace.
+                    bad.fetch_add(usize::from(least.0 < 4.5 || hop.0 > 2.0), Relaxed);
+                }
+            }
+        };
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    while let Some(path) = plays.get(next.fetch_add(1, Relaxed)) {
+                        follow(path);
+                    }
+                });
+            }
+        });
+        assert_eq!(bad.into_inner(), 0);
     }
 
     /// Kepler used to run through Margulis, who waits where the path round

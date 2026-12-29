@@ -12,6 +12,7 @@ use std::any::Any;
 use std::borrow::Cow;
 
 use bevy::camera::visibility::VisibilityRange;
+use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
 
 use super::iso_world::{IsoAgent, IsoFauna};
@@ -230,6 +231,15 @@ fn range(solid: f32) -> VisibilityRange {
     }
 }
 
+/// A part whose shadow this module took away until its body is there.
+#[derive(Component)]
+pub(super) struct Faint;
+
+type Drawn = (
+    Option<&'static VisibilityRange>,
+    Has<Faint>,
+    Has<NotShadowCaster>,
+);
 type Bodies = Or<(With<IsoAgent>, With<IsoFauna>)>;
 
 /// Fade every mesh a suit or an animal is made of, cargo and rings
@@ -238,13 +248,24 @@ pub(super) fn fade_suits(
     mut commands: Commands,
     suits: Query<(Entity, &Solid), Bodies>,
     children: Query<&Children>,
-    meshes: Query<Option<&VisibilityRange>, With<Mesh3d>>,
+    meshes: Query<Drawn, With<Mesh3d>>,
 ) {
     for (suit, solid) in &suits {
         let range = range(solid.0);
+        // The shadow map can not thin a shadow out, so it comes and goes
+        // halfway through the fade.
+        let casts = solid.0 >= 0.5;
         for part in children.iter_descendants(suit) {
-            if meshes.get(part).is_ok_and(|now| now != Some(&range)) {
+            let Ok((now, faint, dark)) = meshes.get(part) else {
+                continue;
+            };
+            if now != Some(&range) {
                 commands.entity(part).insert(range.clone());
+            }
+            if casts && faint {
+                commands.entity(part).remove::<(Faint, NotShadowCaster)>();
+            } else if !casts && !dark {
+                commands.entity(part).insert((Faint, NotShadowCaster));
             }
         }
     }
@@ -340,6 +361,35 @@ mod tests {
             assert!((now - last).abs() < 0.02, "at {t}");
             assert!(t < 116.0 || now > 0.9, "blinks at {t}");
             last = now;
+        }
+    }
+
+    /// An animal's shadow used to lie there before its body came.
+    #[test]
+    fn a_shadow_comes_with_its_body() {
+        let mut app = App::new();
+        app.add_systems(Update, fade_suits);
+        let animal = app.world_mut().spawn(IsoFauna::for_test(0)).id();
+        let part = |app: &mut App, own: bool| {
+            let mut e = app.world_mut().spawn((Mesh3d::default(), ChildOf(animal)));
+            if own {
+                e.insert(NotShadowCaster);
+            }
+            e.id()
+        };
+        let (body, glass) = (part(&mut app, false), part(&mut app, true));
+        for (solid, casts) in [
+            (0.0, false),
+            (0.4, false),
+            (0.6, true),
+            (1.0, true),
+            (0.2, false),
+        ] {
+            app.world_mut().entity_mut(animal).insert(Solid(solid));
+            app.update();
+            let dark = |e: Entity| app.world().entity(e).contains::<NotShadowCaster>();
+            assert_eq!(!dark(body), casts, "at {solid}");
+            assert!(dark(glass), "a part that never casts stays so");
         }
     }
 

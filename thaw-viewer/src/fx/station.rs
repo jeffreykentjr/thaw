@@ -76,24 +76,68 @@ impl StationAnchors {
 
 /// How bright the station windows are relative to their authored glow,
 /// written by the Process beat (1 at rest); how far they flush red for a
-/// hit on the station (0 at rest); and the power gain (1 with power, .15
-/// once the station goes dark).
+/// hit on the station (0 at rest); the gain with the heat down
+/// (`COLD_GAIN`, 1 with heat); and the power, 1 with it and 0 without.
 #[derive(Resource)]
-pub struct WindowBoost(pub f32, pub f32, pub f32);
+pub struct WindowBoost(pub f32, pub f32, pub f32, pub f32);
 
 impl Default for WindowBoost {
     fn default() -> Self {
-        WindowBoost(1.0, 0.0, 1.0)
+        WindowBoost(1.0, 0.0, 1.0, 1.0)
     }
 }
 
-/// The window material, the emissive it had before the boost and the
-/// emissive this module last wrote.
+/// What a window shows: the paint of its panes and doors, and their glow.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Panes {
+    paint: LinearRgba,
+    glow: LinearRgba,
+}
+
+impl Panes {
+    fn of(material: &StandardMaterial) -> Self {
+        Panes {
+            paint: material.base_color.to_linear(),
+            glow: material.emissive,
+        }
+    }
+
+    /// Lit as `boost` says. Without power the panes are black, with a faint
+    /// steady red over them from the emergency lights inside.
+    fn lit(self, boost: &WindowBoost) -> Self {
+        const PAINT: Vec3 = Vec3::splat(0.001);
+        const GLOW: Vec3 = Vec3::new(0.16, 0.008, 0.004);
+        let to = |a: LinearRgba, dark: Vec3| {
+            LinearRgba::from_vec3(dark.lerp(a.to_vec3(), boost.3)).with_alpha(a.alpha)
+        };
+        // With power the authored values pass through untouched.
+        if boost.3 >= 1.0 {
+            return Panes {
+                glow: boosted(self.glow, boost),
+                ..self
+            };
+        }
+        // Nothing is processed without power, so no work brightens a flicker.
+        let idle = WindowBoost(1.0, boost.1, boost.2, boost.3);
+        Panes {
+            paint: to(self.paint, PAINT),
+            glow: to(boosted(self.glow, &idle), GLOW),
+        }
+    }
+
+    fn write(self, material: &mut StandardMaterial) {
+        material.base_color = self.paint.into();
+        material.emissive = self.glow;
+    }
+}
+
+/// The window material, the panes it had before the boost and those this
+/// module last wrote.
 #[derive(Resource, Default)]
 pub(super) struct WindowMaterial {
     handle: Option<Handle<StandardMaterial>>,
-    base: LinearRgba,
-    written: LinearRgba,
+    base: Panes,
+    written: Panes,
 }
 
 /// Each optional window has a private asset before effects write its glow.
@@ -102,8 +146,8 @@ pub(super) struct WindowMaterial {
 pub(super) struct OwnedWindow {
     source: Handle<StandardMaterial>,
     private: Handle<StandardMaterial>,
-    base: LinearRgba,
-    written: LinearRgba,
+    base: Panes,
+    written: Panes,
 }
 
 #[allow(clippy::type_complexity)]
@@ -150,14 +194,14 @@ pub(super) fn isolate_windows(
         let source = if let Some(owned) = owned.filter(|owned| material.0 == owned.private) {
             // A foreign instance acquired our private handle. Fork again,
             // retaining the authored base instead of multiplying a prior pulse.
-            if clone.emissive == owned.written {
-                clone.emissive = owned.base;
+            if Panes::of(&clone) == owned.written {
+                owned.base.write(&mut clone);
             }
             owned.source.clone()
         } else {
             material.0.clone()
         };
-        let base = clone.emissive;
+        let base = Panes::of(&clone);
         let private = materials.add(clone);
         material.0 = private.clone();
         commands.entity(entity).insert(OwnedWindow {
@@ -415,8 +459,8 @@ pub(super) fn process_puffs(
     }
 }
 
-/// Scale the window material's glow by the Process beat's boost. The look
-/// may rewrite the emissive (at load or on a look change); a value this
+/// Light the window material for the Process beat, the heat and the power.
+/// The look may rewrite it (at load or on a look change); a value this
 /// module did not write becomes the new base.
 #[allow(clippy::type_complexity)]
 pub(super) fn boost_windows(
@@ -442,15 +486,15 @@ pub(super) fn boost_windows(
             if !layout.owns(entity) || material.0 != owned.private {
                 continue;
             }
-            let Some(current) = materials.get(&material.0).map(|m| m.emissive) else {
+            let Some(current) = materials.get(&material.0).map(Panes::of) else {
                 continue;
             };
             if current != owned.written {
                 owned.base = current;
             }
-            let want = boosted(owned.base, &boost);
+            let want = owned.base.lit(&boost);
             if want != current {
-                materials.get_mut(&material.0).unwrap().emissive = want;
+                want.write(&mut materials.get_mut(&material.0).unwrap());
             }
             owned.written = want;
         }
@@ -465,17 +509,17 @@ pub(super) fn boost_windows(
     let Some(handle) = state.handle.clone() else {
         return;
     };
-    let Some(current) = materials.get(&handle).map(|m| m.emissive) else {
+    let Some(current) = materials.get(&handle).map(Panes::of) else {
         return;
     };
     if current != state.written {
         state.base = current;
     }
-    let want = boosted(state.base, &boost);
+    let want = state.base.lit(&boost);
     if want != current
         && let Some(mut m) = materials.get_mut(&handle)
     {
-        m.emissive = want;
+        want.write(&mut m);
     }
     state.written = want;
 }
@@ -583,7 +627,7 @@ mod tests {
             Visibility::Inherited,
         ));
         app.init_resource::<WindowMaterial>()
-            .insert_resource(WindowBoost(3.0, 0.0, 1.0))
+            .insert_resource(WindowBoost(3.0, 0.0, 1.0, 1.0))
             .add_systems(
                 Update,
                 (isolate_windows, boost_windows)
@@ -601,7 +645,7 @@ mod tests {
         let assets = app.world().resource::<Assets<StandardMaterial>>();
         assert_eq!(
             assets.get(&private).unwrap().emissive,
-            boosted(base, &WindowBoost(3.0, 0.0, 1.0))
+            boosted(base, &WindowBoost(3.0, 0.0, 1.0, 1.0))
         );
         assert_eq!(assets.get(&source).unwrap().emissive, base);
         assert_eq!(
@@ -642,7 +686,7 @@ mod tests {
         assert_eq!(assets.get(&private).unwrap().emissive, prior);
         assert_eq!(
             assets.get(&fork).unwrap().emissive,
-            boosted(base, &WindowBoost(1.5, 0.0, 1.0))
+            boosted(base, &WindowBoost(1.5, 0.0, 1.0, 1.0))
         );
         assert_eq!(
             app.world()
@@ -689,7 +733,7 @@ mod tests {
         let mut app = App::new();
         app.init_resource::<Assets<StandardMaterial>>()
             .init_resource::<WindowMaterial>()
-            .insert_resource(WindowBoost(2.0, 0.0, 1.0))
+            .insert_resource(WindowBoost(2.0, 0.0, 1.0, 1.0))
             .insert_resource(ReplayRes(
                 crate::replay::Replay::from_json(crate::replay::SAMPLE_REPLAY).unwrap(),
             ));
@@ -713,7 +757,7 @@ mod tests {
                 .get(&handle)
                 .unwrap()
                 .emissive,
-            boosted(base, &WindowBoost(2.0, 0.0, 1.0))
+            boosted(base, &WindowBoost(2.0, 0.0, 1.0, 1.0))
         );
     }
 
@@ -780,12 +824,12 @@ pub(super) fn station_threat(
     mut buffer: ResMut<FxBuffer>,
 ) {
     windows.1 = 0.0;
-    windows.2 = power_gain(&replay, pb.tick)
-        * if thermal_up(&replay, seat_frames.as_deref(), pb.tick) {
-            1.0
-        } else {
-            COLD_GAIN
-        };
+    windows.2 = if thermal_up(&replay, seat_frames.as_deref(), pb.tick) {
+        1.0
+    } else {
+        COLD_GAIN
+    };
+    windows.3 = power_gain(&replay, pb.tick);
     let (known, _) = station_state(&replay, &fog, pb.tick);
     let Some(outpost) = replay.map.zones.iter().find(|z| z.is_outpost) else {
         return;
@@ -840,7 +884,9 @@ const RIM_FLASH: f32 = 0.2;
 /// station goes dark, with a 400 ms two-step flicker at each change. Power
 /// is public station state, and only past frames count.
 pub fn power_gain(replay: &ReplayRes, tick: f32) -> f32 {
-    const DARK: f32 = 0.15;
+    const DARK: f32 = 0.0;
+    // Relit for a moment as it fails, which is not power back (`Panes::lit`).
+    const FAILING: f32 = 0.95;
     const FLICKER_S: f32 = 0.4;
     if replay.frames.is_empty() {
         return 1.0;
@@ -863,7 +909,7 @@ pub fn power_gain(replay: &ReplayRes, tick: f32) -> f32 {
         return settled;
     }
     // Two steps: the new level, back to the old one, then the new level.
-    let old = if now { DARK } else { 1.0 };
+    let old = if now { DARK } else { FAILING };
     let step = (since / (FLICKER_S / 4.0)) as u32;
     if step == 1 { old } else { settled }
 }
@@ -1047,16 +1093,12 @@ mod depth_tests {
             handle: Some(window.clone()),
             ..default()
         })
-        .insert_resource(WindowBoost(2.0, 0.0, 0.15))
+        .insert_resource(WindowBoost(2.0, 0.0, 1.0, 0.0))
         .add_systems(Update, boost_windows.after(prepare_window_depth));
         app.update();
-        let base = originals[0].emissive;
-        expected_window.emissive = LinearRgba::new(
-            base.red * 2.0 * 0.15,
-            base.green * 1.5 * 0.15,
-            base.blue * 0.15,
-            base.alpha,
-        );
+        Panes::of(&originals[0])
+            .lit(&WindowBoost(2.0, 0.0, 1.0, 0.0))
+            .write(&mut expected_window);
         assert_eq!(
             format!(
                 "{:?}",
@@ -1086,6 +1128,56 @@ mod power_tests {
     use super::*;
     use crate::replay::{Frame, Replay};
 
+    /// The panes are painted amber, so they looked lit in a blackout.
+    #[test]
+    fn a_blackout_blackens_the_panes_and_power_brings_them_back() {
+        let mut app = App::new();
+        app.init_resource::<Assets<StandardMaterial>>()
+            .init_resource::<WindowBoost>()
+            .init_resource::<WindowMaterial>()
+            .insert_resource(ReplayRes(Replay::default()))
+            .add_systems(Update, boost_windows);
+        let authored = StandardMaterial {
+            base_color: LinearRgba::rgb(1.0, 0.58, 0.16).into(),
+            emissive: LinearRgba::rgb(2.68, 1.55, 0.51),
+            ..default()
+        };
+        let lit = Panes::of(&authored);
+        let handle = app
+            .world_mut()
+            .resource_mut::<Assets<StandardMaterial>>()
+            .add(authored);
+        app.world_mut().spawn((
+            GltfMaterialName(WINDOWS.into()),
+            MeshMaterial3d(handle.clone()),
+        ));
+        let mut shown = |pulse: f32, hit: f32, heat: f32, power: f32| {
+            app.insert_resource(WindowBoost(pulse, hit, heat, power));
+            app.update();
+            Panes::of(
+                app.world()
+                    .resource::<Assets<StandardMaterial>>()
+                    .get(&handle)
+                    .unwrap(),
+            )
+        };
+        assert_eq!(shown(1.0, 0.0, 1.0, 1.0), lit);
+        let dark = shown(1.0, 0.0, 1.0, 0.0);
+        assert!(dark.paint.to_vec3().max_element() < 0.01, "{dark:?}");
+        assert!(dark.glow.red > 0.05 && dark.glow.red < 0.3, "{dark:?}");
+        assert!(dark.glow.green < dark.glow.red * 0.1, "red, {dark:?}");
+        // Work, a hit or the cold does not change the emergency light.
+        assert_eq!(shown(3.0, 1.0, COLD_GAIN, 0.0), dark);
+        // Relit as it fails, no window is brighter than an ordinary lit one.
+        let failing = shown(3.0, 0.0, 1.0, 0.95).glow.to_vec3();
+        assert!(failing.cmple(lit.glow.to_vec3()).all(), "{failing}");
+        assert_eq!(shown(1.0, 0.0, 1.0, 1.0), lit, "power is back");
+        // A cold station with power is dim, and still amber.
+        let cold = shown(1.0, 0.0, COLD_GAIN, 1.0);
+        assert_eq!(cold.paint, lit.paint);
+        assert!(cold.glow.green > cold.glow.red * 0.5);
+    }
+
     #[test]
     fn windows_go_dark_with_a_flicker_and_come_back() {
         let mut replay = Replay::default();
@@ -1105,10 +1197,10 @@ mod power_tests {
         let replay = ReplayRes(replay);
         assert_eq!(power_gain(&replay, 100.0), 1.0);
         // Dark at once, back up for the second step, then dark.
-        assert_eq!(power_gain(&replay, 242.5), 0.15);
-        assert_eq!(power_gain(&replay, 247.5), 1.0);
-        assert_eq!(power_gain(&replay, 257.5), 0.15);
-        assert_eq!(power_gain(&replay, 400.0), 0.15);
+        assert_eq!(power_gain(&replay, 242.5), 0.0);
+        assert_eq!(power_gain(&replay, 247.5), 0.95);
+        assert_eq!(power_gain(&replay, 257.5), 0.0);
+        assert_eq!(power_gain(&replay, 400.0), 0.0);
         assert_eq!(power_gain(&replay, 800.0), 1.0);
     }
 }

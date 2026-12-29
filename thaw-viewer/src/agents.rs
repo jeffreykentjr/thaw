@@ -52,18 +52,23 @@ pub(crate) fn apron_position(replay: &Replay, agent: usize, p: Vec2) -> Vec2 {
     compact_apron_position(replay, agent, p)
 }
 
+/// Scientist `agent`'s stand, from the camp's center.
+fn stand_offset(agent: usize) -> Vec2 {
+    match agent % STANDS {
+        0 => Vec2::new(-18.0, 18.0),
+        1 => Vec2::new(-45.0, 8.0),
+        2 => Vec2::new(-18.0, -18.0),
+        _ => Vec2::new(18.0, -18.0),
+    }
+}
+
 pub(crate) fn compact_apron_position(replay: &Replay, agent: usize, p: Vec2) -> Vec2 {
     let Some(outpost) = replay.map.zones.iter().find(|zone| zone.is_outpost) else {
         return p;
     };
     let center = Vec2::new(outpost.x, outpost.y);
     let blend = apron_weight(p, center);
-    let offset = match agent % STANDS {
-        0 => Vec2::new(-18.0, 18.0),
-        1 => Vec2::new(-45.0, 8.0),
-        2 => Vec2::new(-18.0, -18.0),
-        _ => Vec2::new(18.0, -18.0),
-    };
+    let offset = stand_offset(agent);
     let q = p + offset * blend;
     // Walking between an apron spot and a road, keep the suit outside the
     // hab (the station GLB's dome and drum sit inside HAB_CLEARANCE).
@@ -520,12 +525,14 @@ fn eased_spread(replay: &Replay, fog: &FogView, agent: usize, tick: f32, body: V
         let t = (1.0 - body.distance(at) / APPROACH).clamp(0.0, 1.0);
         t * t * (3.0 - 2.0 * t)
     };
-    let mut known: Vec<(Vec2, u8, Vec2)> = Vec::new();
-    let mut side_step = |at: Vec2, side: u8| {
-        let found = known.iter().find(|(p, s, _)| *p == at && *s == side);
-        found.map(|(_, _, step)| *step).unwrap_or_else(|| {
-            let step = walk::side(replay, fog, at, side);
-            known.push((at, side, step));
+    let mut known: Vec<(Vec2, u8, Option<spots::Pair>, Vec2)> = Vec::new();
+    let mut side_step = |at: Vec2, side: u8, pair: Option<spots::Pair>| {
+        let found = known
+            .iter()
+            .find(|(p, s, t, _)| *p == at && *s == side && *t == pair);
+        found.map(|(_, _, _, step)| *step).unwrap_or_else(|| {
+            let step = walk::side(replay, fog, at, side, pair.as_ref());
+            known.push((at, side, pair, step));
             step
         })
     };
@@ -552,7 +559,10 @@ fn eased_spread(replay: &Replay, fog: &FogView, agent: usize, tick: f32, body: V
             return if hidden && !shown {
                 Vec2::ZERO
             } else {
-                side_step(mine.at, mine.side)
+                {
+                    let here = replay.agent_position(agent, t as f32).unwrap_or(mine.at);
+                    side_step(here, mine.side, mine.pair)
+                }
             };
         }
         // On the way to, or from, a spot where others stand: its next side.
@@ -569,11 +579,13 @@ fn eased_spread(replay: &Replay, fog: &FogView, agent: usize, tick: f32, body: V
                         .filter(|(k, s)| seen(*k) && s.at.distance(spot.at) < spots::SHARED)
                         .map(|(_, s)| s.side),
                 );
-                side_step(spot.at, side) * near(spot.at)
+                side_step(spot.at, side, None) * near(spot.at)
             })
     };
     let mut sum = Vec2::ZERO;
     let mut weight = 0.0;
+    let mut round = Vec::new();
+    let pair_at = |t: u64| table.at(agent, t).and_then(|s| s.pair);
     let mut last: Option<(u64, Vec2)> = None;
     for k in 0..=SPREAD_EASE_SAMPLES {
         let t = tick - k as f32 * SPREAD_EASE_TICKS / SPREAD_EASE_SAMPLES as f32;
@@ -589,8 +601,15 @@ fn eased_spread(replay: &Replay, fog: &FogView, agent: usize, tick: f32, body: V
         let w = (SPREAD_EASE_SAMPLES + 1 - k) as f32;
         sum += step * w;
         weight += w;
+        if let Some(pair) = pair_at(at).filter(|_| step != Vec2::ZERO) {
+            round.push((pair.across, step, w));
+        }
     }
-    sum / weight
+    let samples = |list: &[(Vec2, Vec2, f32)]| list.iter().map(|s| s.2).sum::<f32>();
+    match pair_at(tick.max(0.0) as u64) {
+        Some(pair) if samples(&round) >= weight => pair.round(&round),
+        _ => sum / weight,
+    }
 }
 
 /// Whether `a` and `b` are recorded on the same spot at `tick`.
@@ -1655,6 +1674,67 @@ mod tests {
         let visible = placed_position(&replay, &focused, 1, tick, p, false);
         assert_eq!(visible, crowded);
         assert_ne!(visible, private);
+    }
+
+    /// Two who run together stay side by side: across their way on every
+    /// straight, and round each corner without a hop or a touch.
+    #[test]
+    fn a_pair_runs_side_by_side_and_swings_round_with_its_way() {
+        for lead in [Vec2::X, Vec2::Y, Vec2::new(1.0, 1.0), Vec2::new(0.23, 1.0)] {
+            let lead = lead.normalize();
+            // Along, square to the left, back the way it came, then a stop.
+            let way = |tick: u64| match tick {
+                0..=99 => lead,
+                100..=199 => lead.perp(),
+                200..=299 => -lead.perp(),
+                _ => Vec2::ZERO,
+            };
+            let mut r = Replay::default();
+            r.episode.agent_count = 2;
+            r.episode.tick_rate = Some(60.0);
+            r.register::<spots::Spots>();
+            let mut at = Vec2::ZERO;
+            for tick in 0..=340u64 {
+                r.push_frame(crate::replay::Frame {
+                    tick,
+                    agents: vec![
+                        crate::replay::AgentFrame {
+                            x: Some(at.x),
+                            y: Some(at.y),
+                            ..default()
+                        };
+                        2
+                    ],
+                    ..default()
+                });
+                at += way(tick) * 4.0;
+            }
+            let fog = FogView::default();
+            let apart = |t: f32| {
+                let shown =
+                    |k| placed_position(&r, &fog, k, t, r.agent_position(k, t).unwrap(), false);
+                shown(1) - shown(0)
+            };
+            let mut last = apart(20.0);
+            for half in 41..=680 {
+                let t = half as f32 * 0.5;
+                let now = apart(t);
+                assert!(now.length() > 5.5, "{lead} at {t}: touching, {now}");
+                assert!(
+                    now.distance(last) < 0.6,
+                    "{lead} at {t}: hops {}",
+                    now.distance(last)
+                );
+                last = now;
+                let settled = [60..=99, 160..=199, 260..=299]
+                    .iter()
+                    .any(|run| run.contains(&(t as u64)));
+                if settled {
+                    let ahead = now.normalize().dot(way(t as u64)).abs();
+                    assert!(ahead < 0.15, "{lead} at {t}: one is in front, {ahead}");
+                }
+            }
+        }
     }
 
     /// The first on a spot used to slide aside for each newcomer.
