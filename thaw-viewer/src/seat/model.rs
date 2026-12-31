@@ -2842,6 +2842,38 @@ mod tests {
     /// reads the seat frames' fog, not one derived from true frames.
     #[test]
     fn the_seat_eye_reads_only_the_seats_own_frames_up_to_the_playhead() {
+        check_seat_eye_history();
+    }
+
+    #[test]
+    fn isometric_seat_eye_ignores_nodes_discovered_after_the_playhead() {
+        // The palette is process-global. Exercise both eyes independently
+        // of the order in which the other rendering tests ran.
+        const CHILD: &str = "THAW_ISOMETRIC_SEAT_EYE";
+        if std::env::var_os(CHILD).is_none() {
+            let result = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    std::thread::current().name().unwrap(),
+                    "--nocapture",
+                ])
+                .env(CHILD, "1")
+                .output()
+                .unwrap();
+            assert!(
+                result.status.success()
+                    && String::from_utf8_lossy(&result.stdout).contains("1 passed"),
+                "{}\n{}",
+                String::from_utf8_lossy(&result.stdout),
+                String::from_utf8_lossy(&result.stderr)
+            );
+            return;
+        }
+        crate::palette::set_isometric(true);
+        check_seat_eye_history();
+    }
+
+    fn check_seat_eye_history() {
         use crate::ego::{EyeMemo, FogHistory, eye_pose};
         use crate::replay::ReplayRes;
         let (hello, views) = hello_and_views(&fixtures::session());

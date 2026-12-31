@@ -275,6 +275,10 @@ jobs:
 
       - name: Run tests
         if: matrix.target == 'native'
+        # With few cores, one loader thread starts each model load inside the
+        # last, and the unoptimized frames overflow the default 2 MB stack.
+        env:
+          RUST_MIN_STACK: "16777216"
         run: cargo test --features expedition
 
       - name: Check the wasm build
@@ -527,6 +531,9 @@ jobs:
             tools/viewer/test_procedural_surfaces.py \
             tools/viewer/test_colony_support.py \
             tools/viewer/test_scientist_equipment.py \
+            tools/viewer/test_fit_suit_rig.py \
+            tools/viewer/test_body_check.py \
+            tools/viewer/test_scenery_maps.py \
             tools/viewer/test_motion_metrics.py \
             tools/viewer/test_capture_pixels.py \
             tools/viewer/test_review_bundle.py \

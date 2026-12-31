@@ -117,7 +117,7 @@ pub struct TerrainParams {
     /// cool rather than olive.
     pub rock_shadow: Vec4,
     /// Snow drift flutes: normal tilt (x) and wavelength in meters (y) of
-    /// long waves running down the slope, or across the wind on flats, so a
+    /// long waves running with the prevailing wind, so a
     /// share of open snow turns away from the sun into its cerulean shadow. How
     /// far sunlit snow takes a cool white in place of the key's color (z),
     /// and how much broader a trail is drawn from the overview, in meters
@@ -341,8 +341,7 @@ impl TerrainParams {
         }
         if super::basin::matches(map) {
             // Open snow fills this view, and the warm key turns it cream.
-            // The flutes turn with the slope, so across this map they
-            // close into rings like a fingerprint.
+            // Keep the broad basin floor smooth and its tracks legible.
             look.drift = Vec4::new(0.0, look.drift.y, 0.95, 1.6);
         }
         look

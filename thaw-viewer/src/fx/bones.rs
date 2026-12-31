@@ -13,6 +13,7 @@ use bevy::prelude::*;
 use crate::art::iso_world::IsoAgent;
 
 use super::beats::BeatKind;
+use super::clearance::{SuitBody, clear_suit};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bone {
@@ -117,6 +118,12 @@ pub struct CargoRest {
     pub slot: usize,
     pub rest: Transform,
 }
+
+/// The way from a cargo part's mount to the front of its crate, which rests
+/// against the pack. A new piece grows out from there, rather than in the
+/// air behind the pack.
+#[derive(Component, Clone, Copy, Debug)]
+pub struct CargoSeat(pub Vec3);
 
 /// A bar of the rack the canisters sit in, on scientist `agent`'s chest.
 #[derive(Component, Clone, Copy, Debug)]
@@ -395,7 +402,7 @@ pub(super) fn rotation_of(m: &Affine3A) -> Quat {
 
 /// Turn the bone whose frame in the root is `m` by `turn` (a rotation in
 /// the root's frame about the bone's own origin): its new local rotation.
-fn turned(local: Quat, m: &Affine3A, turn: Quat) -> Quat {
+pub(super) fn turned(local: Quat, m: &Affine3A, turn: Quat) -> Quat {
     let parent = rotation_of(m) * local.inverse();
     (parent.inverse() * turn * parent * local).normalize()
 }
@@ -416,6 +423,7 @@ pub(super) fn reach_arms(
     mut transforms: Query<&mut Transform>,
     tagged: Query<(Entity, &BeatBone)>,
     cargo: Query<(Entity, &CargoRest)>,
+    bodies: Query<&SuitBody>,
 ) {
     if reaches.0.iter().all(Option::is_none) {
         return;
@@ -465,6 +473,7 @@ pub(super) fn reach_arms(
             .collect();
         let middle = shoulders.iter().copied().sum::<Vec3>() / shoulders.len() as f32;
         let both = !matches!(reach.kind, BeatKind::Process);
+        let body = bodies.get(root).ok();
         let mut right_wrist = None;
         for (i, chain) in chains.iter().enumerate() {
             if i > 0 && !both {
@@ -486,6 +495,11 @@ pub(super) fn reach_arms(
                 Vec3::ZERO
             };
             let hold = target + raised + if both { side } else { Vec3::ZERO };
+            // The glove goes to the work, and the wrist stops short of it.
+            let hold = body.map_or(hold, |body| {
+                let grip = body.grip().min((hold - s).length() * 0.5);
+                hold - (hold - s).normalize_or_zero() * grip
+            });
             let goal = w.lerp(hold, reach.weight);
             let (first, second) = two_bone(s, e, w, goal);
             let upper_local = transforms
@@ -512,8 +526,11 @@ pub(super) fn reach_arms(
                     .map(|(_, m)| Vec3::from(m.translation));
             }
         }
-        // The carried cargo slides toward the right hand in the chest's
-        // frame and back to its mount; it is handed over at the impact.
+        if let Some(body) = body {
+            clear_suit(body, &parents, &mut transforms, &roots);
+        }
+        // The carried cargo goes round the suit's side to the right hand, in
+        // the chest's frame; it is handed over at the impact.
         let (Some(hand), Some((slot, weight))) = (right_wrist, reach.cargo) else {
             continue;
         };
@@ -538,9 +555,10 @@ pub(super) fn reach_arms(
             .map(|(_, rest)| chest.transform_point3(rest.translation))
             .sum::<Vec3>()
             / parts.len() as f32;
-        let shift = chest
-            .inverse()
-            .transform_vector3((hand - centroid) * weight);
+        let place = body
+            .and_then(|body| body.carry(centroid, weight, &parents, &transforms, &roots))
+            .unwrap_or(centroid.lerp(hand, weight));
+        let shift = chest.inverse().transform_vector3(place - centroid);
         for (entity, rest) in parts {
             if let Ok(mut t) = transforms.get_mut(entity) {
                 t.translation = rest.translation + shift;
@@ -550,11 +568,12 @@ pub(super) fn reach_arms(
 }
 
 /// Grow each new piece of cargo into its place on the pack
-/// (`motion_plan::loaded`), and widen the rack with the first it holds.
+/// (`motion_plan::loaded`), and widen the rack with the first it holds. The
+/// rack widens inside the pack and comes out once it is as wide as the lid.
 pub(super) fn load_cargo(
     replay: Res<crate::replay::ReplayRes>,
     pb: Res<crate::playback::Playback>,
-    mut cargo: Query<(&CargoRest, &mut Transform), Without<RackRest>>,
+    mut cargo: Query<(&CargoRest, Option<&CargoSeat>, &mut Transform), Without<RackRest>>,
     mut racks: Query<(&RackRest, &mut Transform), Without<CargoRest>>,
 ) {
     use crate::art::motion_plan::{loaded, shown_cargo};
@@ -570,20 +589,40 @@ pub(super) fn load_cargo(
             (load, rack.unwrap_or(1.0))
         })
         .collect();
-    for (mount, mut t) in &mut cargo {
+    for (mount, seat, mut t) in &mut cargo {
         let size = packs.get(mount.agent).map_or(1.0, |p| p.0[mount.slot]);
         if t.scale != mount.rest.scale * size {
             t.scale = mount.rest.scale * size;
         }
+        if size < 1.0 {
+            t.translation += seat.map_or(Vec3::ZERO, |seat| seat.0 * (1.0 - size));
+        }
     }
     for (rack, mut t) in &mut racks {
         let width = packs.get(rack.agent).map_or(1.0, |p| p.1);
-        let scale = rack.rest.scale * Vec3::new(width, 1.0, 1.0);
-        if t.scale != scale {
-            t.scale = scale;
+        let place = rack_at(&rack.rest, width);
+        if *t != place {
+            *t = place;
         }
     }
 }
+
+/// Where a rack bar is while its load has grown to `width`, 0 to 1.
+pub(super) fn rack_at(rest: &Transform, width: f32) -> Transform {
+    let inside = 1.0 - ((width - 0.7) / 0.3).clamp(0.0, 1.0);
+    // To the height of the chest joint, where the pack and chest are thickest.
+    let up = rest.rotation * Vec3::Y;
+    let level = -up * up.dot(rest.translation);
+    let into = level + rest.rotation * Vec3::Z * rest.scale.z * RACK_IN;
+    Transform {
+        translation: rest.translation + into * inside,
+        rotation: rest.rotation,
+        scale: rest.scale * Vec3::new(width, 1.0, 1.0),
+    }
+}
+
+/// How far forward into the suit an empty rack waits, in depths of its bars.
+const RACK_IN: f32 = 1.35;
 
 /// Put every cargo part back on its chest mount, turned as mounted, before
 /// the reach moves any or the sway tips it: each frame starts from rest.

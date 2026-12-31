@@ -27,9 +27,12 @@ pub mod ambient;
 pub mod atlas;
 pub mod beats;
 pub mod bones;
+mod clearance;
 pub mod contact;
 pub mod decals;
+pub mod footing;
 pub mod particles;
+mod paws;
 pub mod physics;
 pub mod readability;
 pub mod shake;
@@ -213,6 +216,11 @@ pub fn plume_color(offset: Vec3, sun: Vec3) -> LinearRgba {
 
 pub struct FxPlugin;
 
+/// Leaves the fixture's suits in their clips' own poses.
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[derive(Resource)]
+pub(crate) struct ClipsOnly;
+
 /// CPU fixture uses the production pose systems without render emitters.
 #[cfg(all(test, not(target_arch = "wasm32")))]
 pub(crate) fn add_pose_fixture_systems(app: &mut App) {
@@ -234,6 +242,7 @@ pub(crate) fn add_pose_fixture_systems(app: &mut App) {
                 station::find_anchors,
                 readability::scale_actors,
                 bones::tag_bones,
+                clearance::find_bodies,
                 beats::play_beats,
                 bones::idle_poses,
             )
@@ -241,12 +250,23 @@ pub(crate) fn add_pose_fixture_systems(app: &mut App) {
                 .after(iso_world::update_world)
                 .after(iso_world::update_rig_animations),
         )
+        .add_systems(Update, footing::find_legs.after(iso_world::update_world))
+        .add_systems(
+            PostUpdate,
+            footing::place_feet
+                .after(bevy::app::AnimationSystems)
+                .before(bones::rest_cargo)
+                .run_if(not(resource_exists::<ClipsOnly>)),
+        )
         .add_systems(
             PostUpdate,
             (
                 bones::rest_cargo,
                 bones::pose_bones,
+                clearance::face_panels,
                 bones::reach_arms,
+                clearance::clear_arms,
+                clearance::join_boots,
                 bones::load_cargo,
                 physics::cargo_sway,
             )
@@ -321,6 +341,7 @@ impl Plugin for FxPlugin {
                 (
                     readability::scale_actors,
                     bones::tag_bones,
+                    clearance::find_bodies,
                     // The emitters share the effect buffer; a fixed order
                     // keeps the draw order of the effects the same frame to
                     // frame.
@@ -369,11 +390,25 @@ impl Plugin for FxPlugin {
                 .run_if(resource_exists::<Playback>),
         )
         .add_systems(
+            Update,
+            (footing::find_legs, paws::find_paws).run_if(in_state(ViewState::Ready)),
+        )
+        .add_systems(
+            PostUpdate,
+            footing::place_feet
+                .after(bevy::app::AnimationSystems)
+                .before(bones::rest_cargo)
+                .run_if(in_state(ViewState::Ready)),
+        )
+        .add_systems(
             PostUpdate,
             (
                 bones::rest_cargo,
                 bones::pose_bones,
+                clearance::face_panels,
                 bones::reach_arms,
+                clearance::clear_arms,
+                clearance::join_boots,
                 bones::load_cargo,
                 physics::cargo_sway,
             )
@@ -384,7 +419,8 @@ impl Plugin for FxPlugin {
         )
         .add_systems(
             PostUpdate,
-            physics::fauna_recoil
+            (physics::fauna_recoil, paws::place_paws)
+                .chain()
                 .after(bevy::app::AnimationSystems)
                 .before(bevy::transform::TransformSystems::Propagate)
                 .run_if(in_state(ViewState::Ready))

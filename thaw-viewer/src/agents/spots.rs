@@ -19,7 +19,7 @@ use crate::replay::{ChangeList, DerivedTable, EpisodeInfo, Frame, MapData, Repla
 /// one has not left it.
 pub(super) const SHARED: f32 = 2.0;
 /// World units between two sides of a spot, at the least.
-pub(super) const SIDES_APART: f32 = 5.5;
+pub(super) const SIDES_APART: f32 = 9.5;
 /// Frames read back when no app has set the table up.
 const LOOKBACK: usize = 600;
 
@@ -143,10 +143,18 @@ pub(super) fn steps(count: usize, pair: Option<&Pair>, clear: impl Fn(Vec2) -> b
     };
     let mut steps: Vec<Vec2> = Vec::with_capacity(count);
     for side in 0..count {
-        let open = pair
-            .map_or([0.0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1.0], Pair::turns)
+        let turns = pair.map_or_else(
+            || {
+                let eighths = (1..8).flat_map(|k| [k as f32 / 8.0, k as f32 / -8.0]);
+                std::iter::once(0.0).chain(eighths).chain([1.0]).collect()
+            },
+            |pair| pair.turns().to_vec(),
+        );
+        // In the ring where it belongs, else a little farther out.
+        let open = [1.0, 1.4, 1.8]
             .into_iter()
-            .map(|turn| step(side, turn))
+            .flat_map(|out| turns.iter().map(move |turn| (out, *turn)))
+            .map(|(out, turn)| step(side, turn) * out)
             .find(|s| clear(*s) && steps.iter().all(|t| s.distance(*t) > SIDES_APART));
         steps.push(open.unwrap_or_else(|| step(side, 0.0)));
     }

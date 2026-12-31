@@ -1334,7 +1334,13 @@ fn impact_point(
                 if let Some(layout) = crate::art::station_layout::inputs(replay)
                     && regions::region_known(fog, layout.zone)
                 {
-                    return Some(layout.bays[beat.agent % 4].contact);
+                    let front = if beat.kind == BeatKind::Deposit {
+                        CRATE_FRONT
+                    } else {
+                        GLOVE_FRONT
+                    };
+                    let bay = &layout.bays[beat.agent % 4];
+                    return Some(bay.contact + bay.outward.extend(0.0).xzy() * front);
                 }
                 station_anchor(anchors, beat.kind)
             } else {
@@ -1346,7 +1352,7 @@ fn impact_point(
             let target = signal_target(replay, beat, frame, fog, p)?;
             let mut q = Vec2::new(target.x, target.y);
             if !fog.on || fog.hidden_fauna.is_empty() {
-                q += crate::art::fauna_lanes::step(replay, fog, target.id, frame.tick as f32);
+                q += crate::art::places::offset(replay, target.id, q, frame.tick as f32);
             }
             let ground = Vec3::new(q.x, visible_ground_height(q, known, replay), q.y);
             Some(fauna_contact(&target.kind, ground, at + Vec3::Y * 5.0))
@@ -1402,6 +1408,11 @@ fn signal_target<'a>(
         (driven_off.is_some() || in_flight).then(|| seen(&frames[last]))?
     })
 }
+
+/// How far the fingertips, and the crate in the hand, reach past the point the
+/// hand is sent to, in world units. They meet a panel, not the palm.
+pub(super) const GLOVE_FRONT: f32 = 1.3;
+pub(super) const CRATE_FRONT: f32 = 2.3;
 
 /// A pulse meets the mantle. The larger clearance used by the camera
 /// includes the fins and would stop the pulse in open air. At the center
@@ -1592,7 +1603,13 @@ fn emit(buffer: &mut FxBuffer, beat: &Beat, agent: usize, u: f32, hand: Vec3, ta
         }
         BeatKind::Deposit => {
             if since < 0.0 {
-                // The cargo arcs from the pack to the door, then one ring.
+                // A canister seen leaving the pack goes to the door in the
+                // suit's hand (`bones::reach_arms`). A second piece flying
+                // beside it would start inside the body.
+                if beat.handoff.is_some() {
+                    return;
+                }
+                // Goods not seen on the pack arc to the door, then one ring.
                 let a = ease_in(u / IMPACT);
                 let from = hand + Vec3::Y * 2.0;
                 let mid = (from + target) * 0.5 + Vec3::Y * (6.0 + from.distance(target) * 0.25);
@@ -3895,6 +3912,38 @@ mod first_person {
         let rings = &w.resource::<FxBuffer>().decals;
         assert_eq!(rings.len(), 1);
         assert!(rings[0].center.length() > 6.0, "{}", rings[0].center);
+    }
+
+    /// The suit carries its own canister to the door, so no second piece
+    /// flies out through its body beside it.
+    #[test]
+    fn a_canister_in_the_hand_is_the_only_one() {
+        let mut w = world("deposit", CameraMode::Follow, 140.0);
+        {
+            // A new replay, for its beats to be read from these frames.
+            let mut old = w.resource_mut::<ReplayRes>();
+            let mut replay = Replay::default();
+            replay.episode.agent_count = 1;
+            replay.frames = std::mem::take(&mut old.0.frames);
+            let frames = &mut replay.frames;
+            for frame in frames.iter_mut() {
+                frame.agents[0].last = Some("noop".into());
+            }
+            // Handed over between the second frame and the third.
+            for frame in &mut frames[2..] {
+                frame.agents[0].last = Some("deposit".into());
+                frame.agents[0].last_tick = Some(140);
+                frame.agents[0].carrying.clear();
+            }
+            replay.register::<BeatTable>();
+            old.0 = replay;
+        }
+        for u in [0.05, IMPACT * 0.5, IMPACT - 0.01] {
+            w.resource_mut::<Playback>().tick = 140.0 + u * BeatKind::Deposit.seconds() * 60.0;
+            assert!(emitted(&mut w).is_empty(), "a second piece at {u}");
+            let reach = w.resource::<super::super::bones::Reaches>().0[0];
+            assert!(reach.is_some_and(|r| r.cargo.is_some()), "in hand at {u}");
+        }
     }
 }
 

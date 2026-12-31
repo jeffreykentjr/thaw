@@ -405,6 +405,71 @@ pub fn offset(replay: &Replay, agent: usize, tick: f32, ahead: bool) -> Vec2 {
     }
 }
 
+/// How long a kneeling suit takes to get up before it travels, seconds: the
+/// rise at the speed the clips play it (`scientist_clips`).
+pub const RISE_SECONDS: f32 = 0.21;
+/// How long the suit then takes to draw level with its recorded travel.
+const CATCH_UP_SECONDS: f32 = 0.7;
+/// How shortly before setting off a gather still has the suit on its knee.
+const KNEELING_SECONDS: f32 = 0.25;
+
+/// How long ago in seconds scientist `agent`'s eased path left a gather, for
+/// the latest departure whose rise or catching up is still under way at
+/// `tick`, with the lag it leaves. The recording sets off from a gather in
+/// one tick; a suit has to get off its knee first.
+fn departure(replay: &Replay, agent: usize, tick: f32, ahead: bool) -> Option<(f32, f32)> {
+    let hz = crate::fx::tick_rate(&replay.episode);
+    let (_, forward) = window_ticks(replay, ahead);
+    let reach = (RISE_SECONDS + CATCH_UP_SECONDS) * hz;
+    let track = Position(agent);
+    let frames = &replay.frames;
+    let mut worst: Option<(f32, f32)> = None;
+    let mut p = frames.partition_point(|f| f.tick as f32 <= tick + forward) as isize - 1;
+    while p > 0 && frames[p as usize].tick as f32 - forward > tick - reach {
+        let left = frames[p as usize].tick;
+        let sets_off = matches!(
+            (piece(frames, &track, p - 1), piece(frames, &track, p)),
+            (Some(rest), Some(go)) if rest.from == rest.to
+                && rest.to == go.from
+                && go.from.distance_squared(go.to) > 1e-4
+        );
+        if sets_off
+            && frames[..=p as usize]
+                .iter()
+                .rev()
+                .take_while(|f| (left - f.tick) as f32 <= KNEELING_SECONDS * hz)
+                .filter_map(|f| Some((f.tick, f.agents.get(agent)?)))
+                .any(|(at, a)| super::actors::verb(a.display_action(at)) == "gather")
+        {
+            let since = (tick + forward - left as f32) / hz;
+            let u = ((since - RISE_SECONDS) / CATCH_UP_SECONDS).clamp(0.0, 1.0);
+            let lag = since.min(RISE_SECONDS) * (1.0 - u * u * (3.0 - 2.0 * u));
+            if worst.is_none_or(|(_, most)| lag > most) {
+                worst = Some((since, lag));
+            }
+        }
+        p -= 1;
+    }
+    worst
+}
+
+/// The tick whose place and facing scientist `agent`'s suit is drawn with at
+/// `tick`: `tick` itself, but for the moments after a gather, when the suit
+/// gets up where it knelt and then draws level with the recording. It never
+/// runs ahead of `tick`, and the first-person eye does not use it.
+pub fn suit_tick(replay: &Replay, agent: usize, tick: f32, ahead: bool) -> f32 {
+    let Some((_, lag)) = departure(replay, agent, tick, ahead) else {
+        return tick;
+    };
+    let drawn = tick - lag * crate::fx::tick_rate(&replay.episode);
+    drawn.max(super::presence::since(replay, agent, tick).min(tick))
+}
+
+/// Whether the suit is getting up from a gather to set off at `tick`.
+pub fn rising(replay: &Replay, agent: usize, tick: f32, ahead: bool) -> bool {
+    departure(replay, agent, tick, ahead).is_some_and(|(since, _)| since <= RISE_SECONDS)
+}
+
 /// A scalar track sampled from the frames by a closure, linear between
 /// frames and never jumping: the walked distance of `locomotion`.
 pub(super) struct Scalar<F: Fn(&Frame) -> Option<f32>>(pub F);

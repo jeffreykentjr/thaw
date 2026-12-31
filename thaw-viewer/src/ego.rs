@@ -568,6 +568,10 @@ fn panel_heading(replay: &Replay, k: usize, tick: f32, heading: Vec2, aspect: f3
     }
 }
 
+/// A suit covering less than this in `STEP_TICKS` is coming to a stop, and
+/// turns to its bay.
+const BAY_TURN_STEP: f32 = 0.6;
+
 /// The heading at `tick`, if the scientist has one there: the way it walked
 /// over the last `STEP_TICKS`, else toward the work its beat plays at
 /// (`beat_site`), else toward what its action works. The walk is along the
@@ -601,26 +605,44 @@ fn raw_heading_from(
     use crate::art::motion_plan;
     let p = replay.agent_position(k, tick)?;
     let narrow = aspect < 16.0 / 9.0;
-    if let Some(layout) = crate::art::station_layout::inputs(replay).filter(|layout| {
-        layout.joint_work_stance()
-            && view
-                .fog
-                .is_none_or(|fog| crate::art::regions::region_known(fog, layout.zone))
-    }) && replay
-        .try_frame(tick)
-        .and_then(|frame| frame.agents.get(k))
-        .is_some_and(|actor| {
-            (actor.zone == Some(layout.zone)
-                && matches!(verb(&actor.action), "process" | "deposit"))
-                || (verb(&actor.action) == "move"
-                    && actor.target.as_deref() == Some(&format!("zone {}", layout.zone))
-                    && replay
-                        .map
-                        .zones
-                        .iter()
-                        .find(|zone| zone.id == layout.zone)
-                        .is_none_or(|zone| arriving(replay, k, tick, Vec2::new(zone.x, zone.y))))
+    // The eye turns to its bay on the last stretch of the walk. The suit
+    // faces the way it runs until it gets there, or it would run sideways.
+    let drawn = |t: f32| {
+        let t = t.max(0.0);
+        match view.fog {
+            Some(fog) => crate::agents::drawn_unpushed(replay, fog, k, t, ahead),
+            None => motion_plan::position(replay, k, t, ahead),
+        }
+    };
+    let strode = |t: f32| Some(drawn(t)? - drawn(t - STEP_TICKS)?);
+    let on_foot = (!local_work)
+        .then(|| strode(tick))
+        .flatten()
+        .filter(|step| step.length() > BAY_TURN_STEP);
+    if on_foot.is_none()
+        && let Some(layout) = crate::art::station_layout::inputs(replay).filter(|layout| {
+            layout.joint_work_stance()
+                && view
+                    .fog
+                    .is_none_or(|fog| crate::art::regions::region_known(fog, layout.zone))
         })
+        && replay
+            .try_frame(tick)
+            .and_then(|frame| frame.agents.get(k))
+            .is_some_and(|actor| {
+                (actor.zone == Some(layout.zone)
+                    && matches!(verb(&actor.action), "process" | "deposit"))
+                    || (verb(&actor.action) == "move"
+                        && actor.target.as_deref() == Some(&format!("zone {}", layout.zone))
+                        && replay
+                            .map
+                            .zones
+                            .iter()
+                            .find(|zone| zone.id == layout.zone)
+                            .is_none_or(|zone| {
+                                arriving(replay, k, tick, Vec2::new(zone.x, zone.y))
+                            }))
+            })
     {
         // A causal body may still finish its preceding walk after the
         // observed work starts. The currently observed camp destination also
@@ -810,8 +832,18 @@ fn raw_heading_from(
                 return Some(tangent);
             }
         }
+        // Round a loaded compound the suit is drawn on its own eased way past
+        // the modules, and it faces along that.
+        if let Some(step) = on_foot {
+            let ahead = strode(at).filter(|step| step.length() > BAY_TURN_STEP);
+            return ahead.unwrap_or(step).try_normalize();
+        }
         let walking = walked.normalize();
         return Some(walking);
+    }
+    // The drawn suit is still on its way when the recorded one is there.
+    if let Some(step) = on_foot {
+        return step.try_normalize();
     }
     if verb(&replay.try_frame(tick)?.agents.get(k)?.action) == "repair" {
         let target = repair_target(replay, view, k, tick)?;
@@ -1550,7 +1582,14 @@ impl History<'_> {
                     p,
                 );
                 let at = placed + self.eased_push(t);
-                ground(replay, fog.as_ref(), at)
+                if let (FogHistory::Seat(..), Some(view)) = (self.fog, fog.as_ref())
+                    && view.on
+                    && crate::palette::isometric()
+                {
+                    crate::art::iso_surface::seat_ground_height(at, replay, view)
+                } else {
+                    ground(replay, fog.as_ref(), at)
+                }
             }
             _ => 0.0,
         };
@@ -2003,6 +2042,10 @@ fn with_history_aspect<R>(
 /// held still for half a turn the suit faces it, whatever came before, so
 /// the turn starts from the newest such step. No choice of start can show,
 /// and the suit never turns faster than its rate.
+///
+/// A suit that is late off its knee (`art::motion_plan::suit_tick`) turns
+/// toward the heading of the place it is drawn at, at the same rate: its own
+/// clock runs fast while it catches up.
 pub fn body_heading(replay: &Replay, view: EgoInputs, k: usize, tick: f32, ahead: bool) -> Vec2 {
     let hz = crate::fx::tick_rate(&replay.episode);
     let step = TURN_STEP_SECONDS * hz;
@@ -2012,11 +2055,12 @@ pub fn body_heading(replay: &Replay, view: EgoInputs, k: usize, tick: f32, ahead
     let appeared = crate::art::presence::since(replay, k, tick).min(tick);
     let first = (appeared / step).ceil() as usize;
     let last = (tick / step).floor() as usize;
+    let suit = |at: f32| crate::art::motion_plan::suit_tick(replay, k, at, ahead);
     let mut track = replay.turn_memo.take(replay, view, k, ahead);
     let mut raw = |i: usize| {
         *track
             .entry(i)
-            .get_or_insert_with(|| raw_heading(replay, view, k, i as f32 * step, ahead))
+            .get_or_insert_with(|| raw_heading(replay, view, k, suit(i as f32 * step), ahead))
     };
     // Back to the newest run of one raw heading long enough to face it.
     let mut run: Option<(Vec2, usize)> = None;
@@ -2053,7 +2097,7 @@ pub fn body_heading(replay: &Replay, view: EgoInputs, k: usize, tick: f32, ahead
         target = raw(i).unwrap_or(target);
         let at = i as f32 * step;
         let walking = replay
-            .try_frame(at)
+            .try_frame(suit(at))
             .and_then(|frame| frame.agents.get(k))
             .is_some_and(|a| verb(&a.action) == "move");
         let rate = if walking { walk_rate } else { rate };
@@ -2087,7 +2131,7 @@ struct TurnView {
     focus: Option<Option<usize>>,
     ahead: bool,
     anchors: [u32; 12],
-    layout: u64,
+    layout: (u64, u64),
 }
 
 /// One scientist's raw headings by step, None where not yet asked.
@@ -2115,7 +2159,10 @@ impl TurnMemo {
             focus: view.fog.filter(|fog| fog.on).map(|fog| fog.focus),
             ahead,
             anchors: anchor_bits(view.anchors),
-            layout: crate::art::station_layout::revision(replay),
+            layout: (
+                crate::art::station_layout::revision(replay),
+                replay.memo.restarts(),
+            ),
         };
         let mut m = self.0.lock().unwrap_or_else(|e| e.into_inner());
         if m.view.as_ref() != Some(&now) || replay.frames.len() < m.seen {
@@ -3093,7 +3140,7 @@ fn observed_gather_geometry(
         let center = model.translation.xz();
         let mut faces = crate::art::work_surface::CRYO_OUTCROP
             .iter()
-            .chain([&crate::art::work_surface::CRYO_CROWN])
+            .chain(crate::art::work_surface::CRYO_RIM)
             .map(|sample| model.transform_point(Vec3::from_array(*sample)))
             .filter(|p| (p.xz() - center).dot(from - center) > 0.0)
             .collect::<Vec<_>>();
@@ -4482,7 +4529,8 @@ fn view_model_raised_in(
     // and bent sleeve clear the team panel. Aim uses this actual origin.
     let rest_x = match kind {
         BeatKind::Gather => 0.02,
-        BeatKind::Repel => 0.18,
+        // The collector's outer lip sweeps right as the aim rises.
+        BeatKind::Repel => 0.08,
         _ => VM_REST.x,
     };
     let narrow = (16.0 / 9.0 - aspect).clamp(0.0, 0.45);
@@ -6222,6 +6270,38 @@ mod tests {
         assert!(turned(at(130.0), -Vec2::X) < 1.0);
     }
 
+    /// A suit is late off its knee and then hurries after its recording. It
+    /// turns no faster for that.
+    #[test]
+    fn a_suit_late_off_its_knee_turns_at_its_usual_rate() {
+        let mut r = walk();
+        for f in &mut r.frames {
+            let t = f.tick as f32;
+            let a = &mut f.agents[0];
+            a.x = Some(4.0 * (t.min(100.0) - (t - 160.0).max(0.0)));
+            a.y = Some(0.0);
+            a.action = if (100.0..160.0).contains(&t) {
+                "gather"
+            } else {
+                "move"
+            }
+            .into();
+            a.target = None;
+        }
+        let suit = |t| crate::art::motion_plan::suit_tick(&r, 0, t, false);
+        assert!(suit(180.0) < 179.0, "it leaves late: {}", suit(180.0));
+        let at = |t| body_heading(&r, EgoInputs::default(), 0, t, false);
+        let most = most_turn(&r, 0.5) * BODY_WALK_TURN_DEG_PER_SECOND / BODY_TURN_DEG_PER_SECOND;
+        let mut last = at(150.0);
+        for half in 301..=480 {
+            let t = half as f32 * 0.5;
+            let now = at(t);
+            assert!(turned(last, now) <= most, "tick {t}: {}", turned(last, now));
+            last = now;
+        }
+        assert!(turned(last, -Vec2::X) < 1.0);
+    }
+
     /// A seat is told only which place a teammate is at, so its recording
     /// moves the teammate there in one frame. That jump is not a walk: the
     /// suit stands at each place without swinging toward the jump and back
@@ -6305,6 +6385,8 @@ mod tests {
     fn turns_in(path: &std::path::Path) -> (usize, String) {
         use crate::seat::model;
         const STEP: f32 = 0.5;
+        // A suit is late off its knee; what it does is read where it is drawn.
+        let suit = |replay: &Replay, k, t| crate::art::motion_plan::suit_tick(replay, k, t, false);
         let text = std::fs::read_to_string(path).unwrap();
         let mut state = crate::seat::state::SeatState::new(true);
         let mut replay = Replay::default();
@@ -6369,7 +6451,7 @@ mod tests {
                     let grid = TURN_STEP_SECONDS * crate::fx::tick_rate(&replay.episode);
                     let walking = [tick - STEP, tick].iter().any(|t| {
                         replay
-                            .try_frame((t / grid).floor() * grid)
+                            .try_frame(suit(&replay, k, (t / grid).floor() * grid))
                             .is_some_and(|f| verb(&f.agents[k].action) == "move")
                     });
                     let most = if walking {
@@ -6386,7 +6468,8 @@ mod tests {
                         }
                     }
                 }
-                let at = |t| crate::art::motion_plan::position(&replay, k, t, false);
+                let at =
+                    |t| crate::art::motion_plan::position(&replay, k, suit(&replay, k, t), false);
                 let went = at(tick)
                     .zip(at(tick - STEP))
                     .filter(|_| tick - STEP >= since)
@@ -7717,7 +7800,7 @@ mod own_work {
         assert!(
             crate::art::work_surface::CRYO_OUTCROP
                 .iter()
-                .chain([&crate::art::work_surface::CRYO_CROWN])
+                .chain(crate::art::work_surface::CRYO_RIM)
                 .any(|sample| model.transform_point(Vec3::from_array(*sample)) == face)
         );
         assert!(face.y >= shelf(face.xz()) + FACE_CRYSTAL);

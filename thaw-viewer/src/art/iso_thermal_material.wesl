@@ -760,16 +760,15 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
     // broad ground and the drifts below shape it.
     let level_xz = ng.xz + in.ridge * b[SNOW] * (1.0 - steep);
 
-    // Drift flutes on snow: long waves running down the slope (across the
-    // wind on flats), with their phase wandered by broad noise so they read
-    // as sculpted drifts, not a single tiled frequency.
-    let slope_xz = level_xz;
-    let slope_len = length(slope_xz);
-    let flute_dir = mix(wind, slope_xz / max(slope_len, 1e-4), smoothstep(0.05, 0.25, slope_len));
+    // Keep the wave in wind space. Projecting a world position onto the
+    // changing slope normal multiplied each bend by the distance from the
+    // map origin. A single snowy hill could show dozens of concentric rings.
     let wander = textureSample(macro_noise, macro_noise_sampler, wp.xz / 260.0).x * 9.0;
-    let phase = dot(wp.xz, flute_dir) / terrain.look.drift.y * 6.2831853 + wander;
-    let flute = cos(phase) * (0.6 + 0.4 * macro_a.y);
-    t_top += flute_dir * flute * terrain.look.drift.x * b[SNOW];
+    let phase = dot(wp.xz, wind) / terrain.look.drift.y * 6.2831853 + wander;
+    // Fade out before one wave falls below two pixels along the sightline.
+    let resolved_drift = 1.0 - smoothstep(1.5707963, 3.1415927, fwidth(phase));
+    let flute = cos(phase) * (0.6 + 0.4 * macro_a.y) * resolved_drift;
+    t_top += wind * flute * terrain.look.drift.x * b[SNOW];
     // Sastrugi. A scoured blue side under a narrow overhanging crest,
     // stretched in the prevailing wind and lost where the slope steepens.
     let crosswind = vec2<f32>(-wind.y, wind.x);

@@ -66,7 +66,8 @@ const CELL: f32 = 3.2;
 /// Stones keep this far from a route's center line (its worn tread). They
 /// keep no clearance round the nodes: a view that has not seen a node does
 /// not draw it, and a bare circle in the scatter would mark where it is.
-/// A node's own model covers the few pebbles under it.
+/// The one gap is where ore rocks would stand, which every zone keeps whether
+/// it has ore or not, so it tells nothing.
 const TREAD_CLEAR: f32 = 4.5;
 /// Gravel kicked to the tread's edge lies between this and `TREAD_CLEAR`
 /// from the center line: the routes' beds are public ground, drawn at one
@@ -523,13 +524,14 @@ fn reach(region: &Region, replay: &ReplayRes) -> f32 {
 }
 
 /// Whether a piece may stand at `p` in `region`: inside it or on the verge
-/// of a route, nearer its center than any other zone's, and off the station
-/// (which every view draws).
+/// of a route, nearer its center than any other zone's, off the station
+/// (which every view draws) and off the ground ore rocks would stand on.
 fn free(p: Vec2, region: &Region, regions: &[Region], replay: &ReplayRes) -> bool {
     (within(p, region) || route_distance(p, replay) < VERGE)
         && regions
             .iter()
             .all(|r| r.zone == region.zone || p.distance(r.center) > p.distance(region.center))
+        && !super::iso_geothermal_site::on_ore_ground(replay, region.zone, p, 1.5)
         && crate::ego::clear_of_drawn_station(replay, p).distance(p) < 1e-3
 }
 
@@ -1226,6 +1228,10 @@ mod tests {
                 assert!(
                     free(q, region, &regions, &replay),
                     "stone off its ground at {q}"
+                );
+                assert!(
+                    !super::super::iso_geothermal_site::on_ore_ground(&replay, region.zone, q, 0.0),
+                    "stone in the ore rocks at {q}"
                 );
                 assert!(
                     route_distance(q, &replay) > GRAVEL_CLEAR,

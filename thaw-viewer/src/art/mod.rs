@@ -32,9 +32,7 @@ pub(crate) mod discovery;
 mod drifts;
 pub mod fauna_finish;
 pub(crate) mod fauna_footprint;
-pub(crate) mod fauna_lanes;
 mod fauna_motion;
-mod fauna_spacing;
 mod fieldworks;
 pub mod front;
 pub(crate) mod geometry;
@@ -64,19 +62,25 @@ pub mod iso_world;
 #[cfg(all(feature = "dev-landform-export", not(target_arch = "wasm32")))]
 pub mod landform_export;
 pub mod landform_patch;
-mod locomotion;
+pub(crate) mod locomotion;
 pub mod look;
 pub(crate) mod melt;
 pub mod mesh_mips;
 pub mod motion_plan;
 pub(crate) mod overgrowth;
+pub(crate) mod places;
 pub mod player_readiness;
 pub(crate) mod presence;
 pub mod presentation;
 pub mod props;
 pub mod regions;
 pub mod registry;
-mod scientist_clips;
+#[cfg(test)]
+mod scenery_check;
+pub(crate) mod scientist_clips;
+pub(crate) mod seating;
+#[allow(clippy::approx_constant)] // Measured mesh coordinates, rounded to two decimal places.
+mod seating_feet;
 pub(crate) mod station_foundation;
 pub(crate) mod station_layout;
 pub mod station_service;
@@ -251,8 +255,8 @@ impl Plugin for ArtPlugin {
                     locomotion::register,
                     presence::register,
                     crate::agents::spots::register,
-                    fauna_lanes::register,
-                    fauna_motion::register,
+                    crate::agents::apart::register,
+                    places::register,
                     threat::register,
                     fieldworks::register,
                     drifts::register,
@@ -288,7 +292,14 @@ impl Plugin for ArtPlugin {
                 (
                     iso_world::sync_fauna_models.after(FogCompute),
                     fauna_footprint::update_footprints.after(iso_world::sync_fauna_models),
-                    iso_world::update_world.after(fauna_footprint::update_footprints),
+                    (
+                        crate::agents::apart::keep_apart,
+                        places::keep_places,
+                        iso_world::update_world,
+                    )
+                        .chain()
+                        .after(FogCompute)
+                        .after(fauna_footprint::update_footprints),
                     (
                         presentation::update_sites,
                         presentation::update_structure_states,

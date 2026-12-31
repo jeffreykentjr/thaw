@@ -484,8 +484,15 @@ pub fn sway(at: impl Fn(f32) -> Option<Vec2>, forward: Vec2, side: Vec2, t: f32)
     angle.clamp(Vec2::splat(-SWAY_MAX), Vec2::splat(SWAY_MAX))
 }
 
+/// The turn a load takes for its sway, in the suit's frame. It hangs against
+/// the pack, so it can tip away from the suit and roll, and not go into it.
+fn tipped(sway: Vec2) -> Quat {
+    Quat::from_rotation_x(sway.x.max(0.0)) * Quat::from_rotation_z(sway.y)
+}
+
 /// Tip each carrier's cargo by its sway, about the top of the load, after
-/// the reach has placed it. A pose from this frame's tick only.
+/// the reach has placed it. The rack it sits on goes with it. A pose from
+/// this frame's tick only.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn cargo_sway(
     replay: Res<ReplayRes>,
@@ -496,6 +503,7 @@ pub(super) fn cargo_sway(
     parents: Query<&ChildOf>,
     mut transforms: Query<&mut Transform>,
     cargo: Query<(Entity, &super::bones::CargoRest)>,
+    racks: Query<(Entity, &super::bones::RackRest)>,
 ) {
     let Some(frame) = replay.try_frame(pb.tick) else {
         return;
@@ -561,7 +569,7 @@ pub(super) fn cargo_sway(
         if tip == Vec2::ZERO {
             continue;
         }
-        let turn = Quat::from_rotation_x(tip.x) * Quat::from_rotation_z(tip.y);
+        let turn = tipped(tip);
         let in_root: Vec<(Entity, Vec3, Quat)> = parts
             .iter()
             .filter_map(|(e, rest)| {
@@ -582,6 +590,13 @@ pub(super) fn cargo_sway(
             if let Ok(mut t) = transforms.get_mut(entity) {
                 t.translation = back.transform_point3(pivot + turn * (q - pivot));
                 t.rotation = local_turn * rest;
+            }
+        }
+        for (entity, _) in racks.iter().filter(|(_, r)| r.agent == agent) {
+            if let Ok(mut t) = transforms.get_mut(entity) {
+                let q = chest.transform_point3(t.translation);
+                t.translation = back.transform_point3(pivot + turn * (q - pivot));
+                t.rotation = local_turn * t.rotation;
             }
         }
     }
@@ -1040,6 +1055,29 @@ mod tests {
         assert!(out.y < 0.0 && out.y >= -SWAY_MAX, "{out}");
         // No positions, no sway.
         assert_eq!(sway(|_| None, Vec2::Y, Vec2::X, 2.0), Vec2::ZERO);
+    }
+
+    /// Slowing down used to swing the tubs' feet forward, through the pack.
+    #[test]
+    fn a_swaying_load_stays_out_of_the_pack() {
+        use crate::art::iso_world::cargo_slot;
+        let slots = [0, 1, 2, 3].map(|slot| cargo_slot(1, slot));
+        let middle = slots.iter().sum::<Vec3>() / 4.0;
+        let top = slots.iter().map(|p| p.y).fold(f32::MIN, f32::max);
+        let pivot = Vec3::new(middle.x, top, middle.z);
+        for pitch in [-SWAY_MAX, -0.05, 0.0, 0.05, SWAY_MAX] {
+            for roll in [-SWAY_MAX, 0.0, SWAY_MAX] {
+                let turn = tipped(Vec2::new(pitch, roll));
+                for slot in slots {
+                    for x in [-0.15, 0.15] {
+                        let foot = slot + Vec3::new(x, -0.175, 0.1025);
+                        let at = pivot + turn * (foot - pivot);
+                        assert!(at.z < foot.z + 0.016, "{pitch} {roll}: {foot} to {at}");
+                    }
+                }
+            }
+        }
+        assert!(tipped(Vec2::X * 0.1).angle_between(Quat::IDENTITY) > 0.09);
     }
 
     #[test]

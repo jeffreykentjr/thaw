@@ -40,6 +40,8 @@ use crate::art::iso_thermal_material::ThermalTerrainMaterial;
 use crate::live::ViewState;
 use crate::playback::{Playback, SPEEDS};
 
+#[path = "devtools_bodies.rs"]
+pub(crate) mod bodies;
 #[path = "devtools_geometry.rs"]
 pub(crate) mod geometry_dump;
 
@@ -280,6 +282,12 @@ impl Plugin for ClipPlugin {
                 .run_if(in_state(ViewState::Ready)),
         )
         .add_systems(Update, tag_motion_bones)
+        .add_systems(
+            Last,
+            bodies::log_bodies
+                .after(log_motion_frame)
+                .before(finish_clip),
+        )
         .add_systems(
             Last,
             (

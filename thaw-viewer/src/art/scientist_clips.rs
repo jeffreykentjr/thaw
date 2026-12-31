@@ -20,9 +20,12 @@ use super::iso_world::AgentMotion;
 /// The shared library clip file.
 pub(super) const LIBRARY: &str = "embedded://mesh/thaw_scientist_clips.glb";
 
-/// One full run cycle covers this many walk strides: the retargeted jog's
-/// fore-aft foot sweep measured against the walk's on the same rig.
-pub(super) const RUN_STRIDE: f64 = 1.543;
+/// One full run cycle covers this many walk strides. The planted foot of the
+/// retargeted jog is passed over at 53 world units a cycle, but a suit breaks
+/// into the run well below its full speed, where strides that long would
+/// float. This is between the two, and close enough to the first for the
+/// boots to hold their ground (`fx::footing`).
+pub(super) const RUN_STRIDE: f64 = 2.4;
 /// The run clip's phase at which the left foot is furthest forward, where
 /// the walk's is at zero, so a walk-to-run blend keeps the feet in step.
 pub(super) const RUN_PHASE: f32 = 0.964;
@@ -30,6 +33,11 @@ pub(super) const RUN_PHASE: f32 = 0.964;
 /// scientist runs. The walk clip covers its stride naturally at about 13.5
 /// and the run at about 30, so this is near their midpoint.
 pub(super) const RUN_SPEED: f32 = 22.0;
+/// Below this speed a drawn suit walks. The run has both boots off the ground
+/// for most of its stride, and a stride run slower than this hangs there.
+pub(super) const JOG_SPEED: f32 = 120.0;
+/// The speed at which the run has its whole stride (`RUN_STRIDE`).
+pub(super) const FULL_RUN_SPEED: f32 = 200.0;
 /// The drawn body's speed is measured over this many seconds of its eased
 /// path, which already averages the recorded travel.
 pub(super) const SPEED_SPAN: f32 = 0.1;
@@ -38,6 +46,12 @@ pub(super) const SPEED_SPAN: f32 = 0.1;
 /// clip covers its stride naturally near 13.5.
 pub(super) const START_SPEED: f32 = 2.0;
 pub(super) const STOP_SPEED: f32 = 8.0;
+/// The speed a drawn suit's legs start at. A suit eased or pushed along more
+/// slowly than this takes steps on the spot (`fx::footing`).
+pub(super) const STRIDE_SPEED: f32 = 30.0;
+/// The speed they stop at. The drawn suit eases in to its place over many
+/// ticks, and a stride played that slowly hangs in the air.
+pub(super) const STRIDE_STOP: f32 = 50.0;
 /// The legs also stop once the slowing body would halt within this many
 /// seconds, however fast it still is.
 pub(super) const STOP_LEAD: f32 = 0.22;
@@ -206,7 +220,7 @@ fn standing(clip: &AnimationClip, idle: &AnimationClip) -> AnimationClip {
 
 /// Fill in each suit's resting clips once their files load. They are clips of
 /// their own: changing a loaded one would respawn every suit that holds it.
-pub(super) fn build_resting_clips(
+pub(crate) fn build_resting_clips(
     rigs: Query<&super::iso_world::RigAnimation>,
     mut clips: ResMut<Assets<AnimationClip>>,
     mut done: Local<HashSet<AssetId<AnimationClip>>>,
@@ -489,21 +503,28 @@ fn blend_settled(states: &[(f32, ClipState)], now: f32, rate: f32, depth: usize)
 
 /// The pose of `current` `elapsed` seconds after it followed `previous`,
 /// which had run for `lasted` seconds. After a state with an exit clip (the
-/// kneel) the exit plays first. A scientist who sets off walking rises at
-/// double speed so the body does not slide far while still getting up, and
+/// kneel) the exit plays first. A scientist who sets off walking is up within
+/// the moment the drawn body waits for it (`motion_plan::suit_tick`), and
 /// a kneel cut short in its descent rises from the depth it reached.
 fn own_after(previous: ClipState, lasted: f32, current: ClipState, elapsed: f32) -> Vec<Layer> {
     let Some(exit) = previous.exit() else {
         return own(current, elapsed);
     };
-    let speed = if current.is_gait() { 2.0 } else { 1.0 };
     let length = exit.seconds();
+    // The clip rests on the knee before it rises. One who sets off has done
+    // with that.
+    let (speed, skip) = if current.is_gait() {
+        (2.0, 0.4 * length)
+    } else {
+        (1.0, 0.0)
+    };
     let start = match previous.enter() {
         Some((lead, false)) if lasted < lead.lead_seconds() => {
             (1.0 - lasted / lead.lead_seconds()).clamp(0.0, 1.0) * length
         }
         _ => 0.0,
-    };
+    }
+    .max(skip);
     let rising = (length - start) / speed;
     if elapsed >= rising + EXIT_BLEND {
         return own(current, elapsed - rising);

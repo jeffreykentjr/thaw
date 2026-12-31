@@ -361,8 +361,8 @@ impl Consoles<'_, '_> {
     }
 }
 
-const PIVOT_DISTANCE: f32 = 8.65;
-const ARM_HEIGHT: f32 = 5.61;
+pub(super) const PIVOT_DISTANCE: f32 = 8.65;
+pub(super) const ARM_HEIGHT: f32 = 5.61;
 
 fn gates(
     layout: &mut Layout,

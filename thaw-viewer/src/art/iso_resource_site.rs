@@ -15,6 +15,7 @@ use crate::replay::{ReplayRes, ResourceNode};
 use crate::seat::model::SeatFrames;
 
 use super::regions;
+use super::seating::{self, Model, Stand};
 
 const SCENE: &str = "embedded://mesh/thaw_cryo_outcrop.glb#Scene0";
 const SPALLED: &str = "embedded://mesh/thaw_cryo_outcrop.glb#Scene1";
@@ -120,8 +121,55 @@ fn site_origin(replay: &crate::replay::Replay, node: &ResourceNode) -> Option<(V
     if outward.length_squared() < 0.5 {
         outward = Vec2::X;
     }
+    if zone == camp.id {
+        let camp = Vec2::new(camp.x, camp.y);
+        return Some((camp + station_plot(replay, camp), p));
+    }
     let shoulder = Vec2::new(-outward.y, outward.x);
-    Some((p + shoulder * 25.0, p))
+    // Ore in the same zone takes the near shoulder, and beside the station one
+    // of the two can be in its buildings.
+    let camp = Vec2::new(camp.x, camp.y);
+    let blocked = |at: Vec2| {
+        super::seating::on_station(at - camp, 15.0)
+            || super::iso_geothermal_site::on_rocks_matching(replay, at, 15.0, |ore| {
+                ore.zone_id == zone
+            })
+    };
+    let places = [
+        shoulder,
+        -shoulder,
+        (outward - shoulder).normalize(),
+        (outward + shoulder).normalize(),
+        (outward - shoulder * 0.5).normalize(),
+    ]
+    .map(|way| p + way * 25.0);
+    let open = places.into_iter().find(|at| !blocked(*at));
+    Some((open.unwrap_or(places[0]), p))
+}
+
+/// Where an outcrop at the station stands, from its middle: past the drum,
+/// clear of the buildings, and farthest from the door and the trails.
+fn station_plot(replay: &crate::replay::Replay, camp: Vec2) -> Vec2 {
+    let door = super::work_surface::STATION_DOOR;
+    let door = Vec2::new(door[0], door[2]) * 3.0;
+    let room = |at: Vec2| {
+        let to = |a: Vec2, b: Vec2| {
+            let d = b - a;
+            let t = ((at - a).dot(d) / d.length_squared().max(0.01)).clamp(0.0, 1.0);
+            at.distance(a + d * t)
+        };
+        replay
+            .map
+            .routes
+            .iter()
+            .map(|route| to(Vec2::from(route.a) - camp, Vec2::from(route.b) - camp))
+            .fold(to(Vec2::ZERO, door), f32::min)
+    };
+    (0..24)
+        .map(|k| Vec2::from_angle(k as f32 * std::f32::consts::TAU / 24.0) * 40.0)
+        .filter(|&at| !super::seating::on_station(at, 15.0))
+        .max_by(|a, b| room(*a).total_cmp(&room(*b)))
+        .unwrap_or(Vec2::NEG_X * 40.0)
 }
 
 pub(crate) fn placement(
@@ -131,17 +179,27 @@ pub(crate) fn placement(
     ego: bool,
 ) -> Option<Transform> {
     let (origin, p) = site_origin(replay, node)?;
-    let scale = SITE_SCALE
-        * if ego {
-            super::iso_eye_ground::EYE_CRYSTAL_SCALE
-        } else {
-            1.0
-        };
-    Some(
-        Transform::from_xyz(origin.x, ground(origin) + 0.12, origin.y)
-            .with_rotation(Quat::from_rotation_y(route_yaw(replay, p)))
-            .with_scale(Vec3::splat(scale)),
-    )
+    let mut set = seating::seat_worked(
+        Model::Cryo,
+        Stand {
+            at: origin,
+            yaw: route_yaw(replay, p),
+            scale: Vec3::splat(SITE_SCALE),
+            lift: 0.12,
+        },
+        &[1.0, super::iso_eye_ground::EYE_CRYSTAL_SCALE],
+        ground,
+    );
+    if ego {
+        set.scale *= super::iso_eye_ground::EYE_CRYSTAL_SCALE;
+    }
+    Some(set)
+}
+
+/// The ground an outcrop stands on: its middle and how far its foot reaches.
+pub(super) fn plot(replay: &crate::replay::Replay, node: &ResourceNode) -> Option<(Vec2, f32)> {
+    let (origin, _) = site_origin(replay, node)?;
+    Some((origin, Model::Cryo.reach() * SITE_SCALE + 1.0))
 }
 
 /// The cryo outcrops' footprints on the ground in first person, where they

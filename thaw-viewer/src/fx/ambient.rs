@@ -703,7 +703,12 @@ pub(super) fn vent_fields(
                 .iter()
                 .find(|z| z.is_outpost)
                 .map_or(Vec2::ZERO, |z| Vec2::new(z.x, z.y));
-            [(fumarole(region, camp), 0.45)]
+            let side = fumarole(region, camp);
+            // A crystal face or a growth there leaves no room for it.
+            if crate::art::seating::on_site(&replay, side, 3.0) {
+                continue;
+            }
+            [(side, 0.45)]
         } else {
             [(region.center, 0.6)]
         };

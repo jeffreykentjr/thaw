@@ -2591,7 +2591,7 @@ mod tests {
         let day = look.at(HourOfDay(None));
         let night = look.at(HourOfDay(Some("night")));
         // By day the mountains keep their shape. At night thicker haze
-        // covers the stepped rock and the swirls in the far ice.
+        // softens the steps in the distant rock.
         assert_eq!(day.look.camera.ego().fog_density, 0.0014);
         assert_eq!(night.look.camera.ego().fog_density, 0.0024);
     }

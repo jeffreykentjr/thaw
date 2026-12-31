@@ -79,7 +79,7 @@ impl DerivedTable for WalkHistory {
     }
 }
 
-pub(super) fn register(mut replay: ResMut<ReplayRes>) {
+pub(crate) fn register(mut replay: ResMut<ReplayRes>) {
     replay.register::<WalkHistory>();
 }
 
@@ -105,6 +105,7 @@ fn travel_in(replay: &Replay, agent: usize, tick: f32, ahead: bool) -> Option<f3
     let track = super::motion_plan::Scalar(|frame: &Frame| {
         history.at(frame.tick).map(|step| step.distance as f32)
     });
+    let tick = super::motion_plan::suit_tick(replay, agent, tick, ahead);
     super::motion_plan::scalar_mean(replay, &track, tick, ahead)
 }
 
@@ -116,7 +117,7 @@ pub(super) fn cycle_in(replay: &Replay, agent: usize, tick: f32, ahead: bool) ->
 
 /// The fraction of a gait cycle whose stride is `scale` times the walk's, at
 /// the drawn body position.
-pub(super) fn cycle_over(replay: &Replay, agent: usize, tick: f32, ahead: bool, scale: f64) -> f32 {
+pub(crate) fn cycle_over(replay: &Replay, agent: usize, tick: f32, ahead: bool, scale: f64) -> f32 {
     let distance = f64::from(travel_in(replay, agent, tick, ahead).unwrap_or(0.0));
     phase(distance / scale, agent)
 }
@@ -135,6 +136,125 @@ pub(super) fn speed_in(
     let now = travel_in(replay, agent, tick, ahead)?;
     let then = travel_in(replay, agent, tick - span, ahead)?;
     Some(((now - then) * rate / span).max(0.0))
+}
+
+/// The way each suit is drawn along (`agents::visual_position`), kept across
+/// frames. The recorded path is not that way: a walk is recorded in a
+/// straight line and in long steps, and is drawn round what stands on it and
+/// eased, so near a station the suit covers half the recorded distance and
+/// arrives well after the recording. Legs that follow the recording skid
+/// under it, and stop before it does.
+///
+/// Only a cache: `sync` empties it by whatever could change a place, and
+/// drops what a new frame could change.
+#[derive(Clone, Default)]
+pub(crate) struct DrawnPaths {
+    key: Option<(u64, u64, Option<u64>, u64, u64)>,
+    fog: Option<crate::overlay_fog::FogView>,
+    revision: u64,
+    seen: usize,
+    places: std::cell::RefCell<std::collections::HashMap<(usize, u32), Option<Vec2>>>,
+}
+
+/// A suit drawn in one place this long, in seconds, has finished its walk:
+/// the next one is measured from there.
+const WALK_ENDED: f32 = 0.5;
+
+impl DrawnPaths {
+    pub(crate) fn sync(&mut self, replay: &Replay, fog: &crate::overlay_fog::FogView) {
+        let key = (
+            replay.generation,
+            replay.rewinds,
+            replay.frames.first().map(|f| f.tick),
+            super::avoidance::fog_key(fog),
+            super::station_layout::revision(replay),
+        );
+        let places = self.places.get_mut();
+        if self.key != Some(key) || replay.frames.len() < self.seen || places.len() > 1 << 17 {
+            self.key = Some(key);
+            self.fog = Some(fog.clone());
+            places.clear();
+        } else if replay.revision != self.revision {
+            let stable = stable_tick(replay, self.seen, super::motion_plan::may_look_ahead(fog));
+            places.retain(|(_, at), _| f32::from_bits(*at) < stable);
+        }
+        self.revision = replay.revision;
+        self.seen = replay.frames.len();
+    }
+
+    /// Scientist `agent`'s drawn place at `tick`, held at where it appeared
+    /// before that. None without a view (`sync`) to draw it in.
+    fn place(&self, replay: &Replay, agent: usize, tick: f32, since: f32) -> Option<Vec2> {
+        let fog = self.fog.as_ref()?;
+        let tick = tick.max(since);
+        let key = (agent, tick.to_bits());
+        if let Some(known) = self.places.borrow().get(&key) {
+            return *known;
+        }
+        let place = replay
+            .agent_position(agent, tick)
+            .map(|p| crate::agents::visual_position(replay, fog, agent, tick, p));
+        self.places.borrow_mut().insert(key, place);
+        place
+    }
+
+    /// The drawn ground speed over the `span` ticks to `tick`, in world units
+    /// per simulated second.
+    pub(super) fn speed(&self, replay: &Replay, agent: usize, tick: f32, span: f32) -> Option<f32> {
+        let since = super::presence::since(replay, agent, tick).min(tick);
+        let now = self.place(replay, agent, tick, since)?;
+        let then = self.place(replay, agent, tick - span, since)?;
+        let rate = replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
+        Some(now.distance(then) * rate / span)
+    }
+
+    /// The fraction of its gait cycle scientist `agent`'s suit is at, by the
+    /// ground it has covered since it set out. Its strides lengthen with its
+    /// speed, and the walk and the run share them, so one passes into the
+    /// other with the same foot ahead.
+    pub(crate) fn cycle(&self, replay: &Replay, agent: usize, tick: f32) -> f32 {
+        use super::scientist_clips::{FULL_RUN_SPEED, JOG_SPEED, RUN_STRIDE};
+        let rate = replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
+        let step = rate / 60.0;
+        let since = super::presence::since(replay, agent, tick).min(tick);
+        let mut strides = 0.0;
+        let mut still = 0.0;
+        let mut newer = self.place(replay, agent, tick, since);
+        let mut i = (tick / step).ceil() as i64 - 1;
+        let mut until = tick;
+        while let Some(at) = newer {
+            let earlier = i as f32 * step;
+            let Some(before) = self.place(replay, agent, earlier, since) else {
+                break;
+            };
+            let moved = at.distance(before);
+            let speed = moved * rate / (until - earlier.max(since)).max(1e-3);
+            let run = ((speed - JOG_SPEED) / (FULL_RUN_SPEED - JOG_SPEED)).clamp(0.0, 1.0);
+            strides += f64::from(moved) / (1.0 + (RUN_STRIDE - 1.0) * f64::from(run));
+            until = earlier;
+            still = if moved < 1e-3 { still + step } else { 0.0 };
+            if earlier <= since || still >= WALK_ENDED * rate {
+                break;
+            }
+            newer = Some(before);
+            i -= 1;
+        }
+        phase(strides, agent)
+    }
+}
+
+/// The tick before which no newly arrived frame can change how a suit is
+/// drawn, when `seen` frames had been read: what is drawn reads the frames a
+/// little after its own tick where the view may look ahead.
+pub(crate) fn stable_tick(replay: &Replay, seen: usize, ahead: bool) -> f32 {
+    let lead = if ahead {
+        0.75 * crate::fx::tick_rate(&replay.episode)
+    } else {
+        0.0
+    };
+    seen.checked_sub(3)
+        .and_then(|i| replay.frames.get(i))
+        .map_or(f32::NEG_INFINITY, |f| f.tick as f32 - lead)
 }
 
 fn phase(distance: f64, agent: usize) -> f32 {

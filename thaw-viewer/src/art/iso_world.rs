@@ -50,6 +50,7 @@ use super::iso_transect::{TransectPlacement, public_transect};
 use super::landform_patch;
 use super::regions::{self, Biome, Region};
 use super::scientist_clips::{self, Clip, ClipSource, ClipState};
+use super::seating::{self, Model, Piece, Plots, Stand, Want};
 
 pub(crate) const SCIENTIST_SHELL_SCALE: f32 = 1.4;
 /// The scientist root's modeled scale; `fx::readability` grows it with zoom.
@@ -141,7 +142,7 @@ impl RigAnimation {
         &self.resting_sources
     }
 
-    pub(super) fn clip(&self, clip: Clip) -> &Handle<AnimationClip> {
+    pub(crate) fn clip(&self, clip: Clip) -> &Handle<AnimationClip> {
         &self.clips[clip.index()]
     }
 
@@ -181,7 +182,7 @@ pub(crate) struct IsoFaunaModel {
     slot: usize,
     kind: String,
     pack_scale: f32,
-    feeding: super::fauna_spacing::FeedingStep,
+    feed_limit: f32,
 }
 
 impl IsoFaunaModel {
@@ -195,7 +196,7 @@ impl IsoFaunaModel {
             slot: 0,
             kind: kind.into(),
             pack_scale: 1.0,
-            feeding: default(),
+            feed_limit: 1.0,
         }
     }
 }
@@ -1360,6 +1361,57 @@ impl PublicRegionScenery {
     }
 }
 
+fn scree_scale(zone: u32, index: u32) -> f32 {
+    let high = 4.0 + ((index * 13 + zone.wrapping_mul(5)) % 7) as f32;
+    1.55 + high * 0.055
+}
+
+/// Give the ring of rocks round a warm hollow its places. A narrow opening
+/// toward camp stays, so the route remains visually navigable.
+pub(super) fn place_scree(
+    plots: &mut Plots,
+    replay: &crate::replay::Replay,
+    regions: &[regions::Region],
+    region: &regions::Region,
+    ground: &dyn Fn(Vec2) -> f32,
+) {
+    if region.biome != Biome::MossHollow {
+        return;
+    }
+    let p = region.center;
+    let camp = regions
+        .iter()
+        .find(|r| r.biome == Biome::Camp)
+        .map_or(Vec2::X, |r| (r.center - p).normalize_or_zero());
+    let clear = |at: Vec2| {
+        (at - p).normalize_or_zero().dot(camp) <= 0.75
+            && replay.map.routes.iter().all(|route| {
+                let a = Vec2::from_array(route.a);
+                let b = Vec2::from_array(route.b);
+                let d = b - a;
+                let t = ((at - a).dot(d) / d.length_squared().max(0.01)).clamp(0.0, 1.0);
+                at.distance(a + d * t) >= 18.0
+            })
+    };
+    for j in 0..9u32 {
+        let dir = Vec2::from_angle(j as f32 * std::f32::consts::TAU / 9.0);
+        if dir.dot(camp) > 0.75 {
+            continue;
+        }
+        let r = region.radius * (1.24 + (j as f32 * 1.83).sin() * 0.21);
+        plots.place(
+            Want {
+                key: (region.zone, Piece::Scree, j),
+                at: p + dir * r,
+                reach: Model::Scree.reach() * scree_scale(region.zone, j),
+                round: Some(p),
+            },
+            ground,
+            clear,
+        );
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn region_scenery(
     commands: &mut Commands,
@@ -1374,6 +1426,7 @@ fn region_scenery(
 ) {
     let regions = regions::regions(replay);
     let ground_at = |p| super::surface_layers::height(p, &regions, replay, construction);
+    let plots = seating::plots(replay, &regions, construction);
     let basin = super::basin::matches(&replay.map);
     if basin {
         for region in &regions {
@@ -1431,7 +1484,7 @@ fn region_scenery(
         );
         // The hub stands behind the station tanks; the station modules
         // cover its earlier spot beside the camp.
-        for (scene, t, shoulder, _) in super::iso_transect::PROPS {
+        for (scene, t, shoulder, _) in transect.props() {
             let p = a.lerp(b, t) + side * shoulder;
             let (ground, pitch, roll) = if scene == "thaw_transect_crawler.glb" {
                 // Fit the rigid chassis to the two scaled tread footprints.
@@ -1593,31 +1646,13 @@ fn region_scenery(
                     Transform::from_xyz(p.x, h + look.look.point_lights.moss.height, p.y),
                 ),
             );
-            // Broken ice shelves frame the invasion front. Leave a narrow
-            // opening toward camp so the route remains visually navigable.
-            let camp = regions
-                .iter()
-                .find(|r| r.biome == Biome::Camp)
-                .map_or(Vec2::X, |r| (r.center - p).normalize_or_zero());
-            for j in 0..9 {
+            // Broken ice shelves frame the invasion front.
+            for j in 0..9u32 {
+                let Some(at) = plots.at(zone, Piece::Scree, j) else {
+                    continue;
+                };
                 let angle = j as f32 * std::f32::consts::TAU / 9.0;
-                let dir = Vec2::from_angle(angle);
-                if dir.dot(camp) > 0.75 {
-                    continue;
-                }
-                let r = region.radius * (1.24 + (j as f32 * 1.83).sin() * 0.21);
-                let at = p + dir * r;
-                if replay.map.routes.iter().any(|route| {
-                    let a = Vec2::from_array(route.a);
-                    let b = Vec2::from_array(route.b);
-                    let d = b - a;
-                    let t = ((at - a).dot(d) / d.length_squared().max(0.01)).clamp(0.0, 1.0);
-                    at.distance(a + d * t) < 18.0
-                }) {
-                    continue;
-                }
-                let high = 4.0 + ((j * 13 + zone as usize * 5) % 7) as f32;
-                let scale = 1.55 + high * 0.055;
+                let scale = scree_scale(zone, j);
                 super::surface_layers::spawn(
                     commands,
                     construction,
@@ -1627,9 +1662,17 @@ fn region_scenery(
                         IsoRegion(zone),
                         WorldAssetRoot(scree.clone()),
                         RenderLayers::layer(0),
-                        Transform::from_xyz(at.x, ground_at(at) + scale * 0.65, at.y)
-                            .with_rotation(Quat::from_rotation_y(angle + j as f32 * 0.73))
-                            .with_scale(Vec3::new(scale, scale * 2.55, scale * 0.85)),
+                        seating::seat(
+                            Model::Scree,
+                            Stand {
+                                at,
+                                yaw: angle + j as f32 * 0.73,
+                                scale: Vec3::new(scale, scale * 2.55, scale * 0.85),
+                                lift: scale * 0.65,
+                            },
+                            &[1.0],
+                            ground_at,
+                        ),
                     ),
                 );
             }
@@ -2348,10 +2391,7 @@ pub fn spawn_world(
             ));
             // A common carrier stays tied to the visible inventory. The
             // four detachable pieces below correspond to occupied slots.
-            for (position, size) in [
-                (on_pack(0.0, 1.36), Vec3::new(0.66, 0.07, 0.11)),
-                (on_pack(0.0, 1.00), Vec3::new(0.66, 0.07, 0.11)),
-            ] {
+            for (position, size) in rack_bars() {
                 parent.spawn((
                     IsoAgentPart {
                         agent: k,
@@ -2365,7 +2405,7 @@ pub fn spawn_world(
                 ));
             }
             for slot in 0..4 {
-                let base = cargo_slot(slot);
+                let base = cargo_slot(k, slot);
                 // `cargo::dress` swaps in the model of what is carried.
                 let scene = "embedded://mesh/thaw_cargo.glb#Scene0";
                 parent.spawn((
@@ -2391,7 +2431,7 @@ pub fn spawn_world(
                     Mesh3d(box_mesh.clone()),
                     MeshMaterial3d(material(&mut materials, palette::TEXT_MUTED)),
                     RenderLayers::layer(0),
-                    Transform::from_translation(base + Vec3::new(0.0, 0.08, -0.15)).with_scale(tab),
+                    Transform::from_translation(base + SIGNAL_AT).with_scale(tab),
                     Visibility::Hidden,
                 ));
             }
@@ -2444,7 +2484,7 @@ pub fn spawn_world(
                             slot: k,
                             kind: kind.into(),
                             pack_scale: scale,
-                            feeding: default(),
+                            feed_limit: 1.0,
                         },
                         super::fauna_footprint::ModelBounds::new(
                             &asset_server,
@@ -2509,7 +2549,7 @@ pub fn sync_fauna_models(
                         slot: slot.0,
                         kind: animal.kind.clone(),
                         pack_scale: scale,
-                        feeding: default(),
+                        feed_limit: 1.0,
                     },
                     AuthoredFaunaRig(
                         server.load(scene.split('#').next().unwrap_or(&scene).to_owned()),
@@ -2599,16 +2639,58 @@ fn on_pack(x: f32, y: f32) -> Vec3 {
     Vec3::new(x, y * SCIENTIST_SHELL_SCALE, -0.43 * SCIENTIST_SHELL_SCALE)
 }
 
+/// The two bars of the cargo rack, middle and size on the scientist's root.
+/// They reach forward into the pack that holds them.
+pub(crate) fn rack_bars() -> [(Vec3, Vec3); 2] {
+    let forward = Vec3::Z * 0.06 * SCIENTIST_SHELL_SCALE;
+    [1.51, 1.15].map(|y| {
+        let size = Vec3::new(0.66, 0.07, 0.28);
+        let below = Vec3::Y * (0.175 + size.y * 0.5 - 0.002);
+        (on_pack(0.0, y) + forward - below, size)
+    })
+}
+
 /// The middle of cargo slot `slot` on the pack: two low, then two high.
-fn cargo_slot(slot: usize) -> Vec3 {
+pub(crate) fn cargo_slot(agent: usize, slot: usize) -> Vec3 {
+    // Depth of the pack under each crate, measured from the bind meshes.
+    // The cartographer carries a thicker case on the left.
+    let back = match agent % 4 {
+        0 => 0.397,
+        1 => 0.244,
+        2 => 0.442,
+        _ => [0.434, 0.369, 0.404, 0.382][slot],
+    };
+    // Only the front lip seats in the pack. The signal follows the crate.
+    let z = (0.016 - back) * SCIENTIST_SHELL_SCALE - CRATE_DEPTH;
     let right = (slot % 2) as f32;
+    // Each pair shares one level support. Seat the flat base of the
+    // tub two millimetres into the top of the bar.
     let y = if slot >= 2 { 1.51 } else { 1.15 };
-    on_pack(right * 0.62 - 0.31, y - right * 0.04)
+    Vec3::new(right * 0.62 - 0.31, y * SCIENTIST_SHELL_SCALE, z)
+}
+
+/// Half the depth of a crate, and where its signal is from its middle, on the
+/// scientist's root.
+const CRATE_DEPTH: f32 = 0.154;
+const SIGNAL_AT: Vec3 = Vec3::new(0.0, 0.08, -0.15);
+
+/// How much nearer the suit's middle than `on_pack` scientist `agent`'s pack
+/// ends, in the suit's meters, in the order of the shells. The engineer's is
+/// shallow and the surveyor's slopes away at the top, so cargo mounted behind
+/// the other two hangs clear of them.
+fn pack_inset(agent: usize) -> f32 {
+    [0.04, 0.1, 0.0, 0.0][agent % 4]
 }
 
 /// The glTF behind a scientist shell, for its rest skeleton.
 #[derive(Component)]
 pub(crate) struct ShellRig(Handle<Gltf>);
+
+impl ShellRig {
+    pub(crate) fn gltf(&self) -> &Handle<Gltf> {
+        &self.0
+    }
+}
 
 /// Marks a shell whose cargo already rides its chest bone.
 #[derive(Component)]
@@ -2674,15 +2756,26 @@ pub(crate) fn mount_cargo_on_spine(
             {
                 continue;
             }
-            let local = Transform::from_matrix(Mat4::from(into_chest * transform.compute_affine()));
+            let mut mount = *transform;
+            if matches!(part.kind, AgentPartKind::CargoFrame) {
+                mount.translation.z += pack_inset(part.agent) * SCIENTIST_SHELL_SCALE;
+            }
+            let local = Transform::from_matrix(Mat4::from(into_chest * mount.compute_affine()));
             let mut mounted = commands.entity(entity);
             mounted.insert((ChildOf(chest), local));
             if let AgentPartKind::CargoSlot(slot) | AgentPartKind::CargoSignal(slot) = part.kind {
+                let front = match part.kind {
+                    AgentPartKind::CargoSignal(_) => Vec3::Z * CRATE_DEPTH - SIGNAL_AT,
+                    _ => Vec3::Z * CRATE_DEPTH,
+                };
                 mounted.insert(crate::fx::bones::CargoRest {
                     agent: part.agent,
                     slot,
                     rest: local,
                 });
+                mounted.insert(crate::fx::bones::CargoSeat(
+                    into_chest.transform_vector3(front),
+                ));
             } else {
                 mounted.insert(crate::fx::bones::RackRest {
                     agent: part.agent,
@@ -3105,42 +3198,61 @@ pub(crate) fn building(replay: &Replay, agent: usize, tick: f32, ahead: bool) ->
     replay
         .try_frame(tick)
         .and_then(|f| f.agents.get(agent))
-        .is_some_and(|state| clip_state(replay, state, tick, agent, ahead) == ClipState::Build)
+        .is_some_and(|state| {
+            clip_state(replay, state, tick, agent, ahead, None) == ClipState::Build
+        })
 }
 
 /// The clip state of scientist `agent` in `state` at `tick`: its recorded
 /// action, its own recorded cargo, and the speed of its drawn body
 /// (`motion_plan::position`, eased over the view's window), so the legs
 /// start and stop with the suit rather than with the recorded path.
-/// `ahead` is `motion_plan::may_look_ahead` for the view.
+/// `ahead` is `motion_plan::may_look_ahead` for the view. With `paths` the
+/// speed is that of the suit as this view draws it.
 fn clip_state(
     replay: &Replay,
     state: &AgentFrame,
     tick: f32,
     agent: usize,
     ahead: bool,
+    paths: Option<&super::locomotion::DrawnPaths>,
 ) -> ClipState {
     let mut motion = agent_motion(state, tick.max(0.0) as u64);
+    // The suit gets up from a gather before it travels.
+    let rising = super::motion_plan::rising(replay, agent, tick, ahead);
     let span = scientist_clips::SPEED_SPAN * replay.episode.tick_rate.unwrap_or(60.0);
     // Center the speed sample on the visible step in spectator footage.
     // A player can only see speeds observed up to the current tick.
     let tick = if ahead { tick + span * 0.5 } else { tick };
-    let speed = super::locomotion::speed_in(replay, agent, tick, ahead, span);
+    let speed_at = |tick: f32| match paths {
+        Some(paths) => paths.speed(replay, agent, tick, span),
+        None => super::locomotion::speed_in(replay, agent, tick, ahead, span),
+    };
+    let (start, stop) = if paths.is_some() {
+        (scientist_clips::STRIDE_SPEED, scientist_clips::STRIDE_STOP)
+    } else {
+        (scientist_clips::START_SPEED, scientist_clips::STOP_SPEED)
+    };
+    let speed = speed_at(tick);
     // Legs start as soon as the eased body sets off, and stop while it is
     // still coasting in, so neither end drags planted feet. A runner's come
     // down just before the body halts, or they would hang in the last stride.
-    let lost = super::locomotion::speed_in(replay, agent, tick - span, ahead, span)
+    let lost = speed_at(tick - span)
         .zip(speed)
         .map_or(0.0, |(before, now)| before - now);
     let moving = match speed {
         Some(v) if lost > 0.0 => {
             let halts_in = v / lost * scientist_clips::SPEED_SPAN;
-            v > scientist_clips::STOP_SPEED && halts_in > scientist_clips::STOP_LEAD
+            v > stop && halts_in > scientist_clips::STOP_LEAD
         }
-        Some(v) => v > scientist_clips::START_SPEED,
+        Some(v) => v > start,
         None => super::locomotion::traveling(replay, agent, tick) != Some(false),
     };
+    let moving = moving || rising;
     match motion {
+        AgentMotion::Idle if rising => motion = AgentMotion::Walk,
+        // The drawn suit is still on its way when the recorded one is there.
+        AgentMotion::Idle if moving && paths.is_some() => motion = AgentMotion::Walk,
         // A Move command can remain active after arrival.
         AgentMotion::Walk if !moving => motion = AgentMotion::Idle,
         // A gather or deposit is shown for a moment after it resolves, often
@@ -3162,6 +3274,11 @@ fn clip_state(
         speed.unwrap_or(0.0)
     } else {
         0.0
+    };
+    let speed = if paths.is_some() && speed < scientist_clips::JOG_SPEED {
+        speed.min(scientist_clips::RUN_SPEED)
+    } else {
+        speed
     };
     ClipState::from_motion(motion, !state.carrying.is_empty(), speed)
 }
@@ -3185,7 +3302,7 @@ fn recent_states_with(
     tick: f32,
     agent: usize,
     ahead: bool,
-    mut memo: Option<&mut ClipMemo>,
+    memo: Option<&mut ClipMemo>,
 ) -> Vec<(f32, ClipState)> {
     let rate = replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
     let span = scientist_clips::LOOKBACK * rate;
@@ -3194,11 +3311,15 @@ fn recent_states_with(
         .frames
         .first()
         .map_or(f32::INFINITY, |f| f.tick as f32);
+    let (mut memo, paths) = match memo {
+        Some(ClipMemo { states, paths, .. }) => (Some(states), paths.as_ref()),
+        None => (None, None),
+    };
     let state_at = |at: f32| {
         let i = replay.frames.partition_point(|f| f.tick as f32 <= at);
         let frame = replay.frames.get(i.checked_sub(1)?)?;
         let state = frame.agents.get(agent)?;
-        Some(clip_state(replay, state, at, agent, ahead))
+        Some(clip_state(replay, state, at, agent, ahead, paths))
     };
     let mut states = Vec::new();
     let Some(now) = state_at(tick) else {
@@ -3211,8 +3332,7 @@ fn recent_states_with(
     }
     while at >= first && tick - at <= span + step {
         let state = match memo.as_deref_mut() {
-            Some(memo) => *memo
-                .states
+            Some(states) => *states
                 .entry((agent, at.to_bits()))
                 .or_insert_with(|| state_at(at)),
             None => state_at(at),
@@ -3239,9 +3359,39 @@ pub struct ClipMemo {
     revision: u64,
     seen: usize,
     states: HashMap<(usize, u32), Option<ClipState>>,
+    /// The way the suits are drawn in the view the states are for.
+    paths: Option<super::locomotion::DrawnPaths>,
+    view: (u64, u64),
 }
 
 impl ClipMemo {
+    /// Follow the suits as the view `fog` draws them.
+    pub(crate) fn sync_drawn(&mut self, replay: &Replay, fog: &FogView) {
+        let view = (
+            super::avoidance::fog_key(fog),
+            super::station_layout::revision(replay),
+        );
+        if self.view != view || self.paths.is_none() {
+            self.view = view;
+            self.states.clear();
+        }
+        self.paths.get_or_insert_default().sync(replay, fog);
+        let ahead = super::motion_plan::may_look_ahead(fog);
+        if replay.revision != self.revision {
+            let stable = super::locomotion::stable_tick(replay, self.seen, ahead);
+            self.states
+                .retain(|(_, at), _| f32::from_bits(*at) < stable);
+        }
+        self.sync(replay, ahead);
+    }
+
+    /// The fraction of its gait cycle that the suit is drawn at.
+    pub(crate) fn cycle(&self, replay: &Replay, agent: usize, tick: f32) -> f32 {
+        self.paths
+            .as_ref()
+            .map_or(0.0, |paths| paths.cycle(replay, agent, tick))
+    }
+
     fn sync(&mut self, replay: &Replay, ahead: bool) {
         let model = (
             replay.generation,
@@ -3277,6 +3427,19 @@ impl ClipMemo {
     }
 }
 
+/// The blend of clips `agent`'s suit plays at `tick`.
+pub(crate) fn rig_layers(
+    replay: &Replay,
+    tick: f32,
+    agent: usize,
+    ahead: bool,
+    memo: &mut ClipMemo,
+) -> Vec<scientist_clips::Layer> {
+    let rate = replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
+    let states = recent_states_with(replay, tick, agent, ahead, Some(memo));
+    scientist_clips::blend(&states, tick, rate)
+}
+
 /// Sample rig clips from replay time, so pause, seek, and a second capture of
 /// the same tick all produce the same pose. The model never advances a pose
 /// from wall-clock time. Which clips play, and their blend, come from the
@@ -3295,12 +3458,11 @@ pub fn update_rig_animations(
 ) {
     let rate = replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
     let ahead = super::motion_plan::may_look_ahead(&fog);
-    memo.sync(&replay, ahead);
+    memo.sync_drawn(&replay, &fog);
     for (shell, part, rig) in &shells {
         let tick = super::presence::shown(&replay, part.agent, pb.tick).map_or(pb.tick, |s| s.tick);
         let seconds = tick / rate;
-        let states = recent_states_with(&replay, tick, part.agent, ahead, Some(&mut memo));
-        let layers = scientist_clips::blend(&states, tick, rate);
+        let layers = rig_layers(&replay, tick, part.agent, ahead, &mut memo);
         let assigned = scientist_clips::assign_nodes(&layers);
         for entity in children.iter_descendants(shell) {
             let Ok((player_entity, mut player, graph)) = players.get_mut(entity) else {
@@ -3324,9 +3486,7 @@ pub fn update_rig_animations(
                     asset.duration(),
                     seconds,
                     part.agent,
-                    |stride| {
-                        super::locomotion::cycle_over(&replay, part.agent, tick, ahead, stride)
-                    },
+                    |_| memo.cycle(&replay, part.agent, tick),
                 );
                 if !player.is_playing_animation(*node) {
                     player.play(*node).repeat().set_speed(0.0);
@@ -3418,20 +3578,26 @@ pub fn update_fauna_rig_animations(
         }
         let blend = if (rig.stride.is_some() || rig.feed_clip) && (!fog.on || seat_frames.is_some())
         {
-            super::fauna_motion::blend_weights(&replay, animal.id, pb.tick)
+            super::places::gait(&replay, animal.id, pb.tick)
         } else {
             None
         };
         let weights = blend
             .unwrap_or_else(|| std::array::from_fn(|i| if i == clip_index { 1.0 } else { 0.0 }));
+        let weights = if rig.feed_clip {
+            limit_feeding(weights, model.feed_limit)
+        } else {
+            weights
+        };
         // The warning takes over from the idle early, then only its pose moves.
         let build = if rig.threat.is_some() && seat_frames.is_some() {
             super::threat::build(&replay, animal.id, pb.tick)
         } else {
             0.0
         };
-        let warning = (build / 0.12).clamp(0.0, 1.0);
-        let weights = model.feeding.blend(weights).map(|w| w * (1.0 - warning));
+        // A charge takes over from it as soon as the animal moves.
+        let warning = (build / 0.12).clamp(0.0, 1.0) * (1.0 - weights[1]);
+        let weights = weights.map(|w| w * (1.0 - warning));
         let mut posed = false;
         for entity in children.iter_descendants(shell) {
             let Ok((player_entity, mut player, graph)) = players.get_mut(entity) else {
@@ -3472,8 +3638,8 @@ pub fn update_fauna_rig_animations(
                     && (!fog.on || seat_frames.is_some())
                 {
                     let stride = stride * model.pack_scale * fauna_scale(&animal.kind);
-                    let cycle = super::fauna_motion::cycle(&replay, animal.id, pb.tick, stride);
-                    model.feeding.phase(cycle, stride) * clip.duration()
+                    let cycle = super::places::cycle(&replay, animal.id, pb.tick, stride);
+                    cycle * clip.duration()
                 } else {
                     (seconds * 0.8 + animal.id as f32 * 0.07).rem_euclid(clip.duration().max(0.01))
                 };
@@ -4355,6 +4521,20 @@ pub fn update_world(
             hoof_scale[model.slot] = model.pack_scale * fauna_scale(&model.kind);
         }
     }
+    let mut feed_limits = [1.0; FAUNA_POOL];
+    let mut plant = |slot: usize, kind: &str, t: &mut Transform| {
+        let scale = hoof_scale[slot];
+        if scale <= 0.0 {
+            return;
+        }
+        let ground = |p| visible_ground_height(p, &known_regions, &replay);
+        let (y, tilt) = fauna_plane(t.translation.xz(), t.rotation, kind, scale, ground);
+        t.translation.y = y;
+        t.rotation = tilt * t.rotation;
+        if kind == "trellis_grazer" {
+            feed_limits[slot] = feeding_limit(t, scale, ground);
+        }
+    };
     let mut active = [None; FAUNA_POOL];
     let sample = replay.sample(pb.tick);
     let previous_fauna = sample
@@ -4372,26 +4552,10 @@ pub fn update_world(
         seat_frames.is_some(),
     );
     let mut flights = [None; FAUNA_POOL];
-    let mut step_back = [0.; FAUNA_POOL];
     // Restricted seat recordings already contain only observed positions.
     // A focused spectator must not interpolate toward a hidden future point.
     let positions = if !fog.on || seat_frames.is_some() {
         replay.fauna_at(pb.tick)
-    } else {
-        Vec::new()
-    };
-    let spaced = if seat_frames.is_some() {
-        let visible: Vec<_> = frame
-            .fauna
-            .iter()
-            .filter(|f| !fog.fauna_hidden(f.id))
-            .map(|f| f.id)
-            .collect();
-        super::fauna_spacing::steps(&replay, pb.tick, &visible, |kind| {
-            let radius = footprints.radius(kind);
-            let scale = fauna_scale(kind);
-            radius * scale
-        })
     } else {
         Vec::new()
     };
@@ -4432,15 +4596,24 @@ pub fn update_world(
             *vis = Visibility::Inherited;
             continue;
         }
-        let step = spaced
-            .iter()
-            .find(|(id, _)| *id == f.id)
-            .map(|(_, step)| *step)
-            .unwrap_or_default();
-        let mut shown = step.position(p);
-        if !fog.on || seat_frames.is_some() {
-            shown += super::fauna_lanes::step(&replay, &fog, f.id, pb.tick);
+        // This view may follow it, so it is drawn where it has room
+        // (`places`), facing the way it is drawn to go.
+        let placed = super::places::followed(&fog, seat_frames.is_some())
+            .then(|| super::places::at(&replay, f.id, pb.tick))
+            .flatten();
+        if let Some((at, facing)) = placed {
+            t.translation = Vec3::new(
+                at.x,
+                visible_ground_height(at, &known_regions, &replay),
+                at.y,
+            );
+            t.rotation = Quat::from_rotation_y((-facing.x).atan2(-facing.y));
+            plant(slot.0, &f.kind, &mut t);
+            active[slot.0] = Some(f);
+            *vis = Visibility::Inherited;
+            continue;
         }
+        let mut shown = p;
         // A creature on the ground steps back from a suit it would walk through.
         let mut stalk = None;
         let offset = {
@@ -4457,10 +4630,7 @@ pub fn update_world(
                 )
             });
             if f.kind == "stalker" {
-                let side = seat_frames
-                    .as_ref()
-                    .map_or(Vec2::ZERO, |_| super::threat::side(&replay, f.id, pb.tick));
-                stalk = samples.ridgeback(shown, radius, side);
+                stalk = samples.ridgeback(shown, radius, Vec2::ZERO);
                 stalk.map_or(Vec2::ZERO, |(offset, _)| offset)
             } else {
                 samples.push(f.id, p, shown, radius)
@@ -4477,18 +4647,7 @@ pub fn update_world(
             .find(|prior| prior.id == f.id)
             .map(|prior| p - Vec2::new(prior.x, prior.y))
             .unwrap_or(Vec2::ZERO);
-        let articulated_heading = (hoof_scale[slot.0] > 0.0)
-            .then(|| {
-                if !fog.on || seat_frames.is_some() {
-                    super::fauna_motion::heading(&replay, f.id, pb.tick)
-                } else {
-                    None
-                }
-            })
-            .flatten();
-        let heading = if let Some(heading) = articulated_heading {
-            heading
-        } else if let Some((_, direction)) = stalk {
+        let heading = if let Some((_, direction)) = stalk {
             direction
         } else if seat_frames.is_some() && motion.length_squared() > 0.01 {
             motion
@@ -4504,9 +4663,6 @@ pub fn update_world(
         } else {
             motion
         };
-        // Reverse the stride for the part of an approach lost to clearance.
-        // Apply the same correction in reverse as the animal backs away.
-        step_back[slot.0] = -heading.normalize_or_zero().dot(offset);
         let heading_floor = if hoof_scale[slot.0] > 0.0 {
             0.000_001
         } else {
@@ -4518,24 +4674,13 @@ pub fn update_world(
             let yaw = (f.id as f32 * 2.399_963).sin() * 0.35;
             -Vec2::new(yaw.sin(), yaw.cos())
         };
-        let heading = if f.kind == "stalker" && seat_frames.is_some() {
-            super::threat::facing(&replay, f.id, pb.tick, shown, heading)
-        } else {
-            heading
-        };
         t.rotation = Quat::from_rotation_y((-heading.x).atan2(-heading.y));
-        if hoof_scale[slot.0] > 0.0 {
-            let contacts = hoof_rectangle(&f.kind) * hoof_scale[slot.0];
-            let (y, tilt) = hoof_plane(shown, t.rotation, contacts, |p| {
-                visible_ground_height(p, &known_regions, &replay)
-            });
-            t.translation.y = y;
-            t.rotation = tilt * t.rotation;
-        }
+        plant(slot.0, &f.kind, &mut t);
         active[slot.0] = Some(f);
         *vis = Visibility::Inherited;
     }
     for (mut model, mut t, mut vis, rig, pending, ready) in &mut fauna_models {
+        model.feed_limit = feed_limits[model.slot];
         let shown = active[model.slot].filter(|f| f.kind == model.kind);
         *vis = if shown.is_some() && pending.is_none() && (rig.is_none() || ready.is_some()) {
             Visibility::Inherited
@@ -4543,15 +4688,6 @@ pub fn update_world(
             Visibility::Hidden
         };
         if let Some(f) = shown {
-            let mut step = spaced
-                .iter()
-                .find(|(id, _)| *id == f.id)
-                .map(|(_, step)| *step)
-                .unwrap_or_default();
-            step.offset += step_back[model.slot];
-            if model.feeding != step {
-                model.feeding = step;
-            }
             // The animated bones supply weight transfer, recoil and breathing.
             // Never add a second root bob or a sudden turn on attack.
             let (pitch, roll, altitude) = flights[model.slot].map_or((0., 0., 0.), |flight| {
@@ -4571,6 +4707,51 @@ pub fn update_world(
     }
 }
 
+/// The feeding combs reach 14.2 model units in front of the feet's
+/// midpoint. At the low point of Feed they brush the hoof plane, while
+/// Idle holds them at least 2.64 units above it (build_trellis_grazer.py).
+/// A bank under the muzzle shortens the reach without lifting the feet.
+fn feeding_limit(root: &Transform, scale: f32, ground: impl Fn(Vec2) -> f32) -> f32 {
+    let rise = [-1.4, 0.0, 1.4]
+        .map(|side| {
+            let tip = root.translation + root.rotation * Vec3::new(side, 0.0, -14.2) * scale;
+            ground(tip.xz()) - tip.y
+        })
+        .into_iter()
+        .fold(0.0_f32, f32::max);
+    (1.0 - rise / (2.64 * scale)).max(0.0)
+}
+
+fn limit_feeding([idle, walk, feed]: [f32; 3], limit: f32) -> [f32; 3] {
+    let feeding = feed.min(limit);
+    [idle + (feed - feeding), walk, feeding]
+}
+
+/// The steepest ground an animal's body lies along, as rise over run.
+pub(super) const FAUNA_TILT: f32 = 0.7;
+
+fn fauna_plane(
+    at: Vec2,
+    yaw: Quat,
+    kind: &str,
+    scale: f32,
+    height: impl Fn(Vec2) -> f32,
+) -> (f32, Quat) {
+    let contacts = hoof_rectangle(kind) * scale;
+    let (y, tilt) = hoof_plane(at, yaw, contacts, &height);
+    if kind != "stalker" {
+        return (y, tilt);
+    }
+    // The ridgeback's pads slide 8.4 * 0.575 / 2 model units on
+    // either side of rest during stance. The toes add another 0.796
+    // (tools/viewer/build_basin_ridgeback.py). Fit both rectangles
+    // continuously so a footfall does not change the body's pitch.
+    let stride = (8.4 * 0.575 * 0.5 + 0.796) * scale;
+    let (reach_y, reach_tilt) = hoof_plane(at, yaw, contacts + Vec2::Y * stride, height);
+    let rise = ((reach_y - y) * 0.5).clamp(-0.25, 0.25);
+    (y + rise, tilt.slerp(reach_tilt, 0.5))
+}
+
 /// Fit the resting hoof rectangle to the visible slope. The skinned
 /// animation supplies the lift and plant, so the body adds no extra bob.
 fn hoof_plane(at: Vec2, yaw: Quat, contacts: Vec2, height: impl Fn(Vec2) -> f32) -> (f32, Quat) {
@@ -4586,7 +4767,7 @@ fn hoof_plane(at: Vec2, yaw: Quat, contacts: Vec2, height: impl Fn(Vec2) -> f32)
     ];
     let slope = (side * ((b + d - a - c) / (4. * width))
         + fore * ((a + b - c - d) / (4. * length)))
-        .clamp_length_max(0.38);
+        .clamp_length_max(FAUNA_TILT);
     let up = Vec3::new(-slope.x, 1., -slope.y).normalize();
     // On ground that bends under the animal the four feet cannot all touch.
     // Settle until none hangs clear, but never past the ankles.
@@ -4608,7 +4789,7 @@ fn hoof_rectangle(kind: &str) -> Vec2 {
     }
 }
 
-fn fauna_scale(kind: &str) -> f32 {
+pub(super) fn fauna_scale(kind: &str) -> f32 {
     match crate::fauna::shape_kind(kind) {
         "leviathan" => LEVIATHAN_MODEL_SCALE,
         "stalker" => 0.89,
@@ -4732,13 +4913,47 @@ mod tests {
     use crate::replay::{EventFrame, Frame};
 
     #[test]
+    fn a_stalker_reaches_over_a_bend_without_burying_the_front_pads() {
+        let scale = fauna_scale("stalker");
+        let yaw = Quat::from_rotation_y(0.83);
+        let forward = (yaw * Vec3::NEG_Z).xz();
+        let feet = hoof_rectangle("stalker") * scale;
+        let ground = |p: Vec2| ((p.dot(forward) - feet.y).max(0.) * 0.23).min(0.61);
+        let (y, tilt) = fauna_plane(Vec2::ZERO, yaw, "stalker", scale, ground);
+        for x in [-feet.x, feet.x] {
+            for z in [-feet.y, feet.y, feet.y + 3.2 * scale] {
+                let toe = y * Vec3::Y + tilt * yaw * Vec3::new(x, 0., -z);
+                let gap = toe.y - ground(toe.xz());
+                assert!(gap.abs() < 0.35, "pad {x} {z} gap {gap}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_grazer_reaches_the_bank_without_burying_its_mouth() {
+        let scale = 0.96;
+        let root = Transform::from_rotation(Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2));
+        let bank = |p: Vec2| if p.x > 12.0 { 1.24 } else { 0.0 };
+        let limit = feeding_limit(&root, scale, bank);
+        let [idle, walk, feed] = limit_feeding([0.0, 0.1, 0.9], limit);
+        assert!((2.64 * scale * (1.0 - feed) - 1.24).abs() < 0.01);
+        assert_eq!(walk, 0.1);
+        assert!((idle + walk + feed - 1.0).abs() < 1e-6);
+        assert_eq!(limit_feeding([0.8, 0.0, 0.2], limit), [0.8, 0.0, 0.2]);
+        assert_eq!(feeding_limit(&root, scale, |_| 0.0), 1.0);
+        let tilted = Transform::from_rotation(Quat::from_rotation_x(0.2));
+        let slope = |p: Vec2| -p.y * 0.2_f32.tan();
+        assert!(feeding_limit(&tilted, scale, slope) > 0.999);
+    }
+
+    #[test]
     fn four_hooves_share_a_slope_after_a_turn() {
         let ground = |p: Vec2| 0.14 * p.x - 0.08 * p.y + 1.2;
         let p = Vec2::new(5.0, -2.0);
         let yaw = Quat::from_rotation_y(1.3);
         for kind in ["grazer", "stalker", "ore_mite", "seed_carrier"] {
             let contacts = hoof_rectangle(kind) * fauna_scale(kind);
-            let (y, tilt) = hoof_plane(p, yaw, contacts, ground);
+            let (y, tilt) = fauna_plane(p, yaw, kind, fauna_scale(kind), ground);
             for x in [-contacts.x, contacts.x] {
                 for z in [-contacts.y, contacts.y] {
                     let foot = Vec3::new(p.x, y, p.y) + tilt * yaw * Vec3::new(x, 0., z);
@@ -5589,17 +5804,80 @@ mod shell_lean_tests {
 mod cargo_slot_tests {
     use super::*;
 
-    /// Every tub touches the pack: its middle is at the pack's height and its
-    /// front face is inside the pack's back face.
+    /// A tub spans its support bar, even on the shallower packs.
     #[test]
-    fn cargo_sits_against_the_pack() {
-        // A tub is 0.30 wide and deep on the root (`thaw_cargo.glb`).
-        const HALF_TUB: f32 = 0.15;
-        for slot in 0..4 {
-            let at = cargo_slot(slot) / SCIENTIST_SHELL_SCALE;
-            assert!((1.0..=1.55).contains(&at.y), "slot {slot} at {at}");
-            assert!(at.z + HALF_TUB / SCIENTIST_SHELL_SCALE > -0.35);
-            assert!(at.x.abs() - HALF_TUB / SCIENTIST_SHELL_SCALE < 0.2);
+    fn cargo_sits_against_the_rack() {
+        for agent in 0..4 {
+            for slot in 0..4 {
+                let at = cargo_slot(agent, slot);
+                let (mut bar, size) = rack_bars()[1 - slot / 2];
+                bar.z += pack_inset(agent) * SCIENTIST_SHELL_SCALE;
+                // All seven tub meshes have their flat base at -0.175. The
+                // tapered sides only reach 0.1025 forward at that height.
+                let gap = (at - bar).abs() - size * 0.5 - Vec3::new(0.151, 0.175, 0.1025);
+                assert!(
+                    gap.x < 0.0 && gap.z < 0.0,
+                    "agent {agent} slot {slot}: {gap}"
+                );
+                assert!(
+                    (-0.005..=0.0).contains(&gap.y),
+                    "agent {agent} slot {slot} base off its bar by {}",
+                    gap.y
+                );
+            }
+        }
+    }
+
+    /// The drawn suits' own packs: behind every crate, the suit's mesh comes
+    /// out to meet the crate's front.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn every_suits_crates_touch_its_own_pack() {
+        let half = CRATE_DEPTH / SCIENTIST_SHELL_SCALE;
+        for (agent, role) in ["surveyor", "engineer", "biologist", "cartographer"]
+            .iter()
+            .enumerate()
+        {
+            let bytes = std::fs::read(format!(
+                "{}/assets/mesh/thaw_scientist_{role}.glb",
+                env!("CARGO_MANIFEST_DIR")
+            ))
+            .unwrap();
+            let size = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+            let doc: serde_json::Value = serde_json::from_slice(&bytes[20..20 + size]).unwrap();
+            let blob = &bytes[28 + size..];
+            let number = |v: &serde_json::Value| v.as_u64().unwrap_or(0) as usize;
+            let mut points = Vec::new();
+            for mesh in doc["meshes"].as_array().unwrap() {
+                for part in mesh["primitives"].as_array().unwrap() {
+                    let at = &doc["accessors"][number(&part["attributes"]["POSITION"])];
+                    let view = &doc["bufferViews"][number(&at["bufferView"])];
+                    let start = number(&view["byteOffset"]) + number(&at["byteOffset"]);
+                    let stride = number(&view["byteStride"]).max(12);
+                    for i in 0..number(&at["count"]) {
+                        let p = &blob[start + i * stride..];
+                        let float =
+                            |k: usize| f32::from_le_bytes(p[4 * k..4 * k + 4].try_into().unwrap());
+                        points.push(Vec3::new(float(0), float(1), float(2)));
+                    }
+                }
+            }
+            for slot in 0..4 {
+                let crate_at = cargo_slot(agent, slot) / SCIENTIST_SHELL_SCALE;
+                let front = crate_at.z + half;
+                let back = points
+                    .iter()
+                    .filter(|p| (p.xy() - crate_at.xy()).abs().max_element() < half)
+                    .map(|p| p.z)
+                    .fold(f32::INFINITY, f32::min);
+                assert!(front > back, "{role} slot {slot}: {front} behind {back}");
+                // Seat the lip, leaving the body of the crate clear of the pack.
+                assert!(
+                    front - back < 0.025,
+                    "{role} slot {slot} is {:.3} m inside the pack",
+                    front - back
+                );
+            }
         }
     }
 }

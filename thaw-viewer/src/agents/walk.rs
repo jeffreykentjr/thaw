@@ -2,14 +2,18 @@
 //! distance *along* a clear path. Easing world coordinates after detouring can
 //! cut straight through a corner, even when every waypoint clears the wall.
 
-use std::{cell::RefCell, collections::VecDeque, sync::Arc};
+use std::{
+    cell::RefCell,
+    collections::{BTreeSet, HashMap, VecDeque},
+    sync::Arc,
+};
 
 use bevy::prelude::*;
 
 use crate::{
     art::{
-        iso_geothermal_site as rock, iso_resource_site as crystal, iso_transect, presentation,
-        regions, station_layout::Layout,
+        iso_geothermal_site as rock, iso_resource_site as crystal, iso_transect, places::Solids,
+        presentation, regions, station_layout::Layout,
     },
     ego::{STATION_HAB, STATION_SOLIDS},
     overlay_fog::{FogState, FogView},
@@ -25,49 +29,12 @@ enum Solid {
     Box { at: Vec2, axis: Vec2, half: Vec2 },
 }
 
-/// Half an animal's width, so its flank clears what it passes.
-const FLANK: f32 = 8.0;
-
-/// How far an animal at `at` may move over toward `side` (a unit vector)
-/// with room left to every rock, plant and station wall this view shows. It
-/// narrows as the animal comes near one on that side and opens again past it.
-pub(crate) fn room_beside(replay: &Replay, fog: &FogView, at: Vec2, side: Vec2) -> f32 {
-    let Some(camp) = replay
-        .map
-        .zones
-        .iter()
-        .find(|z| z.is_outpost && regions::region_known(fog, z.id))
-    else {
-        return f32::MAX;
-    };
-    obstacles(replay, fog, Vec2::new(camp.x, camp.y), at, at)
-        .iter()
-        .map(|solid| {
-            let to = solid.nearest(at) - at;
-            let gap = (to.length() - FLANK).max(0.0);
-            // Half as much toward it as along it, so it moves over gradually.
-            gap * 0.7 / (1.0 + side.dot(to.normalize_or_zero())).max(1.0)
-        })
-        .fold(f32::MAX, f32::min)
-}
-
 fn fraction(a: Vec2, b: Vec2, p: Vec2) -> f32 {
     let d = b - a;
     ((p - a).dot(d) / d.length_squared().max(1e-8)).clamp(0., 1.)
 }
 
 impl Solid {
-    /// The point of it nearest `p`, which is `p` itself from inside.
-    fn nearest(self, p: Vec2) -> Vec2 {
-        match self {
-            Self::Disc { at, radius } => at + (p - at).clamp_length_max(radius),
-            Self::Box { at, axis, half } => {
-                let local = Vec2::new(axis.dot(p - at), axis.perp_dot(p - at));
-                at + axis.rotate(local.clamp(-half, half))
-            }
-        }
-    }
-
     /// The nearest point just outside, to one inside.
     fn edge(self, p: Vec2) -> Vec2 {
         const OUT: f32 = 0.01;
@@ -228,11 +195,37 @@ fn obstacles(replay: &Replay, fog: &FogView, camp: Vec2, a: Vec2, b: Vec2) -> Ve
     solids
 }
 
-#[derive(PartialEq)]
 struct Course {
     a: Vec2,
     b: Vec2,
     solids: Vec<Solid>,
+    /// Everything else on the map, looked up where the walk comes near it.
+    walls: Arc<Solids>,
+}
+
+impl PartialEq for Course {
+    fn eq(&self, other: &Self) -> bool {
+        (self.a, self.b) == (other.a, other.b)
+            && Arc::ptr_eq(&self.walls, &other.walls)
+            && self.solids == other.solids
+    }
+}
+
+/// Half a suit across the way it walks, and a little air.
+const BODY: f32 = 5.;
+
+/// Room to kneel and dig at the end of a road, with both arms out.
+const DIG: f32 = 9.4;
+
+/// The drawn scenery a walk from `a` to `b` would brush.
+fn walls(walls: &Solids, a: Vec2, b: Vec2) -> impl Iterator<Item = Solid> {
+    walls
+        .along(a, b, BODY)
+        .into_iter()
+        .map(|(at, r)| Solid::Disc {
+            at,
+            radius: r + BODY,
+        })
 }
 
 // Reuse the visibility graph result across frames and body/heading samples.
@@ -243,15 +236,171 @@ thread_local! {
     static PATHS: RefCell<Paths> = const { RefCell::new(VecDeque::new()) };
 }
 
+/// `path` with its corners rounded.
+fn bent(path: &[Vec2], clear: impl Fn(Vec2, Vec2) -> bool) -> Arc<[Vec2]> {
+    // Round an approach only if every new chord still clears the solids.
+    let mut rounded = vec![path[0]];
+    for triple in path.windows(3) {
+        let (a, b, c) = (triple[0], triple[1], triple[2]);
+        // Try a broad, tangent turn first. Leave part of each edge for
+        // the next bend, and tighten this one until all chords fit.
+        let trim = (a.distance(b).min(b.distance(c)) * 0.49).min(36.);
+        let mut added = false;
+        for ratio in [1., 0.8, 0.6, 0.4, 0.25, 0.125] {
+            let enter = b + (a - b).normalize_or_zero() * trim * ratio;
+            let leave = b + (c - b).normalize_or_zero() * trim * ratio;
+            let bend: [Vec2; 17] = std::array::from_fn(|i| {
+                let t = i as f32 / 16.;
+                enter.lerp(b, t).lerp(b.lerp(leave, t), t)
+            });
+            if bend.windows(2).all(|w| clear(w[0], w[1])) {
+                rounded.extend(bend);
+                added = true;
+                break;
+            }
+        }
+        if !added {
+            rounded.push(b);
+        }
+    }
+    rounded.push(*path.last().unwrap());
+    rounded.into()
+}
+
 impl Course {
+    /// The way round the authored solids first, then round whatever else the
+    /// walk found so far would brush, until it brushes nothing.
     fn path(&self) -> Arc<[Vec2]> {
-        let clear = |a, b| clear(&self.solids, a, b);
+        let mut solids = self.solids.clone();
+        // Out in the field every road into a site ends on the same open spot.
+        if solids.is_empty()
+            && let (Some(a), Some(b)) = (self.nearest(self.a), self.nearest(self.b))
+            && (a, b) != (self.a, self.b)
+        {
+            let walls = self.walls.clone();
+            return Course {
+                a,
+                b,
+                solids,
+                walls,
+            }
+            .path();
+        }
+        let mut path = self.round(&solids);
+        let mut open = false;
+        for _ in 0..8 {
+            let known = solids.len();
+            for pair in path.windows(2) {
+                for wall in walls(&self.walls, pair[0], pair[1]) {
+                    if !solids.contains(&wall) {
+                        solids.push(wall);
+                    }
+                }
+            }
+            if solids.len() == known {
+                open = path.len() > 1;
+                break;
+            }
+            path = self.round(&solids);
+        }
+        // Tall growth is a thicket of small parts, too many to go round one
+        // by one. Feel the way past it over the ground.
+        if !open && let Some(way) = self.thread() {
+            return way;
+        }
+        path
+    }
+
+    /// The nearest place to `p` where a suit has room to work.
+    fn nearest(&self, p: Vec2) -> Option<Vec2> {
+        (0..40)
+            .flat_map(|ring| {
+                let spokes = if ring == 0 { 1 } else { 32 };
+                (0..spokes).map(move |k| {
+                    let way = Vec2::from_angle(k as f32 * std::f32::consts::TAU / 32.);
+                    p + way * ring as f32
+                })
+            })
+            .find(|q| clear(&self.solids, *q, *q) && self.walls.along(*q, *q, DIG).is_empty())
+    }
+
+    fn free(&self, a: Vec2, b: Vec2) -> bool {
+        clear(&self.solids, a, b) && walls(&self.walls, a, b).next().is_none()
+    }
+
+    /// The shortest way over open ground on a grid laid from the start, drawn
+    /// tight. None when there is no way within reach.
+    fn thread(&self) -> Option<Arc<[Vec2]>> {
+        const CELL: f32 = 2.5;
+        const TRIED: usize = 30_000;
+        let (from, to) = (self.nearest(self.a)?, self.nearest(self.b)?);
+        let place = |c: IVec2| from + c.as_vec2() * CELL;
+        let left = |c: IVec2| (place(c).distance(to) * 100.) as u32;
+        let mut open = BTreeSet::from([(left(IVec2::ZERO), 0u32, 0, 0)]);
+        let mut best = HashMap::from([(IVec2::ZERO, (0u32, IVec2::ZERO))]);
+        let mut end = None;
+        while let Some((_, walked, x, y)) = open.pop_first() {
+            let here = IVec2::new(x, y);
+            if best[&here].0 < walked {
+                continue;
+            }
+            let at = place(here);
+            if at.distance(to) < CELL * 1.5 && self.free(at, to) {
+                end = Some(here);
+                break;
+            }
+            if best.len() > TRIED {
+                return None;
+            }
+            for (dx, dy) in [
+                (1, 0),
+                (0, 1),
+                (-1, 0),
+                (0, -1),
+                (1, 1),
+                (-1, 1),
+                (-1, -1),
+                (1, -1),
+            ] {
+                let next = here + IVec2::new(dx, dy);
+                let there = place(next);
+                let walked = walked + (at.distance(there) * 100.) as u32;
+                if best.get(&next).is_some_and(|(w, _)| *w <= walked) || !self.free(at, there) {
+                    continue;
+                }
+                best.insert(next, (walked, here));
+                open.insert((walked + left(next), walked, next.x, next.y));
+            }
+        }
+        let mut cursor = end?;
+        let mut way = vec![to, place(cursor)];
+        while cursor != IVec2::ZERO {
+            cursor = best[&cursor].1;
+            way.push(place(cursor));
+        }
+        way.reverse();
+        // Drop each corner the next one can be reached without.
+        let mut tight = vec![way[0]];
+        let mut at = 0;
+        while at + 1 < way.len() {
+            let next = (at + 1..way.len())
+                .rev()
+                .find(|k| self.free(way[at], way[*k]))
+                .unwrap_or(at + 1);
+            tight.push(way[next]);
+            at = next;
+        }
+        Some(bent(&tight, |a, b| self.free(a, b)))
+    }
+
+    fn round(&self, solids: &[Solid]) -> Arc<[Vec2]> {
+        let clear = |a, b| clear(solids, a, b);
         let (a, b) = (self.a, self.b);
         if clear(a, b) {
             return Arc::from([a, b]);
         }
         let mut points = vec![a, b];
-        for solid in &self.solids {
+        for solid in solids {
             solid.corners(&mut points);
         }
         // Some generated maps place a zone center under an outbuilding.
@@ -275,33 +424,7 @@ impl Course {
         let Some(path) = Layout::visibility_path(&points, clear) else {
             return Arc::from([points[0]]);
         };
-        // Round an approach only if every new chord still clears the solids.
-        let mut rounded = vec![path[0]];
-        for triple in path.windows(3) {
-            let (a, b, c) = (triple[0], triple[1], triple[2]);
-            // Try a broad, tangent turn first. Leave part of each edge for
-            // the next bend, and tighten this one until all chords fit.
-            let trim = (a.distance(b).min(b.distance(c)) * 0.49).min(36.);
-            let mut added = false;
-            for ratio in [1., 0.8, 0.6, 0.4, 0.25, 0.125] {
-                let enter = b + (a - b).normalize_or_zero() * trim * ratio;
-                let leave = b + (c - b).normalize_or_zero() * trim * ratio;
-                let bend: [Vec2; 17] = std::array::from_fn(|i| {
-                    let t = i as f32 / 16.;
-                    enter.lerp(b, t).lerp(b.lerp(leave, t), t)
-                });
-                if bend.windows(2).all(|w| clear(w[0], w[1])) {
-                    rounded.extend(bend);
-                    added = true;
-                    break;
-                }
-            }
-            if !added {
-                rounded.push(b);
-            }
-        }
-        rounded.push(*path.last().unwrap());
-        rounded.into()
+        bent(&path, clear)
     }
 
     fn sample(self, t: f32, offset: Vec2) -> Vec2 {
@@ -323,12 +446,18 @@ impl Course {
             for w in path.windows(2) {
                 let len = w[0].distance(w[1]);
                 if left < len {
-                    return beside(&course.solids, w[0].lerp(w[1], left / len), offset);
+                    return course.beside(w[0].lerp(w[1], left / len), offset);
                 }
                 left -= len;
             }
-            beside(&course.solids, *path.last().unwrap(), offset)
+            course.beside(*path.last().unwrap(), offset)
         })
+    }
+
+    fn beside(&self, at: Vec2, offset: Vec2) -> Vec2 {
+        let mut solids = self.solids.clone();
+        solids.extend(walls(&self.walls, at, at + offset));
+        beside(&solids, at, offset)
     }
 }
 
@@ -383,7 +512,59 @@ pub(crate) fn position(
         );
     }
     let offset = spread * (1. - super::apron_weight(p, camp)) + delta;
-    Some(Course { a, b, solids }.sample(t, offset))
+    let walls = replay.memo.walls();
+    Some(
+        Course {
+            a,
+            b,
+            solids,
+            walls,
+        }
+        .sample(t, offset),
+    )
+}
+
+/// Where someone recorded at `p`, out past the station's yard round `camp`,
+/// is drawn on the road: as far along it, but round what stands on it.
+pub(super) fn field(replay: &Replay, wall: &Arc<Solids>, camp: Vec2, p: Vec2) -> Vec2 {
+    /// Roads out of the station are taken from here on.
+    const YARD: f32 = 110.;
+    let road = replay.map.routes.iter().filter_map(|r| {
+        let (a, b) = (Vec2::from_array(r.a), Vec2::from_array(r.b));
+        let outside = |end: Vec2, other: Vec2| {
+            if end.distance(camp) < YARD && other.distance(camp) > YARD {
+                end + (other - end).normalize_or_zero() * YARD
+            } else {
+                end
+            }
+        };
+        let (a, b) = (outside(a, b), outside(b, a));
+        let t = fraction(a, b, p);
+        let delta = p - a.lerp(b, t);
+        (a != b && delta.length_squared() < 16. * 16.).then_some((a, b, t, delta))
+    });
+    let Some((a, b, t, delta)) =
+        road.min_by(|l, r| l.3.length_squared().total_cmp(&r.3.length_squared()))
+    else {
+        return p;
+    };
+    Course {
+        a,
+        b,
+        solids: Vec::new(),
+        walls: wall.clone(),
+    }
+    .sample(t, delta)
+}
+
+/// A wide field formation can reach well beyond the road. Keep its outer
+/// members on the near side of rocks, crystal and equipment just as on a walk.
+pub(super) fn field_step(wall: &Solids, at: Vec2, step: Vec2) -> Vec2 {
+    if step == Vec2::ZERO {
+        return step;
+    }
+    let obstacles = walls(wall, at, at + step).collect::<Vec<_>>();
+    carry(&obstacles, at, step) - at
 }
 
 pub(super) fn sidestep(replay: &Replay, fog: &FogView, from: Vec2, step: Vec2) -> Vec2 {
@@ -392,7 +573,8 @@ pub(super) fn sidestep(replay: &Replay, fog: &FogView, from: Vec2, step: Vec2) -
         && let Some(z) = replay.map.zones.iter().find(|z| z.is_outpost)
         && regions::region_known(fog, z.id)
     {
-        let solids = obstacles(replay, fog, Vec2::new(z.x, z.y), from, from + step);
+        let mut solids = obstacles(replay, fog, Vec2::new(z.x, z.y), from, from + step);
+        solids.extend(walls(&replay.memo.walls(), from, from + step));
         return carry(&solids, from, step);
     }
     from + step
@@ -453,6 +635,18 @@ pub(super) fn side(
     if pair.is_some() {
         solids.extend(gear(replay, fog));
     }
+    let known = replay.memo.walls();
+    solids.extend(walls(&known, at - back, at + ahead));
+    // Every side it may be sent to.
+    solids.extend(
+        known
+            .along(at, at, super::COLLOCATED_SPREAD * 2. + BODY)
+            .into_iter()
+            .map(|(at, r)| Solid::Disc {
+                at,
+                radius: r + BODY,
+            }),
+    );
     // A map can put the spot itself inside a solid. Walkers then stop beside
     // it, and only the place they step to can be checked.
     let inside = !clear(&solids, at, at);
@@ -537,6 +731,78 @@ mod tests {
         for tick in (2100..=2160).step_by(2) {
             let turn = sample(tick + 2) - 2. * sample(tick) + sample(tick - 2);
             assert!(turn.length() < 10., "sudden turn at {tick}: {turn}");
+        }
+    }
+
+    #[test]
+    fn four_in_the_field_leave_the_outer_suit_room_at_the_crystal() {
+        let at = Vec2::new(360., -100.);
+        let crystal = Vec2::new(340., -127.);
+        let radius = 6.;
+        let rocks = Solids::of(&[(crystal, radius)]);
+        let fog = FogView::default();
+        let line = [Some(at); 4];
+        let mut placed = Vec::new();
+        for agent in 0..line.len() {
+            let shown = at + super::super::field_offset(&fog, &line, agent, at, &rocks);
+            assert!(shown.distance(crystal) >= radius + BODY - 0.01);
+            for other in &placed {
+                assert!(shown.distance(*other) >= crate::art::avoidance::PAIR_GAP);
+            }
+            placed.push(shown);
+        }
+    }
+
+    #[test]
+    fn pinned_field_workers_keep_their_gap_on_both_sides_of_the_line() {
+        let at = Vec2::new(360., -100.);
+        let axis = Vec2::splat(std::f32::consts::FRAC_1_SQRT_2);
+        let radius = 6.;
+        let fog = FogView::default();
+        let line = [Some(at); 4];
+        // The nearer face leaves 11.17 units for two suits on one
+        // side. A clipped outer step used to put them 0.67 units apart.
+        for sign in [-1., 1.] {
+            let rock = at + axis * (sign * (11.17 + radius + BODY));
+            let walls = Solids::of(&[(rock, radius)]);
+            let mut previous = None;
+            for agent in 0..line.len() {
+                let step = super::super::field_offset(&fog, &line, agent, at, &walls);
+                assert!((at + step).distance(rock) >= radius + BODY - 0.01);
+                let along = step.dot(axis);
+                if let Some(last) = previous {
+                    let gap = along - last;
+                    assert!(gap >= crate::art::avoidance::PAIR_GAP, "gap {gap}");
+                }
+                previous = Some(along);
+            }
+        }
+    }
+
+    /// Storage tanks, pylons and the like stand on the map without being in
+    /// it. A walk that led through one used to be drawn through it.
+    #[test]
+    fn a_walk_goes_round_whatever_is_drawn_on_the_map() {
+        let field = Vec2::new(240., 0.);
+        let replay = roundtrip(Vec2::ZERO, field, json!([]));
+        let tanks = [(Vec2::new(120., 2.), 10.), (Vec2::new(128., -9.), 6.)];
+        replay.memo.put_up(Solids::of(&tanks), true);
+        let fog = FogView::default();
+        for ahead in [false, true] {
+            let mut last: Option<Vec2> = None;
+            for step in 0..=544 {
+                let tick = step as f32 * 0.25;
+                let p = replay.agent_position(0, tick).unwrap();
+                let shown = placed_position(&replay, &fog, 0, tick, p, ahead);
+                for (at, r) in tanks {
+                    let gap = shown.distance(at) - r;
+                    assert!(gap > BODY - 0.1, "{gap} from a tank at {tick}");
+                }
+                if let Some(last) = last {
+                    assert!(shown.distance(last) < 3., "jump at {tick}");
+                }
+                last = Some(shown);
+            }
         }
     }
 
@@ -857,7 +1123,7 @@ mod tests {
             let replay = roundtrip(Vec2::ZERO, end, nodes);
             let known = regions::regions(&replay);
             let fog = FogView::default();
-            let start = Vec2::new(-18., 18.);
+            let start = crate::agents::stand_offset(0);
             let solids = obstacles(&replay, &fog, Vec2::ZERO, start, end);
             assert!(!clear(&solids, start, end));
             for ahead in [false, true] {
@@ -937,5 +1203,62 @@ mod tests {
             fog.nodes.clear();
             assert_eq!(shown(&fog), hidden);
         }
+    }
+
+    #[test]
+    fn a_walk_finds_its_way_past_a_thicket() {
+        // A band of small stems across the road, open at one end only.
+        let stems: Vec<_> = (0..40)
+            .flat_map(|i| (0..6).map(move |j| (i, j)))
+            .map(|(i, j)| {
+                let at = Vec2::new(60. + 3.1 * j as f32, -90. + 3. * i as f32);
+                (at, 0.6 + 0.2 * ((i + j) % 3) as f32)
+            })
+            .collect();
+        let course = Course {
+            a: Vec2::ZERO,
+            b: Vec2::new(140., 0.),
+            solids: Vec::new(),
+            walls: Arc::new(Solids::of(&stems)),
+        };
+        let path = course.path();
+        assert!(path.len() > 2);
+        assert!(path[0].distance(course.a) < 0.1 && path.last().unwrap().distance(course.b) < 0.1);
+        for leg in path.windows(2) {
+            assert!(course.free(leg[0], leg[1]), "through a stem at {leg:?}");
+        }
+        let length: f32 = path.windows(2).map(|p| p[0].distance(p[1])).sum();
+        assert!(length < 190., "{length} is a long way round");
+    }
+
+    #[test]
+    fn a_field_road_goes_round_what_grows_on_it() {
+        let mut replay = Replay::default();
+        replay.map.routes = vec![crate::replay::Route {
+            id: None,
+            a: [0., 0.],
+            b: [400., 0.],
+            length: None,
+        }];
+        // A thicket across the road, and a crystal at the end of it.
+        let mut stand: Vec<_> = (0..90)
+            .map(|i| {
+                let at = Vec2::new(236. + 3. * (i % 9) as f32, -9. + 3. * (i / 9) as f32);
+                (at, 1.2)
+            })
+            .collect();
+        stand.push((Vec2::new(407., 5.), 6.));
+        let walls = Arc::new(Solids::of(&stand));
+        let mut last = Vec2::new(120., 0.);
+        for x in 120..=400 {
+            let at = field(&replay, &walls, Vec2::ZERO, Vec2::new(x as f32, 0.));
+            for (stem, r) in &stand {
+                let gap = at.distance(*stem) - r;
+                assert!(gap > BODY - 0.05, "{gap} from {stem} at {x}");
+            }
+            assert!(at.distance(last) < 2., "a jump to {at} at {x}");
+            last = at;
+        }
+        assert!(last.distance(Vec2::new(400., 0.)) < 8., "{last}");
     }
 }

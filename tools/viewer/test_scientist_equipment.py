@@ -685,11 +685,19 @@ def test_wrist_reader_is_seated_on_the_lower_arm(role):
     reader, = (n for n in doc["nodes"] if "forearm" in n.get("name", ""))
     body = doc["meshes"][suit["mesh"]]["primitives"][0]["attributes"]
     sleeve = array(doc, binary, body["POSITION"])
-    sleeve = sleeve[np.abs(sleeve[:, 0] + .517) < .095]
     pieces = doc["meshes"][reader["mesh"]]["primitives"]
     device = np.vstack([array(doc, binary, p["attributes"]["POSITION"]) for p in pieces])
+    # Along the forearm as it is bound, whichever way the arm hangs there.
+    skin = doc["skins"][suit["skin"]]
+    names = [doc["nodes"][i]["name"] for i in skin["joints"]]
+    binds = array(doc, binary, skin["inverseBindMatrices"]).reshape(-1, 4, 4)
+    elbow, wrist = (np.linalg.inv(binds[names.index(n)].T)[:3, 3]
+                    for n in ("LowerArm.R", "Wrist.R"))
+    down = (wrist - elbow) / np.linalg.norm(wrist - elbow)
+    middle = (device @ down).min() / 2 + (device @ down).max() / 2
+    sleeve = sleeve[np.abs(sleeve @ down - middle) < .095]
     # Sample across the cuff to catch either end pulling free.
-    for x in (-.57, -.46):
-        end = device[np.abs(device[:, 0] - x) < .025]
+    for x in (-.055, .055):
+        end = device[np.abs(device @ down - middle - x) < .025]
         distance = np.linalg.norm(end[:, None] - sleeve[None], axis=-1)
         assert distance.min() < .012

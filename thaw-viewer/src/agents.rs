@@ -16,6 +16,7 @@ use crate::playback::Playback;
 use crate::replay::{AgentFrame, Frame, Replay, ReplayRes};
 use crate::view::{ScreenScaled, ViewScale};
 
+pub(crate) mod apart;
 pub(crate) mod spots;
 pub(crate) mod walk;
 
@@ -26,7 +27,7 @@ const TRAIL_DOTS: usize = 28;
 const TRAIL_SPACING: f32 = 5.0;
 /// Pixel spread between scientists, so markers at the same spot stay apart.
 const SPREAD_PX: f32 = 20.0;
-const COLLOCATED_SPREAD: f32 = 8.0;
+const COLLOCATED_SPREAD: f32 = 10.5;
 /// The stands round the compact station (`compact_apron_position`), and how
 /// near the camp's center a scientist is put fully on its own.
 const STANDS: usize = 4;
@@ -55,10 +56,10 @@ pub(crate) fn apron_position(replay: &Replay, agent: usize, p: Vec2) -> Vec2 {
 /// Scientist `agent`'s stand, from the camp's center.
 fn stand_offset(agent: usize) -> Vec2 {
     match agent % STANDS {
-        0 => Vec2::new(-18.0, 18.0),
+        0 => Vec2::new(-21.5, 21.5),
         1 => Vec2::new(-45.0, 8.0),
-        2 => Vec2::new(-18.0, -18.0),
-        _ => Vec2::new(18.0, -18.0),
+        2 => Vec2::new(-21.5, -21.5),
+        _ => Vec2::new(21.5, -21.5),
     }
 }
 
@@ -130,12 +131,37 @@ pub(crate) fn visual_position(
     p: Vec2,
 ) -> Vec2 {
     let ahead = crate::art::motion_plan::may_look_ahead(fog);
+    let base = drawn_base(replay, fog, agent, tick, p, ahead);
+    base + apart::step(replay, fog, agent, tick, base)
+}
+
+/// `visual_position` before the step `apart` carries from tick to tick.
+fn drawn_base(
+    replay: &Replay,
+    fog: &FogView,
+    agent: usize,
+    tick: f32,
+    p: Vec2,
+    ahead: bool,
+) -> Vec2 {
+    // A suit getting up from its work is drawn where it knelt.
+    let drawn = crate::art::motion_plan::suit_tick(replay, agent, tick, ahead);
+    if drawn < tick
+        && let (Some(now), Some(then)) = (
+            replay.agent_position(agent, tick),
+            replay.agent_position(agent, drawn),
+        )
+    {
+        // The recorded point itself, exactly, so it reads the memo.
+        let p = if p == now { then } else { p + then - now };
+        return placed_position(replay, fog, agent, drawn, p, ahead);
+    }
     placed_position(replay, fog, agent, tick, p, ahead)
 }
 
 /// `visual_position` with the body path's window chosen by the caller:
 /// the first-person eye never reads a later frame, in any view. Passing
-/// teammates step aside (`art::avoidance`).
+/// teammates step aside (`art::avoidance`, then `apart`).
 pub(crate) fn placed_position(
     replay: &Replay,
     fog: &FogView,
@@ -175,9 +201,9 @@ pub(crate) fn placed_position(
         if layout.joint_work_stance()
             && let Some(root) = joint_gap_position(replay, fog, &layout, agent, tick, ahead)
         {
-            return layout.clear(root + p - recorded.unwrap_or(p), 2.0);
+            return layout.clear_body(root + p - recorded.unwrap_or(p));
         }
-        layout.clear(position, 2.0)
+        layout.clear_body(position)
     };
     if recorded == Some(p) {
         let mut final_key = key;
@@ -227,7 +253,7 @@ fn joint_gap_position(
                 ),
                 || crate::art::avoidance::scientist_push(replay, fog, owner, tick, ahead),
             );
-            Some(layout.clear(at + push, 2.0))
+            Some(layout.clear_body(at + push))
         })
         .collect();
     // Four crew use six pairs. Finite deterministic passes also handle a
@@ -355,6 +381,11 @@ fn body_or_eye(
     base + body + eased_apron(replay, agent, tick, base, ahead)
 }
 
+fn field_weight(p: Vec2, q: Vec2) -> f32 {
+    let t = (1.0 - p.distance(q) / 48.0).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
 /// Open the shared stance on approach, before the packs touch. A pair
 /// keeps the same sides when the recorded positions coincide. Each sample
 /// is already smoothed along the path by compound_position.
@@ -365,11 +396,49 @@ fn field_spread(fog: &FogView, positions: &[Option<Vec2>], agent: usize, p: Vec2
             continue;
         }
         let Some(q) = q else { continue };
-        let t = (1.0 - p.distance(*q) / 48.0).clamp(0.0, 1.0);
-        let share = t * t * (3.0 - 2.0 * t);
+        let share = field_weight(p, *q);
         spread += if agent < other { -share } else { share };
     }
     Vec2::splat(std::f32::consts::FRAC_1_SQRT_2 * COLLOCATED_SPREAD * spread)
+}
+
+/// Apply field clearance before the suit takes a fixed work stance. A
+/// second suit stepping out on the same side needs its own share of the
+/// clear ground. A work beat can pin both roots, disabling later sidesteps.
+fn field_offset(
+    fog: &FogView,
+    positions: &[Option<Vec2>],
+    agent: usize,
+    p: Vec2,
+    walls: &crate::art::places::Solids,
+) -> Vec2 {
+    let spread = field_spread(fog, positions, agent, p);
+    let step = walk::field_step(walls, p, spread);
+    let Some(axis) = step.try_normalize() else {
+        return step;
+    };
+    let length = step.length();
+    let mut limit = length;
+    for (other, q) in positions.iter().enumerate() {
+        let Some(q) = q else { continue };
+        // Only a teammate farther out on our side needs the next space.
+        if other == agent
+            || (other < agent) != (axis.x < 0.0)
+            || !crate::art::avoidance::takes_part(fog, other)
+        {
+            continue;
+        }
+        let weight = field_weight(p, *q);
+        if weight > 0.0 {
+            // Measure from the neighbor's own recorded point. Shorten
+            // only our already clear step, fading as the group parts.
+            let reach = axis * (length + COLLOCATED_SPREAD);
+            let room = walk::field_step(walls, *q, reach).length();
+            let available = (room - COLLOCATED_SPREAD).max(0.0);
+            limit = limit.min(length + (available - length) * weight);
+        }
+    }
+    step.clamp_length_max(limit)
 }
 
 /// Loaded compounds can project an approach onto either side of a real
@@ -423,17 +492,25 @@ fn compound_position(
                     // outer buildings to keep the calibrated approaches.
                     let field = ((recorded.distance(center) - 120.0) / 60.0).clamp(0.0, 1.0);
                     let near = || eased_spread(replay, fog, agent, at, recorded) * spread_weight;
-                    let offset = if field == 0.0 {
-                        near()
+                    if field == 0.0 {
+                        recorded + near()
                     } else {
-                        let far = field_spread(fog, &replay.memo_positions(at), agent, recorded);
+                        // Out there a road goes round what grows on it.
+                        let walls = replay.memo.walls();
+                        let open = |q| walk::field(replay, &walls, center, q);
+                        let base = open(recorded);
+                        let company: Vec<_> = replay
+                            .memo_positions(at)
+                            .iter()
+                            .map(|q| q.map(open))
+                            .collect();
+                        let far = base + field_offset(fog, &company, agent, base, &walls);
                         if field == 1.0 {
                             far
                         } else {
-                            near().lerp(far, field)
+                            (recorded + near()).lerp(far, field)
                         }
-                    };
-                    recorded + offset
+                    }
                 };
                 apron_position(replay, agent, point)
             },
@@ -615,9 +692,17 @@ fn eased_spread(replay: &Replay, fog: &FogView, agent: usize, tick: f32, body: V
 /// Whether `a` and `b` are recorded on the same spot at `tick`.
 pub(crate) fn on_one_spot(replay: &Replay, a: usize, b: usize, tick: f32) -> bool {
     let at = |k| replay.agent_position(k, tick);
-    at(a)
-        .zip(at(b))
-        .is_some_and(|(p, q)| p.distance(q) < spots::SHARED && spots::share(&replay.map, a, b, p))
+    let went = |k, p: Vec2| {
+        let before = replay.agent_position(k, (tick - 1.0).max(0.0));
+        before.map_or(Vec2::ZERO, |q| p - q)
+    };
+    at(a).zip(at(b)).is_some_and(|(p, q)| {
+        // Two on their way in different directions only cross there.
+        let (mine, theirs) = (went(a, p), went(b, q));
+        let crossing =
+            mine.length().min(theirs.length()) > 0.3 && mine.distance(theirs) > mine.length();
+        !crossing && p.distance(q) < spots::SHARED && spots::share(&replay.map, a, b, p)
+    })
 }
 
 /// Samples of the apron step across the body path's window.

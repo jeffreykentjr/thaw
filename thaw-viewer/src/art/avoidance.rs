@@ -34,8 +34,9 @@ use crate::replay::Replay;
 pub const SUIT_RADIUS: f32 = 0.3
     * crate::art::iso_world::SCIENTIST_ROOT_SCALE
     * crate::art::iso_world::SCIENTIST_SHELL_SCALE;
-/// Two scientists' centers keep at least this far apart.
-pub const PAIR_GAP: f32 = 2.0 * SUIT_RADIUS + 0.5;
+/// Two scientists' centers keep at least this far apart: two suits as drawn,
+/// elbows and packs included.
+pub const PAIR_GAP: f32 = 9.5;
 /// A creature keeps this share of its footprint radius clear of a suit.
 pub const CORE: f32 = 0.5;
 /// Actions that hold a scientist at its work.
@@ -67,7 +68,7 @@ pub fn work_at(replay: &Replay, j: usize, tick: f32) -> f32 {
 }
 
 /// How long (world seconds) a step eases out round a scientist's work.
-const WORK_CLEAR_SECONDS: f32 = 0.25;
+const WORK_CLEAR_SECONDS: f32 = 0.36;
 /// Samples of the work state across `WORK_CLEAR_SECONDS`.
 const WORK_CLEAR_SAMPLES: i32 = 16;
 
@@ -206,7 +207,7 @@ const SIDE_FADE: f32 = 1.0;
 /// A passing pair starts its sidestep this long (world seconds) before it
 /// comes within a gap of drawing level, or `RUN_UP_GAPS` gaps before when
 /// that is nearer.
-const SIDESTEP_SECONDS: f32 = 0.5;
+const SIDESTEP_SECONDS: f32 = 0.70;
 const RUN_UP_GAPS: f32 = 4.0;
 
 /// The step of body `me`, moving `velocity` (units a tick) relative to
@@ -267,7 +268,7 @@ fn since_cut(replay: &Replay, j: usize, tick: f32, ahead: bool) -> f32 {
 
 /// How long (world seconds) a push is averaged over, so it builds and
 /// releases at a bounded rate however fast the bodies close.
-pub const PUSH_EASE_SECONDS: f32 = 0.18;
+pub const PUSH_EASE_SECONDS: f32 = 0.26;
 /// World units: a teammate farther than this at a tick takes no part in a
 /// scientist's push, nor in when it eases (the pair cutoff in `push_at` is
 /// `8 * PAIR_GAP` on the drawn positions, with room for the spread).
@@ -277,7 +278,7 @@ const REACH: f32 = 8.0 * PAIR_GAP + 10.0;
 pub const CREATURE_REACH: f32 = 60.0;
 /// How long (world seconds) the push between two scientists standing or
 /// walking together is averaged over.
-pub const STANDING_EASE_SECONDS: f32 = 0.18;
+pub const STANDING_EASE_SECONDS: f32 = 0.26;
 /// Samples across an average.
 const PUSH_EASE_SAMPLES: usize = 6;
 
@@ -751,7 +752,8 @@ mod tests {
             // No jump: a quarter tick moves a suit about its walk and the
             // sidestep, never more.
             for k in 0..2 {
-                assert!(now[k].distance(last[k]) < 1.5, "tick {t}");
+                let went = now[k].distance(last[k]);
+                assert!(went < 1.5, "tick {t}: {went}, {} to {}", last[k], now[k]);
             }
             last = now;
             t += 0.25;

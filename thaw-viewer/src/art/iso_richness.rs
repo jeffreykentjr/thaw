@@ -12,10 +12,11 @@ use bevy::world_serialization::WorldAssetRoot;
 
 use crate::live::ViewState;
 use crate::overlay_fog::FogView;
-use crate::replay::ReplayRes;
+use crate::replay::{Replay, ReplayRes};
 
-use super::iso_transect::public_transect;
+use super::iso_transect::TransectPlacement;
 use super::regions::{self, Biome, Region};
+use super::seating::{self, Model, Piece, Plots, Stand, Want};
 
 #[derive(Component)]
 pub(crate) struct ColonyZone(u32);
@@ -172,7 +173,7 @@ fn grove_floor_mesh(
     mesh
 }
 
-fn route_distance(p: Vec2, replay: &ReplayRes) -> f32 {
+fn route_distance(p: Vec2, replay: &Replay) -> f32 {
     replay
         .map
         .routes
@@ -187,7 +188,7 @@ fn route_distance(p: Vec2, replay: &ReplayRes) -> f32 {
         .fold(f32::MAX, f32::min)
 }
 
-fn resource_distance(p: Vec2, zone: u32, replay: &ReplayRes) -> f32 {
+fn resource_distance(p: Vec2, zone: u32, replay: &Replay) -> f32 {
     replay
         .map
         .resources
@@ -196,6 +197,193 @@ fn resource_distance(p: Vec2, zone: u32, replay: &ReplayRes) -> f32 {
         .filter_map(|resource| resource.position())
         .map(|at| p.distance(at))
         .fold(f32::MAX, f32::min)
+}
+
+/// The grove of a warm hollow: offset from its middle, size, turn and model.
+fn grove(region: &Region, replay: &Replay, toward: Vec2) -> Vec<(Vec2, f32, f32, &'static str)> {
+    let side = Vec2::new(-toward.y, toward.x);
+    // Colonies trace the receding thaw line beside the public road. The
+    // adult anchors the follow camera, with juvenile and spent satellites
+    // that make the hollow a biome rather than a lone specimen.
+    let composed = [
+        // Kept off the camera's line to the gathering scientist at the
+        // xenoflora node: at side 43 the adult stood in front of the
+        // surveyor in the seat view (seq 1040). Here it stays in the
+        // seat's center, beside rather than in front of the scientist.
+        (
+            side * 36.0 - toward * 10.0,
+            1.55,
+            0.15,
+            "thaw_trellis_moss_adult.glb",
+        ),
+        (
+            side * 59.0 + toward * 29.0,
+            1.28,
+            2.48,
+            "thaw_trellis_moss_adult.glb",
+        ),
+        (
+            side * 59.0 - toward * 10.0,
+            1.16,
+            4.73,
+            "thaw_trellis_moss_adult.glb",
+        ),
+        (
+            side * 31.0 + toward * 26.0,
+            1.06,
+            1.35,
+            "thaw_trellis_moss_juvenile.glb",
+        ),
+        (
+            side * 53.0 + toward * 7.0,
+            0.91,
+            3.74,
+            "thaw_trellis_moss_juvenile.glb",
+        ),
+        (
+            side * 68.0 + toward * 11.0,
+            0.86,
+            2.36,
+            "thaw_trellis_moss_juvenile.glb",
+        ),
+        (
+            side * 36.0 - toward * 17.0,
+            1.12,
+            4.73,
+            "thaw_trellis_moss_spent.glb",
+        ),
+        (
+            side * 48.0 + toward * 36.0,
+            0.88,
+            3.16,
+            "thaw_trellis_moss_spent.glb",
+        ),
+        (
+            side * 35.0 - toward * 37.0,
+            0.83,
+            1.78,
+            "thaw_trellis_moss_spent.glb",
+        ),
+    ];
+    let understory = [
+        (
+            side * 34.0 + toward * 10.0,
+            0.38,
+            0.7,
+            "thaw_trellis_moss_juvenile.glb",
+        ),
+        (
+            side * 39.0 - toward * 6.0,
+            0.33,
+            2.2,
+            "thaw_trellis_moss_spent.glb",
+        ),
+        (
+            side * 48.0 - toward * 20.0,
+            0.42,
+            4.1,
+            "thaw_trellis_moss_juvenile.glb",
+        ),
+        (
+            side * 67.0 - toward * 18.0,
+            0.37,
+            1.6,
+            "thaw_trellis_moss_spent.glb",
+        ),
+        (
+            side * 74.0 + toward * 1.0,
+            0.41,
+            3.0,
+            "thaw_trellis_moss_juvenile.glb",
+        ),
+        (
+            side * 69.0 + toward * 23.0,
+            0.36,
+            5.2,
+            "thaw_trellis_moss_spent.glb",
+        ),
+        (
+            side * 54.0 + toward * 39.0,
+            0.44,
+            0.3,
+            "thaw_trellis_moss_juvenile.glb",
+        ),
+        (
+            side * 38.0 + toward * 32.0,
+            0.35,
+            3.4,
+            "thaw_trellis_moss_spent.glb",
+        ),
+    ];
+    // Two mature colonies meet at the saddle in Moss Hollow. Beyond
+    // the outflow the spray gives way to small, wind-bent fronds.
+    let mut banks = Vec::new();
+    if super::basin::matches(&replay.map) {
+        let deep = region.zone == 135;
+        for i in 0..if deep { 26 } else { 13 } {
+            let t = i as f32;
+            let age = (i * 7) % 11;
+            let direction = Vec2::from_angle(t * 2.39996 + 0.11);
+            let p = direction * (67. + 32. * (t * 1.63).sin());
+            if !deep && p.y > 5. {
+                continue;
+            }
+            let (name, size) = match age {
+                0..=2 if deep => (
+                    "thaw_trellis_moss_adult.glb",
+                    1.2 + 0.8 * (t * 1.7).cos().abs(),
+                ),
+                3..=6 => ("thaw_trellis_moss_juvenile.glb", 1.2),
+                _ => ("thaw_trellis_moss_frond.glb", 0.87),
+            };
+            banks.push((p, size, t * 1.86, name));
+        }
+    }
+    composed
+        .into_iter()
+        .chain(understory)
+        .chain(banks)
+        .collect()
+}
+
+/// The way from a hollow to the station.
+fn homeward(region: &Region, regions: &[Region]) -> Vec2 {
+    regions
+        .iter()
+        .find(|region| region.biome == Biome::Camp)
+        .map(|station| (station.center - region.center).normalize_or_zero())
+        .unwrap_or(Vec2::Y)
+}
+
+/// Give each plant of a hollow its place.
+pub(super) fn place_plants(
+    plots: &mut Plots,
+    replay: &Replay,
+    regions: &[Region],
+    region: &Region,
+    transect: Option<TransectPlacement>,
+    ground: &dyn Fn(Vec2) -> f32,
+) {
+    if region.biome != Biome::MossHollow {
+        return;
+    }
+    let plants = grove(region, replay, homeward(region, regions));
+    for (index, (offset, scale, _, mesh)) in plants.into_iter().enumerate() {
+        plots.place(
+            Want {
+                key: (region.zone, Piece::Plant, index as u32),
+                at: region.center + offset,
+                reach: Model::plant(mesh).reach() * scale,
+                round: Some(region.center),
+            },
+            ground,
+            |at| {
+                !transect.is_some_and(|place| place.clears_crawler(at))
+                    && route_distance(at, replay) >= 27.0
+                    && resource_distance(at, region.zone, replay) >= 21.0
+            },
+        );
+    }
 }
 
 pub fn spawn_richness(
@@ -229,16 +417,12 @@ pub fn spawn_richness(
         }
     }
     let regions = regions::regions(replay);
-    let transect = public_transect(replay, &regions);
-    let outpost = regions.iter().find(|region| region.biome == Biome::Camp);
+    let plots = seating::plots(replay, &regions, construction);
     for region in regions.iter().filter(|region| {
         region.biome == Biome::MossHollow
             && super::discovery::detail_zone(refresh.as_deref(), region.zone)
     }) {
-        let toward = outpost
-            .map(|station| (station.center - region.center).normalize_or_zero())
-            .unwrap_or(Vec2::Y);
-        let side = Vec2::new(-toward.y, toward.x);
+        let toward = homeward(region, &regions);
         super::surface_layers::spawn(
             &mut commands,
             construction,
@@ -263,156 +447,11 @@ pub fn spawn_richness(
                 Visibility::Hidden,
             ),
         );
-        // Colonies trace the receding thaw line beside the public road. The
-        // adult anchors the follow camera, with juvenile and spent satellites
-        // that make the hollow a biome rather than a lone specimen.
-        let composed = [
-            // Kept off the camera's line to the gathering scientist at the
-            // xenoflora node: at side 43 the adult stood in front of the
-            // surveyor in the seat view (seq 1040). Here it stays in the
-            // seat's center, beside rather than in front of the scientist.
-            (
-                side * 36.0 - toward * 10.0,
-                1.55,
-                0.15,
-                "thaw_trellis_moss_adult.glb",
-            ),
-            (
-                side * 59.0 + toward * 29.0,
-                1.28,
-                2.48,
-                "thaw_trellis_moss_adult.glb",
-            ),
-            (
-                side * 59.0 - toward * 10.0,
-                1.16,
-                4.73,
-                "thaw_trellis_moss_adult.glb",
-            ),
-            (
-                side * 31.0 + toward * 26.0,
-                1.06,
-                1.35,
-                "thaw_trellis_moss_juvenile.glb",
-            ),
-            (
-                side * 53.0 + toward * 7.0,
-                0.91,
-                3.74,
-                "thaw_trellis_moss_juvenile.glb",
-            ),
-            (
-                side * 68.0 + toward * 11.0,
-                0.86,
-                2.36,
-                "thaw_trellis_moss_juvenile.glb",
-            ),
-            (
-                side * 36.0 - toward * 17.0,
-                1.12,
-                4.73,
-                "thaw_trellis_moss_spent.glb",
-            ),
-            (
-                side * 48.0 + toward * 36.0,
-                0.88,
-                3.16,
-                "thaw_trellis_moss_spent.glb",
-            ),
-            (
-                side * 35.0 - toward * 37.0,
-                0.83,
-                1.78,
-                "thaw_trellis_moss_spent.glb",
-            ),
-        ];
-        let understory = [
-            (
-                side * 34.0 + toward * 10.0,
-                0.38,
-                0.7,
-                "thaw_trellis_moss_juvenile.glb",
-            ),
-            (
-                side * 39.0 - toward * 6.0,
-                0.33,
-                2.2,
-                "thaw_trellis_moss_spent.glb",
-            ),
-            (
-                side * 48.0 - toward * 20.0,
-                0.42,
-                4.1,
-                "thaw_trellis_moss_juvenile.glb",
-            ),
-            (
-                side * 67.0 - toward * 18.0,
-                0.37,
-                1.6,
-                "thaw_trellis_moss_spent.glb",
-            ),
-            (
-                side * 74.0 + toward * 1.0,
-                0.41,
-                3.0,
-                "thaw_trellis_moss_juvenile.glb",
-            ),
-            (
-                side * 69.0 + toward * 23.0,
-                0.36,
-                5.2,
-                "thaw_trellis_moss_spent.glb",
-            ),
-            (
-                side * 54.0 + toward * 39.0,
-                0.44,
-                0.3,
-                "thaw_trellis_moss_juvenile.glb",
-            ),
-            (
-                side * 38.0 + toward * 32.0,
-                0.35,
-                3.4,
-                "thaw_trellis_moss_spent.glb",
-            ),
-        ];
-        // Two mature colonies meet at the saddle in Moss Hollow. Beyond
-        // the outflow the spray gives way to small, wind-bent fronds.
-        let mut banks = Vec::new();
-        if super::basin::matches(&replay.map) {
-            let deep = region.zone == 135;
-            for i in 0..if deep { 26 } else { 13 } {
-                let t = i as f32;
-                let age = (i * 7) % 11;
-                let direction = Vec2::from_angle(t * 2.39996 + 0.11);
-                let p = direction * (67. + 32. * (t * 1.63).sin());
-                if !deep && p.y > 5. {
-                    continue;
-                }
-                let (name, size) = match age {
-                    0..=2 if deep => (
-                        "thaw_trellis_moss_adult.glb",
-                        1.2 + 0.8 * (t * 1.7).cos().abs(),
-                    ),
-                    3..=6 => ("thaw_trellis_moss_juvenile.glb", 1.2),
-                    _ => ("thaw_trellis_moss_frond.glb", 0.87),
-                };
-                banks.push((p, size, t * 1.86, name));
-            }
-        }
-        for &(offset, scale, yaw, mesh) in
-            composed.iter().chain(understory.iter()).chain(banks.iter())
+        for (index, (_, scale, yaw, mesh)) in grove(region, replay, toward).into_iter().enumerate()
         {
-            let at = region.center + offset;
-            if transect.is_some_and(|place| place.clears_crawler(at)) {
+            let Some(at) = plots.at(region.zone, Piece::Plant, index as u32) else {
                 continue;
-            }
-            if route_distance(at, replay) < 27.0
-                || resource_distance(at, region.zone, replay) < 21.0
-            {
-                continue;
-            }
-            let ground = super::surface_layers::height(at, &regions, replay, construction);
+            };
             let scene = format!("embedded://mesh/{mesh}#Scene0");
             super::surface_layers::spawn(
                 &mut commands,
@@ -423,9 +462,18 @@ pub fn spawn_richness(
                     Plant(scale),
                     WorldAssetRoot(asset_server.load(scene)),
                     RenderLayers::layer(0),
-                    Transform::from_xyz(at.x, ground - 0.18, at.y)
-                        .with_rotation(Quat::from_rotation_y(yaw))
-                        .with_scale(Vec3::splat(scale)),
+                    seating::seat(
+                        Model::plant(mesh),
+                        Stand {
+                            at,
+                            yaw,
+                            scale: Vec3::splat(scale),
+                            lift: -0.18,
+                        },
+                        // A picked patch draws them down to this size.
+                        &[1.0, 0.6, 0.3],
+                        |p| super::surface_layers::height(p, &regions, replay, construction),
+                    ),
                     Visibility::Hidden,
                 ),
             );

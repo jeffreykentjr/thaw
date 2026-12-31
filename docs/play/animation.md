@@ -41,8 +41,14 @@ now draws the suit on a body path instead (`thaw-viewer/src/art/motion_plan.rs`)
   impact, the tick its sparks and sounds land, and eases out with the beat.
   Gathers and deposits use both hands a shoulder apart, a process the right.
 - **Cargo hand-off.** A deposit keeps showing the scientist's earlier cargo
-  until the impact while the canisters slide from the back rack to the right
-  wrist, then hands them over.
+  until the impact while the canisters go round the suit's right side from the
+  back rack to the right hand, then hands them over.
+- **Clear of itself.** The clips come from slighter bodies, so after the reach
+  `fx::clearance` moves each arm out by whatever it overlaps: helmet, chest,
+  belt, thighs, the role's equipment and the other arm. It then bends each leg
+  so the shin ends in its boot, which hangs from the rig's root. The parts it
+  measures against are in `PARTS`; change them with the suit meshes.
+  `clearance_tests.rs` holds every clip to the drawn triangles.
 
 To see it, compare `--frames tests/art_fixtures/art_pacing.thawrec --camera
 follow --follow 0 --zoom 4 --paused --at-tick 246` on main and on this
@@ -350,6 +356,15 @@ viewer gate, run `THAW_MOTION_CHECK=BIN tools/viewer/check_viewer.py`. The
 metrics, today's values, the targets taken from shipped-game conventions,
 and what the check leaves out are in the
 [motion reference bar](reference_bar.md).
+
+## Bodies through bodies
+
+`tools/viewer/body_check.py BIN` records a shift, films a standing herd, its
+turn, the chase and the strike, and fails on every body drawn inside another:
+people, animals, loads and equipment against each other, the scenery and the
+ground. It measures the triangles of each frame as posed, so it needs no radius.
+`--play FILE --whole` checks a recording of your own, and `--camera ego` also
+reports the player's eyes inside a body.
 
 ## Accepted local review
 

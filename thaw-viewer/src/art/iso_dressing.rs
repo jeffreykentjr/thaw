@@ -13,14 +13,15 @@ use bevy::world_serialization::WorldAssetRoot;
 
 use crate::live::ViewState;
 use crate::overlay_fog::FogView;
-use crate::replay::ReplayRes;
+use crate::replay::{Replay, ReplayRes};
 
 use super::ground_swatch::GroundSwatch;
 use super::iso_mass::{is_rime_glass_zone, moss_vent_sites, rime_glass_sites};
-use super::iso_transect::public_transect;
+use super::iso_transect::{TransectPlacement, public_transect};
 use super::iso_world::IsoTerrain;
 use super::landform_patch;
 use super::regions::{self, Biome, Region};
+use super::seating::{self, Model, Piece, Plots, Stand, Want};
 
 #[derive(Component)]
 pub(crate) struct DressingZone(u32);
@@ -301,7 +302,7 @@ impl KitMesh {
                 + if step % 2 == 0 { rise * 0.12 } else { 0.0 };
             let foot = |offset: f32| {
                 let p = at + across * offset;
-                Vec3::new(p.x, ground(p) + 0.23, p.y)
+                Vec3::new(p.x, footing(p, 1.4, &ground), p.y)
             };
             front.push(foot(spread));
             back.push(foot(-spread));
@@ -369,13 +370,13 @@ fn spot(region: &Region, index: u32, radius: f32) -> Vec2 {
     region.center + Vec2::from_angle(angle) * distance
 }
 
-fn near_resource(p: Vec2, zone: u32, replay: &ReplayRes, clearance: f32) -> bool {
+fn near_resource(p: Vec2, zone: u32, replay: &Replay, clearance: f32) -> bool {
     replay.map.resources.iter().any(|node| {
         node.zone_id == zone && node.position().is_some_and(|at| p.distance(at) < clearance)
     })
 }
 
-fn near_route(p: Vec2, replay: &ReplayRes, clearance: f32) -> bool {
+fn near_route(p: Vec2, replay: &Replay, clearance: f32) -> bool {
     replay.map.routes.iter().any(|route| {
         let a = Vec2::from_array(route.a);
         let b = Vec2::from_array(route.b);
@@ -383,6 +384,14 @@ fn near_route(p: Vec2, replay: &ReplayRes, clearance: f32) -> bool {
         let t = ((p - a).dot(d) / d.length_squared().max(0.01)).clamp(0.0, 1.0);
         p.distance(a + d * t) < clearance
     })
+}
+
+/// Low enough that a flat foot `reach` wide has no light under it.
+fn footing(at: Vec2, reach: f32, ground: impl Fn(Vec2) -> f32) -> f32 {
+    (0..8)
+        .map(|k| ground(at + Vec2::from_angle(k as f32 * std::f32::consts::FRAC_PI_4) * reach))
+        .fold(ground(at), f32::min)
+        - 0.15
 }
 
 fn ice_formation(
@@ -415,11 +424,9 @@ fn ice_formation(
         let shift = Vec3::new((j as f32 - 0.5) * 7.0, 0.0, (j as f32 - 0.5) * 3.0);
         let rise = (4.0 + j as f32 * 2.0) * (0.75 + seed * 0.5);
         mesh.frustum(
-            if closed {
+            {
                 let at = p + shift;
-                Vec3::new(at.x, ground(at.xz()) + 0.2, at.z)
-            } else {
-                p + shift
+                Vec3::new(at.x, footing(at.xz(), 2.5, ground), at.z)
             },
             Vec2::new(2.5, 1.9),
             Vec2::new(0.35, 0.28),
@@ -430,6 +437,20 @@ fn ice_formation(
     }
 }
 
+fn cluster_scale(index: u32) -> f32 {
+    0.55 + hash(index + 5, 0, 0x2c31) * 0.45
+}
+
+/// Crystal set on the ground so it stays in at either camera's size.
+fn rooted(model: Model, stand: Stand, ground: impl Fn(Vec2) -> f32) -> Transform {
+    seating::seat(
+        model,
+        stand,
+        &[1.0, super::iso_eye_ground::EYE_CRYSTAL_SCALE],
+        ground,
+    )
+}
+
 /// Glass Basin growth: rooted crystal clusters (an authored GLB) over low
 /// fractured talus in the kit mesh. Returns the cluster placement, if this
 /// spot carries one; the caller spawns it under the region's fog gate.
@@ -438,9 +459,9 @@ fn crystal_formation(
     p: Vec3,
     seed: f32,
     index: u32,
-    joined: bool,
-    plates: bool,
+    (joined, plates): (bool, bool),
     ground: impl Fn(Vec2) -> f32,
+    open: impl Fn(Vec2) -> bool,
 ) -> Option<Transform> {
     let slate = [
         Color::srgb(0.22, 0.34, 0.39),
@@ -463,13 +484,16 @@ fn crystal_formation(
         let floor = ground(at);
         // Sample each fragment, not its parent fan. On a steep cut even
         // the nearest fragment can be several meters downhill.
-        if (floor - p.y).abs() > 2.2 {
+        if (floor - p.y).abs() > 2.2 || !open(at) {
             continue;
         }
-        let base = Vec3::new(at.x, floor - 0.54, at.y);
+        let width = 0.82 + (j % 3) as f32 * 0.3;
+        // Its foot is flat, so the lowest ground round it sets its height.
+        let floor = footing(at, width * 1.2, &ground).min(floor - 0.54);
+        let base = Vec3::new(at.x, floor, at.y);
         mesh.mineral_plate(
             base,
-            0.82 + (j % 3) as f32 * 0.3,
+            width,
             0.43 + (j % 4) as f32 * 0.17,
             a,
             hash(index + 47, j as u32, 0x6f41),
@@ -479,13 +503,26 @@ fn crystal_formation(
     // Clusters are about 1.5 scientists tall at scale 1; alternate spots
     // keep them apart and vary their size so the field reads as grown.
     index.is_multiple_of(2).then(|| {
-        Transform::from_translation(p - Vec3::Y * 0.6)
-            .with_rotation(Quat::from_rotation_y(turn))
-            .with_scale(Vec3::splat(0.55 + hash(index + 5, 0, 0x2c31) * 0.45))
+        rooted(
+            Model::Crystals,
+            Stand {
+                at: p.xz(),
+                yaw: turn,
+                scale: Vec3::splat(cluster_scale(index)),
+                lift: -0.4,
+            },
+            ground,
+        )
     })
 }
 
-fn moss_formation(mesh: &mut KitMesh, p: Vec3, seed: f32, index: u32) {
+fn moss_formation(
+    mesh: &mut KitMesh,
+    p: Vec3,
+    seed: f32,
+    index: u32,
+    ground: impl Fn(Vec2) -> f32,
+) {
     // Low exposed root webs and lichen tie each frond stand to the public
     // ground. The taller leaf silhouette lives in the authored GLB.
     let root = [
@@ -500,29 +537,191 @@ fn moss_formation(mesh: &mut KitMesh, p: Vec3, seed: f32, index: u32) {
         Color::srgb(0.37, 0.43, 0.29),
     ];
     let turn = seed * std::f32::consts::TAU + index as f32 * 0.38;
+    // Each root runs down the ground it lies on.
+    let over = |offset: Vec3, lift: f32| {
+        let q = (p + offset).xz();
+        Vec3::new(q.x, ground(q) + 0.2 + lift, q.y)
+    };
     for j in 0..7 {
         let angle = turn + j as f32 * 2.399_963;
         let dir = Vec3::new(angle.cos(), 0.0, angle.sin());
         let reach = 4.2 + hash(index + 19, j, 0x64bd) * 2.6;
         mesh.stem(
             &[
+                p - Vec3::Y * 1.2,
                 p + Vec3::Y * 0.75,
-                p + dir * (reach * 0.43) + Vec3::Y * 0.19,
-                p + dir * reach - Vec3::Y * 0.12,
+                over(dir * (reach * 0.43), 0.19),
+                over(dir * reach, -0.5),
             ],
-            &[0.57, 0.28, 0.025],
+            &[0.5, 0.57, 0.28, 0.025],
             &root,
         );
         if j % 2 == 0 {
-            let at = p + dir * (reach * 0.73) + Vec3::Y * 0.03;
+            let at = over(dir * (reach * 0.73), 0.03);
             mesh.blade(
                 at,
-                at + dir * 1.7 + Vec3::Y * (0.52 + seed * 0.32),
+                over(dir * (reach * 0.73 + 1.7), 0.55 + seed * 0.32),
                 0.55,
                 angle + 1.5,
                 &lichen,
             );
         }
+    }
+}
+
+/// How many formations a zone's own dressing has. The station GLB fills the
+/// camp; free-standing camp props would poke through its modules.
+fn formations(region: &Region, joined_glacier: bool) -> u32 {
+    match region.biome {
+        Biome::Camp | Biome::VentField => 0,
+        Biome::IceSheet if joined_glacier => 3,
+        Biome::IceSheet => 6,
+        Biome::CrystalField if joined_glacier => 4,
+        Biome::CrystalField => 9,
+        Biome::MossHollow => 10,
+    }
+}
+
+fn formation(biome: Biome) -> Piece {
+    match biome {
+        Biome::IceSheet => Piece::Ice,
+        Biome::MossHollow => Piece::Roots,
+        _ => Piece::Crystals,
+    }
+}
+
+/// How many ridges stand round a zone's edge. The warm hollow keeps no ice
+/// slabs: among the fungus they read as flat blue shards.
+fn shelves_in(region: &Region, joined_glacier: bool) -> u32 {
+    match region.biome {
+        Biome::Camp => 10,
+        Biome::CrystalField if !joined_glacier => 6,
+        _ => 0,
+    }
+}
+
+fn moss_rock_scale(zone: u32, index: u32) -> f32 {
+    2.9 + hash(zone, index, 0x477a) * 0.6
+}
+
+/// A baked section's mineral beds that belong to `region`, and their sizes.
+fn mineral_beds(replay: &Replay, regions: &[Region], region: &Region) -> Vec<(Vec2, f32)> {
+    if region.biome != Biome::CrystalField {
+        return Vec::new();
+    }
+    landform_patch::section_anchors(&replay.map, "mineral")
+        .into_iter()
+        .filter(|&(at, _)| {
+            regions
+                .iter()
+                .min_by(|a, b| a.center.distance(at).total_cmp(&b.center.distance(at)))
+                .is_some_and(|nearest| nearest.zone == region.zone)
+        })
+        .collect()
+}
+
+pub(super) fn place_beds(
+    plots: &mut Plots,
+    replay: &Replay,
+    regions: &[Region],
+    region: &Region,
+    ground: &dyn Fn(Vec2) -> f32,
+) {
+    for (index, (at, size)) in mineral_beds(replay, regions, region)
+        .into_iter()
+        .enumerate()
+    {
+        plots.place(
+            Want {
+                key: (region.zone, Piece::Bed, index as u32),
+                at,
+                reach: Model::Crystals.reach() * (0.6 + 0.5 * size),
+                round: None,
+            },
+            ground,
+            |_| true,
+        );
+    }
+}
+
+/// Give a zone's crystals, ice, roots and edge ridges their places.
+pub(super) fn place_formations(
+    plots: &mut Plots,
+    replay: &Replay,
+    region: &Region,
+    transect: Option<TransectPlacement>,
+    ground: &dyn Fn(Vec2) -> f32,
+) {
+    let joined_glacier = is_rime_glass_zone(&replay.map, region.zone);
+    let piece = formation(region.biome);
+    let clearance = if piece == Piece::Ice { 20.0 } else { 13.0 };
+    for index in 0..formations(region, joined_glacier) {
+        let reach = match piece {
+            Piece::Ice => 11.0,
+            Piece::Roots => 8.0,
+            // Alternate spots hold loose shards alone.
+            _ if index % 2 == 1 => 2.0,
+            _ => Model::Crystals.reach() * cluster_scale(index),
+        };
+        plots.place(
+            Want {
+                key: (region.zone, piece, index),
+                at: spot(region, index, region.radius),
+                reach,
+                round: Some(region.center),
+            },
+            ground,
+            |at| {
+                !(piece == Piece::Roots && transect.is_some_and(|place| place.clears_crawler(at)))
+                    && !near_route(at, replay, clearance)
+                    && !near_resource(at, region.zone, replay, clearance + 2.0)
+            },
+        );
+    }
+    // Edge ridges stand in route-free pockets so road mouths and labels stay
+    // legible.
+    for index in 0..shelves_in(region, joined_glacier) {
+        plots.place(
+            Want {
+                key: (region.zone, Piece::Shelf, index),
+                at: spot(region, index + 15, region.radius * 1.05),
+                reach: Model::Shelf.reach(),
+                round: Some(region.center),
+            },
+            ground,
+            |at| {
+                !near_route(at, replay, 15.0)
+                    && (region.biome != Biome::Camp
+                        || at.distance(region.center) >= STATION_CLEARANCE)
+            },
+        );
+    }
+}
+
+pub(super) fn place_moss_rocks(
+    plots: &mut Plots,
+    replay: &Replay,
+    region: &Region,
+    transect: Option<TransectPlacement>,
+    ground: &dyn Fn(Vec2) -> f32,
+) {
+    if region.biome != Biome::MossHollow {
+        return;
+    }
+    for index in 0..2 {
+        plots.place(
+            Want {
+                key: (region.zone, Piece::MossRocks, index),
+                at: spot(region, index + 40, region.radius * 1.22),
+                reach: Model::MossRocks.reach() * moss_rock_scale(region.zone, index),
+                round: Some(region.center),
+            },
+            ground,
+            |at| {
+                !transect.is_some_and(|place| place.clears_crawler(at))
+                    && !near_route(at, replay, 14.0)
+            },
+        );
     }
 }
 
@@ -571,6 +770,8 @@ pub fn spawn_dressing(
     });
     let public_regions = regions::regions(replay);
     let transect = public_transect(replay, &public_regions);
+    let plots = seating::plots(replay, &public_regions, construction);
+    let drawn = |p| super::surface_layers::height(p, &public_regions, replay, construction);
     // Initial reference dressing retains its accepted authored policy.
     // A detached replacement follows its future constructor, as generated
     // maps do, including local relief and authored landform patches.
@@ -639,6 +840,9 @@ pub fn spawn_dressing(
             } else {
                 5.0 + hash(region.zone, index, 0x31ac) * 5.5
             };
+            if !generated && transect.is_some_and(|place| place.touches(at, scale * 1.4)) {
+                continue;
+            }
             let facet_seed = region.zone.wrapping_mul(31).wrapping_add(index);
             if joined_glacier {
                 let turn = hash(facet_seed, 0, 0x95ca) * std::f32::consts::TAU;
@@ -669,59 +873,15 @@ pub fn spawn_dressing(
                 generated,
             );
         }
-        // The station GLB fills the camp; free-standing camp props would
-        // poke through its modules.
-        let count = match region.biome {
-            Biome::Camp => 0,
-            Biome::IceSheet if joined_glacier => 3,
-            Biome::IceSheet => 6,
-            Biome::VentField => 0,
-            Biome::CrystalField if joined_glacier => 4,
-            Biome::CrystalField => 9,
-            Biome::MossHollow => 10,
-        };
         let mut clusters = Vec::new();
         let mut shelves = Vec::new();
-        let mineral_beds: Vec<(Vec2, f32)> = if region.biome == Biome::CrystalField {
-            landform_patch::section_anchors(&replay.map, "mineral")
-                .into_iter()
-                .filter(|&(at, _)| {
-                    public_regions
-                        .iter()
-                        .min_by(|a, b| a.center.distance(at).total_cmp(&b.center.distance(at)))
-                        .is_some_and(|nearest| nearest.zone == region.zone)
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
-        for index in 0..count {
-            let at = spot(region, index, region.radius);
-            if region.biome == Biome::MossHollow
-                && transect.is_some_and(|place| place.clears_crawler(at))
-            {
+        let mineral_beds = mineral_beds(replay, &public_regions, region);
+        for index in 0..formations(region, joined_glacier) {
+            let piece = formation(region.biome);
+            let Some(at) = plots.at(region.zone, piece, index) else {
                 continue;
-            }
-            let clearance = if region.biome == Biome::IceSheet {
-                20.0
-            } else {
-                13.0
             };
-            if near_route(at, replay, clearance)
-                || near_resource(at, region.zone, replay, clearance + 2.0)
-            {
-                continue;
-            }
-            let ground = if construction.is_some()
-                || generated
-                || region.biome == Biome::VentField
-                || joined_glacier
-            {
-                super::surface_layers::height(at, &public_regions, replay, construction)
-            } else {
-                height_at(at)
-            };
-            let p = Vec3::new(at.x, ground + 0.2, at.y);
+            let p = Vec3::new(at.x, drawn(at) + 0.2, at.y);
             let seed = hash(region.zone, index, 5);
             match region.biome {
                 Biome::Camp => unreachable!("the station GLB is the camp"),
@@ -739,13 +899,13 @@ pub fn spawn_dressing(
                         p,
                         seed,
                         index,
-                        joined_glacier,
-                        plates,
-                        ground_at,
+                        (joined_glacier, plates),
+                        drawn,
+                        |at| plots.open(at, 1.5, piece),
                     ));
                 }
                 Biome::MossHollow => {
-                    moss_formation(&mut kit, p, seed, index);
+                    moss_formation(&mut kit, p, seed, index, drawn);
                 }
             }
         }
@@ -758,35 +918,25 @@ pub fn spawn_dressing(
             // in a route-free pocket so road mouths and labels stay legible.
             // The warm hollow keeps no ice slabs: among the fungus they read
             // as flat blue shards.
-            let ridge_count = match region.biome {
-                Biome::Camp => 10,
-                Biome::CrystalField if !joined_glacier => 6,
-                _ => 0,
-            };
-            for index in 0..ridge_count {
-                let at = spot(region, index + 15, region.radius * 1.05);
-                if near_route(at, replay, 15.0)
-                    || (region.biome == Biome::Camp
-                        && at.distance(region.center) < STATION_CLEARANCE)
-                {
+            for index in 0..shelves_in(region, joined_glacier) {
+                let Some(at) = plots.at(region.zone, Piece::Shelf, index) else {
                     continue;
-                }
+                };
                 let p = Vec3::new(at.x, ground_at(at) + 0.2, at.y);
                 let seed = hash(region.zone, index, 0x31b9);
                 if generated {
                     // Calving shelves occupy the ridge footprint on the
                     // expedition maps. Sink both ends into the terrain.
-                    let rotation = Quat::from_rotation_y(seed * std::f32::consts::TAU);
-                    let along = (rotation * Vec3::X).xz();
-                    let left = ground_at(at - along * 5.);
-                    let right = ground_at(at + along * 5.);
-                    let roll = ((right - left) / 10.).clamp(-0.49, 0.49).atan();
-                    let floor = p.y.min((left + right) * 0.5);
-                    shelves.push(
-                        Transform::from_xyz(at.x, floor - 0.82, at.y)
-                            .with_rotation(rotation * Quat::from_rotation_z(roll))
-                            .with_scale(Vec3::new(1., 0.67 + seed * 0.51, 0.78)),
-                    );
+                    shelves.push(rooted(
+                        Model::Shelf,
+                        Stand {
+                            at,
+                            yaw: seed * std::f32::consts::TAU,
+                            scale: Vec3::new(1., 0.67 + seed * 0.51, 0.78),
+                            lift: -0.62,
+                        },
+                        ground_at,
+                    ));
                     continue;
                 }
                 let blue = [
@@ -811,14 +961,18 @@ pub fn spawn_dressing(
         // A baked section's mineral beds take the clusters instead of the
         // hashed spots and their loose plates, so each is rooted.
         for &(at, size) in &mineral_beds {
-            let ground = super::surface_layers::height(at, &public_regions, replay, construction);
             let turn =
                 hash(region.zone, (at.x * 7.0 + at.y) as u32, 0x2c31) * std::f32::consts::TAU;
-            clusters.push(
-                Transform::from_xyz(at.x, ground - 0.9, at.y)
-                    .with_rotation(Quat::from_rotation_y(turn))
-                    .with_scale(Vec3::splat(0.6 + 0.5 * size)),
-            );
+            clusters.push(rooted(
+                Model::Crystals,
+                Stand {
+                    at,
+                    yaw: turn,
+                    scale: Vec3::splat(0.6 + 0.5 * size),
+                    lift: -0.9,
+                },
+                drawn,
+            ));
         }
         for (path, field) in [
             ("embedded://mesh/thaw_crystal_cluster.glb#Scene0", clusters),
@@ -890,14 +1044,10 @@ pub fn spawn_dressing(
         );
         if region.biome == Biome::MossHollow {
             for index in 0..2 {
-                let at = spot(region, index + 40, region.radius * 1.22);
-                if transect.is_some_and(|place| place.clears_crawler(at)) {
+                let Some(at) = plots.at(region.zone, Piece::MossRocks, index) else {
                     continue;
-                }
-                if near_route(at, replay, 14.0) {
-                    continue;
-                }
-                let scale = 2.9 + hash(region.zone, index, 0x477a) * 0.6;
+                };
+                let scale = moss_rock_scale(region.zone, index);
                 super::surface_layers::spawn(
                     &mut commands,
                     construction,
@@ -908,20 +1058,17 @@ pub fn spawn_dressing(
                             asset_server.load("embedded://mesh/thaw_moss_rocks.glb#Scene0"),
                         ),
                         RenderLayers::layer(0),
-                        Transform::from_xyz(
-                            at.x,
-                            super::surface_layers::height(
+                        seating::seat(
+                            Model::MossRocks,
+                            Stand {
                                 at,
-                                &public_regions,
-                                replay,
-                                construction,
-                            ) + scale * 0.55,
-                            at.y,
-                        )
-                        .with_rotation(Quat::from_rotation_y(
-                            hash(region.zone, index, 0x4cba) * std::f32::consts::TAU,
-                        ))
-                        .with_scale(Vec3::splat(scale)),
+                                yaw: hash(region.zone, index, 0x4cba) * std::f32::consts::TAU,
+                                scale: Vec3::splat(scale),
+                                lift: scale * 0.55,
+                            },
+                            &[1.0],
+                            drawn,
+                        ),
                         Visibility::Hidden,
                     ),
                 );
@@ -987,6 +1134,14 @@ pub(crate) mod tests {
         moss.zone_id = 4;
         moss.resource_type = "xenoflora_sample".into();
         replay.map.resources = vec![node, moss];
+        dressed_app(replay, update_before_builders, propagate)
+    }
+    /// The scenery's own spawn systems over `replay`, without a GPU.
+    pub(crate) fn dressed_app(
+        replay: Replay,
+        update_before_builders: bool,
+        propagate: bool,
+    ) -> App {
         let mut app = App::new();
         app.add_plugins((
             MinimalPlugins,
@@ -1198,16 +1353,12 @@ pub(crate) mod tests {
         assert_eq!(region.biome, Biome::MossHollow);
         assert!(rime_glass_sites(&replay.map).is_some() || moss_vent_sites(&replay.map).is_some());
         assert!(!is_rime_glass_zone(&replay.map, 4));
-        let transect = public_transect(replay, &public);
+        let plots = seating::plots(replay, &public, Some(construction));
         let mut sensitive_roots = 0;
         for index in 0..10 {
-            let at = spot(region, index, region.radius);
-            if transect.is_some_and(|place| place.clears_crawler(at))
-                || near_route(at, replay, 13.0)
-                || near_resource(at, 4, replay, 15.0)
-            {
+            let Some(at) = plots.at(4, Piece::Roots, index) else {
                 continue;
-            }
+            };
             let future =
                 super::super::surface_layers::height(at, &public, replay, Some(construction));
             if (future - height_at(at)).abs() < 5.0 {
@@ -1223,6 +1374,7 @@ pub(crate) mod tests {
                 Vec3::new(at.x, future + 0.2, at.y),
                 hash(4, index, 5),
                 index,
+                |p| super::super::surface_layers::height(p, &public, replay, Some(construction)),
             );
             assert!(
                 shape
@@ -1569,7 +1721,11 @@ mod mesh_tests {
         let mut kit = KitMesh::default();
         let colors = [Color::WHITE; 6];
         kit.ridge(Vec3::ZERO, Vec2::X, 18.0, 10.0, &colors, |_| 42.0, true);
-        assert!(kit.positions.iter().all(|p| p[1] >= 42.0));
+        // Its feet go in and nothing else does.
+        let (feet, rest): (Vec<f32>, Vec<f32>) =
+            kit.positions.iter().map(|p| p[1]).partition(|y| *y < 42.0);
+        assert!(!feet.is_empty() && feet.iter().all(|y| *y > 41.8));
+        assert!(!rest.is_empty() && rest.iter().all(|y| *y > 42.5));
         let mut edges = std::collections::BTreeMap::new();
         for triangle in kit.positions.as_chunks::<3>().0.iter() {
             for (a, b) in [(0, 1), (1, 2), (2, 0)] {

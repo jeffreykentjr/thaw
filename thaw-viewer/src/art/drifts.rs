@@ -16,6 +16,7 @@ use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
+use super::fieldworks::{ARM_HEIGHT, PIVOT_DISTANCE};
 use super::installed_terrain;
 use super::iso_horizon::FrozenTerrain;
 use super::iso_routes::{road_center, road_side};
@@ -203,6 +204,47 @@ fn drift(along: f32, side: f32, length: f32, ends: [f32; 2], salt: u32) -> (f32,
     (depth, across * start * end)
 }
 
+/// The barrier across the middle of a trail (`fieldworks`), whose arms swing
+/// up from their pivots when the trail opens.
+struct Gate {
+    middle: Vec2,
+    road: Vec2,
+    /// The height of each arm's hinge.
+    hinges: [f32; 2],
+}
+
+/// The arm's own depth, its sign and the crew's hands under it.
+const ARM_ROOM: f32 = 3.6;
+/// How far from the barrier the snow is held down, and where it is let go.
+const DUG: f32 = 16.0;
+const DEEP: f32 = 42.0;
+
+impl Gate {
+    fn new(a: Vec2, b: Vec2, height: impl Fn(Vec2) -> f32) -> Self {
+        let middle = a.lerp(b, 0.5);
+        let road = (b - a).normalize_or(Vec2::X);
+        let side = Vec2::new(-road.y, road.x) * PIVOT_DISTANCE;
+        Self {
+            middle,
+            road,
+            hinges: [middle - side, middle + side].map(|p| height(p) + ARM_HEIGHT),
+        }
+    }
+
+    /// `depth` of snow at `ground`, no deeper than leaves the arms free to
+    /// swing and in sight from along the trail.
+    fn under(&self, ground: Vec3, depth: f32) -> f32 {
+        let q = ground.xz() - self.middle;
+        let along = q.dot(self.road).abs();
+        let across = q.dot(Vec2::new(-self.road.y, self.road.x));
+        let t = (across / PIVOT_DISTANCE * 0.5 + 0.5).clamp(0.0, 1.0);
+        let arm = self.hinges[0].lerp(self.hinges[1], t);
+        let room = (arm - ARM_ROOM - ground.y).max(0.4);
+        let free = smooth((along - DUG) / (DEEP - DUG));
+        depth.min(room).lerp(depth, free)
+    }
+}
+
 /// One trail's drift, resting on the ground it was laid over.
 struct Bed {
     row: usize,
@@ -225,6 +267,7 @@ impl Bed {
         let salt = index as f32 * 2.19 + 0.73;
         let rows = (length / ALONG).ceil() as usize + 1;
         let row = (2.0 * REACH / ACROSS).ceil() as usize + 1;
+        let gate = Gate::new(a, b, &height);
         let mut ground = Vec::with_capacity(rows * row);
         let mut snow = Vec::with_capacity(rows * row);
         for i in 0..rows {
@@ -234,8 +277,13 @@ impl Bed {
                 let off = k as f32 * ACROSS - REACH;
                 let p = center + side * off;
                 let (depth, share) = drift(t * length, off, length, ends, index as u32);
-                ground.push(Vec3::new(p.x, height(p), p.y));
-                snow.push((depth, share, if from_b { 1.0 - t } else { t }));
+                let at = Vec3::new(p.x, height(p), p.y);
+                ground.push(at);
+                snow.push((
+                    gate.under(at, depth),
+                    share,
+                    if from_b { 1.0 - t } else { t },
+                ));
             }
         }
         Self { row, ground, snow }
@@ -545,6 +593,45 @@ pub(super) fn update(
 mod tests {
     use super::*;
     use crate::replay::{Replay, RouteFrame};
+
+    /// Snow over a trail that crosses rolling ground lies clear of the arms
+    /// from shut to open.
+    #[test]
+    fn the_barrier_swings_clear_of_the_snow() {
+        for index in 0..24 {
+            let turn = index as f32 * 0.7;
+            let ground =
+                |p: Vec2| 4.0 * (p.x * 0.05 + turn).sin() * (p.y * 0.07).cos() + 0.12 * (p.x - p.y);
+            let b = Vec2::from_angle(turn) * 210.0;
+            let bed = Bed::lay(Vec2::ZERO, b, index, [YARD, SITE], false, ground);
+            let (_, snow) = bed.raise(Cover {
+                front: 1.0,
+                falling: true,
+            });
+            let middle = b * 0.5;
+            let road = b.normalize();
+            let side = Vec2::new(-road.y, road.x);
+            let hinges = [-1.0, 1.0].map(|way| {
+                let p = middle + side * way * PIVOT_DISTANCE;
+                Vec3::new(p.x, ground(p) + ARM_HEIGHT, p.y)
+            });
+            let near: Vec<_> = snow
+                .iter()
+                .filter(|p| (p.xz() - middle).dot(road).abs() < 3.0)
+                .collect();
+            assert!(near.len() > 40);
+            for p in near {
+                let t = (p.xz() - middle).dot(side) / PIVOT_DISTANCE * 0.5 + 0.5;
+                if !(0.0..=1.0).contains(&t) {
+                    continue;
+                }
+                let arm = hinges[0].y.lerp(hinges[1].y, t);
+                // The crown of the ground itself may be this high.
+                let bare = ground(p.xz()) + 0.5;
+                assert!(p.y <= (arm - 1.5).max(bare), "{index}: {p} under {arm}");
+            }
+        }
+    }
 
     fn seen(tick: u64, ok: bool, terrain: &str) -> Frame {
         Frame {

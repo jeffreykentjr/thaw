@@ -24,6 +24,9 @@ pub(crate) struct TransectPlacement {
     pub angle: f32,
     pub crawler: Vec2,
     pub frontier_zone: u32,
+    /// How far along the road each of `PROPS` stands, or None where a short
+    /// road has no room for it.
+    along: [Option<f32>; PROPS.len()],
 }
 
 pub(crate) fn public_transect(replay: &Replay, regions: &[Region]) -> Option<TransectPlacement> {
@@ -40,31 +43,59 @@ pub(crate) fn public_transect(replay: &Replay, regions: &[Region]) -> Option<Tra
     }
     let direction = (frontier.center - camp.center).normalize_or_zero();
     let side = Vec2::new(-direction.y, direction.x);
+    // Each piece moves along the road from a station or work site it would
+    // stand in. The decks reach a little past what is on them.
+    let mut stood: Vec<(Vec2, f32)> = Vec::new();
+    let along = PROPS.map(|(_, t, shoulder, radius)| {
+        let place = |t: f32| camp.center.lerp(frontier.center, t) + side * shoulder;
+        let found = [0.0, -0.08, 0.08, -0.16, 0.16, -0.24, 0.24]
+            .into_iter()
+            .map(|shift| t + shift)
+            .filter(|t| *t < 0.95)
+            .find(|t| {
+                let at = place(*t);
+                let reach = radius * 0.75;
+                !super::seating::on_station(at - camp.center, reach)
+                    && !super::seating::on_site(replay, at, reach)
+                    && stood.iter().all(|(p, r)| p.distance(at) > r + reach)
+            });
+        stood.extend(found.map(|t| (place(t), radius * 0.75)));
+        found
+    });
     Some(TransectPlacement {
+        along,
         camp: camp.center,
         frontier: frontier.center,
         direction,
         side,
         angle: (-direction.y).atan2(direction.x),
-        crawler: camp.center.lerp(frontier.center, 0.90) + side * 35.0,
+        crawler: camp.center.lerp(frontier.center, along[1].unwrap_or(0.90)) + side * 35.0,
         frontier_zone: frontier.zone,
     })
 }
 
 impl TransectPlacement {
+    /// The equipment that stands along this road.
+    pub(super) fn props(self) -> impl Iterator<Item = (&'static str, f32, f32, f32)> {
+        PROPS
+            .into_iter()
+            .zip(self.along)
+            .filter_map(|((scene, _, shoulder, radius), t)| Some((scene, t?, shoulder, radius)))
+    }
+
     /// Where each piece stands and what its deck covers, for a walker `reach`
     /// wide. The road past it always stays open.
     pub(crate) fn decks(self, reach: f32) -> impl Iterator<Item = (Vec2, f32)> {
-        PROPS.iter().map(move |(_, t, shoulder, radius)| {
-            let prop = self.camp.lerp(self.frontier, *t) + self.side * *shoulder;
+        self.props().map(move |(_, t, shoulder, radius)| {
+            let prop = self.camp.lerp(self.frontier, t) + self.side * shoulder;
             (prop, (radius + reach).min(shoulder - 0.5))
         })
     }
 
     /// Whether anything `reach` wide at `at` would touch the equipment.
     pub(super) fn touches(self, at: Vec2, reach: f32) -> bool {
-        PROPS.iter().any(|(_, t, shoulder, radius)| {
-            let prop = self.camp.lerp(self.frontier, *t) + self.side * *shoulder;
+        self.props().any(|(_, t, shoulder, radius)| {
+            let prop = self.camp.lerp(self.frontier, t) + self.side * shoulder;
             at.distance(prop) < radius + reach
         })
     }

@@ -676,10 +676,47 @@ fn barycentric(p: Vec2, a: Vec2, b: Vec2, c: Vec2) -> Option<[f32; 3]> {
 /// draws. Analytic relief at an arbitrary point can sit several meters above
 /// a mesh cell, leaving an actor visibly suspended in midair.
 pub(crate) fn visible_ground_height(p: Vec2, known: &[Region], replay: &ReplayRes) -> f32 {
+    sample_visible_ground(p, known, replay, &replay.map)
+}
+
+/// The seat map grows as observations arrive. A node first reported after
+/// the playhead must not raise a thermal ridge under an earlier footstep.
+/// A seat frame includes remembered nodes as well as those still in sight.
+pub(crate) fn seat_ground_height(
+    p: Vec2,
+    replay: &ReplayRes,
+    fog: &crate::overlay_fog::FogView,
+) -> f32 {
+    let mut earlier;
+    let map = if replay
+        .map
+        .resources
+        .iter()
+        .all(|n| fog.nodes.contains_key(&n.id))
+    {
+        &replay.map
+    } else {
+        earlier = replay.map.clone();
+        earlier.resources.retain(|n| fog.nodes.contains_key(&n.id));
+        &earlier
+    };
+    let known: Vec<_> = super::regions::on_map(map)
+        .into_iter()
+        .filter(|r| super::regions::region_known(fog, r.zone))
+        .collect();
+    sample_visible_ground(p, &known, replay, map)
+}
+
+fn sample_visible_ground(
+    p: Vec2,
+    known: &[Region],
+    replay: &ReplayRes,
+    fallback: &crate::replay::MapData,
+) -> f32 {
     let installed = super::installed_terrain::inputs(replay);
     let map = installed
         .as_ref()
-        .map_or(&replay.map, |snapshot| &snapshot.map);
+        .map_or(fallback, |snapshot| &snapshot.map);
     let applied = installed.as_ref().map(|snapshot| {
         snapshot
             .known

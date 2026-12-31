@@ -92,6 +92,30 @@ struct MemoState {
     frames: (usize, u64, u64),
     values: std::collections::HashMap<MemoKey, Vec2>,
     positions: std::collections::HashMap<u32, Arc<[Option<Vec2>]>>,
+    /// What stands on the map that a walker goes round, as last drawn, and
+    /// how many times the view started over with it.
+    walls: Arc<crate::art::places::Solids>,
+    restarts: u64,
+}
+
+impl Memo {
+    /// The scenery now on the map (`art::places`). Drawn positions worked
+    /// out against the old scenery are dropped.
+    pub(crate) fn put_up(&self, walls: crate::art::places::Solids, restart: bool) {
+        if let Ok(mut state) = self.0.lock() {
+            state.clear();
+            state.walls = Arc::new(walls);
+            state.restarts += u64::from(restart);
+        }
+    }
+
+    pub(crate) fn walls(&self) -> Arc<crate::art::places::Solids> {
+        self.0.lock().map(|s| s.walls.clone()).unwrap_or_default()
+    }
+
+    pub(crate) fn restarts(&self) -> u64 {
+        self.0.lock().map_or(0, |s| s.restarts)
+    }
 }
 
 /// Entries the memo holds before it starts over.

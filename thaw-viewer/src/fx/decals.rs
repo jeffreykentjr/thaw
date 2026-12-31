@@ -275,7 +275,7 @@ pub(super) fn threat_telegraphs(
         }
         let mut at = Vec2::new(f.x, f.y);
         if !fog.on || seat.is_some() {
-            at += crate::art::fauna_lanes::step(&replay, &fog, f.id, pb.tick);
+            at += crate::art::places::offset(&replay, f.id, at, pb.tick);
         }
         let menacing = matches!(f.state.as_str(), "hunting" | "attacking" | "alert");
         if f.kind == "leviathan" {

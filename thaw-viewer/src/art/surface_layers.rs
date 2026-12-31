@@ -769,26 +769,21 @@ pub(crate) mod tests {
             .collect();
         assert!(!candidates.is_empty());
         let construction = app.world().resource::<Construction>();
-        let mut worst = 0.0_f32;
         for (_, transform) in candidates {
-            let p = transform.translation.xz();
-            let expected = height(
-                p,
-                &construction.known,
-                &construction.replay,
-                Some(construction),
-            ) + transform.scale.x * 0.65;
-            let error = (transform.translation.y - expected).abs();
-            println!(
-                "staged scree {p:?}: actual={} future={expected} error={error}",
-                transform.translation.y
+            super::super::seating::tests::rests(
+                super::super::seating::Model::Scree,
+                &transform,
+                transform.scale.x * 0.65,
+                |p| {
+                    height(
+                        p,
+                        &construction.known,
+                        &construction.replay,
+                        Some(construction),
+                    )
+                },
             );
-            worst = worst.max(error);
         }
-        assert!(
-            worst < 0.0001,
-            "staged scree still uses the legacy height_at function; worst error={worst}"
-        );
     }
 
     #[test]
@@ -849,7 +844,13 @@ pub(crate) mod tests {
                 let name = path.path().to_string_lossy();
                 let offset = if name.contains("thaw_moss_rocks") {
                     moss_rocks += 1;
-                    Some(transform.scale.x * 0.55)
+                    super::super::seating::tests::rests(
+                        super::super::seating::Model::MossRocks,
+                        &transform,
+                        transform.scale.x * 0.55,
+                        expected_height,
+                    );
+                    None
                 } else if name.contains("thaw_transect_") && !name.contains("crawler") {
                     transect_props += 1;
                     Some(0.23)

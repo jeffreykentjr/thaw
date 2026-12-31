@@ -165,6 +165,11 @@ impl Rock {
         }
     }
 
+    /// Draw the numbers a slab would, so the rest of the field stays put.
+    fn skip_slab(&self, rng: &mut Rng) {
+        Self::default().slab(rng, Vec3::ZERO, Vec3::ONE, Vec2::X, Stone::Slate);
+    }
+
     // A split block, with a long axis along the local joint in the rock.
     // Flat and tilted profiles give scree and calved floes different silhouettes.
     fn slab(&mut self, rng: &mut Rng, base: Vec3, size: Vec3, axis: Vec2, stone: Stone) {
@@ -457,10 +462,11 @@ impl Ridge {
                 let axis = Vec2::from_angle(self.bearing + 0.78 + rng.between(-0.4, 0.91));
                 let size = rng.between(0.29, 0.59) * width;
                 let y = h * rng.between(0.37, 0.88);
+                let block = Vec3::new(size, y, size * 0.5);
                 rock.slab(
                     rng,
-                    Vec3::new(b.x, ground(b) - 0.73, b.y),
-                    Vec3::new(size, y, size * 0.5),
+                    Vec3::new(b.x, sunk(ground, b, block, ground(b) - 0.73), b.y),
+                    block,
                     axis,
                     self.stone,
                 );
@@ -469,10 +475,11 @@ impl Ridge {
                 let b = p + n * (toe + rng.between(-3., 5.));
                 let size = rng.between(2.7, 7.2);
                 let y = rng.between(0.58, 1.41) * size;
+                let block = Vec3::new(size, y, size * 0.69);
                 rock.slab(
                     rng,
-                    Vec3::new(b.x, ground(b) - 0.63, b.y),
-                    Vec3::new(size, y, size * 0.69),
+                    Vec3::new(b.x, sunk(ground, b, block, ground(b) - 0.63), b.y),
+                    block,
                     n.perp(),
                     self.stone,
                 );
@@ -481,7 +488,26 @@ impl Ridge {
     }
 }
 
-const WATER: f32 = -2.6;
+pub(super) const WATER: f32 = -2.6;
+
+#[cfg(test)]
+pub(super) fn on_water(p: Vec2) -> bool {
+    shore(p) < 1.05
+}
+
+/// The lowest ground under a block `reach` wide.
+fn footing(ground: &impl Fn(Vec2) -> f32, p: Vec2, reach: f32) -> f32 {
+    (0..8)
+        .map(|k| ground(p + Vec2::from_angle(k as f32 * TAU / 8.) * reach))
+        .fold(ground(p), f32::min)
+}
+
+/// How high a slab `size` may stand at `p` with its whole broken underside in
+/// the ground, `y` at the most.
+fn sunk(ground: &impl Fn(Vec2) -> f32, p: Vec2, size: Vec3, y: f32) -> f32 {
+    let low = footing(ground, p, size.x.max(size.z) * 1.3);
+    y.min(low + 0.3 * size.y - 0.15)
+}
 
 fn lagoon() -> Mesh {
     // Slope the outside margin below the bed. The terrain cuts the visible
@@ -565,10 +591,11 @@ pub(super) fn outcrops(
             let scale = rng.between(0.61, 1.);
             let base = ground(p);
             let fan = Vec2::from_angle(a * 0.65);
+            let block = Vec3::new(7.3, 2.8, 5.4);
             stone.slab(
                 &mut rng,
-                Vec3::new(p.x, base - 0.6, p.y),
-                Vec3::new(7.3, 2.8, 5.4),
+                Vec3::new(p.x, sunk(&ground, p, block, base - 0.6), p.y),
+                block,
                 fan,
                 ridge.stone,
             );
@@ -627,10 +654,17 @@ pub(super) fn outcrops(
                 }
                 let axis = Vec2::from_angle(a + 1.27 + rng.between(-0.43, 0.43));
                 let depth = s * rng.between(0.31, 0.76);
+                let floe = Vec3::new(s, 0.46 + s * 0.104, depth);
+                // One caught on the bank lies on the bed.
+                let float = if shore(b) > 0.9 {
+                    sunk(&ground, b, floe, WATER - 0.19)
+                } else {
+                    WATER - 0.19
+                };
                 ice.slab(
                     &mut rng,
-                    Vec3::new(b.x, WATER - 0.19, b.y),
-                    Vec3::new(s, 0.46 + s * 0.104, depth),
+                    Vec3::new(b.x, float, b.y),
+                    floe,
                     axis,
                     Stone::Drift,
                 );
@@ -659,14 +693,19 @@ pub(super) fn outcrops(
         };
         let cut = Vec2::from_angle(ridge.bearing + 1.4 + rng.between(-0.39, 0.39));
         let depth = rng.between(0.44, 0.88) * s;
-        let y = ground(p) - height * 0.17;
-        stone.slab(
-            &mut rng,
-            Vec3::new(p.x, y, p.y),
-            Vec3::new(s, height, depth),
-            cut,
-            ridge.stone,
-        );
+        // Loose rock lies where the ground would hold it. On a bare snow
+        // slope behind the crew it reads as hanging in the air.
+        let slope = Vec2::new(
+            ground(p + Vec2::X * 6.) - ground(p - Vec2::X * 6.),
+            ground(p + Vec2::Y * 6.) - ground(p - Vec2::Y * 6.),
+        ) / 12.;
+        if !fin && slope.length() > 0.2 {
+            stone.skip_slab(&mut rng);
+            continue;
+        }
+        let block = Vec3::new(s, height, depth);
+        let y = sunk(&ground, p, block, ground(p) - height * 0.17);
+        stone.slab(&mut rng, Vec3::new(p.x, y, p.y), block, cut, ridge.stone);
     }
     if !stone.pos.is_empty() {
         layers.push((

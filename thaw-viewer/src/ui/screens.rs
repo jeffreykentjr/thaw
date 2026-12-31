@@ -322,6 +322,12 @@ fn spawn_screens(
                     color::INK,
                     super::tokens::tracking::TITLE,
                 ));
+                p.spawn(kit.text(
+                    "Botty Shop Games · botty.games",
+                    Face::Strong,
+                    size::BODY,
+                    color::INK,
+                ));
                 for (heading, body) in crate::audio::music::credits() {
                     p.spawn(Node {
                         flex_direction: FlexDirection::Column,

@@ -10,6 +10,7 @@ use crate::overlay_fog::{FogState, FogView};
 use crate::replay::{ReplayRes, ResourceNode};
 
 use super::regions;
+use super::seating::{self, Model, Stand};
 
 const SCENE: &str = "embedded://mesh/thaw_geothermal_site.glb#Scene0";
 /// A full colony beside a scientist.
@@ -97,6 +98,25 @@ pub(crate) fn on_rocks(replay: &crate::replay::Replay, p: Vec2, margin: f32) -> 
     on_rocks_matching(replay, p, margin, |_| true)
 }
 
+/// Whether `p` is within `margin` of where a zone's ore rocks stand, or would
+/// if it had any.
+pub(super) fn on_ore_ground(
+    replay: &crate::replay::Replay,
+    zone: u32,
+    p: Vec2,
+    margin: f32,
+) -> bool {
+    layout(replay, zone).is_some_and(|(anchor, along, side)| {
+        // The site's yaw turns its own +z to `side` and +x to `along`.
+        let d = p - anchor;
+        let (x, z) = (d.dot(along), d.dot(side));
+        x > ROCKS_ALONG.0 - margin
+            && x < ROCKS_ALONG.1 + margin
+            && z > ROCKS_OUT.0 - margin
+            && z < ROCKS_OUT.1 + margin
+    })
+}
+
 pub(crate) fn on_rocks_matching(
     replay: &crate::replay::Replay,
     p: Vec2,
@@ -115,17 +135,9 @@ pub(crate) fn on_rocks_matching(
         .map(|n| n.zone_id)
         .collect();
     zones.dedup();
-    zones.into_iter().any(|zone| {
-        layout(replay, zone).is_some_and(|(anchor, along, side)| {
-            // The site's yaw turns its own +z to `side` and +x to `along`.
-            let d = p - anchor;
-            let (x, z) = (d.dot(along), d.dot(side));
-            x > ROCKS_ALONG.0 - margin
-                && x < ROCKS_ALONG.1 + margin
-                && z > ROCKS_OUT.0 - margin
-                && z < ROCKS_OUT.1 + margin
-        })
-    })
+    zones
+        .into_iter()
+        .any(|zone| on_ore_ground(replay, zone, p, margin))
 }
 
 /// The point of the scan rocks' footprint in `zone` nearest `from` on the
@@ -167,14 +179,20 @@ pub(crate) fn xenoflora_contact(
     }) {
         return node.position().or_else(|| replay.node_position(node));
     }
-    let (_, _, side) = layout(replay, node.zone_id)?;
+    let (_, away, side) = layout(replay, node.zone_id)?;
     let zone = replay
         .map
         .zones
         .iter()
         .find(|zone| zone.id == node.zone_id)?;
     let center = Vec2::new(zone.x, zone.y);
-    Some(center - side * 14.5)
+    let camp = replay.map.zones.iter().find(|zone| zone.is_outpost)?;
+    // Beside the station the usual spot can be in its buildings.
+    let places = [side * -14.5, side * -9.0, away * 13.0 - side * 9.0].map(|d| center + d);
+    let open = places
+        .into_iter()
+        .find(|at| !super::seating::on_station(*at - Vec2::new(camp.x, camp.y), 5.0));
+    Some(open.unwrap_or(places[0]))
 }
 
 fn xenoflora_colony_center(replay: &crate::replay::Replay, node: &ResourceNode) -> Option<Vec2> {
@@ -196,10 +214,32 @@ pub(crate) fn rock_placement(
     ground: impl Fn(Vec2) -> f32,
 ) -> Option<Transform> {
     let (anchor, _, side) = layout(replay, zone)?;
-    Some(
-        Transform::from_xyz(anchor.x, ground(anchor) + 1.4, anchor.y)
-            .with_rotation(Quat::from_rotation_y(side.x.atan2(side.y))),
-    )
+    Some(seating::seat_worked(
+        Model::Ore,
+        Stand {
+            at: anchor,
+            yaw: side.x.atan2(side.y),
+            scale: Vec3::ONE,
+            lift: 1.4,
+        },
+        &[1.0],
+        ground,
+    ))
+}
+
+/// The ground a zone's ore rocks stand on, with the vent among them.
+pub(super) fn rocks_plot(replay: &crate::replay::Replay, zone: u32) -> Option<(Vec2, f32)> {
+    let (anchor, _, _) = layout(replay, zone)?;
+    Some((anchor, Model::Ore.reach() + 3.0))
+}
+
+/// The ground the growth at a node stands on.
+pub(super) fn colony_plot(
+    replay: &crate::replay::Replay,
+    node: &ResourceNode,
+) -> Option<(Vec2, f32)> {
+    let at = xenoflora_colony_center(replay, node)?;
+    Some((at, Model::Colony.reach() * COLONY_SCALE))
 }
 
 pub(crate) fn colony_placement(
@@ -208,7 +248,18 @@ pub(crate) fn colony_placement(
     ground: impl Fn(Vec2) -> f32,
 ) -> Option<Transform> {
     let at = xenoflora_colony_center(replay, node)?;
-    Some(Transform::from_xyz(at.x, ground(at) - 0.5, at.y).with_scale(Vec3::splat(COLONY_SCALE)))
+    Some(seating::seat_worked(
+        Model::Colony,
+        Stand {
+            at,
+            yaw: 0.0,
+            scale: Vec3::splat(COLONY_SCALE),
+            lift: -0.5,
+        },
+        // A patch that is picked over shrinks to this share.
+        &[1.0, 0.3],
+        ground,
+    ))
 }
 
 pub(crate) fn spawn_sites(

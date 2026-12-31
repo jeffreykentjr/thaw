@@ -21,7 +21,8 @@ and compare.
 ## Play
 
 Thaw is also a human-playable game for Linux and macOS. The simulation runs
-inside the game, with no server, account or model API.
+inside the game, with no server, account or model API. It is from
+[Botty Shop Games](https://botty.games/).
 
 On a Mac, install it with [Homebrew](https://brew.sh):
 

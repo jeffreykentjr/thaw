@@ -12,6 +12,7 @@ use bevy::world_serialization::WorldAssetRoot;
 
 use super::iso_world::{AgentPartKind, IsoAgentPart};
 use super::motion_plan::shown_cargo;
+use super::station_layout::Layout;
 use crate::focus::Focus;
 use crate::fx::beats::{BeatKind, BeatTable};
 use crate::live::ViewState;
@@ -267,20 +268,45 @@ fn yard(
     camp: Vec2,
     size: Vec2,
     taken: Option<(Vec2, f32)>,
+    station: Option<&Layout>,
     ground: impl Fn(Vec2) -> f32,
 ) -> Vec2 {
     let reach = size.length() * 0.5;
+    let walks: Vec<Vec<Vec2>> = station.map_or_else(Vec::new, |station| {
+        let dense = |walk: &[Vec2]| {
+            let legs = walk.windows(2);
+            legs.flat_map(|l| (0..=16).map(|k| l[0].lerp(l[1], k as f32 / 16.)))
+                .collect()
+        };
+        station.walks(map).iter().map(|walk| dense(walk)).collect()
+    });
     let clearance = |at: Vec2| {
         let p = camp + at;
-        let roads = map.routes.iter().map(|route| {
+        let straight = if station.is_some() {
+            &[]
+        } else {
+            &map.routes[..]
+        };
+        let roads = straight.iter().map(|route| {
             let a = Vec2::from(route.a);
             let d = Vec2::from(route.b) - a;
             let t = ((p - a).dot(d) / d.length_squared().max(0.01)).clamp(0., 1.);
             p.distance(a + d * t) - 4.0
         });
-        let walls = crate::ego::STATION_SOLIDS.iter().map(|&(lo, hi)| {
+        let boxes: &[_] = match station {
+            Some(_) => &[],
+            None => &crate::ego::STATION_SOLIDS,
+        };
+        let walls = boxes.iter().map(|&(lo, hi)| {
             let near = at.clamp(Vec2::from(lo), Vec2::from(hi));
             at.distance(near)
+        });
+        let modules = station.map_or(f32::MAX, |station| station.room(p));
+        // Round measured modules the crew leaves the straight roads.
+        let crew = walks.iter().flatten().map(|step| {
+            let local = (facing().inverse() * (*step - p).extend(0.).xzy()).xz();
+            let off = (local.abs() - size * 0.5).max(Vec2::ZERO).length();
+            off - 6.0 + reach
         });
         let hab = at.length() - crate::ego::STATION_HAB;
         // Leave the crew room at the door.
@@ -288,11 +314,13 @@ fn yard(
         let taken = taken.map_or(f32::MAX, |(other, radius)| p.distance(other) - radius);
         roads
             .chain(walls)
-            .chain([hab, door, taken])
+            .chain(crew)
+            .chain([hab, door, taken, modules])
             .fold(f32::MAX, f32::min)
             - reach
     };
-    let spots = (0..5).flat_map(|ring| {
+    let rings = if station.is_some() { 7 } else { 5 };
+    let spots = (0..rings).flat_map(|ring| {
         (0..32).map(move |k| {
             Vec2::from_angle(k as f32 * std::f32::consts::TAU / 32.) * (34. + 7. * ring as f32)
         })
@@ -347,8 +375,8 @@ fn shelves(slots: &[(Option<Cargo>, u32)], at: Vec3) -> BTreeMap<Stock, Transfor
 }
 
 /// What the yard was last laid out for: the station, the cache's size,
-/// whether there is a depot, and the number of known roads.
-type Sited = (Vec2, Vec2, bool, usize);
+/// whether there is a depot, the number of known roads and the modules drawn.
+type Sited = (Vec2, Vec2, bool, usize, u64);
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn stock(
@@ -396,16 +424,24 @@ pub(super) fn stock(
         let slots = cache.as_ref().map_or(0, Vec::len);
         let across = per_row(slots);
         let size = STAND * Vec2::new(across as f32, slots.div_ceil(across) as f32);
-        let key = (camp, size, depot.is_some(), replay.map.routes.len());
+        let key = (
+            camp,
+            size,
+            depot.is_some(),
+            replay.map.routes.len(),
+            super::station_layout::revision(&replay),
+        );
+        let station = super::station_layout::inputs(&replay);
+        let station = station.as_deref();
         let at = match *spot {
             Some((last, at)) if last == key => at,
             _ => {
                 // The depot is what its mission is about: it chooses first.
                 let pad = depot
                     .is_some()
-                    .then(|| yard(&replay.map, camp, PAD, None, ground));
+                    .then(|| yard(&replay.map, camp, PAD, None, station, ground));
                 let taken = pad.map(|pad| (pad, PAD.length() * 0.5 + 3.));
-                let at = yard(&replay.map, camp, size, taken, ground);
+                let at = yard(&replay.map, camp, size, taken, station, ground);
                 [at, pad.unwrap_or(camp)]
             }
         };
@@ -544,7 +580,7 @@ mod tests {
             });
         }
         let size = STAND * 2.;
-        let cache = yard(&map, camp, size, None, |_| 0.);
+        let cache = yard(&map, camp, size, None, None, |_| 0.);
         let at = cache - camp;
         let reach = size.y * 0.5;
         assert!(at.length() > crate::ego::STATION_HAB + reach, "{at}");
@@ -553,7 +589,7 @@ mod tests {
         }
         assert!(at.distance(FRONT * 32.) > 14., "in the doorway at {at}");
         let near = size.length() * 0.5;
-        let pad = yard(&map, camp, PAD, Some((cache, near)), |_| 0.);
+        let pad = yard(&map, camp, PAD, Some((cache, near)), None, |_| 0.);
         assert!(pad.distance(cache) > near + PAD.length() * 0.5, "{pad}");
     }
 
@@ -582,5 +618,41 @@ mod tests {
             (Cargo::Ceramic, 1, 4),
         ]);
         assert_eq!((load.len(), count(&load, Cargo::Cradle)), (16, 12));
+    }
+
+    #[test]
+    fn the_crew_walks_clear_of_the_bench_and_the_depot() {
+        let mut replay = Replay::from_json(crate::replay::SAMPLE_REPLAY).unwrap();
+        let zone = replay.map.zones.iter_mut().find(|z| z.is_outpost).unwrap();
+        (zone.x, zone.y) = (0., 0.);
+        let to = |b| Route {
+            id: None,
+            a: [0., 0.],
+            b,
+            length: None,
+        };
+        replay.map.routes = [[-355., 0.], [-300., -320.], [360., -100.], [80., 345.]]
+            .map(to)
+            .into();
+        let mut app = super::super::station_layout::tests::bench_app(ReplayRes(replay));
+        let layout = super::super::station_layout::tests::wait(&mut app);
+        let map = &app.world().resource::<ReplayRes>().map;
+        let walks = layout.walks(map);
+        assert_eq!(walks.len(), 16);
+        let pad = yard(map, Vec2::ZERO, PAD, None, Some(&layout), |_| 0.);
+        assert!(
+            pad.dot(FRONT) > 20.,
+            "the depot is behind the station, at {pad}"
+        );
+        for leg in walks.iter().flat_map(|walk| walk.windows(2)) {
+            for k in 0..=40 {
+                let at = leg[0].lerp(leg[1], k as f32 / 40.);
+                let room = layout.room(at);
+                assert!(room > 5.5, "a suit at {at} is {room} from the bench");
+                let local = facing().inverse() * (at - pad).extend(0.).xzy();
+                let off = (local.xz().abs() - PAD * 0.5).max(Vec2::ZERO).length();
+                assert!(off > 5.5, "a suit at {at} is {off} from the depot at {pad}");
+            }
+        }
     }
 }

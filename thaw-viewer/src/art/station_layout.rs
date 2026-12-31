@@ -84,6 +84,8 @@ pub(crate) struct Layout {
     pads: Arc<[Surface]>,
     cells: HashMap<(i32, i32), Vec<usize>>,
     route_surfaces: Arc<[Surface]>,
+    /// Which of them stand taller than a step.
+    route_tall: Arc<[bool]>,
     route_cells: HashMap<(i32, i32), Vec<usize>>,
     pub(crate) draw_meshes: Arc<[(Entity, AssetId<Mesh>)]>,
     anchor_entities: [Entity; 4],
@@ -91,6 +93,8 @@ pub(crate) struct Layout {
     navigation: Arc<[Arc<[Vec2]>]>,
     paths: Arc<Mutex<PathCache>>,
     approach_radius: f32,
+    /// How far a walking body keeps from what stands taller than a step.
+    berth: f32,
     #[cfg(test)]
     held_paths: Arc<std::sync::atomic::AtomicUsize>,
 }
@@ -99,6 +103,11 @@ type ClearPath = Arc<[Vec2]>;
 type PathCache = HashMap<[u32; 5], Option<ClearPath>>;
 
 const CELL: f32 = 16.0;
+/// How far a walking body keeps from a deck's edge.
+pub(crate) const DECK: f32 = 2.0;
+/// How far a running suit with a full pack reaches from its middle. A layout
+/// whose work bays are tighter than this gives what they have.
+const BERTH: f32 = 6.0;
 
 fn cell(p: Vec2) -> (i32, i32) {
     ((p.x / CELL).floor() as i32, (p.y / CELL).floor() as i32)
@@ -227,7 +236,7 @@ impl Layout {
         let delta = point - self.center;
         let radius = self.approach_radius;
         if delta.length() >= radius {
-            return Some(self.clear(point, 2.0));
+            return Some(self.clear_body(point));
         }
         let bay = self.bays[owner % 4].approach;
         if delta.length_squared() < 1e-8 {
@@ -258,7 +267,7 @@ impl Layout {
         let direction = (end - self.center).normalize();
         let along = delta.dot(direction).clamp(0.0, radius);
         let outer = self.center + direction * radius;
-        let path = self.clear_path(bay, outer, 2.0)?;
+        let path = self.clear_path(bay, outer, DECK)?;
         let length: f32 = path.windows(2).map(|p| p[0].distance(p[1])).sum();
         let target = length * along / radius;
         let lateral = delta - direction * delta.dot(direction);
@@ -270,12 +279,12 @@ impl Layout {
                 return Some(self.carry_on_route(
                     edge[0].lerp(edge[1], ((target - walked) / distance).clamp(0.0, 1.0)),
                     carry,
-                    2.0,
+                    DECK,
                 ));
             }
             walked += distance;
         }
-        Some(self.carry_on_route(outer, carry, 2.0))
+        Some(self.carry_on_route(outer, carry, DECK))
     }
     /// Carry the observed lateral offset only along a certified segment.
     /// Choosing the nearest exterior side could jump across a deck when
@@ -299,11 +308,17 @@ impl Layout {
     /// Exact projected-triangle distance along the whole segment. Endpoints
     /// alone cannot validate a path through a wall or around a corner.
     pub(crate) fn segment_clear(&self, a: Vec2, b: Vec2, clearance: f32) -> bool {
+        self.segment_clear_by(a, b, clearance, self.berth)
+    }
+
+    /// The same, keeping `berth` from what stands taller than a step.
+    fn segment_clear_by(&self, a: Vec2, b: Vec2, clearance: f32, berth: f32) -> bool {
+        let berth = berth.max(clearance);
         if !a.is_finite() || !b.is_finite() || !clearance.is_finite() || clearance < 0.0 {
             return false;
         }
-        let (lx, ly) = cell(a.min(b) - Vec2::splat(clearance));
-        let (hx, hy) = cell(a.max(b) + Vec2::splat(clearance));
+        let (lx, ly) = cell(a.min(b) - Vec2::splat(berth));
+        let (hx, hy) = cell(a.max(b) + Vec2::splat(berth));
         // Observed camp approaches occupy only a few cells. A malformed
         // endpoint must not turn this bounded local query into a huge scan.
         if i64::from(hx) - i64::from(lx) > 256 || i64::from(hy) - i64::from(ly) > 256 {
@@ -317,9 +332,14 @@ impl Layout {
                     .into_iter()
                     .flatten()
                     .all(|i| {
+                        let keep = if self.route_tall[*i] {
+                            berth
+                        } else {
+                            clearance
+                        };
                         !seen.insert(*i)
                             || segment_surface_distance(a, b, &self.route_surfaces[*i])
-                                >= clearance - 1e-3
+                                >= keep - 1e-3
                     })
             })
         })
@@ -349,7 +369,11 @@ impl Layout {
         {
             return path.clone();
         }
-        let path = self.find_clear_path(a, b, clearance);
+        // Where an end is already nearer than the berth, or no way is that
+        // wide, the narrower one still beats standing still.
+        let path = self
+            .find_clear_path(a, b, clearance, self.berth)
+            .or_else(|| self.find_clear_path(a, b, clearance, clearance));
         let mut paths = self.paths.lock().unwrap_or_else(|e| e.into_inner());
         if paths.len() >= 4096 {
             paths.clear();
@@ -358,11 +382,12 @@ impl Layout {
         path
     }
 
-    fn find_clear_path(&self, a: Vec2, b: Vec2, clearance: f32) -> Option<Arc<[Vec2]>> {
-        if self.segment_clear(a, b, clearance) {
+    fn find_clear_path(&self, a: Vec2, b: Vec2, clearance: f32, berth: f32) -> Option<Arc<[Vec2]>> {
+        let clear = |from, to| self.segment_clear_by(from, to, clearance, berth);
+        if clear(a, b) {
             return Some(Arc::from([a, b]));
         }
-        if !self.route_clear_at(a, clearance) || !self.route_clear_at(b, clearance) {
+        if !clear(a, a) || !clear(b, b) {
             return None;
         }
         let mut points = vec![a, b];
@@ -377,8 +402,8 @@ impl Layout {
                 let bisector = (n1 + n2).normalize_or_zero();
                 let den = bisector.dot(n1);
                 if den > 1e-3 {
-                    let corner = here + bisector * ((clearance + 0.02) / den);
-                    if corner.is_finite() && self.route_clear_at(corner, clearance) {
+                    let corner = here + bisector * ((berth + 0.02) / den);
+                    if corner.is_finite() && clear(corner, corner) {
                         points.push(corner);
                     }
                 }
@@ -389,15 +414,15 @@ impl Layout {
         // endpoints there. Add a circumscribed local ring: every chord
         // stays outside the requested radius before exact triangle checks.
         // Coordinates and angular order resolve ties, never runtime IDs.
-        if a.distance(b) <= clearance * 2.0 + 4.0 {
-            let margin = clearance + 0.05;
+        if a.distance(b) <= berth * 2.0 + 4.0 {
+            let margin = berth + 0.05;
             let (lx, ly) = cell(a.min(b) - Vec2::splat(margin));
             let (hx, hy) = cell(a.max(b) + Vec2::splat(margin));
             let mut vertices: Vec<_> = (lx..=hx)
                 .flat_map(|x| (ly..=hy).filter_map(move |y| self.route_cells.get(&(x, y))))
                 .flatten()
                 .map(|i| &self.route_surfaces[*i])
-                .filter(|s| segment_surface_distance(a, b, s) < clearance)
+                .filter(|s| segment_surface_distance(a, b, s) < berth)
                 .flat_map(|s| s.vertices.map(Vec3::xz))
                 .filter(|v| v.distance(segment(*v, a, b)) <= margin)
                 .collect();
@@ -412,7 +437,7 @@ impl Layout {
             // Only local, obstructing vertices propose candidates. A dense
             // scene keeps the existing graph rather than discarding a
             // certified long path because local augmentation is full.
-            let radius = (clearance + 0.02) / (std::f32::consts::PI / 16.0).cos();
+            let radius = (berth + 0.02) / (std::f32::consts::PI / 16.0).cos();
             'vertices: for vertex in vertices.into_iter().take(16) {
                 for spoke in 0..16 {
                     if points.len() >= 258 {
@@ -420,13 +445,13 @@ impl Layout {
                     }
                     let candidate = vertex
                         + Vec2::from_angle(spoke as f32 * std::f32::consts::TAU / 16.0) * radius;
-                    if self.route_clear_at(candidate, clearance) {
+                    if clear(candidate, candidate) {
                         points.push(candidate);
                     }
                 }
             }
         }
-        Self::visibility_path(&points, |from, to| self.segment_clear(from, to, clearance))
+        Self::visibility_path(&points, clear)
     }
 
     /// Shortest route between the first two points, with the remaining
@@ -558,6 +583,39 @@ impl Layout {
             }
         }
         at
+    }
+
+    /// `clear` for a body: as far as it reaches when it walks.
+    pub(crate) fn clear_body(&self, at: Vec2) -> Vec2 {
+        self.clear(at, self.berth)
+    }
+
+    /// How far the nearest thing taller than a step is from `at`.
+    pub(crate) fn room(&self, at: Vec2) -> f32 {
+        self.surfaces
+            .iter()
+            .map(|s| projected_closest(at, s.vertices).distance(at))
+            .fold(f32::MAX, f32::min)
+    }
+
+    /// Every way the crew walks between its bays and the roads.
+    pub(crate) fn walks(&self, map: &MapData) -> Vec<Arc<[Vec2]>> {
+        let ends = map.routes.iter().filter_map(|route| {
+            let (a, b) = (Vec2::from_array(route.a), Vec2::from_array(route.b));
+            let other = if a.distance(self.center) < 0.01 {
+                b
+            } else if b.distance(self.center) < 0.01 {
+                a
+            } else {
+                return None;
+            };
+            let way = (other - self.center).normalize_or_zero();
+            (other.distance(self.center) >= self.approach_radius)
+                .then_some(self.center + way * self.approach_radius)
+        });
+        ends.flat_map(|end| self.bays.iter().map(move |bay| (bay.approach, end)))
+            .filter_map(|(bay, end)| self.clear_path(bay, end, DECK))
+            .collect()
     }
 
     fn route_clear_at(&self, at: Vec2, clearance: f32) -> bool {
@@ -887,6 +945,7 @@ fn derive(
     let mut surfaces = Vec::new();
     let mut pads = Vec::new();
     let mut route_surfaces = Vec::new();
+    let mut route_tall = Vec::new();
     let mut navigation: BTreeMap<String, Vec<Vec2>> = BTreeMap::new();
     let mut bays = [None; 4];
     let mut task_vertices: [Arc<[Vec3]>; 4] = std::array::from_fn(|_| Arc::from([]));
@@ -959,6 +1018,7 @@ fn derive(
         // still use the deck height and tall-solid clearance separately.
         if tall || (pad && !flush) {
             route_surfaces.push(surface.clone());
+            route_tall.push(tall);
             navigation
                 .entry(name.clone())
                 .or_default()
@@ -1011,7 +1071,8 @@ fn derive(
         .flat_map(|s| s.vertices)
         .map(|v| v.xz().distance(center))
         .fold(0.0, f32::max)
-        + 2.02;
+        + BERTH
+        + 0.02;
     if !approach_radius.is_finite() || approach_radius > CELL * 128.0 {
         return None;
     }
@@ -1027,6 +1088,7 @@ fn derive(
         pads: pads.into(),
         cells,
         route_surfaces: route_surfaces.into(),
+        route_tall: route_tall.into(),
         route_cells,
         draw_meshes: Arc::from([]),
         anchor_entities: [Entity::PLACEHOLDER; 4],
@@ -1034,6 +1096,7 @@ fn derive(
         navigation: navigation.into(),
         paths: default(),
         approach_radius,
+        berth: DECK,
         #[cfg(test)]
         held_paths: default(),
     };
@@ -1061,6 +1124,12 @@ fn derive(
             .find(|point| layout.route_clear_at(*point, 2.0) && layout.clear_at(*point, 2.0))?;
         layout.bays[slot].approach = approach;
     }
+    layout.berth = layout
+        .bays
+        .iter()
+        .map(|bay| layout.room(bay.approach) - 0.01)
+        .fold(BERTH, f32::min)
+        .max(DECK);
     Some(layout)
 }
 
@@ -1382,7 +1451,7 @@ pub(crate) mod tests {
             );
             assert!(
                 path.windows(2)
-                    .all(|p| layout.segment_clear(p[0], p[1], 2.0))
+                    .all(|p| layout.segment_clear_by(p[0], p[1], 2.0, 2.0))
             );
             assert_eq!(&*layout.clear_path(a, b, 2.0).unwrap(), &*path);
         }
@@ -1703,6 +1772,11 @@ pub(crate) mod tests {
         );
     }
 
+    /// The station the game itself ships.
+    pub(crate) fn bench_app(replay: ReplayRes) -> App {
+        candidate_app_with_scene(replay, "mesh/nansen_bench.glb#Scene0")
+    }
+
     pub(crate) fn candidate_app_with_replay(replay: ReplayRes) -> App {
         candidate_app_with_scene(replay, "pack://mesh/station.glb#Scene0")
     }
@@ -1797,7 +1871,8 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn wait(app: &mut App) -> Arc<Layout> {
-        for _ in 0..1000 {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
+        while std::time::Instant::now() < deadline {
             app.update();
             if let Some(layout) = inputs(app.world().resource::<ReplayRes>()) {
                 return layout;
